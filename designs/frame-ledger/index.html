@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#151614" />
+    <title>帧谱 · 碎金</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="work">
+      <nav class="utility" aria-label="作品导航">
+        <a href="../../"><span aria-hidden="true">←</span> 碎金</a>
+        <span class="sample"><i></i>模拟样本 <b>/</b> KVM</span>
+      </nav>
+
+      <section class="instrument" aria-labelledby="work-title">
+        <div class="faceplate">
+          <i class="screw" aria-hidden="true"></i>
+          <span class="model"><i class="brand" aria-hidden="true"><b></b><b></b><b></b></i>FRAME LEDGER</span>
+          <span class="record">RECORD 01</span>
+          <i class="screw" aria-hidden="true"></i>
+        </div>
+        <div class="screen">
+          <header class="screen-head">
+            <div><h1 id="work-title">帧谱</h1><p>录制信号检视</p></div>
+            <div class="clock-group"><span id="status">已暂停</span><span class="clock"><span id="clock">00:08.000</span><span id="digits" aria-hidden="true"></span></span></div>
+          </header>
+          <div class="graph-head">
+            <span><i class="swatch"></i>帧载荷 <b id="payload"></b> <em>KiB</em></span>
+            <span><i class="swatch input-swatch"></i>输入事件 <b id="inputs"></b> 次</span>
+          </div>
+          <div class="chart">
+            <div class="y-axis" aria-hidden="true"><span>96</span><span>64</span><span>32</span><span>0</span></div>
+            <div class="plot">
+              <canvas id="scope" aria-hidden="true"></canvas>
+              <input id="seek" type="range" min="0" max="600" step="1" value="200" aria-label="回放时间，左右方向键逐帧" />
+              <span id="cursor" class="cursor" aria-hidden="true"></span>
+            </div>
+            <div class="axis" aria-hidden="true"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span><span>24 s</span></div>
+          </div>
+        </div>
+        <div class="transport" role="group" aria-label="播放控制">
+          <button class="play" id="play" type="button" aria-label="播放" title="播放（空格）"><i aria-hidden="true"></i></button>
+          <div class="steps">
+            <button id="prev" type="button" aria-label="上一帧" title="上一帧（←）"><i aria-hidden="true"></i></button>
+            <button id="next" type="button" aria-label="下一帧" title="下一帧（→）"><i aria-hidden="true"></i></button>
+          </div>
+          <div class="counter"><span>当前帧</span><b id="frame">0200</b></div>
+          <div class="rate">25 <span>FPS</span><i>/</i>24.00 <span>s</span></div>
+        </div>
+      </section>
+      <section class="events" aria-labelledby="events-title">
+        <h2 id="events-title">事件索引</h2>
+        <ol id="index"></ol>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
