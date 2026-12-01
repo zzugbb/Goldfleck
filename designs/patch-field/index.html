@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#eeede9" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>纤路 · 碎金</title>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="作品导航"><a href="../../">← 碎金</a><span>模拟接线</span></nav>
+      <div class="stage">
+        <header class="intro">
+          <h1>纤路</h1><p class="english" lang="en">Patch Field</p>
+          <p class="instruction">点选端口，沿跳线找到对端。</p>
+        </header>
+        <div class="hardware" role="group" aria-label="配线面板，左右两列各六个端口">
+          <canvas id="panel" aria-hidden="true"></canvas>
+          <i id="traveller" aria-hidden="true" hidden></i>
+          <div id="ports" role="group" aria-label="端口选择"></div>
+        </div>
+        <section class="trace" aria-label="当前追踪">
+          <div aria-live="polite" aria-atomic="true">
+            <h2>当前追踪</h2>
+            <p class="route" aria-hidden="true"><strong id="from">A02</strong><span id="arrow">→</span><strong id="to">B05</strong></p>
+            <p class="sr-only" id="spoken">A02 连接到 B05</p>
+          </div>
+          <button id="reverse" type="button">反向追踪 <span aria-hidden="true">↩</span></button>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
