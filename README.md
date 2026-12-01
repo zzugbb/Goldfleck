@@ -22,19 +22,23 @@
 Gilt/
   index.html          总览入口
   src/
-    catalog.ts        已登记的作品清单
+    catalog.ts        自动汇集各作品目录中的展示资料
     gallery/          总览首页
       main.ts         读取作品清单，按场景展示
       styles.css      总览专用样式
   designs/            每一条设计一个子目录
+    types.ts          作品资料的字段定义
     <id>/
       index.html      该设计的独立入口，也是它在站点上的地址
+      design.ts       标题、使用场景、作品类型和可选的风格标签
   vite.config.ts      总览，以及 designs 里各入口的多页构建
 ```
 
 ## 加一条设计
 
-在 `designs/` 下为这条设计建一个独立目录，放入自己的 `index.html`，以及所需的样式、脚本和资源。样式只写在这个目录里。然后在 `src/catalog.ts` 里登记它的目录名、标题和场景，总览才会按场景列出。构建时，凡是 `designs/<id>/index.html` 都会自动成为站点上的一个页面。
+在 `designs/<id>/` 中完成作品页和所需资源。准备收录时，在同目录添加 `design.ts`，首页便会按场景列出它。目录名决定作品地址，修改标题、场景或风格标签都不会改变链接。只放 `index.html` 的作品也可以独立打开和构建。字段和示例见[作品目录说明](designs/README.md)。
+
+每完成一件作品或一项可独立验证的结构调整，就验证并提交一次，方便按作品或功能回看改动。
 
 ## 本地运行
 

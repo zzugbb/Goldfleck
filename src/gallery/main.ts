@@ -52,7 +52,7 @@ function renderCatalog(entries: Design[]): string {
               .map(
                 (item) => `
                   <li>
-                    <a href="/designs/${encodeURIComponent(item.id)}/">${escapeHtml(item.title)}</a>
+                    <a href="./designs/${encodeURIComponent(item.id)}/">${escapeHtml(item.title)}</a>
                   </li>
                 `,
               )

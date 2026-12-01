@@ -17,6 +17,8 @@ function pages(): Record<string, string> {
     const html = resolve(designsDir, name, 'index.html')
     if (existsSync(html)) {
       inputs[`design-${name}`] = html
+    } else if (existsSync(resolve(designsDir, name, 'design.ts'))) {
+      throw new Error(`作品 designs/${name} 已登记，请补上同目录的 index.html`)
     }
   }
   return inputs
