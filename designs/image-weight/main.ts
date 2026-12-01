@@ -1,5 +1,5 @@
 type Format = 'image/jpeg' | 'image/webp'
-type Source = { bitmap: ImageBitmap; size: number; name: string }
+type Source = { pixels: HTMLCanvasElement; width: number; height: number; size: number; name: string }
 type Result = { blob: Blob; url: string; filename: string }
 
 const board = document.querySelector<HTMLElement>('.comparison')!
@@ -21,7 +21,9 @@ const formats = Array.from(document.querySelectorAll<HTMLInputElement>('[name="f
 let source: Source | null = null
 let result: Result | null = null
 let loading = false
-let request = 0
+let pending: AbortController | null = null
+const sampleUrl = new URL('./trail-kit.jpg', import.meta.url)
+let selected: { input: Blob | URL; name: string } = { input: sampleUrl, name: '山径装备.jpg' }
 let generation = 0
 let delay = 0
 
@@ -43,7 +45,7 @@ function invalidate() {
   bytes.removeAttribute('title')
   bytes.textContent = source ? sizeText(source.size) + ' → …' : '正在读取样张…'
   outputTag.textContent = '处理中'
-  dimensions.textContent = source ? source.bitmap.width + ' × ' + source.bitmap.height + ' px' : ''
+  dimensions.textContent = source ? source.width + ' × ' + source.height + ' px' : ''
 }
 
 async function verifyEncoding(blob: Blob, type: Format) {
@@ -75,17 +77,17 @@ async function checkWebpSupport() {
 async function encode(version: number, input: Source, longest: number, q: number, type: Format) {
   let url = ''
   try {
-    const scale = Math.min(1, longest / Math.max(input.bitmap.width, input.bitmap.height))
+    const scale = Math.min(1, longest / Math.max(input.width, input.height))
     const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(input.bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(input.bitmap.height * scale))
+    canvas.width = Math.max(1, Math.round(input.width * scale))
+    canvas.height = Math.max(1, Math.round(input.height * scale))
     const ctx = canvas.getContext('2d', { alpha: type === 'image/webp' })!
     if (type === 'image/jpeg') {
       ctx.fillStyle = '#fff'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
     }
     ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(input.bitmap, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(input.pixels, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => {
       if (value) resolve(value)
       else reject(new Error('此尺寸无法编码。请调小最长边重试。'))
@@ -116,7 +118,7 @@ async function encode(version: number, input: Source, longest: number, q: number
     delta.setAttribute('aria-label', '体积变化 ' + label)
     bytes.textContent = sizeText(input.size) + ' → ' + sizeText(blob.size)
     bytes.title = input.size + ' B → ' + blob.size + ' B'
-    dimensions.textContent = input.bitmap.width + ' × ' + input.bitmap.height + ' → ' + canvas.width + ' × ' + canvas.height + ' px'
+    dimensions.textContent = input.width + ' × ' + input.height + ' → ' + canvas.width + ' × ' + canvas.height + ' px'
     outputTag.textContent = '输出'
     board.classList.add('ready')
     save.disabled = false
@@ -149,30 +151,83 @@ function schedule(clearStatus = true) {
   delay = window.setTimeout(() => { void encode(version, current, longest, q, type) }, 90)
 }
 
-async function load(data: Blob | Promise<Blob>, name: string) {
-  const version = ++request
+function readDataUrl(file: Blob, signal: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    const stop = () => reader.abort()
+    reader.onloadend = () => {
+      signal.removeEventListener('abort', stop)
+      if (typeof reader.result === 'string') resolve(reader.result)
+      else reject(reader.error ?? new Error('File read cancelled'))
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    reader.readAsDataURL(file)
+  })
+}
+
+function loadImage(url: string, signal: AbortSignal): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    const stop = () => {
+      image.onload = image.onerror = null
+      image.removeAttribute('src')
+      reject(new Error('Image load cancelled'))
+    }
+    image.onload = () => { signal.removeEventListener('abort', stop); resolve(image) }
+    image.onerror = () => { signal.removeEventListener('abort', stop); reject(new Error('Image unavailable')) }
+    signal.addEventListener('abort', stop, { once: true })
+    image.src = url
+  })
+}
+
+async function load(input: Blob | URL, name: string) {
+  pending?.abort()
+  const controller = new AbortController()
+  pending = controller
+  selected = { input, name }
+  const signal = controller.signal
   loading = true
   invalidate()
   status.textContent = ''
   try {
-    const blob = await data
-    const bitmap = await createImageBitmap(blob)
-    if (version !== request) { bitmap.close(); return }
-    const previewScale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height))
-    original.width = Math.max(1, Math.round(bitmap.width * previewScale))
-    original.height = Math.max(1, Math.round(bitmap.height * previewScale))
-    original.getContext('2d')!.drawImage(bitmap, 0, 0, original.width, original.height)
-    source?.bitmap.close()
-    source = { bitmap, size: blob.size, name }
+    let url: string
+    let size: number
+    if (input instanceof URL) {
+      // Keep the bundled image in the HTTP document origin during fast navigation.
+      const response = await fetch(input, { signal })
+      if (!response.ok) throw new Error('Missing image')
+      size = (await response.blob()).size
+      url = input.href
+    } else {
+      size = input.size
+      url = await readDataUrl(input, signal)
+    }
+    if (signal.aborted) return
+    const image = await loadImage(url, signal)
+    if (signal.aborted) return
+    const width = image.naturalWidth
+    const height = image.naturalHeight
+    // Freeze one raster, including animated inputs. No requested output exceeds 8192px.
+    const workingScale = Math.min(1, 8192 / Math.max(width, height))
+    const pixels = document.createElement('canvas')
+    pixels.width = Math.max(1, Math.round(width * workingScale))
+    pixels.height = Math.max(1, Math.round(height * workingScale))
+    pixels.getContext('2d')!.drawImage(image, 0, 0, pixels.width, pixels.height)
+    const previewScale = Math.min(1, 2560 / Math.max(width, height))
+    original.width = Math.max(1, Math.round(width * previewScale))
+    original.height = Math.max(1, Math.round(height * previewScale))
+    original.getContext('2d')!.drawImage(pixels, 0, 0, original.width, original.height)
+    source = { pixels, width, height, size, name }
     filename.textContent = name
     filename.title = name
     board.classList.remove('zoomed')
     zoom.setAttribute('aria-pressed', 'false')
   } catch {
-    if (version !== request) return
+    if (signal.aborted) return
     status.textContent = source ? '新图片未能读取，当前保留上一张图片。' : '图片未能读取，请选择本地照片或截图。'
   } finally {
-    if (version === request) {
+    if (!signal.aborted) {
+      pending = null
       loading = false
       schedule(false)
       if (!source) {
@@ -182,6 +237,17 @@ async function load(data: Blob | Promise<Blob>, name: string) {
     }
   }
 }
+
+window.addEventListener('pagehide', () => {
+  pending?.abort()
+  clearTimeout(delay)
+  generation++
+})
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return
+  if (pending) void load(selected.input, selected.name)
+  else if (!result) schedule(false)
+})
 
 edge.addEventListener('input', () => schedule())
 quality.addEventListener('input', () => schedule())
@@ -260,7 +326,4 @@ window.addEventListener('drop', event => {
   if (dropped) void load(dropped, dropped.name)
 })
 void checkWebpSupport()
-void load(fetch(new URL('./trail-kit.jpg', import.meta.url)).then(response => {
-  if (!response.ok) throw new Error('Missing image')
-  return response.blob()
-}), '山径装备.jpg')
+void load(sampleUrl, selected.name)
