@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1b1916"><link rel="icon" href="data:,">
+  <title>拾则 · 碎金</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <a class="back" href="../../">← 碎金</a>
+      <h1>拾则<span aria-hidden="true">/</span></h1>
+      <p class="roman" lang="en">REGEX LOUPE</p>
+      <p class="subtitle">JavaScript 正则试写器</p>
+    </div>
+  </header>
+  <main>
+    <form class="plate" id="pattern-form">
+      <i class="screw" aria-hidden="true"></i><i class="screw" aria-hidden="true"></i>
+      <label class="pattern-field"><span class="label">表达式 <small>PATTERN</small></span><span class="ink"><b>/</b><input id="pattern" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="正则表达式"></span></label>
+      <label class="flag-field"><span class="label">标志 <small>FLAGS</small></span><span class="ink"><b>/</b><input id="flags" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="正则标志"></span></label>
+      <button type="submit" id="run">重新匹配</button>
+    </form>
+    <div class="bench">
+      <section class="paper" aria-labelledby="sample-title">
+        <div class="panel-head"><h2 id="sample-title">样本文本</h2><button id="edit" type="button" aria-pressed="false">编辑文本</button></div>
+        <div class="sample-box"><pre id="proof" aria-label="匹配高亮"></pre><textarea id="sample" aria-label="样本文本" spellcheck="false" hidden></textarea></div>
+        <div class="panel-foot"><span id="length"></span><span class="mark-key"><i></i> 匹配标记</span></div>
+      </section>
+      <section class="records" aria-labelledby="record-title">
+        <div class="panel-head"><h2 id="record-title">捕获记录</h2><nav aria-label="切换匹配记录"><button type="button" id="prev" aria-label="上一条匹配">←</button><span id="counter">— / —</span><button type="button" id="next" aria-label="下一条匹配">→</button></nav></div>
+        <div id="record"></div>
+        <div class="panel-foot"><span>索引单位 · UTF-16</span><button id="copy" type="button">复制表达式 ↗</button></div>
+      </section>
+    </div>
+    <p id="status" role="status"></p>
+    <dialog id="copy-dialog"><p>手动复制表达式</p><textarea id="manual" readonly aria-label="可复制的正则表达式"></textarea><form method="dialog"><button>关闭</button></form></dialog>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
