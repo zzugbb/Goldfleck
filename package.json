@@ -14,5 +14,8 @@
   "devDependencies": {
     "typescript": "^5.9.3",
     "vite": "^7.2.4"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.3.0"
   }
 }

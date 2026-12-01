@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102c23">
+  <meta name="description" content="在本地计算单个文件的 SHA-256 摘要，与发布者提供的预期摘要逐位比对。">
+  <title>印证 · 碎金</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="workbench">
+  <header>
+    <div class="brand"><svg viewBox="0 0 42 44" aria-hidden="true"><path fill="#c6d1bd" d="M20 1 39 11 25 17 20 12z"/><path fill="#758e78" d="M39 11v21l-9-5V16z"/><path fill="#e3e7d4" d="M39 32 20 43v-11l10-5z"/><path fill="#819681" d="M20 43 2 32l9-5 9 5z"/><path fill="#d6ddc9" d="M2 32V11l10 5-1 11z"/><path fill="#8ea18b" d="M2 11 20 1v11l-8 4z"/></svg><h1>印证</h1><span>文件校验台</span></div>
+    <a href="../../" aria-label="返回碎金总览">↖ 碎金</a>
+  </header>
+  <div class="bench">
+    <section class="intake" id="drop" aria-label="选取要校验的文件">
+      <div class="picture"><img src="./die.jpg" width="1080" height="1350" alt="绿色铸铁冲床下，钢制印模的切面反射着冷光。"><span class="drop-label">松开以校验文件</span></div>
+      <div class="intake-controls">
+        <div class="selected"><div><span id="file-info">内置样例</span><b id="name">abc.txt</b></div><button type="button" id="open"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h6l2 2h8v9H2z"/></svg>选择文件</button><input type="file" id="picker" hidden></div>
+        <p>可拖入文件 · 本地分块计算 <button id="sample" type="button">使用样例</button></p>
+      </div>
+    </section>
+    <section class="readout" aria-label="摘要和比对结果">
+      <div class="plate">
+        <i class="screw s1" aria-hidden="true"></i><i class="screw s2" aria-hidden="true"></i><i class="screw s3" aria-hidden="true"></i><i class="screw s4" aria-hidden="true"></i>
+        <div class="plate-head"><span>文件摘要</span><b>SHA–256</b></div>
+        <output id="hash" aria-label="SHA-256 文件摘要"></output>
+      </div>
+      <div class="output-tools"><span id="operation" role="status">等待文件</span><progress hidden id="progress" aria-label="文件计算进度"></progress><button type="button" id="cancel" hidden>取消</button><span id="copied" role="status"></span><button id="copy" type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M4 13H3V3h10v1"/></svg>复制摘要</button></div>
+      <div class="compare"><label for="expected">比对预期摘要</label><textarea id="expected" rows="2" placeholder="粘贴 64 位 SHA-256，可含空格和换行" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><p id="comparison" role="status" data-state="idle">等待输入预期摘要</p></div>
+    </section>
+  </div>
+</main>
+<dialog id="manual"><h2>手动复制摘要</h2><p>剪贴板暂不可用，可复制下方选中的 64 位摘要。</p><textarea id="manual-value" readonly aria-label="可手动复制的文件摘要"></textarea><button type="button" id="close">关闭</button></dialog>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
