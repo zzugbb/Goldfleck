@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light;
+  --bg: #f3f0ea;
+  --ink: #2c2a26;
+  --muted: #8a857c;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family:
+    "Songti SC",
+    "STSong",
+    "Noto Serif SC",
+    "Source Han Serif SC",
+    Palatino,
+    "Palatino Linotype",
+    "Times New Roman",
+    serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.shell {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 22vh 1.5rem 4rem;
+}
+
+.mast h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: normal;
+  letter-spacing: 0.22em;
+}
+
+.empty {
+  margin: 2.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.85;
+  letter-spacing: 0.04em;
+}
+
+.scene {
+  margin-top: 2.75rem;
+}
+
+.scene h2 {
+  margin: 0 0 0.85rem;
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+
+.scene ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene li + li {
+  margin-top: 0.65rem;
+}
+
+.scene a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.scene a:hover {
+  border-bottom-color: currentColor;
+}
