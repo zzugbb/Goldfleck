@@ -1,0 +1,101 @@
+:root {
+  --paper: #f1e4cd;
+  --ink: #2e211b;
+  --red: #752b29;
+  --gold: #efc786;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body, h1, h2, ol, p { margin: 0; }
+body { -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #9b502e; outline-offset: 4px; }
+.theatre { display: grid; grid-template-columns:minmax(0,1fr); grid-template-rows: minmax(320px,1fr) auto; min-height: 100svh; }
+.stage { position: relative; isolation: isolate; min-height: clamp(320px,65svh,860px); color: #fff2d9; background: #210e0f; }
+.backdrop { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position: 50% 64%; }
+.stage-head { display:flex;align-items:center;justify-content:space-between; padding:clamp(12px,2.2svh,30px) clamp(22px,2.7vw,65px); font-size:clamp(16px,1.55vw,28px); }
+.stage-head a { display:flex; align-items:center; gap:10px; min-height:40px; color:inherit; text-decoration:none; }
+.stage-head a:hover { text-decoration:underline; text-underline-offset:5px; }
+.counter { font-family:Baskerville,Georgia,serif; letter-spacing:.09em; font-variant-numeric:tabular-nums; text-shadow:0 1px 5px #170a07; }
+.caption { position:absolute; top:29%; bottom:17%; left:clamp(28px,12.9vw,245px); width:min(57vw,1130px); display:flex;flex-direction:column;align-items:stretch; }
+.speaker { overflow-wrap:anywhere; font-size:clamp(18px,1.8vw,34px); color:var(--gold); line-height:1.3; font-weight:600;display:flex;align-items:center;gap:.8em;letter-spacing:.08em; flex-shrink:0; }
+.speaker::after { content:""; width:clamp(34px,4.4vw,86px); height:1px; background:var(--gold); }
+#line { margin-top:.18em; font-weight:500;font-size:clamp(39px,4.45vw,96px);line-height:1.3; letter-spacing:.025em; text-shadow:0 2px 18px #1e0c09;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere; scrollbar-width:thin;scrollbar-color:#aa9476 transparent; }
+#advance { position:absolute; bottom:clamp(20px,4.5svh,65px);right:clamp(21px,2.5vw,62px);padding:.32em 1em;min-height:44px;display:inline-flex;gap:.55em;align-items:center;border:1px solid #f4e8d4;border-radius:.52em;background:#1d100d63;color:inherit;font-size:clamp(17px,1.62vw,31px);letter-spacing:.065em; }
+#advance:hover { background:#291210b0; }
+.arrow { font:400 1.17em/1 Georgia,serif; }
+#advance:focus-visible,.stage a:focus-visible { outline-color:var(--gold); }
+.paper { min-width:0; padding:0 clamp(20px,2.45vw,58px); background:#f1e4cd url('./rehearsal-paper.jpg') repeat; }
+.desk { display:flex;gap:clamp(16px,3.3vw,68px);align-items:center;justify-content:space-between;min-height:clamp(84px,13svh,135px);padding:.9rem 0;border-bottom:1px solid #7a685a; }
+h1 { display:flex;align-items:baseline;gap:.42em;font-size:clamp(42px,4.3vw,83px); line-height:1.15; font-weight:800; white-space:nowrap; }
+h1 i { font:italic 400 .43em/1 Baskerville,"Times New Roman",serif;letter-spacing:.025em; }
+.speed { display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.45vw,28px); font-size:clamp(14px,1.25vw,24px); white-space:nowrap;font-weight:600; }
+.speed input { accent-color:var(--red); width:clamp(70px,15.3vw,300px);cursor:pointer;margin:0; }
+.speed output { min-width:4.9em; font-variant-numeric:tabular-nums; }
+.tools { display:flex;gap:clamp(8px,1.4vw,28px); }
+.tools button, dialog footer button, #manual button { padding:.3em .92em;border:1px solid #4e3c32;border-radius:6px;background:transparent;min-height:41px; font-size:clamp(15px,1.3vw,25px); font-weight:600; white-space:nowrap; }
+.tools #edit { color:var(--red);border-color:var(--red); }
+.tools button:hover, dialog footer .add:hover { background:#dfcdb5; }
+#cues { display:grid; grid-auto-flow:column; grid-auto-columns:var(--cue-width,25%);list-style:none; padding:clamp(17px,3.4svh,38px) 0;overflow-x:auto; scrollbar-width:thin;scrollbar-color:#ad967f transparent; scroll-snap-type:x proximity; }
+#cues li { border-left:1px solid #ae9a84;scroll-snap-align:start; }
+#cues button { display:block; position:relative; width:100%; padding:.1rem clamp(12px,1.7vw,36px); border:0;background:none;text-align:left; min-height:58px; }
+#cues button[aria-current]::before { content:""; position:absolute; top:0; bottom:0; left:-1px;width:4px;background:var(--red); }
+.cue-head { display:flex;align-items:baseline;gap:.9em; }
+.cue-head i { color: var(--red);font: normal 400 clamp(14px,1.2vw,23px) Baskerville,Georgia,serif; }
+.cue-head b { font-weight:700; font-size:clamp(15px,1.35vw,26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+.snippet { display:block; font-size:clamp(14px,1.22vw,23px); line-height:1.55; white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.23em; }
+#cues button:hover { background:#ead9c0; }
+#cues button:focus-visible { outline-offset:-3px; }
+.sr { position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap; }
+dialog { border:1px solid #7a5747; border-radius:4px; color:var(--ink);background:var(--paper); width:min(94vw,670px); max-height:min(86svh,900px);padding:0; }
+dialog::backdrop { background:#1b080bd6; }
+#script-form { display:flex; flex-direction:column; max-height:min(85svh,898px); }
+.dialog-head, dialog footer { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 22px; flex-shrink:0; }
+.dialog-head { border-bottom:1px solid #ae9a84; }
+dialog h2 { font-size:28px; font-weight:700; }
+dialog p { font-size:14px;line-height:1.5; margin-top:5px; }
+#cancel,.remove { border:0;background:transparent;min-width:38px;min-height:38px; }
+#cancel { font-size:28px; }
+#rows { overflow:auto; padding:0 22px; }
+.row { border-bottom:1px solid #c6ac90; padding:14px 0; display:grid; grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center; }
+.row label { white-space:nowrap;min-width:0;display:flex;gap:8px;align-items:center;font-size:14px; }
+.row .words { grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-items:start; }
+.row .words span { padding-top:8px; }
+.row .num { color:var(--red);font-family:Georgia,serif; }
+.row input,.row textarea,#manual textarea { width:100%; min-width:0; padding:7px; color:#31201c; border:1px solid #a08772; border-radius:3px;background:#f9f0df; font:16px/1.45 "PingFang SC",sans-serif; }
+.row textarea { resize:vertical;min-height:68px; }
+.remove { font-size:13px; color:var(--red); }
+button:disabled { opacity:.45;cursor:not-allowed; }
+dialog footer { border-top:1px solid #ae9a84; }
+dialog footer button,#manual button { font-size:16px; }
+dialog footer .apply,#manual .apply { background:#672b2a; color:#fff0d5; }
+#manual { padding:22px; }
+#manual textarea { margin:12px 0; min-height:180px; font:13px/1.45 Menlo,monospace; }
+@media(max-width:740px){
+ .theatre { grid-template-rows:minmax(350px,1fr) auto; }
+ .stage { min-height:clamp(350px,57svh,650px); }
+ .backdrop { object-position:69% 50%; }
+ .stage::after { content:""; position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#170b0ae6 0%,#190c0ab3 42%,transparent 82%); }
+ .caption { left:24px; top:30%;bottom:20%;width:83%; }
+ #line { font-size:clamp(30px,7.3vw,46px);line-height:1.42; }
+ .speaker { font-size:17px; }
+ #advance { bottom:16px;right:18px;font-size:16px; }
+ .stage-head { padding:10px 20px; }
+ .paper { padding-inline:18px; }
+ .desk { display:grid;grid-template-columns:1fr auto;gap:12px 8px;padding:13px 0; }
+ h1 { font-size:36px; gap:.3em; }
+ .speed { grid-column:1/-1; grid-row:2; justify-content:flex-start; }
+ .speed input { flex:1;max-width:360px; }
+ .tools { gap:6px; }
+ .tools button { min-height:37px;font-size:14px;padding:.22em .57em; }
+ #cues { grid-auto-columns:min(75%,208px); padding:16px 0; }
+ #cues button { min-height:54px; }
+ .dialog-head, dialog footer { padding:13px 15px; }
+ #rows { padding-inline:15px; }
+}
+@media(max-width:350px){h1 i{display:none;}}
