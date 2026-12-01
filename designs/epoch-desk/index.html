@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f8f5ef" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+  <title>对时 · 碎金</title>
+</head>
+<body>
+  <main>
+    <nav aria-label="作品导航"><a href="../../">← 碎金</a></nav>
+    <header><h1>对时</h1><span lang="en">Epoch<br>Desk</span></header>
+    <section class="board" aria-label="同一瞬间的三个时区">
+      <i class="screw" aria-hidden="true"></i><i class="screw" aria-hidden="true"></i><i class="screw" aria-hidden="true"></i><i class="screw" aria-hidden="true"></i>
+      <div class="board-head"><h2>协调世界时 <b>/ UTC</b></h2><output id="utc-date">—</output></div>
+      <div class="clock" id="clock" aria-hidden="true"></div>
+      <output class="sr-only" id="spoken"></output>
+      <div class="zones">
+        <div class="zone" id="utc"><div class="identity"><strong>UTC</strong><small>Etc/UTC</small></div><div class="civil"><b></b><span></span></div><output class="offset"></output></div>
+        <div class="zone" id="shanghai"><div class="identity"><strong>上海</strong><small>Asia/Shanghai</small></div><div class="civil"><b></b><span></span></div><output class="offset"></output></div>
+        <div class="zone" id="custom"><div class="identity"><label for="zone-id">自选</label><input id="zone-id" type="text" list="zone-list" value="America/New_York" aria-label="自选 IANA 时区" aria-describedby="zone-help" autocomplete="off" autocapitalize="none" spellcheck="false"/><datalist id="zone-list"></datalist></div><div class="civil"><b></b><span></span></div><output class="offset"></output></div>
+      </div>
+      <p id="zone-help" hidden></p>
+    </section>
+
+    <section class="converter" aria-label="输入时间">
+      <div class="modes" role="group" aria-label="输入格式"><button type="button" data-mode="unix" aria-pressed="true">Unix 时间戳</button><button type="button" data-mode="iso" aria-pressed="false">ISO 日期</button></div>
+      <div class="entry">
+        <div class="field"><label class="sr-only" for="raw" id="input-label">Unix 时间戳</label><input id="raw" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="help"/><div class="units" role="group" aria-label="输入单位"><button type="button" data-unit="auto" aria-pressed="true">自动</button><button type="button" data-unit="s" aria-pressed="false">秒</button><button type="button" data-unit="ms" aria-pressed="false">毫秒</button></div></div>
+        <button type="button" id="now">此刻</button>
+      </div>
+      <p id="help"></p>
+    </section>
+    <div class="copies" role="group" aria-label="转换结果，点击复制">
+      <button type="button" data-copy="s"><span>复制秒</span><output>—</output></button>
+      <button type="button" data-copy="ms"><span>复制毫秒</span><output>—</output></button>
+      <button type="button" data-copy="iso"><span>复制 ISO</span><output>—</output></button>
+    </div>
+    <p class="sr-only" id="copy-status" role="status"></p>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
