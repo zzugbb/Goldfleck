@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#dfd9f3">
+  <meta name="description" content="用五支取样针从血橙静物中提取颜色，复制 HEX 或一组 CSS 自定义属性。">
+  <title>取色标本 · 碎金</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="bench">
+  <header class="heading">
+    <h1>取色标本</h1><p class="latin" lang="en">Chroma Still</p>
+    <p class="instruction">选一支色票，再在照片上取色。</p>
+  </header>
+  <section class="plate" aria-label="血橙取样台">
+    <div class="image-area" id="area">
+      <canvas id="photo" role="img" aria-label="钴蓝色台面上有一只钢盘、鲜切血橙、一卷橙皮和深绿叶片。"></canvas>
+      <div id="pins"></div>
+      <a href="../../" class="back" aria-label="返回碎金总览">
+        <svg width="21" height="15" viewBox="0 0 24 16" aria-hidden="true"><path d="M22 8H2m6-6L2 8l6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>碎金
+      </a>
+    </div>
+    <div class="film-edge"><output id="coordinates" aria-live="off"></output><span id="dimensions"></span></div>
+  </section>
+  <fieldset class="palette" id="palette"><legend class="sr">选择要调整的色票</legend></fieldset>
+  <footer class="actions"><button type="button" data-copy="hex" disabled>复制 HEX</button><button type="button" data-copy="css" disabled>复制 CSS 色板</button></footer>
+  <p class="sr" id="keys">在照片上点击或拖动取样针，使用方向键移动一个像素，按住 Shift 可以移动十个像素。</p>
+  <span id="feedback" class="sr" role="status"></span>
+  <dialog id="manual">
+    <form method="dialog">
+      <h2>手动复制</h2><p>浏览器未允许写入剪贴板。可从下方复制。</p>
+      <textarea readonly aria-label="待复制的颜色代码" spellcheck="false"></textarea>
+      <button>关闭</button>
+    </form>
+  </dialog>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
