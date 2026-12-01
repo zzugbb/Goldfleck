@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17308e">
+    <meta name="description" content="翻开《桥下书亭》的三篇原创观察手记，在编辑结论与原句之间往返。">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <title>页边有据 · 碎金</title>
+  </head>
+  <body>
+    <main class="spread">
+      <section class="binding" aria-labelledby="title">
+        <a class="back" href="../../" aria-label="返回碎金总览"><span aria-hidden="true">←</span> 碎金</a>
+        <header class="nameplate">
+          <h1 id="title"><span>页边</span><span>有据</span></h1>
+          <p lang="en">Marginalia</p>
+        </header>
+        <nav aria-label="结论索引"><ol id="index"></ol></nav>
+      </section>
+      <article class="leaf" aria-label="出处原文">
+        <header class="running-head"><span>桥下书亭 · 原创观察手记</span><i lang="en">Source notes</i></header>
+        <div class="extract">
+          <span class="quote-mark" aria-hidden="true">“</span>
+          <blockquote id="excerpt"></blockquote>
+          <p id="citation" class="citation"></p>
+        </div>
+        <ol class="lines" id="lines" aria-label="带行号的手记原文"></ol>
+        <footer class="page-foot">
+          <nav class="turn" aria-label="翻阅原文">
+            <button id="prev" type="button" aria-label="上一篇手记" title="上一篇手记">←</button>
+            <span id="folio" aria-live="polite"></span>
+            <button id="next" type="button" aria-label="下一篇手记" title="下一篇手记">→</button>
+          </nav>
+          <button class="return" id="return" type="button">回看结论 <span aria-hidden="true">↖</span></button>
+        </footer>
+      </article>
+    </main>
+    <script type="module" src="./reader.ts"></script>
+  </body>
+</html>
