@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f9e3d5">
+    <meta name="description" content="对照两份 JSON 配置，按路径查看新增、移除和变更，并复制完整 JSON Patch。">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <title>套印 · 碎金</title>
+  </head>
+  <body>
+    <main>
+      <header class="mast">
+        <a class="back" href="../../" aria-label="返回碎金总览">← 碎金</a>
+        <div class="head-type"><h1>套印</h1><p><span lang="en">JSON /</span><span>配置对照</span></p></div>
+        <img src="./register.jpg" class="rosette" alt="">
+      </header>
+      <div class="register-rule" aria-hidden="true"><i></i><i></i></div>
+      <div class="choose-side" aria-label="选择编辑的版本">
+        <button aria-pressed="true" type="button" data-side="before" aria-controls="before">前版 JSON</button>
+        <button aria-pressed="false" type="button" data-side="after" aria-controls="after">后版 JSON</button>
+      </div>
+      <section class="sources" data-active="before" aria-label="配置原文">
+        <section class="source before">
+          <label for="before">前版 <span lang="en">JSON</span></label>
+          <div class="text-frame"><div class="gutter" aria-hidden="true"><pre></pre></div><textarea id="before" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="before-error">{
+  "device": "edge-07",
+  "timeoutSec": 15,
+  "trace": true,
+  "retry": { "limit": 3 }
+}</textarea></div>
+          <p class="error" id="before-error" hidden></p>
+        </section>
+        <section class="source after">
+          <label for="after">后版 <span lang="en">JSON</span></label>
+          <div class="text-frame"><div class="gutter" aria-hidden="true"><pre></pre></div><textarea id="after" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="after-error">{
+  "device": "edge-07",
+  "timeoutSec": 30,
+  "format": "raw",
+  "retry": { "limit": 3 }
+}</textarea></div>
+          <p class="error" id="after-error" hidden></p>
+        </section>
+      </section>
+      <section class="proof" aria-labelledby="proof-title">
+        <header class="proof-head">
+          <h2 id="proof-title">差异清单</h2>
+          <div class="filters" role="group" aria-label="差异类型"></div>
+          <button id="copy" class="outline" type="button">复制完整补丁 <span aria-hidden="true">↗</span></button>
+        </header>
+        <p id="state" role="status" hidden></p>
+        <table aria-label="逐项 JSON 差异"><colgroup><col class="col-kind"><col class="col-path"><col><col></colgroup><thead><tr><th scope="col">类型</th><th scope="col">路径</th><th scope="col">前版</th><th scope="col">后版</th></tr></thead><tbody></tbody></table>
+        <p class="sr" role="status" id="feedback"></p>
+      </section>
+    </main>
+    <dialog aria-labelledby="patch-title"><h2 id="patch-title">完整 JSON Patch</h2><p>浏览器未能写入剪贴板，全文已选中。</p><textarea id="manual" readonly rows="8" aria-label="可手动复制的完整 JSON Patch"></textarea><form method="dialog"><button class="outline">返回校样</button></form></dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
