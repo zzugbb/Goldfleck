@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#102f56" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+  <title>柜尺 · 碎金</title>
+</head>
+<body>
+  <main class="drawing-sheet">
+    <header>
+      <a href="../../">← 碎金</a>
+      <div class="title"><h1>柜尺</h1><i lang="en">Rack gauge</i></div>
+      <span class="sample">模拟机柜</span>
+    </header>
+    <div class="workspace">
+      <section class="elevation" aria-label="十二 U 机柜正视图，点选一行设置起始位置">
+        <canvas id="cabinet" aria-hidden="true"></canvas>
+        <div id="slots" role="group" aria-label="选择起始 U 位"></div>
+      </section>
+      <section class="controls" aria-label="上架规划">
+        <h2>设备高度</h2>
+        <div class="types" role="group" aria-label="设备高度">
+          <button type="button" data-size="1" aria-pressed="false"><b>1U</b><span>交换机</span></button>
+          <button type="button" data-size="2" aria-pressed="true"><b>2U</b><span>计算节点</span></button>
+          <button type="button" data-size="4" aria-pressed="false"><b>4U</b><span>存储阵列</span></button>
+        </div>
+        <h2>起始位置</h2>
+        <div class="stepper"><button id="down" aria-label="起始位置下移一 U" type="button">−</button><output id="start">U08</output><button id="up" aria-label="起始位置上移一 U" type="button">＋</button></div>
+        <h2>占用区间</h2>
+        <div class="decision" aria-live="polite" aria-atomic="true">
+          <output id="interval">U08–U09</output>
+          <p id="reason">连续 2U 可用</p>
+        </div>
+        <div class="actions"><button id="place" type="button">放入机柜</button><button id="undo" type="button" disabled>↶ 撤回</button></div>
+      </section>
+    </div>
+    <footer>
+      <div class="capacity"><b>机柜空间</b><span id="total">已用 5U · 空余 7U</span></div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="legend"><span><i></i>已占</span><span><i></i>待放</span><span><i></i>空闲</span></div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
