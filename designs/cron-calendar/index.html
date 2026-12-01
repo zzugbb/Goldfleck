@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172d99">
+  <meta name="description" content="在月历上核对五字段 cron 表达式，并查看接下来的五次触发时间。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>时格 · 碎金</title>
+</head>
+<body>
+  <header class="head">
+    <nav><a href="../../">← 碎金</a></nav>
+    <div class="wordmark"><h1>时格</h1><span lang="en">Cron Calendar</span></div>
+    <div class="tearoff" aria-hidden="true"><div class="leaf"><b id="leaf-day">—</b></div><i></i><i></i></div>
+  </header>
+  <main>
+    <section class="rule" aria-label="设置定时规则">
+      <label for="expression">Cron 表达式</label>
+      <div class="entry">
+        <input id="expression" value="0 9 * * 1-5" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="problem">
+        <button id="copy" class="copy">复制表达式 <span aria-hidden="true" class="sheets"></span></button>
+      </div>
+      <p id="problem" aria-live="polite"></p>
+      <div class="tools">
+        <div class="presets" role="group" aria-label="常用表达式">
+          <button data-rule="0 9 * * 1-5">工作日早九点</button>
+          <button data-rule="*/15 * * * *">每十五分钟</button>
+          <button data-rule="0 0 1 * *">每月首日</button>
+        </div>
+        <label class="zone">时区 <select id="zone"><option value="480">UTC+08:00</option><option value="0">UTC</option></select></label>
+      </div>
+    </section>
+    <div class="spread">
+      <section class="calendar" aria-label="匹配日期月历">
+        <div class="month-nav"><button id="prev" aria-label="上个月">←</button><h2 id="month"></h2><button id="next" aria-label="下个月">→</button><button id="today" hidden>本月</button></div>
+        <table aria-labelledby="month"><thead><tr><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th><th>日</th></tr></thead><tbody id="days"></tbody></table>
+      </section>
+      <section class="occurrences" aria-labelledby="upcoming"><h2 id="upcoming">接下来的 5 次触发</h2><ol id="triggers"></ol><p id="empty" hidden></p></section>
+    </div>
+    <details><summary>表达式写法</summary><p>依次填写分钟、小时、日期、月份、星期。可用星号 <code>*</code>、逗号列表、连字符范围和 <code>/</code> 步长，月份及星期也支持英文三字缩写。星期日可写 0 或 7。</p><p>日期和星期都不以 <code>*</code> 开头时，满足任意一项即可。预览按所选固定时区、从当前时刻往后计算。<a href="https://man.openbsd.org/crontab.5" target="_blank" rel="noreferrer">crontab 手册 ↗</a></p></details>
+    <span id="notice" class="sr" role="status"></span>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
