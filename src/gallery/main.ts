@@ -1,4 +1,4 @@
-import { catalog, type Design } from './catalog'
+import { catalog, type Design } from '../catalog'
 import './styles.css'
 
 const app = document.querySelector<HTMLDivElement>('#app')

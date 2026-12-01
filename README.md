@@ -21,10 +21,11 @@
 ```
 Gilt/
   index.html          总览入口
-  src/                总览站壳，从 catalog 读取条目
-    catalog.ts        设计条目清单；总览只认这里登记过的条目
-    main.ts
-    styles.css        只给总览壳用，不供给设计条目
+  src/
+    catalog.ts        已登记的作品清单
+    gallery/          总览首页
+      main.ts         读取作品清单，按场景展示
+      styles.css      总览专用样式
   designs/            每一条设计一个子目录
     <id>/
       index.html      该设计的独立入口，也是它在站点上的地址
