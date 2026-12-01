@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5cbaa">
+  <meta name="description" content="升降两块纸景片，把山谷里的金桥接起来，送一盏小灯过山。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>错山 · 碎金</title>
+</head>
+<body>
+<main class="theatre">
+  <header class="mast">
+    <a href="../../" aria-label="返回碎金总览"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 8 14 0v16z" fill="currentColor"/></svg>碎金</a>
+    <span lang="en">Paper Theatre</span>
+  </header>
+  <div class="spread">
+    <section class="libretto" aria-labelledby="name">
+      <div class="title"><h1 id="name">错山</h1><p lang="en">Folded Pass</p></div>
+      <p class="instruction">升降两块景片，<br>让断开的桥面接成一路。</p>
+      <div class="controls" aria-label="调节景片">
+        <button data-step="0" aria-keyshortcuts="1" aria-label="调节第一块景片"><kbd>1</kbd><span>Ⅰ 调景</span><span class="move-icon" aria-hidden="true">↕</span></button>
+        <button data-step="1" aria-keyshortcuts="2" aria-label="调节第二块景片"><kbd>2</kbd><span>Ⅱ 调景</span><span class="move-icon" aria-hidden="true">↕</span></button>
+        <button id="replay" hidden>再演一场 <span aria-hidden="true">↻</span></button>
+      </div>
+    </section>
+    <section class="playfield" aria-label="纸景舞台">
+      <div class="frame">
+        <div class="panorama" aria-hidden="true">
+          <div class="slice fixed" style="--panel:0"><i></i></div>
+          <div class="slice movable" data-panel="0" style="--panel:1;--level:-1"><i></i></div>
+          <div class="slice movable" data-panel="1" style="--panel:2;--level:1"><i>
+            <svg class="stair" viewBox="0 0 1672 941" preserveAspectRatio="none">
+              <defs>
+                <g id="step">
+                  <path d="m1039 491 28-21 6 3-28 21z" fill="#ffe5a0"/>
+                  <path d="m1045 494 28-21v5l-28 21z" fill="#e8ad53"/>
+                  <path d="m1039 491 6 3v5l-6-3z" fill="#dca052"/>
+                </g>
+              </defs>
+              <use href="#step"/><use href="#step" x="6" y="8"/>
+              <use href="#step" x="12" y="16"/><use href="#step" x="18" y="24"/>
+              <use href="#step" x="24" y="32"/>
+            </svg>
+          </i></div>
+          <div class="slice fixed" style="--panel:3"><i></i></div>
+          <div class="lantern"><span></span></div>
+        </div>
+        <div class="tickets" aria-hidden="true"><span>Ⅰ</span><span>Ⅱ</span></div>
+      </div>
+      <div class="credits">
+        <span class="rule"></span><span id="status" aria-live="polite">行灯待发</span><span class="rule short"></span><span>调景 <b id="count">00</b></span><span class="rule"></span>
+      </div>
+      <p id="description" class="sr" aria-live="polite"></p>
+    </section>
+  </div>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
