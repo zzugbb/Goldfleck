@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf7ed"><link id="favicon" rel="icon" href="data:,"><link rel="stylesheet" href="./style.css"><title>微标 · 碎金</title>
+</head><body><main>
+<header><a href="../../">← 碎金</a></header>
+<div class="mast"><div class="wordmark"><h1>微标</h1><p lang="en">FAVICON CUT</p></div><div class="sheets" aria-hidden="true"><i></i><i></i><canvas id="print" width="16" height="16"></canvas></div></div>
+<div class="press">
+<section class="art"><h2>放大预览</h2><figure><div class="tile-wrap"><div class="tile"><canvas width="16" height="16" id="large" aria-label="图标放大预览"></canvas></div><span class="ruler side">16 px</span></div><figcaption class="ruler bottom">16 px</figcaption></figure></section>
+<section class="work" aria-label="图标制作">
+<div class="setup">
+  <label class="glyph-label" for="glyph">字样 <small>1–2 个字符</small><input id="glyph" value="F" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="F" aria-describedby="feedback"></label>
+  <label for="bg">底色<span class="color-control"><input id="bg" type="color" value="#171bd3"><code id="bg-hex"></code></span></label>
+  <label for="fg">字色<span class="color-control"><input id="fg" type="color" value="#ff795e"><code id="fg-hex"></code></span></label>
+</div>
+<fieldset><legend>圆角</legend><div class="corners">
+<label><input type="radio" name="corner" value="0" checked><span>直角</span></label><label><input type="radio" name="corner" value="3"><span>小圆角</span></label><label><input type="radio" name="corner" value="8"><span>正圆</span></label>
+</div></fieldset>
+<div class="proofs">
+<div class="sizes"><h2>实际尺寸</h2><div class="samples">
+<div><canvas id="px16" width="16" height="16"></canvas><b>16 px</b></div><div><canvas id="px32" width="32" height="32"></canvas><b>32 px</b></div><div><canvas id="px48" width="48" height="48"></canvas><b>48 px</b></div>
+</div></div>
+<div class="window"><h2>浏览器标签</h2><div class="chrome"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="tab"><canvas id="tab-icon" width="16" height="16"></canvas><span>我的项目</span><b aria-hidden="true">×</b></div></div></div>
+</div>
+<div class="exports"><a download="favicon.ico" id="ico">下载 ICO <span aria-hidden="true">↓</span></a><a download="favicon.svg" id="svg">下载 SVG</a></div>
+<p id="feedback" aria-live="polite"></p>
+</section></div>
+</main><script type="module" src="./main.ts"></script></body></html>
