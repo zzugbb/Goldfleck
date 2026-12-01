@@ -8,6 +8,7 @@ designs/
   <id>/
     index.html    作品页，对应 /designs/<id>/
     design.ts     随作品放在一起的收录资料
+    cover.jpg     可选，首页直接使用的作品实景截图（16:9）
     # 样式、脚本、资源都放在这个目录里
 ```
 
