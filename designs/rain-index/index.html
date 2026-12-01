@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f1e9da">
+    <meta name="description" content="店檐、巷口和车窗。选一个位置，听同一场雨。">
+    <title>檐下频率 · 碎金</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main class="sleeve">
+      <header class="mast">
+        <h1><svg viewBox="0 0 44 32" width="37" height="31" fill="none" aria-hidden="true"><path d="m2 27 5-11m3 7 8-19m0 24 7-16m3 8 7-17m-1 23 8-18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>檐下频率</h1>
+        <span class="rule" aria-hidden="true"></span>
+        <a href="../../" aria-label="返回碎金总览">碎金 <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
+      </header>
+      <section class="scene" aria-labelledby="place-name">
+        <div class="stills" aria-hidden="true">
+          <img class="still present" src="./stills/eaves.jpg" alt="" fetchpriority="high">
+          <img class="still" src="./stills/lane.jpg" alt="" decoding="async">
+          <img class="still" src="./stills/window.jpg" alt="" decoding="async">
+        </div>
+        <span class="counter" aria-hidden="true"><span id="current">01</span> / 03</span>
+        <div class="caption" aria-live="polite" aria-atomic="true">
+          <h2 id="place-name">店檐</h2>
+          <p lang="en" id="translation">Under the eaves</p>
+        </div>
+      </section>
+      <footer class="deck">
+        <button type="button" class="listen" aria-pressed="false">
+          <span class="disc"><svg viewBox="0 0 28 28" width="25" height="25" fill="currentColor" aria-hidden="true"><path class="play-icon" d="m8 4 16 10-16 10z"/><path class="pause-icon" d="M7 5h5v18H7zm9 0h5v18h-5z"/></svg></span>
+          <span id="listen-text">收听雨声</span>
+        </button>
+        <div class="wave" aria-hidden="true"><canvas></canvas></div>
+        <fieldset class="selector">
+          <legend class="visually-hidden">听音位置</legend>
+          <label><input type="radio" name="place" value="0" checked><span><i>01</i>店檐</span></label>
+          <label><input type="radio" name="place" value="1"><span><i>02</i>巷口</span></label>
+          <label><input type="radio" name="place" value="2"><span><i>03</i>车窗</span></label>
+        </fieldset>
+      </footer>
+      <p id="sound-error" role="alert" hidden></p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
