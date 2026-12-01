@@ -2,7 +2,7 @@ export type Design = {
   /** designs/ 下的目录名，也决定这条设计在站点上的地址 */
   id: string
   title: string
-  /** 场景。总览按场景来找，不按项目类型分套。 */
+  /** 作品的使用场景，用于总览分组。 */
   scene: string
 }
 

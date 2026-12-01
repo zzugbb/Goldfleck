@@ -36,7 +36,7 @@ function renderEmpty(): string {
       <header class="mast">
         <h1>碎金</h1>
       </header>
-      <p class="empty">设计会按场景出现在这里。</p>
+      <p class="empty">这里将收录风格鲜明的页面与组件。</p>
     </main>
   `
 }
