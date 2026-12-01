@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#f1ddb7" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+  <title>孔乐 · 碎金</title>
+</head>
+<body>
+  <main>
+    <nav aria-label="作品导航"><a href="../../">← 碎金</a></nav>
+    <header><h1>孔乐</h1><i lang="en">Paper chime</i></header>
+    <div class="box">
+      <div class="roller" aria-hidden="true"></div>
+      <section class="paper" aria-label="八拍五音打孔纸带">
+        <div class="edge" aria-hidden="true"></div>
+        <div class="score" role="group" aria-label="方向键移动，空格或回车打孔">
+          <div class="beat-labels" aria-hidden="true"></div>
+          <div class="pitch-labels" aria-hidden="true"></div>
+          <div class="notes" id="notes"></div>
+          <div class="readhead" aria-hidden="true"><i></i></div>
+        </div>
+      </section>
+    </div>
+    <div class="bench" aria-label="音乐盒控制">
+      <div class="presets" role="group" aria-label="提示音谱样">
+        <button type="button" data-preset="pickup" aria-pressed="true">拾取</button>
+        <button type="button" data-preset="clear" aria-pressed="false">通关</button>
+        <button type="button" data-preset="save" aria-pressed="false">存档</button>
+      </div>
+      <button type="button" id="play"><i aria-hidden="true"></i><span>试听</span></button>
+      <div class="tempo"><label for="tempo">速度 <b id="bpm">168</b> <small>BPM</small></label><input id="tempo" type="range" min="96" max="224" step="1" value="168" /></div>
+      <button type="button" id="export">导出 WAV</button>
+    </div>
+    <footer><div><span id="hint">点孔改谱，方向键移格。</span><span class="audio-spec" id="spec"></span></div><div class="edit-actions"><button id="empty" type="button">清空纸带</button><button id="restore" type="button">还原谱样</button></div></footer>
+    <p class="sr-only" role="status" id="status"></p>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
