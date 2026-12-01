@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f9f7ef" />
+    <link rel="icon" href="data:," />
+    <title>风过机列 · 碎金</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航"><a href="../../">← 碎金</a><span>合成数据</span></nav>
+      <header><h1>风过机列</h1><p lang="en">Thermal atlas</p></header>
+      <div class="atlas">
+        <figure>
+          <canvas id="drawing" aria-label="双排八机柜进风热图，可点选柜体或使用旁边的八个机柜按钮"></canvas>
+          <figcaption><span>机房进风剖面</span><span>双排 · 42U</span></figcaption>
+        </figure>
+        <section class="inspector" aria-label="机柜进风检视">
+          <div class="readings" aria-live="polite" aria-atomic="true">
+            <div class="rack-reading"><h2>选中机柜</h2><p id="rack-name">B03</p></div>
+            <div class="temperature"><h2>进风温度</h2><p><span id="temp">31.4</span><span class="degree"> °C</span></p></div>
+          </div>
+          <div class="racks" role="group" aria-label="选择机柜" id="racks"></div>
+          <div class="height">
+            <label for="slice">切片高度 <strong><b id="level">28</b> U</strong></label>
+            <input id="slice" type="range" min="1" max="42" step="1" value="28" aria-valuetext="28 U" />
+            <div class="stops" role="group" aria-label="常用高度">
+              <button type="button" value="1">1U</button><button type="button" value="14">14U</button><button type="button" value="28">28U</button><button type="button" value="42">42U</button>
+            </div>
+          </div>
+          <div class="legend"><h2>温度色标</h2><div class="gradient"></div><div class="values"><span>18 °C</span><span>24 °C</span><span>30 °C</span><span>36 °C</span></div></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
