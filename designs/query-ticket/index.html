@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf5e9"><meta name="description" content="在本地拆解和编辑网址的查询参数，复制编码后的完整链接。">
+  <title>路签 · 碎金</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <header class="mast">
+    <div class="brand"><svg viewBox="0 0 53 38" aria-hidden="true"><path fill="currentColor" d="M0 8h31L21 0h11l19 13-19 13H21l10-8H0zm53 22H22l10 8H21L2 25l5-4h12l-6 4h40z"/></svg><h1>路签</h1><span>URL 查询参数编辑器</span></div>
+    <a href="../../" aria-label="返回碎金总览">↖ 碎金</a>
+  </header>
+  <section class="ticket" aria-label="网址票面">
+    <div class="stock">
+      <small>QUERY TICKET</small>
+      <b id="host">atlas.example</b>
+      <div class="route"><span class="route-start" aria-hidden="true"></span><span id="path">/journeys</span></div>
+    </div>
+    <div class="stub"><img src="./railway.jpg" alt="柿红与奶油黄套印的列车穿过群山" width="1050" height="700"></div>
+  </section>
+  <div class="workspace">
+    <section class="source-pane">
+      <h2><label for="source">原始网址</label></h2>
+      <p class="note">粘贴完整地址，即可拆出查询参数。</p>
+      <textarea id="source" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="warning">https://atlas.example/journeys?from=大理&amp;via=昆明&amp;via=曲靖#notes</textarea>
+      <p id="warning" aria-live="polite"></p>
+    </section>
+    <section class="parameter-pane">
+      <div class="section-head"><h2>查询参数 <span id="count">03</span></h2><button type="button" id="add"><i aria-hidden="true">＋</i> 添加参数</button></div>
+      <div class="table-head" aria-hidden="true"><span>序</span><span>参数名</span><span>参数值</span></div>
+      <div id="entries"></div><p id="empty" hidden></p>
+    </section>
+  </div>
+  <section class="export" aria-label="编辑结果">
+    <div><h2>完整网址</h2><output id="output" aria-label="结果网址"></output></div>
+    <div class="copy-box"><button type="button" id="copy"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M4 13H3V3h10v1"/></svg>复制网址</button><span id="feedback" role="status"></span></div>
+  </section>
+</main>
+<template id="row"><div class="entry"><span></span><input placeholder="参数名" spellcheck="false" autocomplete="off" autocapitalize="off"><input placeholder="空值" spellcheck="false" autocomplete="off" autocapitalize="off"><button type="button" title="删除参数"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2M6 7l.6 9h6.8l.6-9M9 8v5m2-5v5"/></svg></button></div></template>
+<dialog id="manual"><h2>手动复制网址</h2><p>剪贴板暂不可用，可复制下方选中的完整网址。</p><textarea id="manual-value" aria-label="可手动复制的网址" readonly></textarea><button id="close" type="button">关闭</button></dialog>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
