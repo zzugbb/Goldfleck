@@ -64,6 +64,7 @@ body, h1, h2, p, ul { margin: 0; }
 
 #filters button[aria-pressed="true"] { border-color: currentColor; color: #242421; }
 #filters button:hover { color: #242421; }
+.scene-picker { display: none; }
 
 #works {
   display: grid;
@@ -97,6 +98,31 @@ body, h1, h2, p, ul { margin: 0; }
 
 @media (max-width: 700px) {
   #works { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  #filters button { display: none; }
+  .scene-picker {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    color: #68665f;
+    font-size: .94rem;
+  }
+  .scene-picker select {
+    max-width: 75%;
+    min-height: 44px;
+    padding: .35rem .45rem;
+    border: 0;
+    border-bottom: 1px solid #716e68;
+    border-radius: 0;
+    color: #242421;
+    background-color: transparent;
+    font: inherit;
+    font-size: 1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

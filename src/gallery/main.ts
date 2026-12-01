@@ -3,6 +3,7 @@ import './styles.css'
 
 const works = document.querySelector<HTMLUListElement>('#works')!
 const filters = document.querySelector<HTMLDivElement>('#filters')!
+const picker = document.querySelector<HTMLSelectElement>('#scene')!
 const count = document.querySelector<HTMLElement>('#count')!
 
 function workLink(work: Design) {
@@ -34,6 +35,10 @@ function workLink(work: Design) {
 }
 
 function showScene(scene: string | null) {
+  picker.value = scene ?? ''
+  for (const button of filters.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.value === picker.value))
+  }
   const entries = scene === null ? catalog : catalog.filter((item) => item.scene === scene)
   works.replaceChildren(...entries.map(workLink))
   count.textContent = `${entries.length} 件作品`
@@ -46,14 +51,12 @@ if (scenes.length > 1) {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = scene ?? '全部场景'
-    button.setAttribute('aria-pressed', String(scene === null))
-    button.addEventListener('click', () => {
-      filters.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false')
-      button.setAttribute('aria-pressed', 'true')
-      showScene(scene)
-    })
+    button.value = scene ?? ''
+    picker.add(new Option(button.textContent, button.value))
+    button.addEventListener('click', () => showScene(scene))
     filters.append(button)
   }
+  picker.addEventListener('change', () => showScene(picker.value || null))
 }
 
 if (catalog.length) {
