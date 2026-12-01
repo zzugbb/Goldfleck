@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#103c35">
+    <meta name="description" content="从虚构的晚班技术事件里选择交接事项，填写备注，生成可复制的 Markdown 交班条。">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <title>交班条 · 碎金</title>
+  </head>
+  <body>
+    <main class="desk" data-view="preview">
+      <div class="ledger">
+        <a href="../../" class="back" aria-label="返回碎金总览"><span aria-hidden="true">←</span> 碎金</a>
+        <header class="mast"><h1>交班条</h1><p lang="en">SHIFT SLIP</p></header>
+        <nav class="switch" aria-label="交班工作区">
+          <button type="button" data-show="preview" aria-controls="preview" aria-pressed="true">交班纸</button>
+          <button type="button" data-show="editor" aria-controls="editor" aria-pressed="false">事件簿</button>
+        </nav>
+        <section id="editor" aria-labelledby="events-title">
+          <header class="events-head"><h2 id="events-title">事件簿</h2><span id="count" role="status"></span></header>
+          <div id="events"></div>
+          <label class="notes-label" for="notes">交班备注</label>
+          <textarea id="notes" rows="3" placeholder="把下一班需要记住的事写在这里。">22:15 再看一次导出队列，把仍在等待的任务号记入值班簿。</textarea>
+          <button type="button" class="view-paper action">查看交班纸 <span aria-hidden="true">→</span></button>
+        </section>
+      </div>
+      <section class="press" id="preview" aria-labelledby="slip-title">
+        <div class="stack">
+          <div class="carbon pink" aria-hidden="true"></div>
+          <div class="carbon mint" aria-hidden="true"></div>
+          <article class="paper">
+            <header class="imprint">
+              <h2 id="slip-title">晚班交接记录</h2>
+              <b class="stamp" aria-hidden="true">交接联</b>
+              <p>演示班次 <span>16:00 — 22:00</span></p>
+            </header>
+            <div id="entries"></div>
+            <section class="printed-section" id="note-section"><h3>交班备注</h3><p id="printed-note"></p></section>
+            <p id="empty" hidden>这张纸还是空的。<br>从事件簿勾选一项，或写下交班备注。</p>
+          </article>
+        </div>
+        <div class="press-actions">
+          <button class="action" type="button" id="copy"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 5h3v16H5V5h3"/><path d="M9 3h6v5H9z"/></svg><span>复制 Markdown</span></button>
+        </div>
+        <p class="sr" id="feedback" role="status"></p>
+      </section>
+    </main>
+    <dialog id="fallback" aria-labelledby="fallback-title">
+      <h2 id="fallback-title">手动复制交班条</h2>
+      <p>浏览器未能写入剪贴板。下方全文已选中，可使用系统复制。</p>
+      <textarea id="markdown" aria-label="Markdown 交班摘要" rows="9" readonly></textarea>
+      <form method="dialog"><button class="action" type="submit">返回纸条</button></form>
+    </dialog>
+    <script type="module" src="./slip.ts"></script>
+  </body>
+</html>
