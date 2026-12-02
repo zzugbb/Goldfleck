@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#15121a" />
+    <link rel="icon" href="data:," />
+    <title>织阵 · 碎金</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <span>模拟采样 · 8 节点</span>
+      </nav>
+      <header class="masthead">
+        <h1>织阵</h1>
+        <div><p class="english" lang="en">Fabric Matrix</p><p>超节点双向带宽核对</p></div>
+      </header>
+      <div class="workspace">
+        <figure>
+          <div class="matrix-head">
+            <span class="axis-key">发送 ↓ <span>/</span> 接收 →</span>
+            <span class="hint">点选一格，对读双向带宽</span>
+          </div>
+          <p class="sr-only" id="matrix-help">行是发送端，列是接收端。点选一格或使用方向键，比较它和镜像位置的带宽。对角线是同一节点。</p>
+          <div id="matrix" role="group" aria-label="节点间带宽矩阵" aria-describedby="matrix-help"></div>
+          <figcaption class="scale">
+            <span>带宽</span>
+            <div class="scale-key">
+              <div class="ramp"></div>
+              <div class="ticks"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span></div>
+            </div>
+            <span class="scale-unit">GB/s</span>
+          </figcaption>
+        </figure>
+        <section class="inspector" aria-labelledby="reading">
+          <div class="pair">
+            <h2 id="reading">节点对读</h2>
+            <p><b id="pair-from">N02</b><span class="duplex" aria-label="往返">⇄</span><b id="pair-to">N05</b></p>
+          </div>
+          <div class="samples">
+            <div class="sample outbound-sample">
+              <h3><i aria-hidden="true"></i>去程 <span id="out-path">N02 → N05</span></h3>
+              <p class="rate"><b id="out-value">184</b><span>GB/s</span></p>
+              <div class="meter-row" aria-hidden="true"><div class="meter" id="out-meter"></div><span id="out-percent">46%</span></div>
+            </div>
+            <div class="sample inbound-sample">
+              <h3><i aria-hidden="true"></i>回程 <span id="back-path">N05 → N02</span></h3>
+              <p class="rate"><b id="back-value">386</b><span>GB/s</span></p>
+              <div class="meter-row" aria-hidden="true"><div class="meter" id="back-meter"></div><span id="back-percent">96.5%</span></div>
+            </div>
+          </div>
+          <div class="actions">
+            <p id="delta">去程比回程低 202 GB/s</p>
+            <button type="button" id="swap">交换方向 <span aria-hidden="true">⇄</span></button>
+          </div>
+        </section>
+      </div>
+      <p id="announcement" role="status" aria-atomic="true" class="sr-only"></p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
