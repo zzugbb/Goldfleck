@@ -2,12 +2,15 @@ import { catalog, type Design } from '../catalog'
 import { categories, interactionPatterns, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
 import './styles.css'
 
+const collection = document.querySelector<HTMLElement>('#collection')!
 const works = document.querySelector<HTMLUListElement>('#works')!
 const categoryList = document.querySelector<HTMLElement>('#category-list')!
 const toggle = document.querySelector<HTMLButtonElement>('#index-toggle')!
 const mobileCategory = document.querySelector<HTMLElement>('#mobile-category')!
 const heading = document.querySelector<HTMLElement>('#heading')!
 const count = document.querySelector<HTMLElement>('#count')!
+const scope = document.querySelector<HTMLElement>('#scope')!
+const resultStatus = document.querySelector<HTMLElement>('#result-status')!
 const query = document.querySelector<HTMLInputElement>('#query')!
 const clearQuery = document.querySelector<HTMLButtonElement>('#clear-query')!
 const empty = document.querySelector<HTMLElement>('#empty')!
@@ -269,8 +272,16 @@ function render() {
   const selectedStyle = style
   const matched = selectedStyle ? candidates.filter(work => work.styleFamilies?.includes(selectedStyle)) : candidates
   const entries = group ? matched.filter(work => work.category === group) : matched
-  const title = group ? categories[group].label : '全部作品'
-  heading.textContent = term ? '搜索结果' : title
+  const facets = [
+    group ? categories[group].label : '',
+    style ? styleFamilies[style].label : '',
+    kind === 'page' ? '页面' : kind === 'component' ? '组件' : '',
+  ].filter(Boolean)
+  const title = term ? '“' + query.value.trim() + '”的搜索结果' : facets[0] ?? '全部作品'
+  const additional = term ? facets : facets.slice(1)
+  heading.textContent = title
+  scope.textContent = additional.join(' · ')
+  scope.hidden = !additional.length
   styleLabel.textContent = style ? styleFamilies[style].label : '找风格'
   styleTrigger.setAttribute('aria-label', style ? '视觉风格：' + styleFamilies[style].label : '找风格')
   allStyles.setAttribute('aria-pressed', String(!style))
@@ -280,9 +291,9 @@ function render() {
     button.disabled = available === 0 && key !== style
     number.textContent = String(available)
   }
-  mobileCategory.textContent = title
+  mobileCategory.textContent = group ? categories[group].label : '全部作品'
   count.textContent = entries.length + ' 件'
-  count.setAttribute('aria-label', title + '，' + entries.length + ' 件作品')
+  resultStatus.textContent = [title, ...additional, entries.length + ' 件作品'].join('，')
   for (const { key, button, number } of groups) {
     button.setAttribute('aria-pressed', String(key === group))
     number.textContent = String(key ? matched.filter(work => work.category === key).length : matched.length)
@@ -345,7 +356,7 @@ reset.addEventListener('click', () => {
   style = ''
   storeFilters('pushState')
   render()
-  query.focus()
+  collection.focus()
 })
 window.addEventListener('popstate', readLocation)
 readLocation()
