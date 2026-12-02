@@ -1,5 +1,6 @@
 export const categories = {
   browse: { label: '浏览与发现', description: '查找内容、定位线索与阅读原文' },
+  showcase: { label: '展示与介绍', description: '了解项目、认识产品与查看功能演示' },
   create: { label: '编辑与创作', description: '编写内容、处理素材与制作界面' },
   inspect: { label: '分析与核对', description: '比较结果、检查数据与定位问题' },
   manage: { label: '管理与协作', description: '安排任务、分配资源与交接工作' },
@@ -16,10 +17,19 @@ export const styleFamilies = {
   image: { label: '摄影与电影', description: '静物、暗房与电影取景' },
   diagram: { label: '图纸与仪表', description: '工程剖面、刻度与信号波形' },
   stage: { label: '舞台与造景', description: '剧场光影、布景与分层景片' },
+  typography: { label: '字体与编排', description: '字号对比、分栏节奏与文字网格' },
   graphic: { label: '几何与拼贴', description: '像素网格、几何形与撞色色块' },
 } as const
 
 export type StyleFamily = keyof typeof styleFamilies
+
+export const interactionPatterns = {
+  compare: '前后对照',
+  'live-preview': '联动预览',
+  'source-locate': '来源定位',
+} as const
+
+export type InteractionPattern = keyof typeof interactionPatterns
 
 /** 每件作品在 design.ts 中登记的展示资料。 */
 export type DesignMeta = {
@@ -29,6 +39,7 @@ export type DesignMeta = {
   caption?: string
   kind: 'page' | 'component'
   styleFamilies?: readonly StyleFamily[]
+  interactionPatterns?: readonly InteractionPattern[]
   styles?: readonly string[]
   keywords?: readonly string[]
 }

@@ -7,6 +7,7 @@ export default {
   caption: '拖动分界线，比较压缩前后的细节',
   kind: 'page',
   styleFamilies: ['image'],
-  styles: ['运动色彩', '前后对照'],
+  interactionPatterns: ['compare'],
+  styles: ['运动色彩'],
   keywords: ['图片优化', '体积', 'JPEG', 'WebP', '滑块', '对比'],
 } satisfies DesignMeta
