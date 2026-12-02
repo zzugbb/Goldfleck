@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '时格',
-  category: 'development',
+  category: 'manage',
   scene: '定时任务预览',
   caption: '在月历上核对定时任务的触发日期',
   kind: 'page',

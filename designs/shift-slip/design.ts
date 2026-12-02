@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '交班条',
-  category: 'operations',
+  category: 'manage',
   scene: '值班交接',
   caption: '从事件簿勾选事项，生成下一班的交接条',
   kind: 'component',

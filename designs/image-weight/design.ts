@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '轻片',
-  category: 'visual',
+  category: 'create',
   scene: '图片压缩',
   caption: '拖动分界线，比较压缩前后的细节',
   kind: 'page',

@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '留景',
-  category: 'visual',
+  category: 'create',
   scene: '封面裁切',
   caption: '拖动照片焦点，同时看三种画幅',
   kind: 'page',

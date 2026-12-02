@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '微标',
-  category: 'visual',
+  category: 'create',
   scene: '图标制作',
   caption: '改动一枚图标，在浏览器标签里验看',
   kind: 'component',

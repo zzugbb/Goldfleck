@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '孔乐',
-  category: 'play',
+  category: 'create',
   scene: '游戏提示音编排',
   caption: '点一下纸带打孔，试听整段提示音',
   kind: 'component',

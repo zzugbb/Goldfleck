@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '柜尺',
-  category: 'operations',
+  category: 'manage',
   scene: '机柜上架规划',
   caption: '试放设备，先看它会占用哪些机位',
   kind: 'component',

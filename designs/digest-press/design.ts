@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '印证',
-  category: 'development',
+  category: 'inspect',
   scene: '文件校验',
   caption: '分组核对文件摘要，定位第一处差异',
   kind: 'page',

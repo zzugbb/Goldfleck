@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '错山',
-  category: 'play',
+  category: 'experience',
   scene: '空间解谜',
   caption: '升降纸雕景片，让断开的桥面相接',
   kind: 'page',

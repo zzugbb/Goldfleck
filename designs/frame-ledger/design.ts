@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '帧谱',
-  category: 'operations',
+  category: 'browse',
   scene: '离线回放',
   caption: '点选录制事件，跳到波形上的对应帧',
   kind: 'component',

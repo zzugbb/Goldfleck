@@ -2,7 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '取色标本',
-  category: 'visual',
+  category: 'create',
   scene: '界面配色',
   caption: '在照片上移动取色针，调出一组色票',
   kind: 'page',
