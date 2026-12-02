@@ -11,14 +11,35 @@ function directoryLink(param: 'category' | 'kind' | 'style' | 'q', value: string
   return link
 }
 
-function appendField(list: HTMLDListElement, label: string, ...links: HTMLAnchorElement[]) {
-  if (!links.length) return
+function appendField(
+  list: HTMLDListElement,
+  label: string,
+  links: HTMLAnchorElement[],
+  detail?: { label: string; links: HTMLAnchorElement[] },
+) {
+  if (!links.length && !detail?.links.length) return
   const field = document.createElement('div')
   const term = document.createElement('dt')
   term.textContent = label
-  const values = document.createElement('dd')
-  values.append(...links)
-  field.append(term, values)
+  field.append(term)
+
+  if (links.length) {
+    const values = document.createElement('dd')
+    values.className = 'values'
+    values.append(...links)
+    field.append(values)
+  }
+  if (detail?.links.length) {
+    const secondary = document.createElement('dd')
+    secondary.className = 'detail'
+    const name = document.createElement('span')
+    name.textContent = detail.label
+    const items = document.createElement('span')
+    items.className = 'detail-links'
+    items.append(...detail.links)
+    secondary.append(name, items)
+    field.append(secondary)
+  }
   list.append(field)
 }
 
@@ -37,17 +58,19 @@ export function showWorkTags(work: DesignMeta) {
 
   const facets = document.createElement('dl')
   facets.className = 'facets'
-  appendField(facets, '作品类型', directoryLink('kind', work.kind, kindLabels[work.kind]))
-  appendField(facets, '任务分类', directoryLink('category', work.category, categories[work.category].label))
-  appendField(facets, '视觉风格', ...(work.styleFamilies ?? []).map(key => directoryLink('style', key, styleFamilies[key].label)))
-  appendField(facets, '交互手法', ...(work.interactionPatterns ?? []).map(key => directoryLink('q', interactionPatterns[key])))
+  appendField(facets, '作品类型', [directoryLink('kind', work.kind, kindLabels[work.kind])])
+  appendField(facets, '场景分类', [directoryLink('category', work.category, categories[work.category].label)], {
+    label: '使用场景',
+    links: [directoryLink('q', work.scene)],
+  })
+  appendField(facets, '视觉风格',
+    (work.styleFamilies ?? []).map(key => directoryLink('style', key, styleFamilies[key].label)), {
+      label: '风格细节',
+      links: (work.styles ?? []).map(label => directoryLink('q', label)),
+    })
+  appendField(facets, '交互手法', (work.interactionPatterns ?? []).map(key => directoryLink('q', interactionPatterns[key])))
 
-  const details = document.createElement('dl')
-  details.className = 'details'
-  appendField(details, '使用场景', directoryLink('q', work.scene))
-  appendField(details, '风格细节', ...(work.styles ?? []).map(label => directoryLink('q', label)))
-
-  block.append(heading, facets, details)
+  block.append(heading, facets)
   root.append(css, block)
   document.body.append(host)
 }
