@@ -11,6 +11,8 @@ const count = document.querySelector<HTMLElement>('#count')!
 const query = document.querySelector<HTMLInputElement>('#query')!
 const clearQuery = document.querySelector<HTMLButtonElement>('#clear-query')!
 const empty = document.querySelector<HTMLElement>('#empty')!
+const emptyMessage = empty.querySelector('p')!
+const reset = document.querySelector<HTMLButtonElement>('#reset')!
 const kindButtons = [...document.querySelectorAll<HTMLButtonElement>('#kinds button')]
 const stylePicker = document.querySelector<HTMLDetailsElement>('#style-picker')!
 const styleTrigger = stylePicker.querySelector('summary')!
@@ -34,12 +36,32 @@ function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().trim()
 }
 
-const searchable = new Map(ordered.map(work => [work.id, normalize([
-  work.title, work.scene, work.caption, work.id, categories[work.category].label,
-  ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
-  ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
-  work.kind === 'component' ? '组件' : '页面', ...(work.styles ?? []), ...(work.keywords ?? []),
-].join(' '))]))
+const searchIndex = ordered.map(work => {
+  const primary = [work.title, work.scene].map(normalize)
+  const tags = normalize([
+    work.id, categories[work.category].label, work.kind === 'page' ? '页面' : '组件',
+    ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
+    ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
+    ...(work.styles ?? []), ...(work.keywords ?? []),
+  ].join(' '))
+  return { work, primary, tags, fullText: [...primary, tags, normalize(work.caption ?? '')].join(' ') }
+})
+
+function searchWorks(term: string) {
+  if (!term) return ordered
+  const words = term.split(/\s+/)
+  const matches = []
+  for (const { work, primary, tags, fullText } of searchIndex) {
+    if (!words.every(word => fullText.includes(word))) continue
+    const primaryHits = words.filter(word => primary.some(field => field.includes(word))).length
+    const tagHits = words.filter(word => tags.includes(word)).length
+    matches.push({ work, exact: primary.includes(term), primaryHits, tagHits })
+  }
+  // Stable sort preserves editorial order among equally relevant works.
+  matches.sort((a, b) => Number(b.exact) - Number(a.exact)
+    || b.primaryHits - a.primaryHits || b.tagHits - a.tagHits)
+  return matches.map(match => match.work)
+}
 
 function workCard(work: Design) {
   const item = document.createElement('li')
@@ -208,16 +230,15 @@ document.addEventListener('pointerdown', event => {
 })
 
 function render() {
-  const words = normalize(query.value).split(/\s+/).filter(Boolean)
-  const candidates = ordered.filter(work =>
-    (!kind || work.kind === kind) && words.every(word => searchable.get(work.id)!.includes(word)),
-  )
+  const term = normalize(query.value)
+  const allMatches = searchWorks(term)
+  const candidates = kind ? allMatches.filter(work => work.kind === kind) : allMatches
   const withinGroup = group ? candidates.filter(work => work.category === group) : candidates
   const selectedStyle = style
   const matched = selectedStyle ? candidates.filter(work => work.styleFamilies?.includes(selectedStyle)) : candidates
   const entries = group ? matched.filter(work => work.category === group) : matched
   const title = group ? categories[group].label : '全部作品'
-  heading.textContent = words.length ? '搜索结果' : title
+  heading.textContent = term ? '搜索结果' : title
   styleLabel.textContent = style ? styleFamilies[style].label : '找风格'
   styleTrigger.setAttribute('aria-label', style ? '视觉风格：' + styleFamilies[style].label : '找风格')
   allStyles.setAttribute('aria-pressed', String(!style))
@@ -236,13 +257,21 @@ function render() {
   }
   for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.value === kind))
   for (const button of patternOptions.querySelectorAll('button')) {
-    button.hidden = !entries.some(work => searchable.get(work.id)!.includes(button.value))
+    button.hidden = !entries.some(work => work.interactionPatterns?.some(key => interactionPatterns[key] === button.value))
   }
   if (document.activeElement === query) showPatterns()
   else patternPanel.hidden = true
   clearQuery.hidden = !query.value
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
+  if (!empty.hidden) {
+    const canBroaden = Boolean(term && allMatches.length)
+    emptyMessage.textContent = canBroaden
+      ? '当前筛选范围内没有匹配项，整个目录里有 ' + allMatches.length + ' 件作品符合这个关键词。'
+      : '试试其他关键词，或查看全部作品。'
+    reset.textContent = canBroaden ? '保留关键词，搜索全部作品' : '查看全部作品'
+    reset.value = canBroaden ? 'broaden' : 'reset'
+  }
 }
 
 function readLocation() {
@@ -277,8 +306,8 @@ clearQuery.addEventListener('click', () => {
   storeFilters('replaceState')
   render()
 })
-document.querySelector('#reset')!.addEventListener('click', () => {
-  query.value = ''
+reset.addEventListener('click', () => {
+  if (reset.value !== 'broaden') query.value = ''
   group = ''
   kind = ''
   style = ''
