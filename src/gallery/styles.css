@@ -62,25 +62,39 @@ button { background: transparent; }
 #works li { min-width: 0; }
 #works a { display: block; text-decoration: none; color: inherit; }
 .cover { display: block; width: 100%; aspect-ratio: 16/9; height: auto; object-fit: cover; outline: 1px solid #3a362616; outline-offset: -1px; }
-.card-context { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; margin-top: 8px; }
-.card-kind { flex: none; padding: 1px 5px; border: 1px solid #c9c1b1; border-radius: 3px; background: #f2eee5; color: #524b40; font: 500 11px/1.3 var(--ui); }
-.card-category { color: #755a31; font: 500 12px/1.4 var(--ui); }
-#works h3 { margin-top: 4px; font: 700 clamp(18px,1.4vw,23px)/1.2 var(--serif); }
-#works p { margin-top: 2px; font: 13px/1.5 var(--ui); color: var(--quiet); }
-.card-styles { position: relative; display: flex; align-items: baseline; align-content: start; flex-wrap: wrap; gap: 1px 10px; margin: 5px 0 0; padding-inline-start: 18px; color: var(--quiet); font: 12px/1.5 var(--ui); }
-.card-styles::before, .card-styles::after { content: ''; position: absolute; top: .32em; left: 4px; width: 6px; height: 8px; border: 1px solid #817968; background: var(--paper); border-radius: 1px; }
-.card-styles::before { transform: rotate(-24deg); transform-origin: left bottom; }
-.card-styles dd { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
-/* Keep the style line aligned when neighboring captions have different lengths. */
+.card-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 9px;
+}
+#works h3 { overflow-wrap: anywhere; font: 700 clamp(19px,1.55vw,25px)/1.19 var(--serif); }
+.card-kind { padding: 0 5px; border: 1px solid #cdc6b9; border-radius: 2px; color: #645d50; font: 11px/1.45 var(--ui); }
+#works p { margin-top: 3px; font: 13px/1.5 var(--ui); color: var(--quiet); }
+.card-meta {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  align-content: start;
+  align-items: baseline;
+  column-gap: 8px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #ded9ce;
+  font: 12px/1.45 var(--ui);
+}
+.card-category { color: #62533d; font-weight: 500; overflow-wrap: anywhere; }
+.card-styles { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 2px 9px; margin: 0; color: var(--quiet); text-align: end; }
+.card-styles dd { width: max-content; max-width: 100%; margin: 0; overflow-wrap: anywhere; }
+/* Align footers across a row even when artwork titles or captions wrap. */
 @supports (grid-template-rows: subgrid) {
   #works li, #works a { display: grid; grid-template-rows: subgrid; row-gap: 0; }
-  #works li { grid-row: span 5; }
+  #works li { grid-row: span 4; }
   #works a { grid-row: 1 / -1; }
   .cover { grid-row: 1; }
-  .card-context { grid-row: 2; }
-  #works h3 { grid-row: 3; }
-  #works p { grid-row: 4; }
-  .card-styles { grid-row: 5; }
+  .card-heading { grid-row: 2; }
+  #works p { grid-row: 3; }
+  .card-meta { grid-row: 4; }
 }
 #works a:hover h3, #works a:focus-visible h3 { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 #empty { padding: 50px 0; }
@@ -116,8 +130,8 @@ button { background: transparent; }
   #count { font-size: 13px; }
   #kinds button { font-size: 13px; padding: 5px 8px; }
   #works { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 13px; gap: 18px 12px; }
-  .card-context { margin-top: 6px; }
-  .card-styles { margin-top: 4px; }
+  .card-heading { margin-top: 7px; }
+  .card-meta { margin-top: 6px; padding-top: 5px; }
   #works p { font-size: 12px; line-height: 1.45; }
 }
 

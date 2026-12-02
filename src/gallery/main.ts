@@ -86,26 +86,30 @@ function workCard(work: Design) {
     image.height = 270
     link.append(image)
   }
-  const context = document.createElement('div')
-  context.className = 'card-context'
+  const heading = document.createElement('div')
+  heading.className = 'card-heading'
+  const title = document.createElement('h3')
+  title.textContent = work.title
   const kind = document.createElement('span')
   kind.className = 'card-kind'
   kind.textContent = kindLabels[work.kind]
+  heading.append(title, kind)
+  link.append(heading)
+  if (work.caption) {
+    const caption = document.createElement('p')
+    caption.textContent = work.caption
+    link.append(caption)
+  }
+
+  const meta = document.createElement('div')
+  meta.className = 'card-meta'
   const category = document.createElement('span')
   category.className = 'card-category'
   const categoryLabel = document.createElement('span')
   categoryLabel.className = 'sr'
   categoryLabel.textContent = '场景分类：'
   category.append(categoryLabel, categories[work.category].label)
-  context.append(kind, category)
-  const title = document.createElement('h3')
-  title.textContent = work.title
-  link.append(context, title)
-  if (work.caption) {
-    const caption = document.createElement('p')
-    caption.textContent = work.caption
-    link.append(caption)
-  }
+  meta.append(category)
   if (work.styleFamilies?.length) {
     const styles = document.createElement('dl')
     styles.className = 'card-styles'
@@ -118,8 +122,9 @@ function workCard(work: Design) {
       name.textContent = styleFamilies[key].label
       styles.append(name)
     }
-    link.append(styles)
+    meta.append(styles)
   }
+  link.append(meta)
   item.append(link)
   return item
 }
