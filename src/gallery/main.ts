@@ -210,7 +210,9 @@ function showPatterns() {
 query.addEventListener('focus', showPatterns)
 query.addEventListener('click', showPatterns)
 query.addEventListener('keydown', event => {
-  if (event.key === 'ArrowDown' && !patternPanel.hidden && !event.isComposing) {
+  if (event.key !== 'ArrowDown' || event.isComposing) return
+  showPatterns()
+  if (!patternPanel.hidden) {
     event.preventDefault()
     patternOptions.querySelector<HTMLButtonElement>('button:not([hidden])')?.focus()
   }
@@ -259,8 +261,7 @@ function render() {
   for (const button of patternOptions.querySelectorAll('button')) {
     button.hidden = !entries.some(work => work.interactionPatterns?.some(key => interactionPatterns[key] === button.value))
   }
-  if (document.activeElement === query) showPatterns()
-  else patternPanel.hidden = true
+  patternPanel.hidden = true
   clearQuery.hidden = !query.value
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
