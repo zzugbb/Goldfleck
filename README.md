@@ -43,7 +43,7 @@ Goldfleck/
 
 ## 本地运行
 
-需要 Node.js 20 或以上，建议 22 及以上。
+需要 Node.js 20.19.0 至 20.x，或 22.12.0 及以上版本。
 
 ```bash
 npm install
