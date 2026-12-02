@@ -25,6 +25,20 @@ function pages(): Record<string, string> {
 }
 
 export default defineConfig({
+  plugins: [{
+    name: 'work-gallery-link',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(_html, { filename }) {
+        if (dirname(dirname(filename)) !== resolve(root, 'designs')) return
+        return [{
+          tag: 'script',
+          attrs: { type: 'module', src: '/src/gallery/return-link.ts' },
+          injectTo: 'body',
+        }]
+      },
+    },
+  }],
   build: {
     rollupOptions: {
       input: pages(),
