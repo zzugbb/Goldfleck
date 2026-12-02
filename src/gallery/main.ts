@@ -1,5 +1,5 @@
 import { catalog, type Design } from '../catalog'
-import { categories, type Category } from '../../designs/types'
+import { categories, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
 import './styles.css'
 
 const works = document.querySelector<HTMLUListElement>('#works')!
@@ -12,12 +12,18 @@ const query = document.querySelector<HTMLInputElement>('#query')!
 const clearQuery = document.querySelector<HTMLButtonElement>('#clear-query')!
 const empty = document.querySelector<HTMLElement>('#empty')!
 const kindButtons = [...document.querySelectorAll<HTMLButtonElement>('#kinds button')]
+const stylePicker = document.querySelector<HTMLDetailsElement>('#style-picker')!
+const styleTrigger = stylePicker.querySelector('summary')!
+const styleLabel = document.querySelector<HTMLElement>('#style-label')!
+const styleOptions = document.querySelector<HTMLElement>('#style-options')!
+const allStyles = document.querySelector<HTMLButtonElement>('#all-styles')!
 const populated = new Set(catalog.map(work => work.category))
 const categoryKeys = (Object.keys(categories) as Category[]).filter(key => populated.has(key))
 type Group = Category | ''
 type Kind = Design['kind'] | ''
 let group: Group = ''
 let kind: Kind = ''
+let style: StyleFamily | '' = ''
 
 // Open the collection with a cross-section of the archive, then list other entries by title.
 const opening = ['frame-room', 'margin-notes', 'image-weight', 'rain-index', 'shift-slip', 'cron-calendar', 'punch-tune', 'rack-gauge']
@@ -30,12 +36,14 @@ function normalize(text: string) {
 
 const searchable = new Map(ordered.map(work => [work.id, normalize([
   work.title, work.scene, work.caption, work.id, categories[work.category].label,
+  ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
   work.kind === 'component' ? '组件' : '页面', ...(work.styles ?? []), ...(work.keywords ?? []),
 ].join(' '))]))
 
 function workCard(work: Design) {
   const item = document.createElement('li')
   const link = document.createElement('a')
+  link.id = 'work-' + work.id
   link.href = './designs/' + encodeURIComponent(work.id) + '/'
   if (work.cover) {
     const image = document.createElement('img')
@@ -65,7 +73,8 @@ function workCard(work: Design) {
 
 function storeFilters(method: 'pushState' | 'replaceState') {
   const url = new URL(location.href)
-  for (const [key, value] of [['category', group], ['kind', kind], ['q', query.value.trim()]]) {
+  if (url.hash.startsWith('#work-')) url.hash = ''
+  for (const [key, value] of [['category', group], ['kind', kind], ['style', style], ['q', query.value.trim()]]) {
     if (value) url.searchParams.set(key, value)
     else url.searchParams.delete(key)
   }
@@ -101,14 +110,80 @@ function categoryButton(key: Group) {
 }
 const groups = (['', ...categoryKeys] as Group[]).map(categoryButton)
 
+function chooseStyle(key: StyleFamily | '') {
+  style = key
+  stylePicker.open = false
+  styleTrigger.focus()
+  storeFilters('pushState')
+  render()
+}
+
+function buildStyleOptions() {
+  const options = []
+  for (const key of Object.keys(styleFamilies) as StyleFamily[]) {
+    const members = ordered.filter(work => work.styleFamilies?.includes(key))
+    if (!members.length) continue
+    const button = document.createElement('button')
+    button.type = 'button'
+    const preview = document.createElement('span')
+    preview.className = 'style-preview'
+    for (const work of members.filter(work => work.cover).slice(0, 2)) {
+      const img = document.createElement('img')
+      img.alt = ''
+      img.src = work.cover!
+      preview.append(img)
+    }
+    const text = document.createElement('span')
+    const label = document.createElement('strong')
+    label.textContent = styleFamilies[key].label
+    const description = document.createElement('small')
+    description.textContent = styleFamilies[key].description
+    text.append(label, description)
+    const number = document.createElement('span')
+    number.className = 'number'
+    button.append(preview, text, number)
+    button.addEventListener('click', () => chooseStyle(key))
+    styleOptions.append(button)
+    options.push({ key, button, number })
+  }
+  return options
+}
+const visualOptions = buildStyleOptions()
+stylePicker.hidden = !visualOptions.length
+allStyles.addEventListener('click', () => chooseStyle(''))
+stylePicker.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && stylePicker.open) {
+    stylePicker.open = false
+    styleTrigger.focus()
+  }
+})
+document.addEventListener('pointerdown', event => {
+  if (!stylePicker.contains(event.target as Node)) stylePicker.open = false
+})
+stylePicker.addEventListener('focusout', event => {
+  if (event.relatedTarget && !stylePicker.contains(event.relatedTarget as Node)) stylePicker.open = false
+})
+
 function render() {
   const words = normalize(query.value).split(/\s+/).filter(Boolean)
-  const matched = ordered.filter(work =>
+  const candidates = ordered.filter(work =>
     (!kind || work.kind === kind) && words.every(word => searchable.get(work.id)!.includes(word)),
   )
+  const withinGroup = group ? candidates.filter(work => work.category === group) : candidates
+  const selectedStyle = style
+  const matched = selectedStyle ? candidates.filter(work => work.styleFamilies?.includes(selectedStyle)) : candidates
   const entries = group ? matched.filter(work => work.category === group) : matched
   const title = group ? categories[group].label : '全部作品'
   heading.textContent = words.length ? '搜索结果' : title
+  styleLabel.textContent = style ? styleFamilies[style].label : '找风格'
+  styleTrigger.setAttribute('aria-label', style ? '视觉风格：' + styleFamilies[style].label : '找风格')
+  allStyles.setAttribute('aria-pressed', String(!style))
+  for (const { key, button, number } of visualOptions) {
+    const available = withinGroup.filter(work => work.styleFamilies?.includes(key)).length
+    button.setAttribute('aria-pressed', String(key === style))
+    button.disabled = available === 0 && key !== style
+    number.textContent = String(available)
+  }
   mobileCategory.textContent = title
   count.textContent = entries.length + ' 件'
   count.setAttribute('aria-label', title + '，' + entries.length + ' 件作品')
@@ -125,10 +200,12 @@ function render() {
 function readLocation() {
   const params = new URLSearchParams(location.search)
   group = categoryKeys.find(key => key === params.get('category')) ?? ''
+  style = visualOptions.find(option => option.key === params.get('style'))?.key ?? ''
   const type = params.get('kind')
   kind = type === 'page' || type === 'component' ? type : ''
   query.value = params.get('q') ?? ''
   closeIndex()
+  stylePicker.open = false
   render()
 }
 
@@ -156,9 +233,19 @@ document.querySelector('#reset')!.addEventListener('click', () => {
   query.value = ''
   group = ''
   kind = ''
+  style = ''
   storeFilters('pushState')
   render()
   query.focus()
 })
 window.addEventListener('popstate', readLocation)
 readLocation()
+
+// Works link back to their own card within the original set of results.
+if (location.hash.startsWith('#work-')) {
+  const card = document.getElementById(location.hash.slice(1))
+  if (card && works.contains(card)) {
+    card.focus({ preventScroll: true })
+    card.scrollIntoView({ block: 'nearest' })
+  }
+}
