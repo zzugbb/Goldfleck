@@ -1,4 +1,4 @@
-import { categories, interactionPatterns, styleFamilies, type DesignMeta } from '../../designs/types'
+import { categories, interactionPatterns, kindLabels, styleFamilies, type DesignMeta } from '../../designs/types'
 import styles from './work-tags.css?inline'
 
 function directoryLink(param: 'category' | 'kind' | 'style' | 'q', value: string, label = value) {
@@ -8,54 +8,46 @@ function directoryLink(param: 'category' | 'kind' | 'style' | 'q', value: string
   link.href = target.href
   link.textContent = label
   link.title = param === 'q' ? '搜索「' + label + '」' : '浏览「' + label + '」作品'
-  if (param === 'q') link.className = 'keyword'
   return link
 }
 
+function appendField(list: HTMLDListElement, label: string, ...links: HTMLAnchorElement[]) {
+  if (!links.length) return
+  const field = document.createElement('div')
+  const term = document.createElement('dt')
+  term.textContent = label
+  const values = document.createElement('dd')
+  values.append(...links)
+  field.append(term, values)
+  list.append(field)
+}
+
 export function showWorkTags(work: DesignMeta) {
-  // Keep work-specific typography and element styles outside the gallery footer.
+  // Each work supplies its own colors. Isolate the directory typography and layout.
   const host = document.createElement('section')
+  host.id = 'work-tags'
   host.setAttribute('aria-label', '作品标签')
   const root = host.attachShadow({ mode: 'open' })
   const css = document.createElement('style')
   css.textContent = styles
   const block = document.createElement('div')
   block.className = 'tags'
-
-  const header = document.createElement('header')
   const heading = document.createElement('h2')
   heading.textContent = '作品标签'
-  header.append(heading, directoryLink('kind', work.kind, work.kind === 'page' ? '页面' : '组件'))
 
-  const list = document.createElement('dl')
-  function addGroup(label: string, ...lines: Node[][]) {
-    const group = document.createElement('div')
-    const term = document.createElement('dt')
-    term.textContent = label
-    group.append(term)
-    for (const nodes of lines) {
-      if (!nodes.length) continue
-      const values = document.createElement('dd')
-      values.append(...nodes)
-      group.append(values)
-    }
-    if (group.childElementCount > 1) list.append(group)
-  }
+  const facets = document.createElement('dl')
+  facets.className = 'facets'
+  appendField(facets, '作品类型', directoryLink('kind', work.kind, kindLabels[work.kind]))
+  appendField(facets, '任务分类', directoryLink('category', work.category, categories[work.category].label))
+  appendField(facets, '视觉风格', ...(work.styleFamilies ?? []).map(key => directoryLink('style', key, styleFamilies[key].label)))
+  appendField(facets, '交互手法', ...(work.interactionPatterns ?? []).map(key => directoryLink('q', interactionPatterns[key])))
 
-  const separator = document.createElement('span')
-  separator.textContent = '›'
-  separator.setAttribute('aria-hidden', 'true')
-  addGroup('用在哪里', [
-    directoryLink('category', work.category, categories[work.category].label),
-    separator,
-    directoryLink('q', work.scene),
-  ])
-  addGroup('视觉风格',
-    (work.styleFamilies ?? []).map(key => directoryLink('style', key, styleFamilies[key].label)),
-    (work.styles ?? []).map(label => directoryLink('q', label)),
-  )
-  addGroup('交互手法', (work.interactionPatterns ?? []).map(key => directoryLink('q', interactionPatterns[key])))
-  block.append(header, list)
+  const details = document.createElement('dl')
+  details.className = 'details'
+  appendField(details, '使用场景', directoryLink('q', work.scene))
+  appendField(details, '风格细节', ...(work.styles ?? []).map(label => directoryLink('q', label)))
+
+  block.append(heading, facets, details)
   root.append(css, block)
   document.body.append(host)
 }
