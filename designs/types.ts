@@ -17,7 +17,7 @@ export const topics = {
   'topology-digital-twins': {
     label: '拓扑与数字孪生',
     description: '机柜布局、设备连接与空间状态的可视化',
-    keywords: ['机柜', '机柜拓扑', '拓扑', '三维', '3D', '数字孪生', '三维数字孪生', '3D数字孪生', 'topology', 'digital twin'],
+    keywords: ['机柜', '机柜拓扑', '拓扑', '三维', '3D', '数字孪生', '三维数字孪生', '3D数字孪生', '三维机房', '3D机房', 'topology', 'digital twin'],
   },
 } as const
 

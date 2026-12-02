@@ -1,9 +1,13 @@
 import { catalog, type Design } from '../catalog'
-import { categories, interactionPatterns, kindLabels, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
+import { categories, interactionPatterns, kindLabels, styleFamilies, topics, type Category, type StyleFamily, type Topic } from '../../designs/types'
 import './styles.css'
 
 const collection = document.querySelector<HTMLElement>('#collection')!
 const works = document.querySelector<HTMLUListElement>('#works')!
+const index = document.querySelector<HTMLElement>('#directory-index')!
+const topicNav = document.querySelector<HTMLElement>('#topics')!
+const topicList = document.querySelector<HTMLElement>('#topic-list')!
+const allWorksLink = document.querySelector<HTMLAnchorElement>('.all-works-link')!
 const categoryList = document.querySelector<HTMLElement>('#category-list')!
 const toggle = document.querySelector<HTMLButtonElement>('#index-toggle')!
 const mobileCategory = document.querySelector<HTMLElement>('#mobile-category')!
@@ -26,6 +30,7 @@ const populated = new Set(catalog.map(work => work.category))
 const categoryKeys = (Object.keys(categories) as Category[]).filter(key => populated.has(key))
 type Group = Category | ''
 type Kind = Design['kind'] | ''
+let topic: Topic | '' = ''
 let group: Group = ''
 let kind: Kind = ''
 let style: StyleFamily | '' = ''
@@ -53,7 +58,8 @@ const searchIndex = ordered.map(work => {
     work.id, categories[work.category].label, kindLabels[work.kind],
     ...designLabels(work), ...(work.keywords ?? []),
   ].join(' '))
-  return { work, primary, tags, fullText: [...primary, tags, normalize(work.caption ?? '')].join(' ') }
+  const topicTerms = (work.topics ?? []).flatMap(key => [topics[key].label, ...topics[key].keywords])
+  return { work, primary, tags, fullText: [...primary, tags, normalize(work.caption ?? ''), normalize(topicTerms.join(' '))].join(' ') }
 })
 
 function searchWorks(term: string) {
@@ -132,7 +138,7 @@ function workCard(work: Design) {
 function storeFilters(method: 'pushState' | 'replaceState') {
   const url = new URL(location.href)
   if (url.hash.startsWith('#work-')) url.hash = ''
-  for (const [key, value] of [['category', group], ['kind', kind], ['style', style], ['q', query.value.trim()]]) {
+  for (const [key, value] of [['topic', topic], ['category', group], ['kind', kind], ['style', style], ['q', query.value.trim()]]) {
     if (value) url.searchParams.set(key, value)
     else url.searchParams.delete(key)
   }
@@ -164,9 +170,42 @@ function categoryButton(key: Group) {
     render()
   })
   categoryList.append(button)
-  return { key, button, number }
+  return { key, button, label, number }
 }
 const groups = (['', ...categoryKeys] as Group[]).map(categoryButton)
+
+// Each topic link opens its full collection, including when the current search has no matches.
+function buildTopicIndex() {
+  const entries = new Map<Topic, { link: HTMLAnchorElement; categories: Set<Category> }>()
+  for (const key of Object.keys(topics) as Topic[]) {
+    const members = ordered.filter(work => work.topics?.includes(key))
+    if (!members.length) continue
+    const link = document.createElement('a')
+    link.href = '?' + new URLSearchParams({ topic: key })
+    const previews = document.createElement('span')
+    previews.className = 'topic-previews'
+    for (const work of members.filter(work => work.cover).slice(0, 3)) {
+      const image = document.createElement('img')
+      image.alt = ''
+      image.src = work.cover!
+      previews.append(image)
+    }
+    const name = document.createElement('strong')
+    name.textContent = topics[key].label
+    const total = document.createElement('span')
+    total.className = 'number'
+    total.textContent = members.length + ' 件'
+    const description = document.createElement('small')
+    description.textContent = topics[key].description
+    if (previews.childElementCount) link.append(previews)
+    link.append(name, total, description)
+    topicList.append(link)
+    entries.set(key, { link, categories: new Set(members.map(work => work.category)) })
+  }
+  return entries
+}
+const topicIndex = buildTopicIndex()
+topicNav.hidden = !topicIndex.size
 
 function chooseStyle(key: StyleFamily | '') {
   style = key
@@ -269,12 +308,16 @@ document.addEventListener('pointerdown', event => {
 function render() {
   const term = normalize(query.value)
   const allMatches = searchWorks(term)
-  const candidates = kind ? allMatches.filter(work => work.kind === kind) : allMatches
+  const currentTopic = topic
+  const topicEntry = currentTopic ? topicIndex.get(currentTopic) : undefined
+  const inTopic = currentTopic ? allMatches.filter(work => work.topics?.includes(currentTopic)) : allMatches
+  const candidates = kind ? inTopic.filter(work => work.kind === kind) : inTopic
   const withinGroup = group ? candidates.filter(work => work.category === group) : candidates
   const selectedStyle = style
   const matched = selectedStyle ? candidates.filter(work => work.styleFamilies?.includes(selectedStyle)) : candidates
   const entries = group ? matched.filter(work => work.category === group) : matched
   const facets = [
+    topic ? topics[topic].label : '',
     group ? categories[group].label : '',
     style ? styleFamilies[style].label : '',
     kind ? kindLabels[kind] : '',
@@ -282,8 +325,14 @@ function render() {
   const title = term ? '“' + query.value.trim() + '”的搜索结果' : facets[0] ?? '全部作品'
   const additional = term ? facets : facets.slice(1)
   heading.textContent = title
-  scope.textContent = additional.join(' · ')
-  scope.hidden = !additional.length
+  scope.textContent = additional.length ? additional.join(' · ') : topic ? topics[topic].description : ''
+  scope.hidden = !scope.textContent
+  allWorksLink.hidden = !topic
+  collection.toggleAttribute('data-topic', Boolean(topic))
+  for (const [key, { link }] of topicIndex) {
+    if (key === topic) link.setAttribute('aria-current', 'page')
+    else link.removeAttribute('aria-current')
+  }
   styleLabel.textContent = style ? styleFamilies[style].label : '找风格'
   styleTrigger.setAttribute('aria-label', style ? '视觉风格：' + styleFamilies[style].label : '找风格')
   allStyles.setAttribute('aria-pressed', String(!style))
@@ -293,10 +342,12 @@ function render() {
     button.disabled = available === 0 && key !== style
     number.textContent = String(available)
   }
-  mobileCategory.textContent = group ? categories[group].label : '全部作品'
+  mobileCategory.textContent = [topic && topics[topic].label, group && categories[group].label].filter(Boolean).join(' · ') || '全部作品'
   count.textContent = entries.length + ' 件'
   resultStatus.textContent = [title, ...additional, entries.length + ' 件作品'].join('，')
-  for (const { key, button, number } of groups) {
+  for (const { key, button, label, number } of groups) {
+    if (!key) label.textContent = topic ? '全部场景' : '全部作品'
+    button.hidden = Boolean(key && topicEntry && key !== group && !topicEntry.categories.has(key))
     button.setAttribute('aria-pressed', String(key === group))
     number.textContent = String(key ? matched.filter(work => work.category === key).length : matched.length)
   }
@@ -310,16 +361,21 @@ function render() {
   empty.hidden = entries.length !== 0
   if (!empty.hidden) {
     const canBroaden = Boolean(term && allMatches.length)
-    emptyMessage.textContent = canBroaden
-      ? '当前筛选范围内没有匹配项，整个目录里有 ' + allMatches.length + ' 件作品符合这个关键词。'
-      : '试试其他关键词，或查看全部作品。'
-    reset.textContent = canBroaden ? '保留关键词，搜索全部作品' : '查看全部作品'
-    reset.value = canBroaden ? 'broaden' : 'reset'
+    if (canBroaden) {
+      emptyMessage.textContent = '当前筛选范围内没有匹配项，整个目录里有 ' + allMatches.length + ' 件作品符合这个关键词。'
+      reset.textContent = '保留关键词，搜索全部作品'
+      reset.value = 'broaden'
+    } else {
+      emptyMessage.textContent = topic ? '试试其他关键词，或回到专题查看作品。' : '试试其他关键词，或查看全部作品。'
+      reset.textContent = topic ? '查看专题全部作品' : '查看全部作品'
+      reset.value = topic ? 'topic' : 'reset'
+    }
   }
 }
 
 function readLocation() {
   const params = new URLSearchParams(location.search)
+  topic = [...topicIndex.keys()].find(key => key === params.get('topic')) ?? ''
   group = categoryKeys.find(key => key === params.get('category')) ?? ''
   style = visualOptions.find(option => option.key === params.get('style'))?.key ?? ''
   const type = params.get('kind')
@@ -333,7 +389,7 @@ function readLocation() {
 toggle.addEventListener('click', () => {
   toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'))
 })
-categoryList.addEventListener('keydown', event => {
+index.addEventListener('keydown', event => {
   if (event.key === 'Escape' && toggle.offsetWidth) { closeIndex(); toggle.focus() }
 })
 for (const button of kindButtons) {
@@ -352,6 +408,7 @@ clearQuery.addEventListener('click', () => {
 })
 reset.addEventListener('click', () => {
   if (reset.value !== 'broaden') query.value = ''
+  if (reset.value !== 'topic') topic = ''
   group = ''
   kind = ''
   style = ''
