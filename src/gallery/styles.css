@@ -71,6 +71,16 @@ button { background: transparent; }
 .card-labels dt { color: var(--quiet); }
 .card-labels dd { display: flex; flex-wrap: wrap; margin: 0; color: var(--ink); }
 .card-labels dd span:not(:last-child)::after { content: '、'; color: var(--quiet); }
+/* Align metadata across neighboring cards when their captions wrap differently. */
+@supports (grid-template-rows: subgrid) {
+  #works li, #works a { display: grid; grid-template-rows: subgrid; row-gap: 0; }
+  #works li { grid-row: span 4; }
+  #works a { grid-row: 1 / -1; }
+  .cover { grid-row: 1; }
+  .card-head { grid-row: 2; }
+  #works p { grid-row: 3; }
+  .card-labels { grid-row: 4; align-content: start; }
+}
 #works a:hover h3, #works a:focus-visible h3 { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 #empty { padding: 50px 0; }
 #empty h3 { font: 700 22px/1.5 var(--serif); }
