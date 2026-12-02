@@ -13,8 +13,17 @@ const covers = import.meta.glob<string>('/designs/*/cover.jpg', {
   import: 'default',
 })
 
-export const catalog: Design[] = Object.entries(metadata).map(([path, meta]) => ({
-  ...meta,
-  id: path.split('/')[2],
-  cover: covers[path.replace(/design\.ts$/, 'cover.jpg')],
-}))
+const previews = import.meta.glob<string>('/designs/*/cover-small.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
+export const catalog: Design[] = Object.entries(metadata).map(([path, meta]) => {
+  const directory = path.slice(0, path.lastIndexOf('/') + 1)
+  return {
+    ...meta,
+    id: path.split('/')[2],
+    cover: previews[directory + 'cover-small.webp'] ?? covers[directory + 'cover.jpg'],
+  }
+})
