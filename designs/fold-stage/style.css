@@ -15,7 +15,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #641955; outline-offs
 .mast { height: clamp(52px, 6.2svh, 82px); border-bottom: 1px solid #673745; display: flex; align-items: center; justify-content: space-between; }
 .mast a { display: flex; align-items: center; gap: .42em; font-size: clamp(18px, 1.85vw, 32px); letter-spacing: .07em; font-weight: 700; text-decoration: none; min-height: 44px; }
 .mast a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.mast span { font: 600 clamp(11px, 1.16vw, 22px) Georgia, serif; text-transform: uppercase; letter-spacing: .46em; }
+.mast > span { font: 600 clamp(11px, 1.16vw, 22px) Georgia, serif; text-transform: uppercase; letter-spacing: .46em; }
 .spread { display: grid; grid-template-columns: minmax(155px, 17.6%) minmax(0, 1fr); gap: clamp(22px, 2.2vw, 48px); align-content: center; min-height: calc(100svh - 82px); padding-block: clamp(26px,4.2svh,60px) 10px; }
 .libretto { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 .title h1 { font-size: clamp(89px, 12.1vw, 220px); font-weight: 800; line-height: .98; letter-spacing: -.05em; writing-mode: vertical-rl; text-orientation: upright; margin-left: -.07em; }
@@ -54,7 +54,7 @@ kbd { background: #f4ceab; color: #4f263c; padding: .07em .33em .1em; border-rad
 @media (max-width: 760px) {
   .theatre { padding-inline: 18px; }
   .mast { height: 51px; }
-  .mast span { font-size: 10px; letter-spacing: .32em; }
+  .mast > span { font-size: 10px; letter-spacing: .32em; }
   .spread { display: flex; flex-direction: column; gap: 0; justify-content: center; padding-block: 26px; min-height: calc(100svh - 80px); }
   .libretto { display: contents; }
   .title { display: flex; align-items: baseline; gap: 15px; order: 0; margin-bottom: 22px; }
