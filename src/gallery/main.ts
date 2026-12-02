@@ -1,5 +1,5 @@
 import { catalog, type Design } from '../catalog'
-import { categories, interactionPatterns, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
+import { categories, interactionPatterns, kindLabels, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
 import './styles.css'
 
 const collection = document.querySelector<HTMLElement>('#collection')!
@@ -50,7 +50,7 @@ function designLabels(work: Design) {
 const searchIndex = ordered.map(work => {
   const primary = [work.title, work.scene].map(normalize)
   const tags = normalize([
-    work.id, categories[work.category].label, work.kind === 'page' ? '页面' : '组件',
+    work.id, categories[work.category].label, kindLabels[work.kind],
     ...designLabels(work), ...(work.keywords ?? []),
   ].join(' '))
   return { work, primary, tags, fullText: [...primary, tags, normalize(work.caption ?? '')].join(' ') }
@@ -72,30 +72,31 @@ function searchWorks(term: string) {
   return matches.map(match => match.work)
 }
 
-function cardLabels(work: Design, words: readonly string[]) {
-  const labels = designLabels(work)
-  const category = categories[work.category].label
-  const visible = document.createElement('div')
-  visible.className = 'card-labels'
-  const primary = document.createElement('span')
-  primary.className = 'category-label'
-  primary.textContent = category
-  visible.append(primary)
+function cardLabels(work: Design) {
+  const list = document.createElement('dl')
+  list.className = 'card-labels'
 
-  // The second label explains a match when the useful clue would otherwise be hidden.
-  const clues = [...labels, ...(work.keywords ?? [])]
-  const match = clues.find(label => words.includes(normalize(label)))
-    ?? clues.find(label => words.some(word => normalize(label).includes(word)))
-  const secondary = match ?? (style ? styleFamilies[style].label : labels[0])
-  if (secondary && secondary !== category && secondary !== work.scene) {
-    const detail = document.createElement('span')
-    detail.textContent = secondary
-    visible.append(detail)
+  function addField(name: string, values: readonly string[]) {
+    if (!values.length) return
+    const field = document.createElement('div')
+    const term = document.createElement('dt')
+    term.textContent = name
+    const detail = document.createElement('dd')
+    for (const value of values) {
+      const label = document.createElement('span')
+      label.textContent = value
+      detail.append(label)
+    }
+    field.append(term, detail)
+    list.append(field)
   }
-  return visible
+
+  addField('任务', [categories[work.category].label])
+  addField('风格', (work.styleFamilies ?? []).map(key => styleFamilies[key].label))
+  return list
 }
 
-function workCard(work: Design, words: readonly string[]) {
+function workCard(work: Design) {
   const item = document.createElement('li')
   const link = document.createElement('a')
   link.id = 'work-' + work.id
@@ -113,16 +114,17 @@ function workCard(work: Design, words: readonly string[]) {
   line.className = 'card-head'
   const title = document.createElement('h3')
   title.textContent = work.title
-  const scene = document.createElement('span')
-  scene.textContent = work.scene
-  line.append(title, scene)
+  const kind = document.createElement('span')
+  kind.className = 'card-kind'
+  kind.textContent = kindLabels[work.kind]
+  line.append(title, kind)
   link.append(line)
   if (work.caption) {
     const caption = document.createElement('p')
     caption.textContent = work.caption
     link.append(caption)
   }
-  link.append(cardLabels(work, words))
+  link.append(cardLabels(work))
   item.append(link)
   return item
 }
@@ -275,7 +277,7 @@ function render() {
   const facets = [
     group ? categories[group].label : '',
     style ? styleFamilies[style].label : '',
-    kind === 'page' ? '页面' : kind === 'component' ? '组件' : '',
+    kind ? kindLabels[kind] : '',
   ].filter(Boolean)
   const title = term ? '“' + query.value.trim() + '”的搜索结果' : facets[0] ?? '全部作品'
   const additional = term ? facets : facets.slice(1)
@@ -304,8 +306,7 @@ function render() {
   }
   patternPanel.hidden = true
   clearQuery.hidden = !query.value
-  const words = term ? term.split(/\s+/) : []
-  works.replaceChildren(...entries.map(work => workCard(work, words)))
+  works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
   if (!empty.hidden) {
     const canBroaden = Boolean(term && allMatches.length)

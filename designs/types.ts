@@ -1,3 +1,5 @@
+export const kindLabels = { page: '页面', component: '组件' } as const
+
 export const categories = {
   browse: { label: '浏览与发现', description: '查找内容、定位线索与阅读原文' },
   showcase: { label: '展示与介绍', description: '了解项目、认识产品与查看功能演示' },
@@ -37,7 +39,7 @@ export type DesignMeta = {
   category: Category
   scene: string
   caption?: string
-  kind: 'page' | 'component'
+  kind: keyof typeof kindLabels
   styleFamilies?: readonly StyleFamily[]
   interactionPatterns?: readonly InteractionPattern[]
   styles?: readonly string[]
