@@ -3,21 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="碎金（Goldfleck）是面向日常产品开发的设计参考集。按使用场景浏览有个性的页面、界面局部和交互细节，为自己的项目找参考。" />
+    <meta name="description" content="碎金（Goldfleck）是面向日常产品开发的设计参考集。按场景分类浏览，也可以搜索作品、交互和设计风格。" />
+    <meta name="theme-color" content="#f8f6ef" />
     <title>碎金 · Goldfleck</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <main class="shell">
-      <header class="mast">
-        <h1>碎金 <i lang="en">Goldfleck</i></h1>
-        <span id="count" role="status"></span>
-      </header>
-      <div id="filters" role="group" aria-label="按使用场景筛选" hidden>
-        <label class="scene-picker">使用场景 <select id="scene"></select></label>
+    <a class="skip" href="#collection">跳到作品</a>
+    <header class="mast">
+      <div class="mast-inner">
+        <h1><a class="brand" href="./"><span class="fleck" aria-hidden="true"></span>碎金 <i lang="en">Goldfleck</i></a></h1>
+        <div class="search" role="search">
+          <label for="query"><span class="magnifier" aria-hidden="true"></span><span class="sr">搜索作品、场景或风格</span></label>
+          <input id="query" type="search" autocomplete="off" placeholder="搜索作品、场景或风格" />
+          <button id="clear-query" type="button" aria-label="清除搜索" hidden>×</button>
+        </div>
       </div>
-      <ul id="works" aria-label="设计作品"></ul>
-      <p id="empty" hidden>这里将按使用场景收录页面、界面局部和交互细节。</p>
+    </header>
+    <main class="shell">
+      <aside class="rail" aria-label="分类索引">
+        <h2 class="index-title">分类索引</h2>
+        <button id="index-toggle" type="button" aria-expanded="false" aria-controls="category-list">分类索引 <span id="mobile-category"></span></button>
+        <div id="category-list" role="group" aria-label="作品分类"></div>
+      </aside>
+      <section id="collection" tabindex="-1" aria-labelledby="heading">
+        <header class="collection-head">
+          <div class="result-title"><h2 id="heading">全部作品</h2><span id="count" role="status" aria-atomic="true"></span></div>
+          <div id="kinds" role="group" aria-label="作品类型">
+            <button type="button" value="">全部</button>
+            <button type="button" value="page">页面</button>
+            <button type="button" value="component">组件</button>
+          </div>
+        </header>
+        <ul id="works" aria-label="设计作品"></ul>
+        <div id="empty" hidden><h3>没有找到匹配的作品</h3><p>试试其他关键词，或查看全部作品。</p><button id="reset" type="button">查看全部作品</button></div>
+      </section>
     </main>
     <script type="module" src="/src/gallery/main.ts"></script>
   </body>
