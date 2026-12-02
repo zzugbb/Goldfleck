@@ -1,0 +1,18 @@
+:host { display: block; }
+.tags {
+  box-sizing: border-box;
+  max-width: 1440px;
+  margin: 22px auto 0;
+  padding: 15px clamp(18px, 3vw, 48px) 24px;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  font: 14px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: start;
+}
+h2 { margin: 0 0 9px; font: 600 16px/1.4 "Songti SC", "STSong", serif; }
+dl { display: flex; flex-wrap: wrap; gap: 9px clamp(16px, 2vw, 32px); margin: 0; }
+dt { margin-bottom: 2px; font-size: 12px; }
+dd { display: flex; flex-wrap: wrap; gap: 4px 11px; margin: 0; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 48%, transparent); }
+a:hover { text-decoration-color: currentColor; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

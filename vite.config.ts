@@ -31,9 +31,18 @@ export default defineConfig({
       order: 'pre',
       handler(_html, { filename }) {
         if (dirname(dirname(filename)) !== resolve(root, 'designs')) return
-        return [{
+        const navigation = {
           tag: 'script',
           attrs: { type: 'module', src: '/src/gallery/return-link.ts' },
+          injectTo: 'body' as const,
+        }
+        if (!existsSync(resolve(dirname(filename), 'design.ts'))) return [navigation]
+        return [navigation, {
+          tag: 'script',
+          attrs: { type: 'module' },
+          children: `import work from './design.ts'
+import { showWorkTags } from '/src/gallery/work-tags.ts'
+showWorkTags(work)`,
           injectTo: 'body',
         }]
       },
