@@ -29,6 +29,7 @@ const samples = Array.from({ length: lastFrame + 1 }, (_, frame) => {
   return { payload, inputs }
 })
 
+const work = document.querySelector<HTMLElement>('main.work')!
 const scope = document.querySelector<HTMLCanvasElement>('#scope')!
 const seek = document.querySelector<HTMLInputElement>('#seek')!
 const play = document.querySelector<HTMLButtonElement>('#play')!
@@ -170,8 +171,12 @@ function display(value: number) {
   payloadLabel.textContent = String(payload)
   inputsLabel.textContent = String(inputs)
   cursor.style.left = (frame * 100 / lastFrame) + '%'
+  const focused = document.activeElement
   prev.disabled = frame === 0
   next.disabled = frame === lastFrame
+  if ((focused === prev && prev.disabled) || (focused === next && next.disabled)) {
+    play.focus({ preventScroll: true })
+  }
   eventButtons.forEach((button, index) => {
     if (events[index].frame === frame) button.setAttribute('aria-current', 'true')
     else button.removeAttribute('aria-current')
@@ -216,12 +221,14 @@ prev.addEventListener('click', () => jump(frame - 1))
 next.addEventListener('click', () => jump(frame + 1))
 seek.addEventListener('pointerdown', () => setPlaying(false))
 seek.addEventListener('input', () => jump(Number(seek.value)))
-document.addEventListener('keydown', (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  if (event.code === 'Space' && !(event.target instanceof Element && event.target.closest('button,a'))) {
+work.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const target = event.target
+  if (!(target instanceof Element) || target.closest('nav')) return
+  if (event.code === 'Space' && !target.closest('button')) {
     event.preventDefault()
     if (!event.repeat) togglePlay()
-  } else if (event.target !== seek && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+  } else if (target !== seek && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
     event.preventDefault()
     if (event.key === 'Home') jump(0)
     if (event.key === 'End') jump(lastFrame)
@@ -233,3 +240,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) setPl
 
 new ResizeObserver(draw).observe(scope)
 display(frame)
+
+if (document.activeElement === document.body && !location.hash) {
+  work.focus({ preventScroll: true })
+}
