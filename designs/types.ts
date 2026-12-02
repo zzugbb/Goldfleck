@@ -2,6 +2,7 @@
 export type DesignMeta = {
   title: string
   scene: string
+  caption?: string
   kind: 'page' | 'component'
   styles?: readonly string[]
 }

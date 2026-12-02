@@ -27,9 +27,9 @@ function workLink(work: Design) {
   arrow.textContent = '↗'
   title.append(arrow)
 
-  const scene = document.createElement('p')
-  scene.textContent = work.scene
-  link.append(title, scene)
+  const caption = document.createElement('p')
+  caption.textContent = work.caption ?? work.scene
+  link.append(title, caption)
   item.append(link)
   return item
 }
