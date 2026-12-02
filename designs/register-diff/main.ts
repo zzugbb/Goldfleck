@@ -4,8 +4,13 @@ const names = { all: '全部', add: '新增', remove: '移除', replace: '变更
 const signs = { add: '+', remove: '−', replace: '~' }
 type Filter = keyof typeof names
 const filters = document.querySelector<HTMLElement>('.filters')!
-const table = document.querySelector<HTMLTableElement>('table')!
-const body = table.tBodies[0]
+const fields = document.querySelector<HTMLElement>('#fields')!
+const proof = document.querySelector<HTMLElement>('#proof')!
+const pathLabel = document.querySelector<HTMLElement>('#path')!
+const operation = document.querySelector<HTMLElement>('#operation')!
+const oldValue = proof.querySelector<HTMLElement>('.old code')!
+const newValue = proof.querySelector<HTMLElement>('.new code')!
+let activePath: string | undefined
 const state = document.querySelector<HTMLElement>('#state')!
 const copy = document.querySelector<HTMLButtonElement>('#copy')!
 const feedback = document.querySelector<HTMLElement>('#feedback')!
@@ -75,11 +80,28 @@ const buttons = (Object.keys(names) as Filter[]).map(key => {
   return { key, button }
 })
 
-function cell(value: string, cls: string) {
-  const td = document.createElement('td')
-  td.className = cls
-  td.textContent = value
-  return td
+function setInk(element: HTMLElement, value: string | undefined) {
+  const text = value ?? '无此字段'
+  element.textContent = text
+  element.parentElement!.classList.toggle('absent', value === undefined)
+  element.dataset.size = text.length > 16 ? 'text' : text.length > 5 ? 'medium' : 'large'
+}
+
+function select(change: Change, animate = false) {
+  activePath = change.path
+  pathLabel.textContent = change.path || '根文档'
+  operation.textContent = names[change.op]
+  setInk(oldValue, change.op === 'add' ? undefined : printJson(change.before))
+  setInk(newValue, change.op === 'remove' ? undefined : printJson(change.after))
+  for (const field of fields.querySelectorAll('button')) {
+    field.setAttribute('aria-pressed', String(field.dataset.path === activePath))
+  }
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const [index, plate] of proof.querySelectorAll('.plate').entries()) {
+      plate.getAnimations().forEach(animation => animation.cancel())
+      plate.animate([{ translate: index ? '9px 4px' : '-9px -4px', opacity: 0.76 }, { translate: '0 0', opacity: 1 }], { duration: 210, easing: 'ease-out' })
+    }
+  }
 }
 
 function render() {
@@ -91,23 +113,28 @@ function render() {
     button.disabled = Boolean(errors.length)
   }
   const selected = filter === 'all' ? list : list.filter(change => change.op === filter)
-  const rows = document.createDocumentFragment()
+  const items = document.createDocumentFragment()
   for (const change of selected) {
-    const row = document.createElement('tr')
-    const kind = cell(signs[change.op], 'kind ' + change.op)
-    kind.setAttribute('aria-label', names[change.op])
-    kind.title = names[change.op]
-    const pointer = cell(change.path || '根文档', 'path')
-    if (!change.path) pointer.title = '根文档的 JSON Pointer 是空字符串'
-    row.append(kind, pointer,
-      cell(change.op === 'add' ? '—' : printJson(change.before), 'old'),
-      cell(change.op === 'remove' ? '—' : printJson(change.after), 'new'))
-    rows.append(row)
+    const field = document.createElement('button')
+    field.type = 'button'
+    field.dataset.path = change.path
+    field.setAttribute('aria-controls', 'proof')
+    const mark = document.createElement('span')
+    mark.className = 'sign'
+    mark.textContent = signs[change.op]
+    mark.setAttribute('aria-hidden', 'true')
+    const label = change.path || '根文档'
+    field.append(mark, label)
+    field.setAttribute('aria-label', names[change.op] + ' ' + label)
+    field.addEventListener('click', () => select(change, true))
+    items.append(field)
   }
-  body.replaceChildren(rows)
-  table.hidden = selected.length === 0
-  state.hidden = !table.hidden
-  if (table.hidden) {
+  fields.replaceChildren(items)
+  proof.hidden = selected.length === 0
+  state.hidden = !proof.hidden
+  if (selected.length) {
+    select(selected.find(change => change.path === activePath) ?? selected[0])
+  } else {
     state.textContent = errors.length ? '请先修正' + errors.join('和') + ' JSON。'
       : list.length ? '当前筛选没有差异。' : '两版配置一致，补丁为 []。'
   }
