@@ -72,30 +72,6 @@ function searchWorks(term: string) {
   return matches.map(match => match.work)
 }
 
-function cardLabels(work: Design) {
-  const list = document.createElement('dl')
-  list.className = 'card-labels'
-
-  function addField(name: string, values: readonly string[]) {
-    if (!values.length) return
-    const field = document.createElement('div')
-    const term = document.createElement('dt')
-    term.textContent = name
-    const detail = document.createElement('dd')
-    for (const value of values) {
-      const label = document.createElement('span')
-      label.textContent = value
-      detail.append(label)
-    }
-    field.append(term, detail)
-    list.append(field)
-  }
-
-  addField('任务', [categories[work.category].label])
-  addField('风格', (work.styleFamilies ?? []).map(key => styleFamilies[key].label))
-  return list
-}
-
 function workCard(work: Design) {
   const item = document.createElement('li')
   const link = document.createElement('a')
@@ -110,21 +86,40 @@ function workCard(work: Design) {
     image.height = 270
     link.append(image)
   }
-  const line = document.createElement('div')
-  line.className = 'card-head'
-  const title = document.createElement('h3')
-  title.textContent = work.title
+  const context = document.createElement('div')
+  context.className = 'card-context'
   const kind = document.createElement('span')
   kind.className = 'card-kind'
   kind.textContent = kindLabels[work.kind]
-  line.append(title, kind)
-  link.append(line)
+  const category = document.createElement('span')
+  category.className = 'card-category'
+  const categoryLabel = document.createElement('span')
+  categoryLabel.className = 'sr'
+  categoryLabel.textContent = '场景分类：'
+  category.append(categoryLabel, categories[work.category].label)
+  context.append(kind, category)
+  const title = document.createElement('h3')
+  title.textContent = work.title
+  link.append(context, title)
   if (work.caption) {
     const caption = document.createElement('p')
     caption.textContent = work.caption
     link.append(caption)
   }
-  link.append(cardLabels(work))
+  if (work.styleFamilies?.length) {
+    const styles = document.createElement('dl')
+    styles.className = 'card-styles'
+    const label = document.createElement('dt')
+    label.className = 'sr'
+    label.textContent = '视觉风格'
+    styles.append(label)
+    for (const key of work.styleFamilies) {
+      const name = document.createElement('dd')
+      name.textContent = styleFamilies[key].label
+      styles.append(name)
+    }
+    link.append(styles)
+  }
   item.append(link)
   return item
 }
