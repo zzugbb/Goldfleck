@@ -6,6 +6,7 @@ export default {
   scene: '正则试写',
   caption: '在原文命中位置与捕获记录间定位',
   kind: 'component',
+  styleFamilies: ['object', 'print'],
   styles: ['光学校阅台', '朱砂标线'],
   keywords: ['正则表达式', '捕获组', '匹配', '高亮', 'regex', 'regexp'],
 } satisfies DesignMeta

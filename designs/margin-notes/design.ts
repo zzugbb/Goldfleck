@@ -6,6 +6,7 @@ export default {
   scene: '引文溯源',
   caption: '从一条结论翻到支持它的那行原文',
   kind: 'page',
+  styleFamilies: ['print'],
   styles: ['线装书', '群青印刷'],
   keywords: ['引用', '出处', '脚注', '证据', '阅读器', 'citation'],
 } satisfies DesignMeta

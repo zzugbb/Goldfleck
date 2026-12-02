@@ -6,6 +6,7 @@ export default {
   scene: '游戏提示音编排',
   caption: '点一下纸带打孔，试听整段提示音',
   kind: 'component',
+  styleFamilies: ['object', 'print'],
   styles: ['机械音乐盒', '纸带交互'],
   keywords: ['音序器', '作曲', '节拍', '打孔', 'WAV', 'sequencer'],
 } satisfies DesignMeta

@@ -10,6 +10,17 @@ export const categories = {
 
 export type Category = keyof typeof categories
 
+export const styleFamilies = {
+  print: { label: '印刷与纸感', description: '书页、纸带、海报与油墨印痕' },
+  object: { label: '机械与器物', description: '翻牌、机械装置与实体控制面板' },
+  image: { label: '摄影与电影', description: '静物、暗房与电影取景' },
+  diagram: { label: '图纸与仪表', description: '工程剖面、刻度与信号波形' },
+  stage: { label: '舞台与造景', description: '剧场光影、布景与分层景片' },
+  graphic: { label: '几何与拼贴', description: '像素网格、几何形与撞色色块' },
+} as const
+
+export type StyleFamily = keyof typeof styleFamilies
+
 /** 每件作品在 design.ts 中登记的展示资料。 */
 export type DesignMeta = {
   title: string
@@ -17,6 +28,7 @@ export type DesignMeta = {
   scene: string
   caption?: string
   kind: 'page' | 'component'
+  styleFamilies?: readonly StyleFamily[]
   styles?: readonly string[]
   keywords?: readonly string[]
 }
