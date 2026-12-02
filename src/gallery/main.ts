@@ -36,13 +36,19 @@ function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().trim()
 }
 
+function designLabels(work: Design) {
+  return [
+    ...(work.styles ?? []),
+    ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
+    ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
+  ]
+}
+
 const searchIndex = ordered.map(work => {
   const primary = [work.title, work.scene].map(normalize)
   const tags = normalize([
     work.id, categories[work.category].label, work.kind === 'page' ? '页面' : '组件',
-    ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
-    ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
-    ...(work.styles ?? []), ...(work.keywords ?? []),
+    ...designLabels(work), ...(work.keywords ?? []),
   ].join(' '))
   return { work, primary, tags, fullText: [...primary, tags, normalize(work.caption ?? '')].join(' ') }
 })
@@ -63,7 +69,30 @@ function searchWorks(term: string) {
   return matches.map(match => match.work)
 }
 
-function workCard(work: Design) {
+function cardLabels(work: Design, words: readonly string[]) {
+  const labels = designLabels(work)
+  const category = categories[work.category].label
+  const visible = document.createElement('div')
+  visible.className = 'card-labels'
+  const primary = document.createElement('span')
+  primary.className = 'category-label'
+  primary.textContent = category
+  visible.append(primary)
+
+  // The second label explains a match when the useful clue would otherwise be hidden.
+  const clues = [...labels, ...(work.keywords ?? [])]
+  const match = clues.find(label => words.includes(normalize(label)))
+    ?? clues.find(label => words.some(word => normalize(label).includes(word)))
+  const secondary = match ?? (style ? styleFamilies[style].label : labels[0])
+  if (secondary && secondary !== category && secondary !== work.scene) {
+    const detail = document.createElement('span')
+    detail.textContent = secondary
+    visible.append(detail)
+  }
+  return visible
+}
+
+function workCard(work: Design, words: readonly string[]) {
   const item = document.createElement('li')
   const link = document.createElement('a')
   link.id = 'work-' + work.id
@@ -90,6 +119,7 @@ function workCard(work: Design) {
     caption.textContent = work.caption
     link.append(caption)
   }
+  link.append(cardLabels(work, words))
   item.append(link)
   return item
 }
@@ -263,7 +293,8 @@ function render() {
   }
   patternPanel.hidden = true
   clearQuery.hidden = !query.value
-  works.replaceChildren(...entries.map(workCard))
+  const words = term ? term.split(/\s+/) : []
+  works.replaceChildren(...entries.map(work => workCard(work, words)))
   empty.hidden = entries.length !== 0
   if (!empty.hidden) {
     const canBroaden = Boolean(term && allMatches.length)
