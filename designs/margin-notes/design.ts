@@ -2,7 +2,10 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '页边有据',
+  category: 'reading',
   scene: '引文溯源',
+  caption: '从一条结论翻到支持它的那行原文',
   kind: 'page',
   styles: ['线装书', '群青印刷'],
+  keywords: ['引用', '出处', '脚注', '证据', '阅读器', 'citation'],
 } satisfies DesignMeta

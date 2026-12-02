@@ -19,12 +19,18 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '唱片播放器',
+  category: 'play',
   scene: '音乐播放',
+  caption: '沿唱片刻度拖动，试听选中的乐段',
   kind: 'component',
   styles: ['复古'],
+  keywords: ['进度条', '唱片', 'player'],
 } satisfies DesignMeta
 ```
 
-`scene` 用于当前总览分组。`kind` 可选 `page` 或 `component`，`styles` 可以省略。这两个字段为后续按类型和风格浏览提供资料。
+- `category` 填写 [分类定义](types.ts) 中的一个键。读者想做哪类界面，就把作品放进相应的组。`scene` 写这件作品解决的具体任务，如「游戏提示音编排」。
+- `caption` 用一句短话写出画面或交互中值得借鉴的细节，读者扫过卡片时就能判断是否要点开。
+- `kind` 选 `page` 或 `component`。`styles` 收录可观察到的视觉特征。`keywords` 补充用户可能搜索的近义词和技术名词，如「裁剪」「crop」。
+- 首页按精选顺序浏览。分类和搜索都指向同一个作品地址。
 
 字体、配色、布局和交互样式都保留在作品目录内。挑封面时，让值得参照的部分出现在画面里。如果特色在交互上，就亲手走完那段操作，再挑最能看清变化的一刻。登记前可以想一想：换成另一个产品的内容和配色，这件作品里还有哪一笔值得借？
