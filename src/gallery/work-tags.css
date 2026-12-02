@@ -3,16 +3,28 @@
   box-sizing: border-box;
   max-width: 1440px;
   margin: 22px auto 0;
-  padding: 15px clamp(18px, 3vw, 48px) 24px;
+  padding: 16px clamp(18px, 3vw, 48px) 24px;
   border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   font: 14px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   letter-spacing: normal;
   text-align: start;
 }
-h2 { margin: 0 0 9px; font: 600 16px/1.4 "Songti SC", "STSong", serif; }
-dl { display: flex; flex-wrap: wrap; gap: 9px clamp(16px, 2vw, 32px); margin: 0; }
-dt { margin-bottom: 2px; font-size: 12px; }
-dd { display: flex; flex-wrap: wrap; gap: 4px 11px; margin: 0; }
-a { color: inherit; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 48%, transparent); }
-a:hover { text-decoration-color: currentColor; }
+header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+h2 { margin: 0; font: 600 18px/1.4 "Songti SC", "STSong", serif; }
+header a { font-size: 12px; }
+dl { display: flex; flex-wrap: wrap; gap: 12px clamp(32px, 5vw, 80px); margin: 0; }
+dt { margin-bottom: 3px; font-size: 12px; }
+dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; margin: 0; }
+dd + dd { margin-top: 2px; font-size: 13px; }
+a { display: inline-block; color: inherit; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 58%, transparent); }
+dd a { font-weight: 600; }
+a.keyword { font-weight: 400; text-decoration-style: dotted; }
+a:hover { text-decoration-style: solid; text-decoration-color: currentColor; }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (max-width: 600px) {
+  dl { display: grid; gap: 9px; }
+  dl > div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 0 9px; align-items: baseline; }
+  dt { grid-column: 1; }
+  dd { grid-column: 2; }
+  a { padding-block: 3px; }
+}
