@@ -137,3 +137,18 @@ button { background: transparent; }
   .discovery { width:100%; }
   .discovery .search { flex:1; }
 }
+
+.search { position: relative; }
+#pattern-panel {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 6px) -1px auto;
+  padding: 12px;
+  border: 1px solid var(--ink);
+  background: #fbfaf5;
+  box-shadow: 3px 4px 0 #3c342024;
+}
+#pattern-title { display: block; margin-bottom: 8px; font: 700 15px/1.4 var(--serif); }
+#pattern-options { display: flex; flex-wrap: wrap; gap: 6px; }
+#pattern-options button { padding: 6px 9px; border: 1px solid var(--line); font-size: 13px; }
+#pattern-options button:hover, #pattern-options button:focus-visible { background: #ece5d4; }

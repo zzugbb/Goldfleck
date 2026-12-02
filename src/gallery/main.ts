@@ -1,5 +1,5 @@
 import { catalog, type Design } from '../catalog'
-import { categories, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
+import { categories, interactionPatterns, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
 import './styles.css'
 
 const works = document.querySelector<HTMLUListElement>('#works')!
@@ -37,6 +37,7 @@ function normalize(text: string) {
 const searchable = new Map(ordered.map(work => [work.id, normalize([
   work.title, work.scene, work.caption, work.id, categories[work.category].label,
   ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
+  ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
   work.kind === 'component' ? '组件' : '页面', ...(work.styles ?? []), ...(work.keywords ?? []),
 ].join(' '))]))
 
@@ -164,6 +165,48 @@ stylePicker.addEventListener('focusout', event => {
   if (event.relatedTarget && !stylePicker.contains(event.relatedTarget as Node)) stylePicker.open = false
 })
 
+const searchBox = query.closest<HTMLElement>('.search')!
+const patternPanel = document.querySelector<HTMLElement>('#pattern-panel')!
+const patternOptions = document.querySelector<HTMLElement>('#pattern-options')!
+for (const label of Object.values(interactionPatterns)) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = label
+  button.value = label
+  button.addEventListener('click', () => {
+    query.value = label
+    storeFilters('pushState')
+    render()
+    document.querySelector<HTMLElement>('#collection')!.focus({ preventScroll: true })
+  })
+  patternOptions.append(button)
+}
+
+function showPatterns() {
+  patternPanel.hidden = Boolean(query.value.trim()) || !patternOptions.querySelector('button:not([hidden])')
+}
+query.addEventListener('focus', showPatterns)
+query.addEventListener('click', showPatterns)
+query.addEventListener('keydown', event => {
+  if (event.key === 'ArrowDown' && !patternPanel.hidden && !event.isComposing) {
+    event.preventDefault()
+    patternOptions.querySelector<HTMLButtonElement>('button:not([hidden])')?.focus()
+  }
+})
+searchBox.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !patternPanel.hidden) {
+    event.preventDefault()
+    query.focus()
+    patternPanel.hidden = true
+  }
+})
+searchBox.addEventListener('focusout', event => {
+  if (event.relatedTarget && !searchBox.contains(event.relatedTarget as Node)) patternPanel.hidden = true
+})
+document.addEventListener('pointerdown', event => {
+  if (!searchBox.contains(event.target as Node)) patternPanel.hidden = true
+})
+
 function render() {
   const words = normalize(query.value).split(/\s+/).filter(Boolean)
   const candidates = ordered.filter(work =>
@@ -192,6 +235,11 @@ function render() {
     number.textContent = String(key ? matched.filter(work => work.category === key).length : matched.length)
   }
   for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.value === kind))
+  for (const button of patternOptions.querySelectorAll('button')) {
+    button.hidden = !entries.some(work => searchable.get(work.id)!.includes(button.value))
+  }
+  if (document.activeElement === query) showPatterns()
+  else patternPanel.hidden = true
   clearQuery.hidden = !query.value
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0

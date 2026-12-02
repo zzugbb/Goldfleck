@@ -22,9 +22,13 @@
             </div>
           </details>
           <div class="search" role="search">
-            <label for="query"><span class="magnifier" aria-hidden="true"></span><span class="sr">搜索作品、场景或风格</span></label>
-            <input id="query" type="search" autocomplete="off" placeholder="搜索作品、场景或风格" />
+            <label for="query"><span class="magnifier" aria-hidden="true"></span><span class="sr">搜索作品、场景、风格或交互</span></label>
+            <input id="query" type="search" autocomplete="off" placeholder="搜索作品、场景、风格或交互" />
             <button id="clear-query" type="button" aria-label="清除搜索" hidden>×</button>
+            <div id="pattern-panel" role="group" aria-labelledby="pattern-title" hidden>
+              <strong id="pattern-title">按交互手法查找</strong>
+              <div id="pattern-options"></div>
+            </div>
           </div>
         </div>
       </div>
