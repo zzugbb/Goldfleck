@@ -6,22 +6,17 @@ export const categories = {
   create: { label: '编辑与创作', description: '编写内容、处理素材与制作界面' },
   inspect: { label: '分析与核对', description: '比较结果、检查数据与定位问题' },
   manage: { label: '管理与协作', description: '安排任务、分配资源与交接工作' },
+  'topology-digital-twins': {
+    label: '拓扑与数字孪生',
+    description: '规划设备布局、追踪连接与查看设施状态',
+    keywords: ['机柜', '机柜拓扑', '拓扑', '三维', '3D', '数字孪生', '三维数字孪生', '3D数字孪生', '三维机房', '3D机房', 'topology', 'digital twin'],
+  },
   experience: { label: '沉浸式体验', description: '聆听声音、游玩与探索场景' },
   account: { label: '账号与设置', description: '登录注册、个人资料与偏好设置' },
   trade: { label: '交易与服务', description: '选购商品、预约服务与结算订单' },
 } as const
 
 export type Category = keyof typeof categories
-
-export const topics = {
-  'topology-digital-twins': {
-    label: '拓扑与数字孪生',
-    description: '机柜布局、设备连接与空间状态的可视化',
-    keywords: ['机柜', '机柜拓扑', '拓扑', '三维', '3D', '数字孪生', '三维数字孪生', '3D数字孪生', '三维机房', '3D机房', 'topology', 'digital twin'],
-  },
-} as const
-
-export type Topic = keyof typeof topics
 
 export const styleFamilies = {
   print: { label: '印刷与纸感', description: '书页、纸带、海报与油墨印痕' },
@@ -47,7 +42,6 @@ export type InteractionPattern = keyof typeof interactionPatterns
 export type DesignMeta = {
   title: string
   category: Category
-  topics?: readonly Topic[]
   scene: string
   caption?: string
   kind: keyof typeof kindLabels

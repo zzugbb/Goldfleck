@@ -1,7 +1,7 @@
-import { categories, interactionPatterns, kindLabels, styleFamilies, topics, type DesignMeta } from '../../designs/types'
+import { categories, interactionPatterns, kindLabels, styleFamilies, type DesignMeta } from '../../designs/types'
 import styles from './work-tags.css?inline'
 
-function directoryLink(param: 'category' | 'kind' | 'style' | 'q' | 'topic', value: string, label = value) {
+function directoryLink(param: 'category' | 'kind' | 'style' | 'q', value: string, label = value) {
   const link = document.createElement('a')
   const target = new URL('../../', location.href)
   target.searchParams.set(param, value)
@@ -69,7 +69,6 @@ export function showWorkTags(work: DesignMeta) {
       links: (work.styles ?? []).map(label => directoryLink('q', label)),
     })
   appendField(facets, '交互手法', (work.interactionPatterns ?? []).map(key => directoryLink('q', interactionPatterns[key])))
-  appendField(facets, '专题', (work.topics ?? []).map(key => directoryLink('topic', key, topics[key].label)))
 
   block.append(heading, facets)
   root.append(css, block)

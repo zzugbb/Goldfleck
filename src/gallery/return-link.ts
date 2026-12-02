@@ -11,7 +11,7 @@ function restoreGalleryLink() {
   const workDir = new URL('.', location.href)
   if (new URL('../', workDir).href !== new URL('designs/', gallery).href) return
   const id = workDir.pathname.split('/').at(-2)!
-  for (const key of ['category', 'kind', 'q', 'style', 'topic']) {
+  for (const key of ['category', 'kind', 'q', 'style']) {
     const value = from.searchParams.get(key)
     if (value) gallery.searchParams.set(key, value)
   }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="碎金（Goldfleck）是面向日常产品开发的设计参考集。按专题、场景、视觉风格或作品类型浏览，也可以搜索具体场景和交互手法。" />
+    <meta name="description" content="碎金（Goldfleck）是面向日常产品开发的设计参考集。按场景、视觉风格或作品类型浏览，也可以搜索具体场景和交互手法。" />
     <meta name="theme-color" content="#f8f6ef" />
     <title>碎金 · Goldfleck</title>
     <link rel="icon" href="data:," />
@@ -34,19 +34,12 @@
       </div>
     </header>
     <main class="shell">
-      <aside class="rail" aria-label="分类与专题">
-        <button id="index-toggle" type="button" aria-expanded="false" aria-controls="directory-index">分类与专题 <span id="mobile-category"></span></button>
-        <div id="directory-index">
-          <h2 class="index-title">场景分类</h2>
-          <div id="category-list" role="group" aria-label="按场景分类筛选"></div>
-          <nav id="topics" aria-labelledby="topics-title" hidden>
-            <h2 id="topics-title">专题</h2>
-            <div id="topic-list"></div>
-          </nav>
-        </div>
+      <aside class="rail" aria-label="场景分类">
+        <h2 class="index-title">场景分类</h2>
+        <button id="index-toggle" type="button" aria-expanded="false" aria-controls="category-list">场景分类 <span id="mobile-category"></span></button>
+        <div id="category-list" role="group" aria-label="按场景分类筛选"></div>
       </aside>
       <section id="collection" tabindex="-1" aria-labelledby="heading">
-        <a class="all-works-link" href="./" hidden>← 全部作品</a>
         <header class="collection-head">
           <div class="result-title">
             <h2 id="heading">全部作品</h2>
