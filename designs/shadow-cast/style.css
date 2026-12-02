@@ -57,7 +57,7 @@ h1 {
     sans-serif;
   letter-spacing: -0.065em;
 }
-header span {
+header > span {
   font-family: 'Space Mono', var(--mono);
   font-size: clamp(15px, 1.55vw, 26px);
   font-weight: 650;
@@ -411,7 +411,7 @@ input[type='color']::-moz-color-swatch {
   h1 {
     font-size: 43px;
   }
-  header span {
+  header > span {
     font-size: 13px;
     letter-spacing: 0.035em;
   }

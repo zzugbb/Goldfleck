@@ -10,7 +10,7 @@ body { -webkit-font-smoothing: antialiased; }
 button, textarea, input { font: inherit; }
 button, label, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; cursor: pointer; }
-.bench { display: grid; grid-template-columns: 60.2% minmax(0,1fr); grid-template-areas: "plate heading" "plate palette" "plate actions"; grid-template-rows: auto minmax(285px,1fr) auto; min-height: max(590px, 100svh); }
+.bench { position: relative; display: grid; grid-template-columns: 60.2% minmax(0,1fr); grid-template-areas: "plate heading" "plate palette" "plate actions"; grid-template-rows: auto minmax(285px,1fr) auto; min-height: max(590px, 100svh); }
 .heading { grid-area: heading; padding: clamp(13px,1.28vw,30px) clamp(20px,2.25vw,55px) clamp(15px,1.6vw,35px); }
 h1 { font-size: clamp(48px,6.9vw,130px); line-height: 1.03; letter-spacing: -.065em; font-weight: 900; margin-left: -.035em; white-space: nowrap; }
 .latin { font: italic 400 clamp(23px,2.95vw,56px)/1.12 "Helvetica Neue", Arial, sans-serif; letter-spacing: -.045em; margin-top: 5px; }
@@ -57,7 +57,8 @@ dialog button { width: 100%; font-size: 15px; }
   .instruction { grid-column: 1/-1; margin: 0; font-size: 14px; }
   .plate { grid-template-rows: min(92vw,52svh) auto; }
   .film-edge { min-height: 31px; font-size: 11px; padding: 7px 16px; }
-  .back { top: 9px; left: 15px; font-size: 14px; }
+  .back { position: static; grid-column: 1 / -1; justify-self: start; padding: 4px 0; margin: 0; font-size: 14px; color: inherit; text-shadow: none; }
+  .back:focus-visible { outline-color: currentColor; }
   .palette { grid-template-rows: repeat(5,minmax(44px,1fr)); }
   .swatch { padding-inline: 20px; }
   .swatch-content { font-size: 19px; gap: 15px; }
