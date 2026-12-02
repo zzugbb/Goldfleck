@@ -41,13 +41,6 @@ header {
 }
 header a {
   color: var(--ink);
-  font-size: clamp(13px, 1.1vw, 18px);
-  font-weight: 650;
-  text-decoration: none;
-}
-header a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 h1 {
   font:
@@ -404,9 +397,6 @@ input[type='color']::-moz-color-swatch {
     align-items: center;
     gap: 15px;
     padding: 13px 14px 9px;
-  }
-  header a {
-    font-size: 12px;
   }
   h1 {
     font-size: 43px;

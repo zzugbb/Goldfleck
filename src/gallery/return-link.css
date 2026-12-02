@@ -1,0 +1,49 @@
+:where(a.gallery-return) {
+  color: inherit;
+}
+
+a.gallery-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  inline-size: fit-content;
+  justify-self: start;
+  gap: 8px;
+  min-block-size: 32px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-size: clamp(14px, 1vw, 16px);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-decoration-line: none;
+  text-decoration-style: solid;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a.gallery-return > [aria-hidden="true"] {
+  flex: none;
+  font: inherit;
+  letter-spacing: normal;
+}
+
+@media (any-hover: hover) {
+  a.gallery-return:hover { text-decoration-line: underline; }
+}
+
+a.gallery-return:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  text-decoration-line: underline;
+}
+
+a.gallery-return:active {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+}
+
+@media (any-pointer: coarse) {
+  a.gallery-return { min-block-size: 44px; }
+}

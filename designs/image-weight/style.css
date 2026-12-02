@@ -9,8 +9,7 @@ button {cursor:pointer;}
 .mast {display:flex;align-items:center;gap:clamp(16px,2.4vw,42px);min-height:clamp(73px,12.3svh,139px);padding-block:10px 14px; }
 h1 {display:flex;align-items:center;gap:clamp(12px,1.4vw,29px);font-size:clamp(36px,3.9vw,78px);font-weight:850;line-height:1;letter-spacing:-.075em;}
 h1 svg {width:clamp(47px,5.2vw,98px);height:auto;}
-.mast a {color:var(--ink);font-size:clamp(15px,1.45vw,27px);font-weight:650;text-decoration:none;padding:9px 0;}
-.mast a:hover {text-decoration:underline;text-underline-offset:4px;}
+.mast a {color:var(--ink);padding:9px 0;}
 .workspace { flex:1;display:grid;grid-template-columns:minmax(0,1.98fr) minmax(0,1fr);gap:clamp(16px,1.6vw,34px);align-content:center; }
 .picture {display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;}
 .comparison { --split:50%;position:relative;isolation:isolate;aspect-ratio:3/2; width:100%;align-self:stretch; min-height:0; cursor:ew-resize; touch-action:pan-y;user-select:none;overflow:hidden;background:#e9e8ee; }

@@ -20,8 +20,7 @@ a:focus-visible, button:focus-visible, input[type="range"]:focus-visible { outli
 main { min-height: 100svh; display:flex; flex-direction:column; }
 .poster { isolation:isolate; position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; min-height:230px; height:min(42.4svh,31vw); padding:clamp(12px,2vh,24px) var(--gutter) clamp(14px,2.7vh,32px); color:#080907; background:var(--lime); }
 .athlete { position:absolute; height:100%; width:79%; right:0; top:0; z-index:-1; object-fit:cover; object-position:48% 35%; mix-blend-mode:multiply; }
-.back { display:inline-flex; align-items:center; min-height:34px; gap:.28em; color:inherit; font-weight:850; text-decoration:none; font-size:clamp(17px,1.66vw,31px); line-height:1; }
-.back:hover { text-decoration:underline; }
+.back { color:inherit; }
 .wordmark { margin-left:.04em; }
 h1 { width:max-content; font-family:var(--display); font-size:clamp(86px,min(14.9vw,25.5svh),300px); font-weight:1000; letter-spacing:-.105em; line-height:.93; -webkit-text-stroke:.044em currentColor; transform:skewX(-14deg) scaleX(1.14); transform-origin:left bottom; }
 .wordmark p { width:max-content; margin-top:.19em; font:1000 clamp(31px,min(4.4vw,8.6svh),91px)/.86 var(--display); letter-spacing:-.047em; transform:skewX(-14deg) scaleX(1.13); transform-origin:left bottom; }
@@ -74,7 +73,7 @@ code { font:550 clamp(14px,1.8vw,34px)/1.35 "SFMono-Regular", Menlo, Consolas, m
 @media (max-width:620px) {
   .poster { height:clamp(235px,39svh,330px); min-height:0; padding-top:12px; padding-bottom:23px; }
   .athlete { width:100%; height:74%; top:0; object-fit:cover; object-position:right center; mask-image:linear-gradient(to bottom,#000 42%,transparent 87%); }
-  .back { min-height:30px; padding:0 6px; margin-left:-6px; background:var(--lime); }
+  .back { padding:0 6px; margin-left:-6px; background:var(--lime); }
   .wordmark { position:relative; z-index:0; padding:2px 8px 0 0; }
   h1 { font-size:clamp(75px,21vw,128px); }
   .wordmark p { font-size:clamp(25px,6.9vw,39px); margin-top:.3em; }

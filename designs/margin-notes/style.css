@@ -20,8 +20,7 @@ a { text-decoration: none; }
 a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .spread { display: grid; grid-template-columns: 37% minmax(0,1fr); min-height: 100svh; }
 .binding { color: var(--ivory); background: #17308e url('./binding.jpg') left center / 100% 100% no-repeat; padding: clamp(24px, 5vh, 60px) 6.5% clamp(36px, 8vh, 80px) 19%; display: flex; flex-direction: column; }
-.back { align-self: flex-start; font-size: clamp(16px, 1.55vw, 28px); line-height: 1.25; letter-spacing: .04em; }
-.back span { font-family: var(--roman); margin-right: .22em; }
+.back { align-self: flex-start; }
 .nameplate { margin: clamp(19px, 3.1vh, 45px) 0 clamp(34px,7vh,76px); }
 .nameplate h1 { font-weight: 700; font-size: clamp(80px, min(11.5vw, 21vh), 232px); line-height: .99; letter-spacing: -.068em; }
 .nameplate h1 span { display:block; }
@@ -65,7 +64,6 @@ blockquote span { display:block; }
 @media (max-width: 760px) {
   .spread { display:block; }
   .binding { padding: 19px 6% 25px 15%; background-size:100% auto; }
-  .back { min-height:34px; line-height:1.6; }
   .nameplate { margin:15px 0 18px; }
   .nameplate h1 { font-size:clamp(49px, 13.1vw, 85px); line-height:1.05; }
   .nameplate h1 span { display:inline; }

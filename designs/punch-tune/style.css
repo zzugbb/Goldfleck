@@ -32,16 +32,6 @@ main {
 }
 nav a {
   color: var(--ink);
-  text-decoration: none;
-  font-size: 15px;
-  letter-spacing: 0.06em;
-  font-weight: 600;
-  display: inline-block;
-  min-height: 24px;
-}
-nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 header {
   display: flex;
@@ -475,10 +465,6 @@ footer {
   main {
     width: calc(100% - 26px);
     padding-top: 13px;
-  }
-  nav a {
-    font-size: 12px;
-    min-height: 22px;
   }
   header {
     gap: 13px;

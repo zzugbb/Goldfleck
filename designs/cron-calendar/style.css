@@ -25,8 +25,7 @@ button:disabled { cursor: default; opacity: .42; }
 }
 nav { display: flex; align-items: center; gap: 1.55vw; }
 nav::after { content: ""; flex: 1; height: 1px; background: #ecedfa96; }
-nav a { color: inherit; font-size: clamp(16px, 1.47vw, 25px); text-decoration: none; }
-nav a:hover { text-decoration: underline; }
+nav a { color: inherit; }
 .wordmark { display: flex; align-items: baseline; gap: 2.4vw; margin-top: clamp(12px, 1.6vh, 26px); }
 h1 { font-size: clamp(72px, min(11.8vw,19.3vh), 225px); font-weight: 950; letter-spacing: -.065em; line-height: 1.08; }
 .wordmark span { text-transform: uppercase; font: 700 clamp(15px, 2.25vw, 36px)/1 "Menlo", "Consolas", monospace; letter-spacing: .08em; }

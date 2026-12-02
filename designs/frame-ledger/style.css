@@ -18,9 +18,7 @@ button:focus-visible, a:focus-visible, .plot:has(input:focus-visible) { outline:
 .work:focus { outline: none; }
 .work { width: min(1330px, calc(100% - clamp(32px, 8vw, 140px))); margin: auto; padding: clamp(16px, 3.4vh, 40px) 0 clamp(28px, 5vh, 68px); }
 .utility { display: flex; align-items: center; justify-content: space-between; padding: 0 3px; margin: 0 0 clamp(14px, 2.2vh, 25px); font-size: 13px; font-weight: 550; letter-spacing: .08em; }
-.utility a { display: flex; gap: 10px; align-items: center; color: #dedfd5; text-decoration: none; min-height: 28px; }
-.utility a:hover { color: var(--orange); }
-.utility a span { font: 21px/1 var(--mono); }
+.utility a { color: #dedfd5; }
 .sample { display: inline-flex; align-items: center; gap: 9px; color: #bdbfb3; font-size: 11px; letter-spacing: .09em; }
 .sample i { width: 6px; height: 6px; background: #bebfb1; border-radius: 1px; }
 .sample b { color: #757970; font-weight: 400; }

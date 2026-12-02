@@ -36,8 +36,13 @@ export default defineConfig({
           attrs: { type: 'module', src: '/src/gallery/return-link.ts' },
           injectTo: 'body' as const,
         }
-        if (!existsSync(resolve(dirname(filename), 'design.ts'))) return [navigation]
-        return [navigation, {
+        const navigationStyle = {
+          tag: 'link',
+          attrs: { rel: 'stylesheet', href: '/src/gallery/return-link.css' },
+          injectTo: 'head' as const,
+        }
+        if (!existsSync(resolve(dirname(filename), 'design.ts'))) return [navigationStyle, navigation]
+        return [navigationStyle, navigation, {
           tag: 'script',
           attrs: { type: 'module' },
           children: `import work from './design.ts'

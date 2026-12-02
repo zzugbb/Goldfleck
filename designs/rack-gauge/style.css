@@ -47,23 +47,21 @@ header {
   gap: 14px;
   min-height: clamp(72px, 10vh, 100px);
 }
-header a,
+header nav,
 .sample {
   align-self: stretch;
   margin: 0 0 10px;
   padding-top: 15px;
   border-bottom: 1px solid var(--rule);
-  font: 600 13px/1.4 'PingFang SC', system-ui, sans-serif;
-  letter-spacing: .06em;
+  font-family: 'PingFang SC', system-ui, sans-serif;
   color: var(--ink);
 }
-.sample { text-align: right; }
-header a {
-  text-decoration: none;
-}
-header a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.sample {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .06em;
+  text-align: right;
 }
 .title {
   display: flex;
@@ -186,8 +184,7 @@ button {
 button:hover:enabled {
   filter: brightness(1.12);
 }
-button:focus-visible,
-header a:focus-visible {
+button:focus-visible {
   outline: 2px dotted var(--ink);
   outline-offset: 4px;
 }
@@ -324,9 +321,9 @@ footer {
     min-height: 66px;
     gap: 6px;
   }
-  header a,
+  .sample { font-size: 10px; }
+  header nav,
   .sample {
-    font-size: 10px;
     margin-top: 0;
     padding-top: 12px;
   }
