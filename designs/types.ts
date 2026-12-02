@@ -13,6 +13,16 @@ export const categories = {
 
 export type Category = keyof typeof categories
 
+export const topics = {
+  'topology-digital-twins': {
+    label: '拓扑与数字孪生',
+    description: '机柜布局、设备连接与空间状态的可视化',
+    keywords: ['机柜', '机柜拓扑', '拓扑', '三维', '3D', '数字孪生', '三维数字孪生', '3D数字孪生', 'topology', 'digital twin'],
+  },
+} as const
+
+export type Topic = keyof typeof topics
+
 export const styleFamilies = {
   print: { label: '印刷与纸感', description: '书页、纸带、海报与油墨印痕' },
   object: { label: '机械与器物', description: '翻牌、机械装置与实体控制面板' },
@@ -37,6 +47,7 @@ export type InteractionPattern = keyof typeof interactionPatterns
 export type DesignMeta = {
   title: string
   category: Category
+  topics?: readonly Topic[]
   scene: string
   caption?: string
   kind: keyof typeof kindLabels
