@@ -1,16 +1,12 @@
 import { changes, parseSource, patchText, printJson, type Change, type Json, type Kind } from './diff'
 
 const names = { all: '全部', add: '新增', remove: '移除', replace: '变更' }
-const signs = { add: '+', remove: '−', replace: '~' }
+const fieldNames = new Map([['/timeoutSec', '请求超时'], ['/trace', '请求追踪'], ['/format', '输出格式']])
 type Filter = keyof typeof names
 const filters = document.querySelector<HTMLElement>('.filters')!
-const fields = document.querySelector<HTMLElement>('#fields')!
-const proof = document.querySelector<HTMLElement>('#proof')!
-const pathLabel = document.querySelector<HTMLElement>('#path')!
-const operation = document.querySelector<HTMLElement>('#operation')!
-const oldValue = proof.querySelector<HTMLElement>('.old code')!
-const newValue = proof.querySelector<HTMLElement>('.new code')!
-let activePath: string | undefined
+const entries = document.querySelector<HTMLUListElement>('#changes')!
+const device = document.querySelector<HTMLElement>('#device')!
+const total = document.querySelector<HTMLElement>('#total')!
 const state = document.querySelector<HTMLElement>('#state')!
 const copy = document.querySelector<HTMLButtonElement>('#copy')!
 const feedback = document.querySelector<HTMLElement>('#feedback')!
@@ -80,28 +76,41 @@ const buttons = (Object.keys(names) as Filter[]).map(key => {
   return { key, button }
 })
 
-function setInk(element: HTMLElement, value: string | undefined) {
-  const text = value ?? '无此字段'
-  element.textContent = text
-  element.parentElement!.classList.toggle('absent', value === undefined)
-  element.dataset.size = text.length > 16 ? 'text' : text.length > 5 ? 'medium' : 'large'
+function markedValue(tag: 'del' | 'ins', path: string, value: Json) {
+  const mark = document.createElement(tag)
+  let text = printJson(value)
+  if (path === '/timeoutSec' && /^-?\d/.test(text)) text += ' 秒'
+  if (path === '/trace' && typeof value === 'boolean') text = value ? '已启用' : '已停用'
+  mark.textContent = text
+  if (text.length > 60) mark.classList.add('long')
+  return mark
 }
 
-function select(change: Change, animate = false) {
-  activePath = change.path
-  pathLabel.textContent = change.path || '根文档'
-  operation.textContent = names[change.op]
-  setInk(oldValue, change.op === 'add' ? undefined : printJson(change.before))
-  setInk(newValue, change.op === 'remove' ? undefined : printJson(change.after))
-  for (const field of fields.querySelectorAll('button')) {
-    field.setAttribute('aria-pressed', String(field.dataset.path === activePath))
+function changeLine(change: Change) {
+  const item = document.createElement('li')
+  const kind = document.createElement('span')
+  kind.className = 'kind'
+  kind.textContent = names[change.op]
+  const note = document.createElement('div')
+  const sentence = document.createElement('p')
+  const field = document.createElement('strong')
+  field.textContent = fieldNames.get(change.path) ?? (change.path || '根文档')
+  sentence.append(field)
+  if (change.op === 'replace') {
+    sentence.append('从 ', markedValue('del', change.path, change.before), ' 调整为 ', markedValue('ins', change.path, change.after))
+  } else if (change.op === 'add') {
+    sentence.append('新增，设为 ', markedValue('ins', change.path, change.after))
+  } else {
+    sentence.append('已移除，原值为 ', markedValue('del', change.path, change.before))
   }
-  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const [index, plate] of proof.querySelectorAll('.plate').entries()) {
-      plate.getAnimations().forEach(animation => animation.cancel())
-      plate.animate([{ translate: index ? '9px 4px' : '-9px -4px', opacity: 0.76 }, { translate: '0 0', opacity: 1 }], { duration: 210, easing: 'ease-out' })
-    }
+  note.append(sentence)
+  if (fieldNames.has(change.path)) {
+    const pointer = document.createElement('code')
+    pointer.textContent = change.path
+    note.append(pointer)
   }
+  item.append(kind, note)
+  return item
 }
 
 function render() {
@@ -113,28 +122,12 @@ function render() {
     button.disabled = Boolean(errors.length)
   }
   const selected = filter === 'all' ? list : list.filter(change => change.op === filter)
-  const items = document.createDocumentFragment()
-  for (const change of selected) {
-    const field = document.createElement('button')
-    field.type = 'button'
-    field.dataset.path = change.path
-    field.setAttribute('aria-controls', 'proof')
-    const mark = document.createElement('span')
-    mark.className = 'sign'
-    mark.textContent = signs[change.op]
-    mark.setAttribute('aria-hidden', 'true')
-    const label = change.path || '根文档'
-    field.append(mark, label)
-    field.setAttribute('aria-label', names[change.op] + ' ' + label)
-    field.addEventListener('click', () => select(change, true))
-    items.append(field)
-  }
-  fields.replaceChildren(items)
-  proof.hidden = selected.length === 0
-  state.hidden = !proof.hidden
-  if (selected.length) {
-    select(selected.find(change => change.path === activePath) ?? selected[0])
-  } else {
+  const lines = document.createDocumentFragment()
+  for (const change of selected) lines.append(changeLine(change))
+  entries.replaceChildren(lines)
+  entries.hidden = selected.length === 0
+  state.hidden = !entries.hidden
+  if (entries.hidden) {
     state.textContent = errors.length ? '请先修正' + errors.join('和') + ' JSON。'
       : list.length ? '当前筛选没有差异。' : '两版配置一致，补丁为 []。'
   }
@@ -145,6 +138,10 @@ function compare() {
   const a = before.read()
   const b = after.read()
   list = a === undefined || b === undefined ? [] : changes(a, b)
+  const beforeDevice = a && typeof a === 'object' && 'device' in a ? a.device : undefined
+  const afterDevice = b && typeof b === 'object' && 'device' in b ? b.device : undefined
+  device.textContent = typeof beforeDevice === 'string' && beforeDevice && beforeDevice === afterDevice ? '设备 ' + beforeDevice : ''
+  total.textContent = errors.length ? '等待有效的 JSON' : '共 ' + list.length + ' 处改动'
   patch = errors.length ? '' : patchText(list)
   copy.disabled = !patch
   copy.firstChild!.textContent = '复制完整补丁 '

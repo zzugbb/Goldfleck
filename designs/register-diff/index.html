@@ -15,23 +15,15 @@
         <a class="back" href="../../">← 碎金</a>
         <button id="copy" class="outline" type="button">复制完整补丁 <span aria-hidden="true">↗</span></button>
       </header>
-      <div class="titlebar"><h1>套印</h1><span>配置变更校样</span><img src="./register.jpg" class="rosette" alt=""></div>
-      <section class="bench" aria-label="配置差异">
-        <aside class="index">
-          <h2>字段索引</h2>
-          <div class="filters" role="group" aria-label="差异类型"></div>
-          <div id="fields" role="group" aria-label="选择校样字段"></div>
-        </aside>
-        <div class="workarea">
-          <p id="state" role="status" hidden></p>
-          <section id="proof" aria-labelledby="path" aria-live="polite">
-            <header class="proof-head"><h2 id="path"></h2><span id="operation"></span></header>
-            <div class="press">
-              <div class="plate old"><span class="plate-label">修改前</span><code></code><i aria-hidden="true"></i></div>
-              <div class="plate new"><span class="plate-label">修改后</span><code></code><i aria-hidden="true"></i></div>
-            </div>
-          </section>
-        </div>
+      <section class="proof" aria-labelledby="title">
+        <header class="sheet-head">
+          <div class="imprint"><span>套印</span><img src="./register.jpg" alt=""></div>
+          <h1 id="title">配置变更核对单</h1>
+          <p class="context"><span id="device"></span><span id="total"></span></p>
+        </header>
+        <div class="filters" role="group" aria-label="差异类型"></div>
+        <ul id="changes" aria-label="配置改动"></ul>
+        <p id="state" role="status" hidden></p>
       </section>
       <p class="sr" role="status" id="feedback"></p>
       <details class="originals">
