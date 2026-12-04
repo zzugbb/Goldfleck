@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f0e6" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>到柜 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <span>模拟机房</span>
+      </nav>
+      <header class="masthead">
+        <h1>到柜</h1>
+        <div>
+          <p class="english" lang="en">Rack Approach</p>
+          <p>机柜告警现场定位</p>
+        </div>
+      </header>
+      <div class="workspace">
+        <figure aria-labelledby="map-title">
+          <div class="map-toolbar">
+            <h2 id="map-title">01 机房</h2>
+            <div class="switch view-switch" role="group" aria-label="机房视图">
+              <button id="room-view" type="button" aria-pressed="true">轴测</button>
+              <button id="plan-view" type="button" aria-pressed="false">平面</button>
+            </div>
+          </div>
+          <div class="map-stage">
+            <canvas id="map" aria-label="机房模型，可点选柜体。也可通过下方的机柜菜单选柜。"></canvas>
+            <span class="marker" id="entry-marker" aria-hidden="true">入口</span>
+            <span class="marker" id="arrival-marker" aria-hidden="true"></span>
+          </div>
+          <figcaption class="map-footer">
+            <div class="legend">
+              <span><i class="legend-path"></i>步行路线</span>
+              <span><i class="legend-rack"></i>目标机柜</span>
+              <span id="cutaway-key" hidden><i class="legend-cut"></i>遮挡柜体剖开</span>
+            </div>
+            <label class="rack-picker" for="rack-select">找机柜 <select id="rack-select"></select></label>
+          </figcaption>
+        </figure>
+        <aside aria-label="告警与到柜路线">
+          <section class="alerts" aria-labelledby="alerts-title">
+            <h2 id="alerts-title">待查告警 <span id="alert-count"></span></h2>
+            <div id="incident-list" role="group" aria-label="选择一条告警"></div>
+          </section>
+          <section class="directions" aria-labelledby="directions-title">
+            <h2 id="directions-title">到达位置</h2>
+            <div class="door-row">
+              <p id="destination"><b id="destination-rack">B04</b> <span id="destination-door">· 后门</span></p>
+              <div class="switch side-switch" role="group" aria-label="要到达的柜门">
+                <button id="front" type="button" aria-pressed="false">前门</button>
+                <button id="rear" type="button" aria-pressed="true">后门</button>
+              </div>
+            </div>
+            <div class="route-summary">
+              <strong id="aisle">B/C 排间通道</strong>
+              <span id="distance">约 7.8 m</span>
+            </div>
+            <ol id="route-steps"></ol>
+          </section>
+        </aside>
+      </div>
+      <p class="sr-only" role="status" id="announcement"></p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
