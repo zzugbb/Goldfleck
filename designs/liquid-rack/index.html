@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3f0e9" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>液架 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <a id="model-download" href="./rack.glb" download="ai-liquid-rack.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+      </nav>
+      <header class="masthead">
+        <h1>液架</h1>
+        <div>
+          <p class="english" lang="en">Liquid Rack</p>
+          <p lang="en">NVIDIA DGX GB300 NVL72</p>
+        </div>
+      </header>
+      <div class="workspace">
+        <figure class="inspection" aria-label="液冷算力机柜模型">
+          <div id="viewport" data-state="loading" data-view="front" aria-busy="true">
+            <p id="model-status" role="status">正在加载 NVIDIA 机柜模型…</p>
+          </div>
+          <figcaption class="camera" aria-label="调整模型视角">
+            <button id="rotate-left" type="button" disabled><span aria-hidden="true">↶</span> 左转</button>
+            <button id="rotate-right" type="button" disabled><span aria-hidden="true">↷</span> 右转</button>
+            <button id="zoom-out" type="button" aria-label="缩小" disabled>−</button>
+            <button id="zoom-in" type="button" aria-label="放大" disabled>+</button>
+            <button id="reset-camera" type="button" disabled>复位</button>
+          </figcaption>
+        </figure>
+        <aside aria-label="机柜视图与规格">
+          <section class="orientation" aria-labelledby="view-title">
+            <h2 id="view-title">查看机柜</h2>
+            <div class="view-control" role="group" aria-label="机柜视图">
+              <button type="button" id="front-view" aria-pressed="true" disabled>正面</button>
+              <button type="button" id="rear-view" aria-pressed="false" disabled>背面</button>
+              <button type="button" id="cooling-view" aria-pressed="false" disabled>液冷近景</button>
+            </div>
+            <label id="bezel-option" for="rear-bezel" hidden><input id="rear-bezel" type="checkbox" checked /> 显示后护罩</label>
+            <p id="view-note" role="status">两组计算托盘夹着中间的 NVLink 互联托盘，电源层架位于上下两端。</p>
+          </section>
+          <dl class="configuration" aria-label="参考柜槽位配置">
+            <div><dt>计算托盘</dt><dd class="count">18</dd><dd class="slots">U11–18、U28–37</dd></div>
+            <div><dt>NVLink 互联托盘</dt><dd class="count">9</dd><dd class="slots">U19–27</dd></div>
+            <div><dt>电源层架</dt><dd class="count">8</dd><dd class="slots">U6–9、U39–42</dd></div>
+            <div><dt>管理交换机</dt><dd class="count">2</dd><dd class="slots">U44–45</dd></div>
+          </dl>
+          <section class="specs" aria-labelledby="spec-title">
+            <h2 id="spec-title">模型规格</h2>
+            <dl>
+              <div><dt>标称柜体</dt><dd>600 × 1200 × 2300 mm</dd></div>
+              <div><dt>含附件包围尺寸</dt><dd>657 × 1622 × 2446 mm</dd></div>
+              <div><dt>机架容量</dt><dd>48U</dd></div>
+              <div><dt>模型坐标</dt><dd>米制 · Y 轴向上</dd></div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+      <footer class="credits" id="model-credit">
+        <p>模型源自 NVIDIA Corporation 的 GB300 SimReady 资产，已转换为 GLB。</p>
+        <div>
+          <a href="https://huggingface.co/datasets/nvidia/simready-dsx/blob/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300/simready_usd/gb300.usda">官方 OpenUSD</a>
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+          <a href="https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html">硬件图册</a>
+          <a href="https://docs.nvidia.com/mission-control/docs/rack-bring-up-install/latest/config-for-provisioning/manual-addition-gb200-rack-entries.html#rack-position-reference-for-a-gb200-gb300-rack">48U 槽位表</a>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
