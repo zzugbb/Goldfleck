@@ -56,6 +56,12 @@ showWorkTags(work)`,
   build: {
     rollupOptions: {
       input: pages(),
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/three/build/three.core.js')) return 'three-core'
+          if (id.includes('/node_modules/three/build/three.module.js')) return 'three-webgl'
+        },
+      },
     },
   },
 })

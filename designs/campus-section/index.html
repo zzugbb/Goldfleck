@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f3ee" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>层见 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <a id="model-download" href="./campus.glb" download="campus-office.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+      </nav>
+      <header class="masthead">
+        <h1>层见</h1>
+        <div><p class="english" lang="en">Campus Section</p><p>园区办公楼 · 可拆层模型</p></div>
+      </header>
+      <div class="workspace">
+        <figure class="stage" aria-label="三维模型">
+          <div id="viewport" data-state="loading" data-level="all" aria-busy="true">
+            <p id="model-status" role="status">正在加载园区模型…</p>
+          </div>
+          <div class="camera" role="group" aria-label="调整模型视角">
+            <button id="rotate-left" type="button" disabled><span aria-hidden="true">↶</span> 左转</button>
+            <button id="rotate-right" type="button" disabled><span aria-hidden="true">↷</span> 右转</button>
+            <button id="reset-camera" type="button" disabled><span aria-hidden="true">◎</span> 复位</button>
+          </div>
+        </figure>
+        <aside aria-label="楼层与模型规格">
+          <section class="levels" aria-labelledby="levels-title">
+            <div class="level-heading"><h2 id="levels-title">楼层</h2><span>标高</span></div>
+            <div id="level-list" role="group" aria-label="选择楼层"></div>
+            <div class="selection">
+              <output id="level-reading" aria-live="polite">整栋 · 园区办公楼</output>
+              <label for="context-toggle" id="context-option" hidden>
+                <input type="checkbox" id="context-toggle" checked disabled />保留楼栋位置
+              </label>
+            </div>
+          </section>
+          <section class="specs" aria-labelledby="specs-title">
+            <h2 id="specs-title">模型规格</h2>
+            <dl>
+              <div><dt>地块</dt><dd>58 × 41 m</dd></div>
+              <div><dt>楼层节点</dt><dd>01–05</dd></div>
+              <div><dt>坐标</dt><dd>米制 · Y 轴向上</dd></div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
