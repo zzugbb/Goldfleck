@@ -1,7 +1,8 @@
 import {
-  Box3, DirectionalLight, HemisphereLight, Mesh, NeutralToneMapping,
-  OrthographicCamera, PCFSoftShadowMap, PlaneGeometry, Scene, ShadowMaterial,
-  Spherical, Vector3, WebGLRenderer, type Object3D,
+  Box3, CanvasTexture, DirectionalLight, EquirectangularReflectionMapping,
+  HemisphereLight, Mesh, NeutralToneMapping, OrthographicCamera, PCFShadowMap,
+  PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Spherical, SRGBColorSpace,
+  Vector3, WebGLRenderer, type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -40,6 +41,38 @@ function framingPoints(node: Object3D) {
   return points
 }
 
+function daylightReflection(renderer: WebGLRenderer) {
+  const sky = document.createElement('canvas')
+  sky.width = 256
+  sky.height = 128
+  const paint = sky.getContext('2d')!
+  const horizon = paint.createLinearGradient(0, 0, 0, sky.height)
+  horizon.addColorStop(0, '#809cc2')
+  horizon.addColorStop(.29, '#bacbd9')
+  horizon.addColorStop(.48, '#f0e8dc')
+  horizon.addColorStop(.52, '#bbb2a2')
+  horizon.addColorStop(1, '#69675e')
+  paint.fillStyle = horizon
+  paint.fillRect(0, 0, sky.width, sky.height)
+  for (const x of [55, 196]) {
+    const cloud = paint.createRadialGradient(x, 46, 2, x, 46, 39)
+    cloud.addColorStop(0, '#fff6e8e0')
+    cloud.addColorStop(1, '#fff6e800')
+    paint.fillStyle = cloud
+    paint.fillRect(x - 39, 7, 78, 78)
+  }
+
+  // Pre-filter the procedural sky once for rough metal and glazing.
+  const texture = new CanvasTexture(sky)
+  texture.colorSpace = SRGBColorSpace
+  texture.mapping = EquirectangularReflectionMapping
+  const filter = new PMREMGenerator(renderer)
+  const reflection = filter.fromEquirectangular(texture)
+  filter.dispose()
+  texture.dispose()
+  return reflection
+}
+
 export async function createViewer(host: HTMLElement, url: string) {
   const { scene: model } = await new GLTFLoader().loadAsync(url)
   model.updateMatrixWorld(true)
@@ -54,25 +87,30 @@ export async function createViewer(host: HTMLElement, url: string) {
   renderer.toneMapping = NeutralToneMapping
   renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = PCFSoftShadowMap
+  renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.domElement.setAttribute('role', 'img')
   renderer.domElement.setAttribute('aria-label', '可旋转的园区建筑模型')
   host.append(renderer.domElement)
 
   const scene = new Scene()
+  let daylight = daylightReflection(renderer)
+  scene.environment = daylight.texture
+  scene.environmentIntensity = .72
   scene.add(model)
-  scene.add(new HemisphereLight('#fff7e9', '#9aa095', 2.05))
-  const sun = new DirectionalLight('#fff5e6', 2.5)
-  sun.position.set(-33, 63, 37)
+  scene.add(new HemisphereLight('#eff5fa', '#a9a093', .95))
+  const sun = new DirectionalLight('#fff4e3', 2.4)
+  sun.position.set(-37, 64, 38)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -39, right: 39, top: 36, bottom: -36, near: 5, far: 150 })
   sun.shadow.normalBias = .075
   sun.shadow.bias = -.0002
+  sun.shadow.radius = 3.4
+  sun.shadow.intensity = .87
   scene.add(sun)
 
-  const ground = new Mesh(new PlaneGeometry(190, 190), new ShadowMaterial({ opacity: .19 }))
+  const ground = new Mesh(new PlaneGeometry(190, 190), new ShadowMaterial({ opacity: .16 }))
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
   scene.add(ground)
@@ -163,6 +201,9 @@ export async function createViewer(host: HTMLElement, url: string) {
 
   controls.addEventListener('change', requestDraw)
   renderer.domElement.addEventListener('webglcontextrestored', () => {
+    daylight.dispose()
+    daylight = daylightReflection(renderer)
+    scene.environment = daylight.texture
     renderer.shadowMap.needsUpdate = true
     requestDraw()
   })
