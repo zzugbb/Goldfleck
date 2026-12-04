@@ -1,4 +1,4 @@
-import type { RackView, createRackViewer } from './viewer'
+import type { RackComponent, RackView, createRackViewer } from './viewer'
 
 const asset = new URL('./rack.glb', import.meta.url).href
 const viewport = document.querySelector<HTMLElement>('#viewport')!
@@ -6,11 +6,39 @@ const status = document.querySelector<HTMLElement>('#model-status')!
 const note = document.querySelector<HTMLElement>('#view-note')!
 const bezelOption = document.querySelector<HTMLElement>('#bezel-option')!
 const bezel = document.querySelector<HTMLInputElement>('#rear-bezel')!
+const detailButton = document.querySelector<HTMLButtonElement>('#component-detail')!
+const componentButtons = document.querySelectorAll<HTMLButtonElement>('button[data-component]')
 const scenes = {
-  front: '两组计算托盘夹着中间的 NVLink 互联托盘，电源层架位于上下两端。',
+  front: '从柜顶到柜底依次为 A–F。选择一行可定位对应的机位。',
   rear: '背面保留原有后护罩，关掉显示可查看护罩后方的可见组件。',
   cooling: '标签按原模型的设施连接点定位，可核对柜顶附近的供液与回液位置。',
 } satisfies Record<RackView, string>
+const components = {
+  management: {
+    overview: 'A 管理交换机位于柜顶 U44–45，共 2 台。',
+    detail: 'A 管理交换机近景显示柜顶的两台带外管理交换机。',
+  },
+  'power-upper': {
+    overview: 'B 为上部 4 台电源层架，位于管理交换机与上部计算托盘之间。',
+    detail: 'B 上部电源层架近景显示 U39–42 的 4 台设备。',
+  },
+  'compute-upper': {
+    overview: 'C 为上部 10 台计算托盘，位于 NVLink 互联托盘上方。',
+    detail: 'C 上部计算托盘近景显示 U28–37 的 10 台设备。',
+  },
+  nvlink: {
+    overview: 'D 为中段 9 台 NVLink 互联托盘，上下均为计算托盘。',
+    detail: 'D NVLink 互联托盘近景显示 U19–27 的 9 台设备。',
+  },
+  'compute-lower': {
+    overview: 'E 为下部 8 台计算托盘，位于 NVLink 互联托盘下方。',
+    detail: 'E 下部计算托盘近景显示 U11–18 的 8 台设备。',
+  },
+  'power-lower': {
+    overview: 'F 为下部 4 台电源层架，位于下部计算托盘下方。',
+    detail: 'F 下部电源层架近景显示 U6–9 的 4 台设备。',
+  },
+} satisfies Record<RackComponent, { overview: string; detail: string }>
 const views = Object.keys(scenes) as RackView[]
 const viewButtons = views.map(view => document.querySelector<HTMLButtonElement>('#' + view + '-view')!)
 const cameraButtons = [
@@ -27,24 +55,77 @@ async function start() {
   try {
     const { createRackViewer } = await import('./viewer')
     const viewer = await createRackViewer(viewport, asset)
+    let activeView: RackView = 'front'
+    let component: RackComponent | null = null
+    let detail = false
+
+    function updatePanel() {
+      viewport.dataset.view = activeView
+      viewport.dataset.detail = String(detail)
+      if (component) viewport.dataset.component = component
+      else delete viewport.dataset.component
+      note.textContent = component ? components[component][detail ? 'detail' : 'overview'] : scenes[activeView]
+      detailButton.disabled = !component
+      detailButton.textContent = detail ? '返回整柜' : '查看近景'
+      bezelOption.hidden = activeView === 'front' || !viewer.hasRearBezel
+      for (const [index, button] of viewButtons.entries()) {
+        button.setAttribute('aria-pressed', String(views[index] === activeView))
+      }
+      for (const button of componentButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.component === component))
+      }
+    }
+
+    function changeView(next: RackView) {
+      activeView = next
+      detail = false
+      if (next !== 'front') component = null
+      viewer.select(next)
+      if (component) viewer.setComponent(component, false)
+      viewer.showRearBezel(next === 'front' || bezel.checked)
+    }
+
+    function revealModelOnTouch(event: MouseEvent) {
+      if (!event.detail || !matchMedia('(max-width: 820px)').matches) return
+      const rect = viewport.getBoundingClientRect()
+      const visibleHeight = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top)
+      if (visibleHeight >= rect.height * .7) return
+      // Keep both the model and the close-up action on screen when height allows.
+      const top = Math.max(rect.top - 8, detailButton.getBoundingClientRect().bottom + 12 - innerHeight)
+      window.scrollBy({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    }
     for (const [id, action] of cameraButtons) {
       const button = document.querySelector<HTMLButtonElement>('#' + id)!
       button.disabled = false
       button.addEventListener('click', () => action(viewer))
     }
     viewButtons.forEach((button, index) => {
-      const view = views[index]
       button.disabled = false
       button.addEventListener('click', () => {
-        viewer.select(view)
-        bezelOption.hidden = view === 'front' || !viewer.hasRearBezel
-        viewer.showRearBezel(view === 'front' || bezel.checked)
-        viewport.dataset.view = view
-        note.textContent = scenes[view]
-        for (const item of viewButtons) item.setAttribute('aria-pressed', String(item === button))
+        changeView(views[index])
+        updatePanel()
       })
     })
+    for (const button of componentButtons) {
+      const id = button.dataset.component as RackComponent
+      button.disabled = false
+      button.addEventListener('click', event => {
+        component = component === id ? null : id
+        if (detail && component) viewer.setComponent(component, true)
+        else changeView('front')
+        updatePanel()
+        if (component) revealModelOnTouch(event)
+      })
+    }
+    detailButton.addEventListener('click', event => {
+      if (!component) return
+      detail = !detail
+      viewer.setComponent(component, detail)
+      updatePanel()
+      revealModelOnTouch(event)
+    })
     bezel.addEventListener('change', () => viewer.showRearBezel(bezel.checked))
+    updatePanel()
     status.remove()
     viewport.dataset.state = 'ready'
   } catch {

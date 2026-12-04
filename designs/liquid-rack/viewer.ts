@@ -1,15 +1,18 @@
 import {
-  ACESFilmicToneMapping, Box3, CanvasTexture, DirectionalLight, EquirectangularReflectionMapping,
+  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight,
   HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
-  PMREMGenerator, Scene, Spherical, SRGBColorSpace, Vector3, WebGLRenderer,
+  PMREMGenerator, Scene, Spherical, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { createComponentMap, type RackComponent } from './component-map'
+
+export type { RackComponent } from './component-map'
 
 const angles = {
-  front: [Math.PI * .08, Math.PI * .465],
-  rear: [Math.PI * .935, Math.PI * .46],
+  front: [Math.PI * .075, Math.PI * .488],
+  rear: [Math.PI * .945, Math.PI * .478],
   cooling: [Math.PI * .98, Math.PI * .425],
 } as const
 const coolantPoints = [
@@ -20,31 +23,30 @@ const coolantPoints = [
 export type RackView = keyof typeof angles
 
 function studioLight(renderer: WebGLRenderer) {
-  const panorama = document.createElement('canvas')
-  panorama.width = 256
-  panorama.height = 128
-  const context = panorama.getContext('2d')!
-  const wash = context.createLinearGradient(0, 0, 0, 128)
-  wash.addColorStop(0, '#727d88')
-  wash.addColorStop(.46, '#a4adb5')
-  wash.addColorStop(.70, '#626871')
-  wash.addColorStop(1, '#373c44')
-  context.fillStyle = wash
-  context.fillRect(0, 0, 256, 128)
-  for (const x of [46, 173]) {
-    const bounce = context.createRadialGradient(x, 63, 8, x, 63, 36)
-    bounce.addColorStop(0, '#e5ebf0a6')
-    bounce.addColorStop(1, '#e5ebf000')
-    context.fillStyle = bounce
-    context.fillRect(x - 36, 27, 72, 72)
-  }
-  const texture = new CanvasTexture(panorama)
-  texture.mapping = EquirectangularReflectionMapping
-  texture.colorSpace = SRGBColorSpace
+  const studio = new Scene()
+  studio.background = new Color(.15, .21, .22)
+  const panels = [
+    { position: [-3.2, 1.6, 2.8], size: [2.8, 5.2], light: [1.43, 1.85, 1.93] },
+    { position: [.25, .45, 4.2], size: [2, 3.2], light: [.47, .70, .72] },
+    { position: [2.1, .7, -4.2], size: [2.6, 4.5], light: [.92, 1.07, 1.21] },
+    { position: [-1.4, 2.25, -3.7], size: [3.6, 2.8], light: [1.75, 1.93, 2.15] },
+    { position: [0, 3.8, -.3], size: [3.2, 2.5], light: [1.21, 1.34, 1.42] },
+  ] as const
+  const softboxes = panels.map(({ position, size, light }) => {
+    const panel = new Mesh(new PlaneGeometry(...size),
+      new MeshBasicMaterial({ color: new Color(...light), toneMapped: false }))
+    panel.position.set(position[0], position[1], position[2])
+    panel.lookAt(0, 0, 0)
+    studio.add(panel)
+    return panel
+  })
   const generator = new PMREMGenerator(renderer)
-  const reflection = generator.fromEquirectangular(texture)
+  const reflection = generator.fromScene(studio, .035)
   generator.dispose()
-  texture.dispose()
+  for (const box of softboxes) {
+    box.geometry.dispose()
+    box.material.dispose()
+  }
   return reflection
 }
 
@@ -53,13 +55,13 @@ function contactShadow(width: number, depth: number) {
   sheet.width = sheet.height = 128
   const context = sheet.getContext('2d')!
   const falloff = context.createRadialGradient(64, 64, 15, 64, 64, 64)
-  falloff.addColorStop(0, '#10161bdd')
-  falloff.addColorStop(.53, '#10161b70')
+  falloff.addColorStop(0, '#0f1319')
+  falloff.addColorStop(.46, '#141922a0')
   falloff.addColorStop(1, '#10161b00')
   context.fillStyle = falloff
   context.fillRect(0, 0, 128, 128)
-  const plane = new Mesh(new PlaneGeometry(width * 2.25, depth * 1.65),
-    new MeshBasicMaterial({ map: new CanvasTexture(sheet), transparent: true, depthWrite: false, opacity: .65 }))
+  const plane = new Mesh(new PlaneGeometry(width * 2.65, depth * 1.5),
+    new MeshBasicMaterial({ map: new CanvasTexture(sheet), transparent: true, depthWrite: false, opacity: .85 }))
   plane.rotation.x = -Math.PI / 2
   return plane
 }
@@ -78,9 +80,8 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   }
 
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.7))
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = .92
+  renderer.toneMappingExposure = .90
   const canvas = renderer.domElement
   canvas.setAttribute('role', 'img')
   canvas.setAttribute('aria-label', '可旋转的 NVIDIA DGX GB300 NVL72 机柜')
@@ -89,17 +90,20 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   scene.add(rack)
   let reflection = studioLight(renderer)
   scene.environment = reflection.texture
-  scene.environmentIntensity = 1.02
-  scene.add(new HemisphereLight('#f0f3f5', '#b0afb0', .90))
-  const key = new DirectionalLight('#f6f7f4', 1.42)
-  key.position.set(2.8, 2.5, 3.7)
-  const rearFill = new DirectionalLight('#e9f3ff', .98)
-  rearFill.position.set(-2.6, 1.5, -3.8)
-  scene.add(key, rearFill)
+  scene.environmentIntensity = .92
+  scene.add(new HemisphereLight('#f2f5ff', '#b1b7bf', 1.22))
+  const key = new DirectionalLight('#edf7f4', 1.85)
+  key.position.set(-2.4, 3.4, 4.5)
+  const edge = new DirectionalLight('#e1edff', 1.75)
+  edge.position.set(4.5, .9, .7)
+  const rearFill = new DirectionalLight('#f2f7ff', 2.65)
+  rearFill.position.set(-1.9, 2.3, -4.5)
+  scene.add(key, edge, rearFill)
   const shadow = contactShadow(size.x, size.z)
   shadow.position.set(center.x, bounds.min.y - .001, center.z)
   scene.add(shadow)
   const rearBezel = rack.getObjectByName('REAR_BEZEL')
+  const componentMap = createComponentMap(host, rack)
 
   const projected = new Vector3()
   const markers = coolantPoints.flatMap(([name, label]) => {
@@ -130,6 +134,8 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   orbit.minZoom = .65
   orbit.maxZoom = 4
   let view: RackView = 'front'
+  let selected: RackComponent | null = null
+  let detail: Box3 | null = null
   let frame = 0
   let width = 1
   let height = 1
@@ -141,7 +147,10 @@ export async function createRackViewer(host: HTMLElement, url: string) {
     frame = 0
     const aspect = width / height
     let halfHeight = Math.max(.23, .33 / aspect)
-    if (view !== 'cooling') {
+    if (detail) {
+      // Leave space for the locator next to the front panel in a narrow viewport.
+      halfHeight = Math.max(.20, (detail.max.y - detail.min.y) * .71, .356 / aspect)
+    } else if (view !== 'cooling') {
       camera.updateMatrixWorld()
       axisX.setFromMatrixColumn(camera.matrixWorld, 0)
       axisY.setFromMatrixColumn(camera.matrixWorld, 1)
@@ -150,7 +159,7 @@ export async function createRackViewer(host: HTMLElement, url: string) {
         point.copy(corner).sub(center)
         halfHeight = Math.max(halfHeight, Math.abs(point.dot(axisX)) / aspect, Math.abs(point.dot(axisY)))
       }
-      halfHeight *= 1.095
+      halfHeight *= 1.077
     }
     camera.left = -halfHeight * aspect
     camera.right = halfHeight * aspect
@@ -158,10 +167,11 @@ export async function createRackViewer(host: HTMLElement, url: string) {
     camera.bottom = -halfHeight
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
-    const behind = Math.cos(orbit.getAzimuthalAngle()) < -.58
+    const facing = Math.cos(orbit.getAzimuthalAngle())
+    componentMap.draw(camera, width, height, view === 'front' && facing > .70, selected, detail)
     for (const { position, chip } of markers) {
       projected.copy(position).project(camera)
-      chip.hidden = view !== 'cooling' || !behind || Math.abs(projected.x) > .86 || Math.abs(projected.y) > .88
+      chip.hidden = view !== 'cooling' || facing >= -.58 || Math.abs(projected.x) > .86 || Math.abs(projected.y) > .88
       if (!chip.hidden) {
         chip.style.left = (projected.x * .5 + .5) * width + 'px'
         chip.style.top = (-projected.y * .5 + .5) * height + 'px'
@@ -173,19 +183,32 @@ export async function createRackViewer(host: HTMLElement, url: string) {
     if (!frame) frame = requestAnimationFrame(draw)
   }
 
-  function select(next: RackView) {
-    view = next
-    const [azimuth, polar] = angles[view]
-    orbit.target.copy(view === 'cooling' ? coolingCenter : center)
+  function reset() {
+    const [azimuth, polar] = detail ? [Math.PI * .012, Math.PI * .498] : angles[view]
+    if (detail) {
+      detail.getCenter(orbit.target)
+      orbit.target.z = detail.max.z
+    } else {
+      orbit.target.copy(view === 'cooling' ? coolingCenter : center)
+    }
     camera.position.setFromSphericalCoords(6, polar, azimuth).add(orbit.target)
     camera.zoom = 1
     orbit.update()
     requestDraw()
   }
 
+  function select(next: RackView) {
+    view = next
+    selected = null
+    detail = null
+    reset()
+  }
+
   function resize() {
     width = Math.max(1, host.clientWidth)
     height = Math.max(1, host.clientHeight)
+    // Oversample the dense CAD grille even at 1×. Cap the backing buffer on large stages.
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio || 1, 2), 2.5, Math.sqrt(4_000_000 / (width * height))))
     renderer.setSize(width, height, false)
     requestDraw()
   }
@@ -204,6 +227,17 @@ export async function createRackViewer(host: HTMLElement, url: string) {
 
   return {
     select,
+    setComponent(component: RackComponent | null, closeUp = false) {
+      selected = component
+      const nextDetail = closeUp && component ? componentMap.detail(component) : null
+      if (detail !== nextDetail || (component && (view !== 'front' || Math.cos(orbit.getAzimuthalAngle()) <= .70))) {
+        view = 'front'
+        detail = nextDetail
+        reset()
+      } else {
+        requestDraw()
+      }
+    },
     hasRearBezel: Boolean(rearBezel),
     showRearBezel(visible: boolean) {
       if (rearBezel) rearBezel.visible = visible
@@ -220,6 +254,6 @@ export async function createRackViewer(host: HTMLElement, url: string) {
       orbit.update()
       requestDraw()
     },
-    reset: () => select(view),
+    reset,
   }
 }

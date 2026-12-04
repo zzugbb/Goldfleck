@@ -25,19 +25,21 @@ GLB 采用米制，Y 轴向上，机柜正面朝 +Z，原点在完整模型包�
 
 此表采用 NVIDIA Mission Control 的 48U GB200/GB300 机位编号，从柜顶向下读。两个计算托盘组共 18 层，中间为 9 层 NVLink 交换托盘。第 44–45 U 为柜顶带外管理设备。[NVIDIA 48U 机位参考表](https://docs.nvidia.com/mission-control/docs/rack-bring-up-install/latest/config-for-provisioning/manual-addition-gb200-rack-entries.html#rack-position-reference-for-a-gb200-gb300-rack) · [DGX GB 机柜硬件指南](https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html)
 
-| 机位 | 设备 |
-| --- | --- |
-| U46–48 | 基础设施预留 |
-| U44–45 | 柜顶带外管理交换机 |
-| U43 | 基础设施 |
-| U39–42 | 电源层架 05–08 |
-| U38 | 空位 |
-| U28–37 | 计算托盘 09–18 |
-| U19–27 | NVLink 交换托盘 01–09 |
-| U11–18 | 计算托盘 01–08 |
-| U10 | 空位 |
-| U06–09 | 电源层架 01–04 |
-| U01–05 | 基础设施预留 |
+预览中的 A–F 锚定于 SimReady 的设备装配体。点击部件行定位对应区段，再打开近景查看面板。网页照明参考 NVIDIA 正面配置图与 GTC 实机照片，保留原资产的几何和材质参数。照片中的金属反光会随照明和取景改变。[NVIDIA 正面配置图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-configuration-gb300.png) · [GTC 展示机照片](https://www.glennklockwood.com/garden/processors/b300)
+
+| 标记 | 机位 | 设备 |
+| --- | --- | --- |
+| | U46–48 | 基础设施预留 |
+| A | U44–45 | 柜顶带外管理交换机 × 2 |
+| | U43 | 基础设施 |
+| B | U39–42 | 上部电源层架 × 4 |
+| | U38 | 空位 |
+| C | U28–37 | 上部计算托盘 × 10 |
+| D | U19–27 | NVLink 交换托盘 × 9 |
+| E | U11–18 | 下部计算托盘 × 8 |
+| | U10 | 空位 |
+| F | U06–09 | 下部电源层架 × 4 |
+| | U01–05 | 基础设施预留 |
 
 ## 原始 USD
 

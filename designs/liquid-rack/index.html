@@ -43,14 +43,46 @@
               <button type="button" id="cooling-view" aria-pressed="false" disabled>液冷近景</button>
             </div>
             <label id="bezel-option" for="rear-bezel" hidden><input id="rear-bezel" type="checkbox" checked /> 显示后护罩</label>
-            <p id="view-note" role="status">两组计算托盘夹着中间的 NVLink 互联托盘，电源层架位于上下两端。</p>
+            <p id="view-note" role="status">从柜顶到柜底依次为 A–F。选择一行可定位对应的机位。</p>
           </section>
-          <dl class="configuration" aria-label="参考柜槽位配置">
-            <div><dt>计算托盘</dt><dd class="count">18</dd><dd class="slots">U11–18、U28–37</dd></div>
-            <div><dt>NVLink 互联托盘</dt><dd class="count">9</dd><dd class="slots">U19–27</dd></div>
-            <div><dt>电源层架</dt><dd class="count">8</dd><dd class="slots">U6–9、U39–42</dd></div>
-            <div><dt>管理交换机</dt><dd class="count">2</dd><dd class="slots">U44–45</dd></div>
-          </dl>
+          <section class="configuration" aria-labelledby="components-title">
+            <div class="component-heading">
+              <h2 id="components-title">单柜部件</h2>
+              <button id="component-detail" type="button" aria-controls="viewport" disabled>查看近景</button>
+            </div>
+            <div class="component-list" role="group" aria-labelledby="components-title">
+              <button type="button" data-component="management" aria-pressed="false" aria-controls="viewport" disabled>
+                <span class="component-key">A</span>
+                <span class="component-name">管理交换机</span><span class="count">2 台</span>
+                <span class="slots">U44–45</span>
+              </button>
+              <button type="button" data-component="power-upper" aria-pressed="false" aria-controls="viewport" disabled>
+                <span class="component-key">B</span>
+                <span class="component-name">上部电源层架</span><span class="count">4 台</span>
+                <span class="slots">U39–42</span>
+              </button>
+              <button type="button" data-component="compute-upper" aria-pressed="false" aria-controls="viewport" disabled>
+                <span class="component-key">C</span>
+                <span class="component-name">上部计算托盘</span><span class="count">10 台</span>
+                <span class="slots">U28–37</span>
+              </button>
+              <button type="button" data-component="nvlink" aria-pressed="false" aria-controls="viewport" disabled>
+                <span class="component-key">D</span>
+                <span class="component-name">NVLink 互联托盘</span><span class="count">9 台</span>
+                <span class="slots">U19–27</span>
+              </button>
+              <button type="button" data-component="compute-lower" aria-pressed="false" aria-controls="viewport" disabled>
+                <span class="component-key">E</span>
+                <span class="component-name">下部计算托盘</span><span class="count">8 台</span>
+                <span class="slots">U11–18</span>
+              </button>
+              <button type="button" data-component="power-lower" aria-pressed="false" aria-controls="viewport" disabled>
+                <span class="component-key">F</span>
+                <span class="component-name">下部电源层架</span><span class="count">4 台</span>
+                <span class="slots">U6–9</span>
+              </button>
+            </div>
+          </section>
           <section class="specs" aria-labelledby="spec-title">
             <h2 id="spec-title">模型规格</h2>
             <dl>
@@ -67,7 +99,7 @@
         <div>
           <a href="https://huggingface.co/datasets/nvidia/simready-dsx/blob/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300/simready_usd/gb300.usda">官方 OpenUSD</a>
           <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-          <a href="https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html">硬件图册</a>
+          <a href="https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-configuration-gb300.png">正面配置图</a>
           <a href="https://docs.nvidia.com/mission-control/docs/rack-bring-up-install/latest/config-for-provisioning/manual-addition-gb200-rack-entries.html#rack-position-reference-for-a-gb200-gb300-rack">48U 槽位表</a>
         </div>
       </footer>
