@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f3eb" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>接线簿 · 碎金</title>
+  </head>
+  <body>
+    <main class="register">
+      <nav class="topline" aria-label="作品导航">
+        <a class="gallery-return" href="../../"><span aria-hidden="true">←</span> 返回目录</a>
+        <span lang="en">NVIDIA DGX GB300 NVL72</span>
+      </nav>
+      <header class="masthead">
+        <h1>接线簿</h1>
+        <p lang="en">Cable Register</p>
+      </header>
+      <div class="workspace">
+        <figure class="model-panel" aria-label="GB300 机柜布线">
+          <div class="model-surface">
+            <div id="wiring-stage" aria-busy="true" data-state="loading">
+              <p id="load-status" role="status">正在加载三维机柜…</p>
+            </div>
+            <div class="camera-control" role="group" aria-label="机柜视角">
+              <button type="button" data-view="rack" aria-controls="wiring-stage" aria-pressed="true" disabled>整柜</button>
+              <button type="button" data-view="ports" aria-controls="wiring-stage" aria-pressed="false" disabled>端口近景</button>
+              <span class="gesture-hint">横向拖动可旋转</span>
+            </div>
+          </div>
+          <figcaption id="route-readout" class="readout" aria-live="polite" aria-atomic="true">
+            <span class="cable-sample" aria-hidden="true"></span>
+            <span id="route-name">U37 计算托盘</span>
+            <span id="route-medium">单托盘布线示例</span>
+          </figcaption>
+        </figure>
+        <section class="ledger" aria-labelledby="ledger-title">
+          <div class="ledger-heading">
+            <h2 id="ledger-title">端口台账</h2>
+            <button type="button" id="show-all" disabled>全部显示</button>
+          </div>
+          <div id="family-filters" role="group" aria-label="筛选线缆用途"></div>
+          <p id="filter-note">模型展示整柜计算托盘的布线，台账聚焦 U37 与 U45。线色按本示例分配。</p>
+          <div class="column-labels" aria-hidden="true"><span>源端口</span><span>对端</span></div>
+          <div id="wiring-links" role="group" aria-label="接线列表"></div>
+        </section>
+      </div>
+      <footer class="sources">
+        <div>
+          <span>资料</span>
+          <a href="https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/network-port-types-gb300.png">GB300 端口图</a>
+          <a href="https://docs.nvidia.com/pdf/dgx-spod-gb300-ra.pdf">SuperPOD 参考架构</a>
+          <a href="https://docs.nvidia.com/mission-control/docs/north-south-network-deployment-guide/2.5.0/nsnetcfg-input-file-format-manifest.html#gb300-compute-tray-connections">GB300 接线示例</a>
+          <a href="https://nebius.com/blog/posts/first-live-nvidia-gb300-nvl72-deployment-in-europe">Nebius 机房实拍</a>
+        </div>
+        <div>
+          <a href="../liquid-rack/">裸机结构《液架》</a>
+          <a href="https://huggingface.co/datasets/nvidia/simready-dsx/tree/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300">模型 NVIDIA Corporation</a>
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
