@@ -10,7 +10,7 @@ const detailButton = document.querySelector<HTMLButtonElement>('#component-detai
 const componentButtons = document.querySelectorAll<HTMLButtonElement>('button[data-component]')
 const scenes = {
   front: '从柜顶到柜底依次为 A–F。选择一行可定位对应的机位。',
-  rear: '背面保留原有后护罩，关掉显示可查看护罩后方的可见组件。',
+  rear: '横向格栅是后护罩，侧边的理线架用于收纳电源线。隐藏后罩可查看内部部件。',
   cooling: '标签按原模型的设施连接点定位，可核对柜顶附近的供液与回液位置。',
 } satisfies Record<RackView, string>
 const components = {
@@ -65,6 +65,9 @@ async function start() {
       if (component) viewport.dataset.component = component
       else delete viewport.dataset.component
       note.textContent = component ? components[component][detail ? 'detail' : 'overview'] : scenes[activeView]
+      if (activeView === 'rear' && !bezel.checked) {
+        note.textContent = '四组 NVLink 线缆盒并排在中段，两侧是液冷歧管，中央的供电母排向托盘配电。'
+      }
       detailButton.disabled = !component
       detailButton.textContent = detail ? '返回整柜' : '查看近景'
       bezelOption.hidden = activeView === 'front' || !viewer.hasRearBezel
@@ -124,7 +127,10 @@ async function start() {
       updatePanel()
       revealModelOnTouch(event)
     })
-    bezel.addEventListener('change', () => viewer.showRearBezel(bezel.checked))
+    bezel.addEventListener('change', () => {
+      viewer.showRearBezel(bezel.checked)
+      updatePanel()
+    })
     updatePanel()
     status.remove()
     viewport.dataset.state = 'ready'

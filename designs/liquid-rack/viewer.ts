@@ -1,18 +1,20 @@
 import {
   ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight,
   HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry,
-  PMREMGenerator, Scene, Spherical, Vector3, WebGLRenderer,
+  PMREMGenerator, RectAreaLight, Scene, Spherical, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createComponentMap, type RackComponent } from './component-map'
+import { createRearMap } from './rear-map'
 
 export type { RackComponent } from './component-map'
 
 const angles = {
   front: [Math.PI * .075, Math.PI * .488],
-  rear: [Math.PI * .945, Math.PI * .478],
+  rear: [Math.PI * .957, Math.PI * .485],
   cooling: [Math.PI * .98, Math.PI * .425],
 } as const
 const coolantPoints = [
@@ -24,10 +26,10 @@ export type RackView = keyof typeof angles
 
 function studioLight(renderer: WebGLRenderer) {
   const studio = new Scene()
-  studio.background = new Color(.15, .21, .22)
+  studio.background = new Color(.142, .156, .169)
   const panels = [
     { position: [-3.2, 1.6, 2.8], size: [2.8, 5.2], light: [1.43, 1.85, 1.93] },
-    { position: [.25, .45, 4.2], size: [2, 3.2], light: [.47, .70, .72] },
+    { position: [.25, .45, 4.2], size: [2, 3.2], light: [.32, .43, .46] },
     { position: [2.1, .7, -4.2], size: [2.6, 4.5], light: [.92, 1.07, 1.21] },
     { position: [-1.4, 2.25, -3.7], size: [3.6, 2.8], light: [1.75, 1.93, 2.15] },
     { position: [0, 3.8, -.3], size: [3.2, 2.5], light: [1.21, 1.34, 1.42] },
@@ -48,6 +50,27 @@ function studioLight(renderer: WebGLRenderer) {
     box.material.dispose()
   }
   return reflection
+}
+
+function inspectionLight(scene: Scene) {
+  RectAreaLightUniformsLib.init()
+  const front = new RectAreaLight('#edf5f3', 4.3, .54, 2.5)
+  front.position.set(-.89, 1.79, 1.4)
+  front.lookAt(0, 1.35, 0)
+  const rearKey = new RectAreaLight('#fcfdff', 0, .66, 2.6)
+  rearKey.position.set(-.83, 1.65, -1.32)
+  rearKey.lookAt(0, 1.58, 0)
+  const rearFill = new RectAreaLight('#eef5ff', 0, .67, 2.13)
+  rearFill.position.set(1.11, 1.10, -1.25)
+  rearFill.lookAt(0, 1.29, 0)
+  scene.add(front, rearKey, rearFill)
+
+  return (facing: number) => {
+    // Open up the dark rear surfaces as they turn toward the viewer.
+    const rear = Math.max(0, Math.min(1, (-facing - .35) / .55))
+    rearKey.intensity = 2.5 + 11.5 * rear
+    rearFill.intensity = 2 + 6 * rear
+  }
 }
 
 function contactShadow(width: number, depth: number) {
@@ -90,7 +113,7 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   scene.add(rack)
   let reflection = studioLight(renderer)
   scene.environment = reflection.texture
-  scene.environmentIntensity = .92
+  scene.environmentIntensity = .86
   scene.add(new HemisphereLight('#f2f5ff', '#b1b7bf', 1.22))
   const key = new DirectionalLight('#edf7f4', 1.85)
   key.position.set(-2.4, 3.4, 4.5)
@@ -99,11 +122,13 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   const rearFill = new DirectionalLight('#f2f7ff', 2.65)
   rearFill.position.set(-1.9, 2.3, -4.5)
   scene.add(key, edge, rearFill)
+  const lightRear = inspectionLight(scene)
   const shadow = contactShadow(size.x, size.z)
   shadow.position.set(center.x, bounds.min.y - .001, center.z)
   scene.add(shadow)
   const rearBezel = rack.getObjectByName('REAR_BEZEL')
   const componentMap = createComponentMap(host, rack)
+  const rearMap = createRearMap(host, rack)
 
   const projected = new Vector3()
   const markers = coolantPoints.flatMap(([name, label]) => {
@@ -121,7 +146,7 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   if (markers.length === coolantPoints.length) {
     coolingCenter.copy(markers[0].position).lerp(markers[1].position, .5)
   }
-  coolingCenter.y -= .04
+  coolingCenter.y -= .10
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, .05, 25)
   camera.position.set(0, center.y, 6)
@@ -146,7 +171,7 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   function draw() {
     frame = 0
     const aspect = width / height
-    let halfHeight = Math.max(.23, .33 / aspect)
+    let halfHeight = Math.max(.25, .335 / aspect)
     if (detail) {
       // Leave space for the locator next to the front panel in a narrow viewport.
       halfHeight = Math.max(.20, (detail.max.y - detail.min.y) * .71, .356 / aspect)
@@ -166,9 +191,11 @@ export async function createRackViewer(host: HTMLElement, url: string) {
     camera.top = halfHeight
     camera.bottom = -halfHeight
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
     const facing = Math.cos(orbit.getAzimuthalAngle())
+    lightRear(facing)
+    renderer.render(scene, camera)
     componentMap.draw(camera, width, height, view === 'front' && facing > .70, selected, detail)
+    rearMap.draw(camera, width, height, view === 'rear' && facing < -.70, rearBezel?.visible ?? false)
     for (const { position, chip } of markers) {
       projected.copy(position).project(camera)
       chip.hidden = view !== 'cooling' || facing >= -.58 || Math.abs(projected.x) > .86 || Math.abs(projected.y) > .88

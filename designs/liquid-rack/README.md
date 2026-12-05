@@ -25,7 +25,9 @@ GLB 采用米制，Y 轴向上，机柜正面朝 +Z，原点在完整模型包�
 
 此表采用 NVIDIA Mission Control 的 48U GB200/GB300 机位编号，从柜顶向下读。两个计算托盘组共 18 层，中间为 9 层 NVLink 交换托盘。第 44–45 U 为柜顶带外管理设备。[NVIDIA 48U 机位参考表](https://docs.nvidia.com/mission-control/docs/rack-bring-up-install/latest/config-for-provisioning/manual-addition-gb200-rack-entries.html#rack-position-reference-for-a-gb200-gb300-rack) · [DGX GB 机柜硬件指南](https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html)
 
-预览中的 A–F 锚定于 SimReady 的设备装配体。点击部件行定位对应区段，再打开近景查看面板。网页照明参考 NVIDIA 正面配置图与 GTC 实机照片，保留原资产的几何和材质参数。照片中的金属反光会随照明和取景改变。[NVIDIA 正面配置图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-configuration-gb300.png) · [GTC 展示机照片](https://www.glennklockwood.com/garden/processors/b300)
+预览中的 A–F 锚定于 SimReady 的设备装配体。点击部件行定位对应区段，再打开近景查看面板。GTC 实拍的左柜是 DGX GB300，右柜是 DGX GB200。两柜的金属面板在不同入射角下呈现冷暖反光。SimReady 的 D 段右侧为连续面板，计算托盘则包含密集孔阵。网页通过侧向补光表现现有几何的凹凸与金属反光。[NVIDIA 正面配置图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-configuration-gb300.png) · [GTC 展示机照片](https://www.glennklockwood.com/garden/processors/b300)
+
+背面显示后罩总成时可核对后护罩和电源线理线架。隐藏总成后可辨认中段线缆盒、两侧液冷歧管和中央供电母排。[NVIDIA 背面分解图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-rear-gb300.png)
 
 | 标记 | 机位 | 设备 |
 | --- | --- | --- |

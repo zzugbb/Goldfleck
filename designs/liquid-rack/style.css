@@ -84,6 +84,11 @@ h1 {
     radial-gradient(ellipse at 51% 44%, #596671, #3d4752 56%, #2c343e);
 }
 #viewport canvas { display: block; width: 100%; height: 100%; }
+.rear-map { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rear-map path { fill: none; stroke: #d6e1e3; stroke-width: 1; }
+.rear-map circle { fill: #f7e4bd; stroke: #3c3933; stroke-width: 1; }
+.rear-map rect { fill: #303a44; stroke: #9da9af; }
+.rear-map text { fill: #f5f4ef; font: 600 12px var(--sans); }
 .coolant-marker {
   position: absolute;
   z-index: 1;
