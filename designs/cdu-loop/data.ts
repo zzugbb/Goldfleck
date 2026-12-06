@@ -20,7 +20,7 @@ export const routes = {
 } as const
 
 export type RouteId = keyof typeof routes
-export type View = 'system' | 'unit' | 'ports'
+export type View = 'system' | 'unit' | 'ports' | 'rack-ports'
 export type Flow = 'supply' | 'return'
 
 export const flowColors = { supply: '#4f9fdb', return: '#d78267' }

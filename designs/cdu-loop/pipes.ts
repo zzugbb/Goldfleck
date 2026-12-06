@@ -1,8 +1,12 @@
 import {
-  ConeGeometry, CylinderGeometry, Group, LineCurve3, Mesh, MeshStandardMaterial,
-  QuadraticBezierCurve3, CurvePath, TubeGeometry, Vector3,
+  ConeGeometry, CubicBezierCurve3, CurvePath, Group, LineCurve3, Mesh,
+  MeshBasicMaterial, TubeGeometry, Vector3, type Curve, type MeshStandardMaterial,
 } from 'three'
 import { flowColors, type Flow, type RouteId } from './data'
+import {
+  closeHeaderEnd, hoseRadius, mountCduFlange, mountFacilityEnd, mountHoseEnd,
+  mountReducer, mountTakeoff, pipeRadius, rubberHose, steelPipe,
+} from './pipe-fittings'
 
 export type Ports = Record<Flow, Vector3>
 
@@ -14,120 +18,138 @@ export interface Pipe {
 
 const rackRoutes = ['rack-a', 'rack-b'] as const
 const facilityRoute = ['facility'] as const
-const steel = new MeshStandardMaterial({ color: '#aab3b8', metalness: .77, roughness: .36 })
-const gasket = new MeshStandardMaterial({ color: '#333d44', roughness: .68 })
-const bolt = new CylinderGeometry(.006, .006, .014, 6)
 const up = new Vector3(0, 1, 0)
 const across = new Vector3(1, 0, 0)
+const forward = new Vector3(0, 0, 1)
+const atHeight = (p: Vector3, y: number, z = p.z) => new Vector3(p.x, y, z)
 
-function fitting(scene: Group, point: Vector3, axis: Vector3, diameter: number, bolted = false) {
-  const length = bolted ? .028 : .025
-  const flange = new Mesh(new CylinderGeometry(diameter / 2, diameter / 2, length, 36), steel)
-  flange.position.copy(point)
-  flange.quaternion.setFromUnitVectors(up, axis)
-  scene.add(flange)
-  if (!bolted) return
-  const seal = new Mesh(new CylinderGeometry(diameter * .48, diameter * .48, .006, 32), gasket)
-  seal.position.copy(point).addScaledVector(axis, length / 2)
-  seal.quaternion.copy(flange.quaternion)
-  scene.add(seal)
-  for (let i = 0; i < 8; i++) {
-    const angle = i * Math.PI / 4
-    const offset = new Vector3(Math.cos(angle) * diameter * .42, .018, Math.sin(angle) * diameter * .42)
-    const head = new Mesh(bolt, steel)
-    head.position.copy(point).add(offset.applyQuaternion(flange.quaternion))
-    head.quaternion.copy(flange.quaternion)
-    scene.add(head)
-  }
+// Measure the raised-face centers relative to Vertiv's original guide nodes.
+// The four small corrections keep the mating flange on the CAD bolt circle.
+const faceOffsets = {
+  facility: {
+    supply: new Vector3(-.000085, -.002540, -.001293),
+    return: new Vector3(.002883, -.002536, .004853),
+  },
+  technology: {
+    supply: new Vector3(.007069, -.002495, .000303),
+    return: new Vector3(.004271, -.002536, .000811),
+  },
 }
 
-function smoothPath(points: Vector3[], radius: number) {
+function pipeBends(points: Vector3[]) {
   const path = new CurvePath<Vector3>()
   let start = points[0]
   for (let i = 1; i < points.length - 1; i++) {
     const corner = points[i]
     const next = points[i + 1]
-    const length = Math.min(radius, corner.distanceTo(start) * .45, corner.distanceTo(next) * .45)
-    const begin = corner.clone().addScaledVector(start.clone().sub(corner).normalize(), length)
-    const end = corner.clone().addScaledVector(next.clone().sub(corner).normalize(), length)
+    const incoming = corner.clone().sub(start).normalize()
+    const outgoing = next.clone().sub(corner).normalize()
+    const length = Math.min(.166, corner.distanceTo(start) * .96, next.distanceTo(corner) * (i === points.length - 2 ? .96 : .49))
+    const begin = corner.clone().addScaledVector(incoming, -length)
+    const end = corner.clone().addScaledVector(outgoing, length)
+    const control = length * .55228475 // Circular quarter-turn Bézier handle.
     path.add(new LineCurve3(start, begin))
-    path.add(new QuadraticBezierCurve3(begin, corner, end))
+    path.add(new CubicBezierCurve3(begin, begin.clone().addScaledVector(incoming, control),
+      end.clone().addScaledVector(outgoing, -control), end))
     start = end
   }
   path.add(new LineCurve3(start, points[points.length - 1]))
   return path
 }
 
-function addPipe(group: Group, points: Vector3[], radius: number, flow: Flow,
-  routes: readonly RouteId[], reverse = false): Pipe {
-  const path = smoothPath(points, radius * 2.15)
-  const material = new MeshStandardMaterial({ metalness: .43, roughness: .38, color: flowColors[flow] })
-  const pipe = new Mesh(new TubeGeometry(path, 64, radius, 16), material)
-  const arrow = new Mesh(new ConeGeometry(radius * .41 + .008, radius * 1.31 + .02, 12),
-    new MeshStandardMaterial({ color: '#e7f2fa', emissive: flowColors[flow], emissiveIntensity: .29, roughness: .42 }))
-  const tangent = path.getTangentAt(.64).normalize()
-  arrow.position.copy(path.getPointAt(.64))
-  // Give each direction marker clearance even on a vertical drop.
-  arrow.position.addScaledVector(Math.abs(tangent.y) < .8 ? up : across, radius + .015)
-  arrow.quaternion.setFromUnitVectors(up, tangent.multiplyScalar(reverse ? -1 : 1))
-  group.add(pipe, arrow)
+function flexHose(start: Vector3, end: Vector3) {
+  const stretch = (start.y - end.y) * .38
+  return new CubicBezierCurve3(start, start.clone().addScaledVector(up, -stretch),
+    end.clone().addScaledVector(up, stretch), end)
+}
+
+const colors = {
+  supply: new MeshBasicMaterial({ color: flowColors.supply, toneMapped: false }),
+  return: new MeshBasicMaterial({ color: flowColors.return, toneMapped: false }),
+}
+const mainArrow = new ConeGeometry(.038, .106, 14)
+const hoseArrow = new ConeGeometry(.027, .074, 14)
+
+function directionMarkers(path: Curve<Vector3>, radius: number, flow: Flow, reverse: boolean) {
+  return (path.getLength() > 1.1 ? [.36, .78] : [.62]).map(fraction => {
+    const tangent = path.getTangentAt(fraction).normalize()
+    const outward = (Math.abs(tangent.z) < .91 ? forward : up).clone()
+    outward.addScaledVector(tangent, -outward.dot(tangent)).normalize()
+    const marker = new Mesh(radius === hoseRadius ? hoseArrow : mainArrow, colors[flow])
+    marker.position.copy(path.getPointAt(fraction)).addScaledVector(outward, radius + .026)
+    marker.quaternion.setFromUnitVectors(up, tangent.multiplyScalar(reverse ? -1 : 1))
+    return marker
+  })
+}
+
+function addPipe(group: Group, directions: Group, path: Curve<Vector3>, radius: number, material: MeshStandardMaterial,
+  flow: Flow, routes: readonly RouteId[], reverse: boolean) {
+  const mesh = new Mesh(new TubeGeometry(path, 80, radius, 28), material)
+  const markers = directionMarkers(path, radius, flow, reverse)
+  group.add(mesh)
+  directions.add(...markers)
   return {
     routes,
     samples: path.getSpacedPoints(56),
-    select(route) {
-      const active = routes.includes(route)
-      material.color.set(active ? flowColors[flow] : flow === 'supply' ? '#485d6b' : '#63564e')
-      material.emissive.set(flowColors[flow])
-      material.emissiveIntensity = active ? .11 : 0
-      arrow.visible = active
+    select(route: RouteId) {
+      for (const marker of markers) marker.visible = routes.includes(route)
     },
   }
 }
 
-const at = (p: Vector3, y: number, z = p.z) => new Vector3(p.x, y, z)
-
 export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
   const group = new Group()
+  const directions = new Group()
+  group.add(directions)
   const piping: Pipe[] = []
-  const facility = new Vector3(fws.supply.x - 1.54, 3.504, .42)
+  const facility = new Vector3(fws.supply.x - 1.54, 3.50, .42)
+  const rackConnections = {
+    'rack-a': { supply: rackA.supply.clone(), return: rackA.return.clone() },
+    'rack-b': { supply: rackB.supply.clone(), return: rackB.return.clone() },
+  }
   for (const flow of ['supply', 'return'] as const) {
-    const cold = flow === 'supply'
-    const primary = fws[flow]
-    const secondary = tcs[flow]
-    const a = rackA[flow]
-    const b = rackB[flow]
-    const plantY = cold ? 3.48 : 3.588
-    const plantZ = cold ? .408 : -1.01
-    const headerY = cold ? 3.84 : 3.55
-    const headerZ = cold ? -.790 : -.218
-    const headA = new Vector3(a.x, headerY, headerZ)
-    const headB = new Vector3(b.x, headerY, headerZ)
+    const supply = flow === 'supply'
+    const primary = fws[flow].clone().add(faceOffsets.facility[flow])
+    const secondary = tcs[flow].clone().add(faceOffsets.technology[flow])
+    const plantY = supply ? 3.48 : 3.588
+    const plantZ = supply ? .408 : -1.01
+    // The return header passes over the lower FWS elbow. Leave both circuits
+    // room for their full pipe envelopes where they cross in the front view.
+    const headerY = supply ? 3.84 : 3.70
+    const headerZ = supply ? -.790 : .295
+    const headA = new Vector3(rackA[flow].x, headerY, headerZ)
+    const headB = new Vector3(rackB[flow].x, headerY, headerZ)
     const outer = new Vector3(facility.x, plantY, plantZ)
+    const plantPipe = mountCduFlange(group, primary)
+    const techPipe = mountCduFlange(group, secondary)
+    const plantEnd = mountFacilityEnd(group, outer, across)
+    const headerEnd = headB.clone().addScaledVector(across, .13)
+    closeHeaderEnd(group, headerEnd, across)
 
-    piping.push(addPipe(group, [primary, at(primary, plantY), at(primary, plantY, plantZ), outer], .073,
-      flow, facilityRoute, cold))
-    piping.push(addPipe(group, [secondary, at(secondary, headerY), at(secondary, headerY, headerZ), headA],
-      .076, flow, rackRoutes, !cold))
-    piping.push(addPipe(group, [headA, headB], .076, flow, ['rack-b'], !cold))
-    fitting(group, outer, across, .211, true)
-    fitting(group, at(primary, primary.y + .014), up, .2794, true)
-    fitting(group, at(secondary, secondary.y + .014), up, .2794, true)
+    piping.push(addPipe(group, directions, pipeBends([plantPipe, atHeight(plantPipe, plantY), atHeight(plantPipe, plantY, plantZ), plantEnd]),
+      pipeRadius, steelPipe, flow, facilityRoute, supply))
+    piping.push(addPipe(group, directions, pipeBends([techPipe, atHeight(techPipe, headerY), atHeight(techPipe, headerY, headerZ), headA]),
+      pipeRadius, steelPipe, flow, rackRoutes, !supply))
+    piping.push(addPipe(group, directions, new LineCurve3(headA, headerEnd), pipeRadius, steelPipe, flow, ['rack-b'], !supply))
 
-    for (const [point, tap, route] of [[a, headA, 'rack-a'], [b, headB, 'rack-b']] as const) {
-      const reducer = at(tap, tap.y - .157)
-      const bend = at(point, point.y + .315, tap.z)
-      piping.push(addPipe(group, [tap, reducer], .044, flow, [route], !cold))
-      piping.push(addPipe(group, [reducer, bend, at(point, point.y + .158), point], .029,
-        flow, [route], !cold))
-      fitting(group, tap, across, .174)
-      fitting(group, reducer, up, .097)
-      fitting(group, at(point, point.y + .022), up, .083)
+    for (const [point, tap, route] of [[rackA[flow], headA, 'rack-a'], [rackB[flow], headB, 'rack-b']] as const) {
+      const face = point.clone().addScaledVector(up, -.0008)
+      mountTakeoff(group, tap)
+      const hoseTop = mountReducer(group, atHeight(tap, tap.y - .132))
+      const hoseBottom = mountHoseEnd(group, face)
+      const hose = addPipe(group, directions, flexHose(hoseTop, hoseBottom), hoseRadius, rubberHose, flow, [route], !supply)
+      hose.samples.unshift(tap)
+      hose.samples.push(point)
+      piping.push(hose)
+      rackConnections[route][flow].addScaledVector(up, .060)
     }
   }
   return {
     group,
+    directions,
     piping,
     facility,
+    rackConnections,
     select(route: RouteId) {
       for (const pipe of piping) pipe.select(route)
     },

@@ -113,6 +113,27 @@ h1 {
 }
 #loop-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
 #loop-stage canvas:active { cursor: grabbing; }
+#port-zoom {
+  display: flex;
+  gap: 1px;
+  border: 1px solid #8da4b3;
+  border-radius: 3px;
+  background: #7891a0;
+}
+#port-zoom button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: #193346;
+  color: #f2f7fa;
+  font: 500 23px/1 var(--mono);
+  touch-action: manipulation;
+}
+#port-zoom button:hover, #port-zoom button:focus-visible { background: #32546b; }
+#port-zoom button:focus-visible { outline-offset: -4px; }
 #load-status {
   position: absolute;
   z-index: 3;
@@ -132,7 +153,7 @@ h1 {
   gap: 16px;
   padding: 20px;
 }
-#loop-stage[data-state=error] :is(canvas, .scene-pin) { display: none; }
+#loop-stage[data-state=error] :is(canvas, .scene-pin, .connection-leader) { display: none; }
 #loop-stage[data-state=error] #load-status { position: static; transform: none; width: auto; }
 #loop-schematic { width: min(100%, 290px); }
 #loop-schematic button {
@@ -161,6 +182,14 @@ h1 {
   clip-path: polygon(0 35%, 93% 35%, 93% 0, 100% 50%, 93% 100%, 93% 65%, 0 65%);
 }
 #loop-schematic i::after { background: var(--return); transform: rotate(180deg); }
+.connection-leader {
+  position: absolute;
+  z-index: 1;
+  height: 1px;
+  background: #b8cbd6;
+  transform-origin: left center;
+  pointer-events: none;
+}
 .scene-pin {
   position: absolute;
   z-index: 2;
@@ -189,6 +218,7 @@ h1 {
   background: #1b3447;
   font-size: 12px;
 }
+.instrument figcaption:has(#port-zoom:not([hidden])) { padding-block: 4px; }
 #scene-route { margin-right: auto; color: #eaf1f5; font-weight: 550; }
 .line-key { display: inline-flex; align-items: center; gap: 6px; color: #d9e5eb; }
 .line-key::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--supply); }
@@ -277,8 +307,8 @@ h1 {
   .title p { padding-left: 15px; font-size: 20px; }
   .equipment { margin-top: 12px; }
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-block: 10px; }
-  .view-controls { padding: 4px 6px; }
-  .view-controls button { min-height: 40px; padding-inline: 10px; }
+  .view-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px 4px; }
+  .view-controls button { min-height: 44px; padding-inline: 2px; white-space: nowrap; }
   #loop-stage { min-height: clamp(264px, 80vw, 470px); }
   .instrument figcaption { min-height: 36px; column-gap: 12px; }
   .scene-pin { font-size: 10px; padding: 2px 4px; }

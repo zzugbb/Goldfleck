@@ -15,6 +15,7 @@ const slots = [
   { id: 'rack-a', label: 'A 柜', position: new Vector3(.42, 0, .10) },
   { id: 'rack-b', label: 'B 柜', position: new Vector3(1.61, 0, .10) },
 ] as const
+type RackId = typeof slots[number]['id']
 const cduPosition = new Vector3(-1.36, 0, 0)
 
 function anchor(root: Object3D, name: string) {
@@ -93,17 +94,20 @@ function studioFloor() {
 function rackInstances(model: Object3D) {
   const group = new Group()
   const batches = new Map<BufferGeometry, Map<Material, Matrix4[]>>()
+  const instances: { mesh: InstancedMesh; matrices: Matrix4[] }[] = []
+  const separate: { mesh: Mesh; index: number }[] = []
   model.updateMatrixWorld(true)
   const placements = slots.map(({ position }) => new Matrix4().makeTranslation(position.x, position.y, position.z))
   model.traverseVisible(node => {
     if (!(node instanceof Mesh)) return
     const mirrored = node.matrixWorld.determinant() < 0
     if (mirrored || Array.isArray(node.material)) {
-      for (const placement of placements) {
+      for (const [index, placement] of placements.entries()) {
         const mesh = new Mesh(node.geometry, node.material)
         mesh.matrix.multiplyMatrices(placement, node.matrixWorld)
         mesh.matrixAutoUpdate = false
         group.add(mesh)
+        separate.push({ mesh, index })
       }
       return
     }
@@ -117,10 +121,27 @@ function rackInstances(model: Object3D) {
     for (const [material, placements] of materials) {
       const mesh = new InstancedMesh(geometry, material, placements.length)
       placements.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
+      mesh.computeBoundingSphere()
       group.add(mesh)
+      instances.push({ mesh, matrices: placements })
     }
   }
-  return group
+  let shown: RackId | undefined
+  return {
+    group,
+    show(rack?: RackId) {
+      if (rack === shown) return
+      shown = rack
+      const pick = slots.findIndex(slot => slot.id === rack)
+      for (const { mesh, index } of separate) mesh.visible = pick < 0 || index === pick
+      for (const { mesh, matrices } of instances) {
+        const visible = pick < 0 ? matrices : matrices.filter((_, index) => index % slots.length === pick)
+        visible.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
+        mesh.count = visible.length
+        mesh.instanceMatrix.needsUpdate = true
+      }
+    },
+  }
 }
 
 function label(host: HTMLElement, text: string, target: string) {
@@ -170,7 +191,9 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     supply: rackPorts.supply.clone().add(position),
     return: rackPorts.return.clone().add(position),
   })
-  const network = buildPipes(fws, tcs, translated(slots[0].position), translated(slots[1].position))
+  const rackA = translated(slots[0].position)
+  const rackB = translated(slots[1].position)
+  const network = buildPipes(fws, tcs, rackA, rackB)
   const cabinets = rackInstances(rack)
   const cduBounds = new Box3().setFromObject(cdu)
   const rackBounds = new Box3().setFromObject(rack)
@@ -180,6 +203,13 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   const portBounds = new Box3().setFromPoints([fws.supply, fws.return, tcs.supply, tcs.return])
   portBounds.expandByVector(new Vector3(.32, .29, .26))
   const frames = { system: frameFor(fullBounds), unit: frameFor(cduBounds), ports: frameFor(portBounds) }
+  const rackFrame = ({ supply, return: returning }: Ports) => {
+    const bounds = new Box3().setFromPoints([supply, returning])
+    bounds.min.add(new Vector3(-.19, -.12, -.18))
+    bounds.max.add(new Vector3(.19, .29, .28))
+    return frameFor(bounds)
+  }
+  const rackFrames = { 'rack-a': rackFrame(rackA), 'rack-b': rackFrame(rackB) }
 
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   renderer.toneMapping = ACESFilmicToneMapping
@@ -203,9 +233,11 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   const inspection = new RectAreaLight('#f3f7ff', 2.5, 2.1, 1.55)
   inspection.position.set(-.37, 4.43, .92)
   inspection.lookAt(cduPosition.x, 2.85, 0)
+  const fittingLight = new RectAreaLight('#fff5e9', 4.6, .42, .88)
+  fittingLight.visible = false
   const shadows = contactShadows()
   const floor = studioFloor()
-  scene.add(cdu, cabinets, network.group, key, edge, softbox, inspection, floor,
+  scene.add(cdu, cabinets.group, network.group, key, edge, softbox, inspection, fittingLight, floor,
     new HemisphereLight('#dceeff', '#6d747b', 1.37), ...shadows)
 
   const outlines = cabinetBounds.map(({ id, box }) => {
@@ -226,6 +258,17 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     { node: label(host, 'TCS · 供液出', 'tcs-supply'), point: tcs.supply, place: 'ports' },
     { node: label(host, 'TCS · 回液入', 'tcs-return'), point: tcs.return, place: 'ports' },
   ] as const
+  const rackPins = ([
+    { flow: 'supply', node: label(host, '供液入口', 'rack-supply') },
+    { flow: 'return', node: label(host, '回液出口', 'rack-return') },
+  ] as const).map(pin => {
+    const leader = document.createElement('span')
+    leader.className = 'connection-leader'
+    leader.hidden = true
+    leader.setAttribute('aria-hidden', 'true')
+    host.append(leader)
+    return { ...pin, leader, projected: new Vector3() }
+  })
   const camera = new OrthographicCamera(-1, 1, 1, -1, .05, 22)
   const orbit = new OrbitControls(camera, canvas)
   canvas.style.touchAction = 'pan-y'
@@ -247,6 +290,9 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   let height = 1
   let pending = 0
 
+  const selectedRack = () => route === 'rack-b' ? 'rack-b' : 'rack-a'
+  const frame = () => view === 'rack-ports' ? rackFrames[selectedRack()] : frames[view]
+
   function project(point: Vector3, target: Vector3) {
     target.copy(point).project(camera)
     target.x = (target.x + 1) * width / 2
@@ -260,7 +306,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     right.setFromMatrixColumn(camera.matrixWorld, 0)
     up.setFromMatrixColumn(camera.matrixWorld, 1)
     let halfHeight = 0
-    for (const corner of frames[view].corners) {
+    for (const corner of frame().corners) {
       halfHeight = Math.max(halfHeight, Math.abs(corner.dot(right)) / aspect, Math.abs(corner.dot(up)))
     }
     halfHeight *= view === 'system' ? 1.105 : 1.16
@@ -273,7 +319,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
 
     for (const { node, point, place } of pins) {
       project(point, projected)
-      const visible = place === 'equipment' ? view !== 'ports' : place === view
+      const visible = place === 'equipment' ? view === 'system' || view === 'unit' : place === view
       const onScreen = projected.x > 6 && projected.x < width - 6 && projected.y > 8 && projected.y < height + 5
       node.hidden = !visible || !onScreen
       if (node.hidden) continue
@@ -282,6 +328,38 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
       const offset = place === 'ports' ? -8 : place === 'equipment' || point.y < .1 ? 9 : -5
       node.style.left = Math.max(margin, Math.min(width - margin, projected.x)) + 'px'
       node.style.top = Math.min(height - 3, Math.max(node.offsetHeight + 5, projected.y + offset)) + 'px'
+    }
+
+    drawRackLabels(height * camera.zoom / (halfHeight * 2))
+  }
+
+  function drawRackLabels(pixelsPerMeter: number) {
+    if (view !== 'rack-ports') {
+      for (const { node, leader } of rackPins) node.hidden = leader.hidden = true
+      return
+    }
+    const connections = network.rackConnections[selectedRack()]
+    for (const pin of rackPins) project(connections[pin.flow], pin.projected)
+    const middle = (rackPins[0].projected.x + rackPins[1].projected.x) / 2
+    for (const { node, leader, projected: point } of rackPins) {
+      const onScreen = point.x > 6 && point.x < width - 6 && point.y > 7 && point.y < height - 6
+      node.hidden = leader.hidden = !onScreen
+      if (!onScreen) continue
+      const side = point.x < middle ? -1 : 1
+      const halfWidth = node.offsetWidth / 2
+      const clearance = Math.max(40, pixelsPerMeter * .037 + 9)
+      const x = Math.max(halfWidth + 9, Math.min(width - halfWidth - 9, point.x + side * (halfWidth + clearance)))
+      const roomBeside = Math.abs(x - point.x) - halfWidth >= clearance - 2
+      const rise = roomBeside ? 35 : Math.max(35, pixelsPerMeter * .052 + 12)
+      const y = Math.max(node.offsetHeight + 10, point.y - rise)
+      const dx = x - side * (halfWidth - 2) - point.x
+      const dy = y - 2 - point.y
+      node.style.left = `${x}px`
+      node.style.top = `${y}px`
+      leader.style.left = `${point.x}px`
+      leader.style.top = `${point.y}px`
+      leader.style.width = `${Math.hypot(dx, dy)}px`
+      leader.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
     }
   }
 
@@ -292,19 +370,33 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   function reset(nextView: View) {
     view = nextView
     const system = view === 'system'
-    cabinets.visible = network.group.visible = system
-    floor.visible = view !== 'ports'
+    const rackDetail = view === 'rack-ports'
+    cdu.visible = !rackDetail
+    cabinets.group.visible = network.group.visible = system || rackDetail
+    cabinets.show(rackDetail ? selectedRack() : undefined)
+    network.directions.visible = system
+    floor.visible = system || view === 'unit'
     softbox.intensity = view === 'unit' ? 9.2 : 4.2
     inspection.intensity = view === 'ports' ? 13 : view === 'unit' ? 6.2 : 2.5
+    fittingLight.visible = rackDetail
+    const center = frame().center
+    fittingLight.position.copy(center).add(new Vector3(-.7, .52, -.82))
+    fittingLight.lookAt(center)
     for (const { id, outline } of outlines) outline.visible = system && id === route
     shadows.forEach((shadow, index) => { shadow.visible = view === 'unit' ? index === 0 : system })
-    orbit.minAzimuthAngle = system ? -.52 : -Infinity
-    orbit.maxAzimuthAngle = system ? .52 : Infinity
-    orbit.target.copy(frames[view].center)
-    const polar = view === 'ports' ? .36 : view === 'unit' ? 1.38 : 1.24
-    const azimuth = view === 'unit' ? .34 : view === 'ports' ? .10 : -.07
+    orbit.minAzimuthAngle = system ? -.52 : rackDetail ? Math.PI - .49 : -Infinity
+    orbit.maxAzimuthAngle = system ? .52 : rackDetail ? Math.PI + .49 : Infinity
+    orbit.minPolarAngle = rackDetail ? .62 : .31
+    orbit.maxPolarAngle = rackDetail ? 1.46 : Math.PI * .52
+    orbit.maxZoom = rackDetail ? 2.25 : 2.65
+    orbit.target.copy(center)
+    const polar = view === 'ports' ? .36 : view === 'unit' ? 1.38 : rackDetail ? 1.12 : 1.24
+    const azimuth = view === 'unit' ? .34 : view === 'ports' ? .10 : rackDetail ? Math.PI - .24 : -.07
     camera.position.setFromSphericalCoords(7, polar, azimuth).add(orbit.target)
     camera.zoom = 1
+    canvas.setAttribute('aria-label', rackDetail
+      ? `${selectedRack() === 'rack-b' ? 'B' : 'A'} 柜顶部的供液入口、回液出口与连接软管`
+      : '一台 XDU2300 和两台 GB300 机柜的三维供回液回路')
     orbit.update()
     requestDraw()
   }
@@ -368,9 +460,19 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
 
   return {
     view: reset,
+    zoom(direction: 'in' | 'out') {
+      const scale = direction === 'in' ? 1.3 : 1 / 1.3
+      camera.zoom = Math.max(orbit.minZoom, Math.min(orbit.maxZoom, camera.zoom * scale))
+      requestDraw()
+    },
     select(nextRoute: RouteId) {
+      const rackChanged = nextRoute !== route
       route = nextRoute
       network.select(route)
+      if (view === 'rack-ports' && rackChanged) {
+        reset(view)
+        return
+      }
       for (const { id, outline } of outlines) outline.visible = view === 'system' && id === route
       requestDraw()
     },

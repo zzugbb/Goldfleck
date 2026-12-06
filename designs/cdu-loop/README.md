@@ -4,6 +4,12 @@
 
 两回路的外部主管、管径过渡和分支为示例布置。CDU 使用 Vertiv 的 XDU2300 顶出管版，机柜使用《液架》的 NVIDIA GB300 资产。场景从原始模型的接口节点取实际连接坐标，机柜供回端从顶进版连接点向上接管。
 
+## 机柜接管
+
+选 A 柜或 B 柜后打开「机柜接管」，从机柜后上方查看供液入口和回液出口。可旋转、缩放，短引线指向两处接合位置。全景用方向标记追踪回路，管材在点选前后保留本色。
+
+柜顶使用 NVIDIA 模型中 `spt_liq_supply` 和 `spt_liq_return` 两个锚点，保留柜侧原接头。外接软管和转接件按公开的顶进安装资料、厂商产品照片及机房实拍建模，属于示例外接方案。Lenovo 的顶进方案与 NVIDIA 原厂机柜的柜侧接头分别以各自资料为准。[Lenovo 顶进机柜资料](https://lenovopress.lenovo.com/lp2357-lenovo-nvidia-gb300-nvl72-rack-scale-ai#water-connections) · [Danfoss 软管及金属接头照片](https://assets.danfoss.com/documents/latest/599630/AD426643320679en-001001.pdf#page=5) · [Stäubli 机房连接实拍](https://www.staubli.com/global/de/fluid-connectors/success-story/coolit-electronics-cooling.html)
+
 ## 模型来源
 
 - **XDU2300 Top** 由 Vertiv 发布，资产版本 `2026.10.14_02`，许可为 CC BY 4.0。[固定版本 USD](https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top)

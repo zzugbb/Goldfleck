@@ -22,7 +22,8 @@
           <div class="view-controls" role="group" aria-label="三维视角">
             <button type="button" data-view="system" aria-pressed="true" aria-controls="loop-stage" disabled>全部设备</button>
             <button type="button" data-view="unit" aria-pressed="false" aria-controls="loop-stage" disabled>CDU 近景</button>
-            <button type="button" data-view="ports" aria-pressed="false" aria-controls="loop-stage" disabled>顶部接口</button>
+            <button type="button" data-view="ports" aria-label="CDU 顶部接口" aria-pressed="false" aria-controls="loop-stage" disabled>顶部接口</button>
+            <button type="button" data-view="rack-ports" aria-pressed="false" aria-controls="loop-stage directions" disabled>机柜接管</button>
             <span id="scene-gesture" hidden>拖动旋转 · 点选设备或管路</span>
           </div>
           <div id="loop-stage" data-state="loading" data-route="rack-a" data-view="system" aria-busy="true">
@@ -37,6 +38,10 @@
             <span id="scene-route">A 柜支路</span>
             <span class="line-key supply">供液</span>
             <span class="line-key return">回液</span>
+            <div id="port-zoom" role="group" aria-label="机柜接管缩放" hidden>
+              <button type="button" data-zoom="out" aria-label="缩小机柜接管" aria-controls="loop-stage">−</button>
+              <button type="button" data-zoom="in" aria-label="放大机柜接管" aria-controls="loop-stage">+</button>
+            </div>
           </figcaption>
         </figure>
         <aside class="inspector" aria-labelledby="inspector-title">
