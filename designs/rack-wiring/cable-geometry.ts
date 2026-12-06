@@ -32,7 +32,7 @@ function connector(at: Position, type: Plug, material: MeshStandardMaterial) {
   return { group, tip: new Vector3(at[0], at[1], at[2] + depth + .01) }
 }
 
-function roundedPath(points: Vector3[], bendRadius: number) {
+export function roundedPath(points: Vector3[], bendRadius: number) {
   const result = new CurvePath<Vector3>()
   let before = points[0]
   for (let i = 1; i < points.length - 1; i++) {

@@ -2,6 +2,12 @@
 
 这件作品供机房界面定位接线使用。整柜视图展示 18 张计算托盘的网络线束，端口台账聚焦 U37 的 8 条链路和 U45 的一条带外上联。点一条台账记录或模型中的示例线，可同时查看源口、用途、介质和对端。柜内链路的近景会同时纳入两端，出柜链路沿顶部桥架交接，并在台账显示柜外设备。
 
+## 背面供电
+
+选择「背面供电」可追踪两组电源层架的交流进线。上组位于 U39–42，下组位于 U6–9，每组各有四个层架。台账把各组进线分别列为一项，再用第三项标出机柜的直流母排。[NVIDIA 48U 机位表](https://docs.nvidia.com/mission-control/docs/rack-bring-up-install/latest/config-for-provisioning/manual-addition-gb200-rack-entries.html#rack-position-reference-for-a-gb200-gb300-rack)
+
+机房配电盘通过交流馈线给层架供电。层架将交流输入转换为标称 50–51 V 直流输出，再由母排向计算托盘和 NVLink 互联托盘配电。各托盘无需单独连接交流电源线。场景中的交流走线路径为示例。[NVIDIA 电源层架说明](https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html#power-shelves) · [GB300 背面分解图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-rear-gb300.png)
+
 ## 端口与线路依据
 
 | 用途 | U37 端口 | 对端 |

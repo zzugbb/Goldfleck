@@ -1,14 +1,27 @@
 import {
-  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, HemisphereLight, Mesh,
-  MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh,
+  MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator, RectAreaLight, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { cableSupports, createCable } from './cable-geometry'
+import { createPowerAssembly } from './power-geometry'
 import { links, rackContext, type Family } from './wiring'
 
-type View = 'rack' | 'ports'
+type View = 'rack' | 'ports' | 'power'
+
+function frameOf(bounds: Box3) {
+  const center = bounds.getCenter(new Vector3())
+  const corners: Vector3[] = []
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const y of [bounds.min.y, bounds.max.y]) {
+      for (const z of [bounds.min.z, bounds.max.z]) corners.push(new Vector3(x, y, z).sub(center))
+    }
+  }
+  return { center, corners }
+}
 
 function reflection(renderer: WebGLRenderer) {
   const room = new Scene()
@@ -85,15 +98,13 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
   const scene = new Scene()
   const cables = links.map(wire => createCable(wire))
   const surrounding = rackContext.map(({ wire, layer }) => createCable(wire, layer))
-  scene.add(cabinet, cableSupports(), ...cables.map(cable => cable.group), ...surrounding.map(cable => cable.group))
-  const bounds = new Box3().setFromObject(scene)
-  const center = bounds.getCenter(new Vector3())
-  const corners: Vector3[] = []
-  for (const x of [bounds.min.x, bounds.max.x]) {
-    for (const y of [bounds.min.y, bounds.max.y]) {
-      for (const z of [bounds.min.z, bounds.max.z]) corners.push(new Vector3(x, y, z).sub(center))
-    }
-  }
+  const network = new Group()
+  network.add(cableSupports(), ...cables.map(cable => cable.group), ...surrounding.map(cable => cable.group))
+  scene.add(cabinet, network)
+  const networkFrame = frameOf(new Box3().setFromObject(scene))
+  const power = createPowerAssembly(cabinet)
+  const powerFrame = frameOf(new Box3().setFromObject(cabinet).union(new Box3().setFromObject(power.group)))
+  scene.add(power.group)
   let environment = reflection(renderer)
   scene.environment = environment.texture
   scene.environmentIntensity = 1.04
@@ -101,7 +112,11 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
   key.position.set(-3.4, 4.4, 4.2)
   const rim = new DirectionalLight('#b8d7fc', 2.6)
   rim.position.set(3.3, 2.7, -2.1)
-  scene.add(key, rim, new HemisphereLight('#edf4fa', '#919690', 1.44), pavement())
+  RectAreaLightUniformsLib.init()
+  const rearLight = new RectAreaLight('#f2f6ff', 0, .9, 2.52)
+  rearLight.position.set(-.85, 1.52, -1.37)
+  rearLight.lookAt(0, 1.37, 0)
+  scene.add(key, rim, rearLight, new HemisphereLight('#edf4fa', '#919690', 1.44), pavement())
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, .05, 15)
   const orbit = new OrbitControls(camera, canvas)
@@ -119,6 +134,13 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
   const exitPin = pin(host, '机柜出线 → 柜外')
   const sourcePin = pin(host, '')
   const targetPin = pin(host, '')
+  const powerPins = [
+    { label: pin(host, '柜外配电盘 · AC'), point: power.pins.facility, offset: -23, id: '' },
+    { label: pin(host, 'U39–42 · 上组 AC'), point: power.pins.upper, offset: -49, id: 'ac-upper' },
+    { label: pin(host, 'U6–9 · 下组 AC'), point: power.pins.lower, offset: -49, id: 'ac-lower' },
+    { label: pin(host, '柜内直流母排'), point: power.pins.busbar, offset: 56, id: 'dc-busbar' },
+  ]
+  for (const { label, id } of powerPins) label.dataset.powerPin = id || 'facility'
   const tray = new Vector3(-.313, 1.746, .751)
   const exit = new Vector3(.62, 2.50, .90)
   const projected = new Vector3()
@@ -140,17 +162,17 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
     return out
   }
 
-  function place(tag: HTMLElement, position: Vector3 | undefined, offsetX = 0) {
+  function place(tag: HTMLElement, position: Vector3 | undefined, offsetX = 0, minY = 27) {
     if (!position) {
       tag.hidden = true
       return
     }
     const p = project(position, projected)
-    tag.hidden = p.x < 6 || p.x > width - 6 || p.y < 27 || p.y > height - 8
+    tag.hidden = p.x < 6 || p.x > width - 6 || p.y < minY || p.y > height - 8
     if (tag.hidden) return
     const margin = tag.offsetWidth / 2 + 5
     tag.style.left = Math.max(margin, Math.min(width - margin, p.x + offsetX)) + 'px'
-    tag.style.top = p.y - 5 + 'px'
+    tag.style.top = Math.max(tag.offsetHeight + 5, p.y - 5) + 'px'
   }
 
   function draw() {
@@ -161,15 +183,16 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
     if (chosen?.wire.end) {
       halfHeight = Math.max(halfHeight, (chosen.wire.end[1] - chosen.wire.start[1]) / 2 + .075)
     }
-    if (activeView === 'rack') {
+    if (activeView !== 'ports') {
       camera.updateMatrixWorld()
       axisX.setFromMatrixColumn(camera.matrixWorld, 0)
       axisY.setFromMatrixColumn(camera.matrixWorld, 1)
       halfHeight = 0
+      const { corners } = activeView === 'power' ? powerFrame : networkFrame
       for (const corner of corners) {
         halfHeight = Math.max(halfHeight, Math.abs(corner.dot(axisY)), Math.abs(corner.dot(axisX)) / aspect)
       }
-      halfHeight *= 1.12
+      halfHeight *= activeView === 'power' ? 1.155 : 1.12
     }
     camera.left = -halfHeight * aspect
     camera.right = halfHeight * aspect
@@ -183,6 +206,10 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
     if (chosen) clip.set(...chosen.wire.start)
     place(sourcePin, chosen ? clip : undefined)
     place(targetPin, chosen?.terminal)
+    for (const { label, point, offset, id } of powerPins) {
+      label.dataset.active = String(Boolean(id && id === selected))
+      place(label, activeView === 'power' ? point : undefined, offset, 13)
+    }
   }
 
   function requestDraw() {
@@ -191,12 +218,18 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
 
   function resetView() {
     const chosen = cables.find(cable => cable.wire.id === selected)?.wire
-    if (activeView === 'ports') {
+    const rear = activeView === 'power'
+    orbit.minAzimuthAngle = rear ? Math.PI - .60 : -.95
+    orbit.maxAzimuthAngle = rear ? Math.PI + .60 : .95
+    if (rear) {
+      orbit.target.copy(powerFrame.center)
+      camera.position.setFromSphericalCoords(6, Math.PI * .489, Math.PI * .956).add(orbit.target)
+    } else if (activeView === 'ports') {
       const y = chosen?.end ? (chosen.start[1] + chosen.end[1]) / 2 : chosen?.start[1] ?? 1.764
       orbit.target.set(.026, y, .63)
       camera.position.setFromSphericalCoords(5, Math.PI * .49, Math.PI * .018).add(orbit.target)
     } else {
-      orbit.target.copy(center)
+      orbit.target.copy(networkFrame.center)
       camera.position.setFromSphericalCoords(6, Math.PI * .472, Math.PI * .066).add(orbit.target)
     }
     camera.zoom = 1
@@ -214,6 +247,10 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
   }
 
   function updateLinks() {
+    const powered = activeView === 'power'
+    network.visible = !powered
+    power.update(powered, selected)
+    rearLight.intensity = powered ? 13.2 : 0
     for (const cable of cables) {
       const active = cable.wire.id === selected
       cable.group.visible = !activeFamily || cable.wire.family === activeFamily
@@ -246,8 +283,10 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
     const y = event.clientY - rect.top
     let closest = event.pointerType === 'touch' ? 12 ** 2 : 8 ** 2
     let match: string | null = null
-    for (const cable of cables) {
-      if (!cable.group.visible) continue
+    const targets = activeView === 'power' ? power.targets : cables
+      .filter(cable => cable.group.visible)
+      .map(cable => ({ id: cable.wire.id, samples: cable.samples }))
+    for (const cable of targets) {
       const [first, second] = clickPoints
       project(cable.samples[0], first)
       for (let index = 1; index < cable.samples.length; index++) {
@@ -255,7 +294,7 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
         const distance = segmentDistance(x, y, first, second)
         if (distance < closest) {
           closest = distance
-          match = cable.wire.id
+          match = cable.id
         }
         first.copy(second)
       }
@@ -271,6 +310,7 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
   orbit.addEventListener('change', requestDraw)
   new ResizeObserver(resize).observe(host)
   resize()
+  updateLinks()
   resetView()
 
   return {
@@ -286,6 +326,7 @@ export async function createWiringScene(host: HTMLElement, modelUrl: string, onS
     },
     view(view: View) {
       activeView = view
+      updateLinks()
       resetView()
     },
   }
