@@ -48,15 +48,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid #905343; outline-offs
 .workbench {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 318px);
-  grid-template-areas: "viewer alarm" "viewer inspection";
-  grid-template-rows: max-content 1fr;
+  grid-template-areas: "viewer alarm" "viewer inspection" "viewer note";
+  grid-template-rows: max-content max-content 1fr;
   column-gap: clamp(22px, 3vw, 42px);
-  row-gap: 26px;
   align-items: start;
 }
 
 .alarm { grid-area: alarm; }
-.inspection { grid-area: inspection; }
+.inspection { grid-area: inspection; margin-top: 26px; }
 .section-heading {
   min-height: 36px;
   display: flex;
@@ -129,6 +128,18 @@ button:focus-visible, a:focus-visible { outline: 2px solid #905343; outline-offs
   border: 1px solid #8ca39c;
   font-size: .75rem;
 }
+.stage[data-render-state="unavailable"] {
+  display: grid;
+  place-items: center;
+  height: auto;
+  min-height: 100px;
+  padding: 15px;
+}
+.stage[data-render-state="unavailable"] .scene-status {
+  position: static;
+  max-width: 100%;
+  line-height: 1.6;
+}
 .scene-pin {
   position: absolute;
   z-index: 1;
@@ -161,7 +172,7 @@ figcaption button {
   padding: 0 10px;
   font-size: .77rem;
 }
-figcaption button:hover, figcaption button[aria-pressed="true"] { background: #425953; }
+figcaption button:hover, .stage[data-view]:not([data-view="overview"]) + figcaption #floor-toggle { background: #425953; }
 figcaption button:focus-visible { outline-color: #ffd6a2; }
 figcaption button:disabled { cursor: default; opacity: .53; }
 .camera-actions { display: flex; gap: 5px; }
@@ -187,7 +198,7 @@ figcaption button:disabled { cursor: default; opacity: .53; }
 .checklist strong { font-size: .91rem; }
 .checklist small { font-size: .74rem; color: var(--muted); margin-top: 2px; }
 .checklist button > span:last-child { color: var(--muted); }
-.view-note { margin: 12px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.66; }
+.view-note { grid-area: note; margin: 12px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.66; }
 
 .sources {
   border-top: 1px solid var(--rule);
@@ -209,7 +220,7 @@ figcaption button:disabled { cursor: default; opacity: .53; }
 
 @media (max-width: 680px) {
   .masthead { display: grid; padding: 14px 0 13px; margin-bottom: 13px; gap: 5px; }
-  .workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "alarm" "viewer" "inspection"; gap: 13px; }
+  .workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "alarm" "viewer" "note" "inspection"; gap: 13px; }
   .alarm .section-heading { min-height: 28px; }
   .alarm-button { gap: 6px; padding: 9px 11px 7px; }
   .alarm-button > strong { font-size: 1rem; }
@@ -222,6 +233,7 @@ figcaption button:disabled { cursor: default; opacity: .53; }
   figcaption { padding: 4px; min-height: 47px; }
   figcaption button { min-height: 44px; }
   .camera-actions button { min-width: 44px; }
-  .inspection { padding-top: 5px; }
+  .view-note { margin: 0; }
+  .inspection { margin-top: 0; padding-top: 5px; }
   .sources { margin-top: 16px; }
 }

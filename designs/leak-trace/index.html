@@ -27,7 +27,7 @@
           <button id="alarm" class="alarm-button" type="button" aria-controls="scene" aria-pressed="false">
             <span class="alarm-meta"><span class="alarm-status">检测到漏液</span><time datetime="14:32:08">14:32:08</time></span>
             <strong>CDU 下方检测区</strong>
-            <span class="alarm-action"><span>定位到地板下</span><span aria-hidden="true">↘</span></span>
+            <span class="alarm-action"><span id="alarm-action">定位到地板下</span><span aria-hidden="true">↘</span></span>
           </button>
         </section>
 
@@ -44,8 +44,8 @@
             <p id="scene-status" class="scene-status" role="status">正在加载三维场景…</p>
             <span id="pin" class="scene-pin" aria-hidden="true" hidden></span>
           </div>
-          <figcaption>
-            <button type="button" id="floor-toggle" aria-controls="scene" aria-pressed="false">查看地板下</button>
+          <figcaption id="viewer-controls">
+            <button type="button" id="floor-toggle" aria-controls="scene">查看地板下</button>
             <div class="camera-actions" role="group" aria-label="镜头控制">
               <button type="button" data-camera="out" aria-label="缩小">−</button>
               <button type="button" data-camera="in" aria-label="放大">＋</button>
@@ -54,6 +54,7 @@
           </figcaption>
         </figure>
 
+        <p class="view-note" id="view-note" aria-live="polite">LT460 按检测区报警。收到这条告警后，到 CDU 下方沿感应线排查，具体沾液位置需现场确认。</p>
         <section class="inspection" aria-labelledby="inspection-title">
           <div class="section-heading"><h2 id="inspection-title">检测回路</h2><span lang="en">ZONE 01</span></div>
           <div class="checklist" role="group" aria-label="查看部件近景">
@@ -67,7 +68,6 @@
               <span><strong>终端接头</strong><small>感应线末端</small></span><span aria-hidden="true">↗</span>
             </button>
           </div>
-          <p class="view-note" id="view-note" aria-live="polite">LT460 按检测区报警。收到这条告警后，到 CDU 下方沿感应线排查，具体沾液位置需现场确认。</p>
         </section>
       </div>
 

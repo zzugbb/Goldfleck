@@ -6,7 +6,7 @@
 
 1. 在「告警记录」点「定位到地板下」，查看 CDU 下方的告警区。LT460 按区报告漏液，具体哪一处沾液仍需现场排查。[Vertiv LT460 分区检测与地板下布置示意，第 3 页](https://www.vertiv.com/493cba/globalassets/products/monitoring-control-and-management/monitoring/liebert-leak-detection-systems2/31045-liqui-tect-460-qig-rev10_08-22-final-locked.pdf#page=3)
 2. 在「检测回路」选择「感应线与固定夹」查看地面布线。再选「检测模块」回查 LT460，或选「终端接头」核对感应线末端。
-3. 用图下的放大、缩小按钮细看部件，需要重新取景时点「镜头复位」。
+3. 用图下的放大、缩小按钮细看部件。点「镜头复位」重取当前部件的初始视角，或点「返回检测区」回到同一告警的范围。
 
 ## 模型与布置
 
