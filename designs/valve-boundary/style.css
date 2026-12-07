@@ -133,8 +133,15 @@ h2 { font: 700 clamp(1.36rem, 2vw, 1.7rem)/1.2 var(--serif); }
   line-height: 1.5;
 }
 .stage[data-scene="error"] { height: auto; min-height: 135px; display: grid; place-items: center; }
-.stage[data-scene="error"] canvas { display: none; }
+.stage[data-scene="error"] :is(canvas, .valve-annotations) { display: none; }
 .stage[data-scene="error"] .stage-message { position: static; max-width: calc(100% - 28px); }
+.stage[data-scene="recovering"] :is(canvas, .valve-annotations) { visibility: hidden; }
+.stage[data-scene="recovering"] .stage-message {
+  inset: 50% 14px auto;
+  margin: auto;
+  max-width: 330px;
+  transform: translateY(-50%);
+}
 
 .locator {
   display: grid;

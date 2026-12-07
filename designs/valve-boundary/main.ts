@@ -8,6 +8,7 @@ type View = ValveSceneState['view']
 type Flow = Exclude<View, 'row'>
 type Position = ValveSceneState['positions'][Rack][Flow]
 type Result = { label: string; detail: string; status: 'pending' | 'open' | 'closed' }
+type StageStatus = 'ready' | 'recovering' | 'error'
 
 const flows: Flow[] = ['supply', 'return']
 const rackNames: Record<Rack, string> = { a: 'A 柜', b: 'B 柜' }
@@ -93,7 +94,7 @@ function otherSummary(rack: Rack, positions: ValveSceneState['positions'][Rack])
 
 function sync() {
   const { rack, view, positions } = state
-  const failed = stage.dataset.scene === 'error'
+  const unavailable = stage.dataset.scene === 'error' || stage.dataset.scene === 'recovering'
   const other = targetRack === 'a' ? 'b' : 'a'
   const current = positions[rack]
   const check = resultFor(positions[targetRack])
@@ -115,9 +116,9 @@ function sync() {
   otherRackState.textContent = otherSummary(other, positions[other])
   const viewName = view === 'row' ? '当前预案 · ' + rackNames[rack] : tag(rack, view) + ' · ' + flowNames[view] + '隔离阀'
   viewerContext.textContent = viewName + (showExample ? ' · 手柄方向示意' : '')
-  viewerContext.hidden = view !== 'row' || failed
-  viewFooter.hidden = failed && view === 'row'
-  viewControls.hidden = cameraControls.hidden = failed
+  viewerContext.hidden = view !== 'row' || unavailable
+  viewFooter.hidden = unavailable && view === 'row'
+  viewControls.hidden = cameraControls.hidden = unavailable
   locator.hidden = view === 'row' || stage.dataset.scene !== 'ready'
   jumpRecord.hidden = view === 'row'
   if (view !== 'row') {
@@ -131,9 +132,9 @@ function sync() {
   for (const button of locateButtons) {
     const flow = button.dataset.locate as Flow
     const name = flowNames[flow] + '阀 ' + tag(rack, flow)
-    button.querySelector('span')!.textContent = failed ? '在预案定位' : '定位'
-    button.setAttribute('aria-label', (failed ? '在预案中定位' : '定位') + name)
-    button.setAttribute('aria-controls', failed ? 'plan' : 'stage')
+    button.querySelector('span')!.textContent = unavailable ? '在预案定位' : '定位'
+    button.setAttribute('aria-label', (unavailable ? '在预案中定位' : '定位') + name)
+    button.setAttribute('aria-controls', unavailable ? 'plan' : 'stage')
     button.setAttribute('aria-pressed', String(flow === view))
   }
   for (const column of planColumns) column.dataset.selected = String(column.dataset.planColumn === targetRack)
@@ -142,8 +143,8 @@ function sync() {
     const flow = button.dataset.planFlow as Flow
     const name = rackNames[buttonRack] + flowNames[flow] + '阀 ' + tag(buttonRack, flow)
     const selected = buttonRack === rack && flow === view
-    button.setAttribute('aria-label', failed ? '查看 ' + name + ' 的记录' : '定位 ' + name)
-    button.setAttribute('aria-controls', failed ? records[flow].id : 'stage')
+    button.setAttribute('aria-label', unavailable ? '查看 ' + name + ' 的记录' : '定位 ' + name)
+    button.setAttribute('aria-controls', unavailable ? records[flow].id : 'stage')
     button.setAttribute('aria-pressed', String(selected))
   }
   for (const flow of flows) valveTags[flow].textContent = tag(rack, flow)
@@ -176,7 +177,7 @@ function focusRecord(flow: Flow) {
 
 function locate(rack: Rack, flow: Flow, origin: 'plan' | 'record', event: MouseEvent) {
   select(rack, flow)
-  if (stage.dataset.scene === 'error') {
+  if (stage.dataset.scene === 'error' || stage.dataset.scene === 'recovering') {
     if (origin === 'plan') focusRecord(flow)
     else {
       const port = planButtons.find(button => button.dataset.planRack === rack && button.dataset.planFlow === flow)
@@ -234,22 +235,19 @@ for (const button of cameraButtons) {
   })
 }
 
-sync()
-void import('./scene').then(({ createValveScene }) => createValveScene(
-  stage, { cduUrl, rackUrl }, select, { canvas: locatorCanvas, marker: locatorMarker },
-)).then(result => {
-  scene = result
-  stage.dataset.scene = 'ready'
-  stage.setAttribute('aria-busy', 'false')
-  stageMessage.hidden = true
-  for (const button of cameraButtons) button.disabled = false
-  sync()
-}).catch(() => {
+function updateStage(status: StageStatus) {
   const active = document.activeElement
-  const moveFocus = viewControls.contains(active) || cameraControls.contains(active)
-  stage.dataset.scene = 'error'
+  const ready = status === 'ready'
+  const moveFocus = !ready && (stage.contains(active) || viewControls.contains(active) || cameraControls.contains(active))
+  stage.dataset.scene = status
   stage.setAttribute('aria-busy', 'false')
-  stageMessage.textContent = '三维模型无法加载。可在隔离预案与现场记录中继续核对阀号和边界。'
+  stageMessage.hidden = ready
+  if (!ready) {
+    stageMessage.textContent = status === 'recovering'
+      ? '三维画面暂时中断，正在等待恢复。隔离预案与现场记录仍可使用。'
+      : '三维模型无法加载。可在隔离预案与现场记录中继续核对阀号和边界。'
+  }
+  for (const button of cameraButtons) button.disabled = !ready
   sync()
   if (!moveFocus) return
   const destination = state.view === 'row'
@@ -259,4 +257,13 @@ void import('./scene').then(({ createValveScene }) => createValveScene(
     reveal(destination, 'center')
     destination.focus({ preventScroll: true })
   }
-})
+}
+
+sync()
+void import('./scene').then(({ createValveScene }) => createValveScene(
+  stage, { cduUrl, rackUrl }, select, { canvas: locatorCanvas, marker: locatorMarker },
+  status => updateStage(status === 'lost' ? 'recovering' : 'ready'),
+)).then(result => {
+  scene = result
+  updateStage('ready')
+}).catch(() => updateStage('error'))

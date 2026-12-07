@@ -83,7 +83,8 @@ function reflectionStudio(renderer: WebGLRenderer) {
 }
 
 export async function createValveScene(host: HTMLElement, urls: { cduUrl: string; rackUrl: string },
-  onPick: (rack: Rack, flow: Flow) => void, locator: { canvas: HTMLCanvasElement; marker: HTMLElement }) {
+  onPick: (rack: Rack, flow: Flow) => void, locator: { canvas: HTMLCanvasElement; marker: HTMLElement },
+  onContextState?: (status: 'lost' | 'ready') => void) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [cduAsset, rackAsset] = await Promise.all([
@@ -103,7 +104,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   const rowSize = rowBounds.getSize(new Vector3())
   const ground = floor([cdu.position, racks.a.position, racks.b.position])
   const scene = new Scene()
-  const environment = reflectionStudio(renderer)
+  let environment = reflectionStudio(renderer)
   scene.environment = environment.texture
   scene.environmentIntensity = .85
   const key = new DirectionalLight('#fff7e8', 2.15)
@@ -163,6 +164,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   let state: ValveSceneState = { rack: 'a', view: 'row',
     positions: { a: { supply: 'open', return: 'open' }, b: { supply: 'open', return: 'open' } } }
   let width = 1, height = 1, baseZoom = 1, pending = 0, dead = false
+  let contextState: 'ready' | 'lost' | 'restoring' = 'ready'
   const projected = new Vector3()
   const selected = () => labels.find(unit => unit.rack === state.rack && unit.flow === state.view)
   const miniCamera = new OrthographicCamera(-1, 1, .5, -.5, .01, 40)
@@ -205,6 +207,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
         renderer.setScissor(0, 0, w / dpr, h / dpr)
         renderer.setScissorTest(true)
         renderer.render(scene, miniCamera)
+        if (renderer.getContext().isContextLost()) return
         miniInk.clearRect(0, 0, thumbnail.width, thumbnail.height)
         miniInk.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, thumbnail.width, thumbnail.height)
         lastThumbnail = key
@@ -228,7 +231,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   }
   function render() {
     pending = 0
-    if (dead) return
+    if (dead || contextState === 'lost' || renderer.getContext().isContextLost()) return
     const unit = selected()
     if (unit) updateLocator(unit.center)
     camera.updateMatrixWorld()
@@ -261,9 +264,14 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
         tag.style.top = clamp(foot.y + 5, 4, height - 24) + 'px'
       }
     }
+    if (contextState === 'restoring' && !renderer.getContext().isContextLost()) {
+      contextState = 'ready'
+      controls.enabled = true
+      onContextState?.('ready')
+    }
   }
   function requestRender() {
-    if (!pending && !dead) pending = requestAnimationFrame(render)
+    if (!pending && !dead && contextState !== 'lost') pending = requestAnimationFrame(render)
   }
   controls.addEventListener('change', requestRender)
   function frame() {
@@ -297,6 +305,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
     requestRender()
   }
   function resize() {
+    if (dead || contextState === 'lost') return
     const ratio = camera.zoom / baseZoom
     width = Math.max(1, host.clientWidth)
     height = Math.max(1, host.clientHeight)
@@ -306,6 +315,29 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   }
   const resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(host)
+  function contextLost(event: Event) {
+    event.preventDefault()
+    contextState = 'lost'
+    controls.enabled = false
+    cancelAnimationFrame(pending)
+    pending = 0
+    lastThumbnail = ''
+    // Release this target on its original context. Its framebuffer and texture
+    // handles are invalid for deletion once Three has initialized a new one.
+    scene.environment = null
+    environment.dispose()
+    onContextState?.('lost')
+  }
+  function contextRestored() {
+    // Three has already rebuilt its renderer. The studio reflection map was
+    // drawn on the GPU, so its pixels must be generated again on this context.
+    contextState = 'restoring'
+    environment = reflectionStudio(renderer)
+    scene.environment = environment.texture
+    resize()
+  }
+  canvas.addEventListener('webglcontextlost', contextLost)
+  canvas.addEventListener('webglcontextrestored', contextRestored)
   function update(next: ValveSceneState) {
     const changed = next.rack !== state.rack || next.view !== state.view
     state = { ...next }
@@ -343,7 +375,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   canvas.addEventListener('pointerup', event => {
     const press = start
     start = undefined
-    if (!press || event.pointerId !== press.id || state.view !== 'row') return
+    if (!press || event.pointerId !== press.id || state.view !== 'row' || contextState !== 'ready') return
     const rectangle = canvas.getBoundingClientRect()
     ray.setFromCamera(new Vector2((event.clientX - rectangle.left) / rectangle.width * 2 - 1,
       1 - (event.clientY - rectangle.top) / rectangle.height * 2), camera)
@@ -370,6 +402,8 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
     dispose() {
       dead = true
       cancelAnimationFrame(pending)
+      canvas.removeEventListener('webglcontextlost', contextLost)
+      canvas.removeEventListener('webglcontextrestored', contextRestored)
       resizeObserver.disconnect()
       controls.dispose()
       const geometries = new Set<Mesh['geometry']>()
@@ -381,7 +415,7 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
       })
       for (const geometry of geometries) geometry.dispose()
       for (const material of materials) { material.map?.dispose(); material.dispose() }
-      environment.dispose()
+      if (contextState !== 'lost') environment.dispose()
       renderer.dispose()
       overlay.remove()
       canvas.remove()
