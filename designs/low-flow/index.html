@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f3eb" />
+    <meta name="description" content="回放柜侧总流量，核对同一时刻的循环泵和阀位反馈，在 CDU 剖视中找到对应设备。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>低流量 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="topline" aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <span>演示数据</span>
+      </nav>
+
+      <header class="masthead">
+        <h1>低流量 <span lang="en">Low Flow</span></h1>
+        <p>CDU 柜侧总管排查</p>
+      </header>
+
+      <div class="workbench">
+        <section class="trend" aria-labelledby="trend-title">
+          <div class="trend-header">
+            <h2 id="trend-title">柜侧总流量</h2>
+            <div class="time-controls" role="group" aria-label="回放时刻">
+              <button type="button" id="previous" aria-label="上一分钟">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg>
+              </button>
+              <span>每分钟采样</span>
+              <button type="button" id="next" aria-label="下一分钟">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="chart">
+            <span class="chart-unit">L/min</span>
+            <div id="chart-scale" class="chart-scale" aria-hidden="true"></div>
+            <div class="chart-body">
+              <div class="plot" id="plot">
+                <svg id="trend-plot" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span id="chart-point" class="chart-point" aria-hidden="true" hidden></span>
+                <div id="plot-samples" class="plot-samples" role="group" aria-label="选择回放时刻"></div>
+              </div>
+              <div id="chart-ticks" class="chart-ticks" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="chart-key" aria-label="图例">
+            <span><i class="legend-line" aria-hidden="true"></i>有效流量</span>
+            <span><i class="legend-limit" aria-hidden="true"></i>演示下限 <b id="limit-key"></b></span>
+            <span><i class="legend-gap" aria-hidden="true"></i>断采</span>
+          </div>
+        </section>
+
+        <section class="snapshot" id="snapshot" aria-labelledby="snapshot-title">
+          <div class="snapshot-header">
+            <h2 id="snapshot-title">时刻快照</h2>
+            <time id="sample-time"></time>
+          </div>
+          <div class="flow-summary">
+            <p class="flow-measure"><strong id="flow-reading">—</strong><span id="flow-unit">L/min</span></p>
+            <p id="flow-status" class="flow-status"></p>
+            <p id="flow-context" class="flow-context"></p>
+          </div>
+          <div class="reading-list" role="group" aria-label="查看测点位置">
+            <button type="button" data-target="flow" aria-pressed="false" aria-controls="scene">
+              <span class="reading-name">流量计</span><span class="reading-state"></span><span class="reading-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button type="button" data-target="pump" aria-pressed="false" aria-controls="scene">
+              <span class="reading-name">循环泵</span><span class="reading-state"></span><span class="reading-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button type="button" data-target="supply" aria-pressed="false" aria-controls="scene">
+              <span class="reading-name">供液阀</span><span class="reading-state"></span><span class="reading-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button type="button" data-target="return" aria-pressed="false" aria-controls="scene">
+              <span class="reading-name">回液阀</span><span class="reading-state"></span><span class="reading-arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <p class="sr-only" id="sample-announcement" role="status"></p>
+        </section>
+
+        <section class="instrument" aria-labelledby="view-title">
+          <div class="viewport">
+            <div class="scene" id="scene" aria-busy="true" data-render-state="loading"></div>
+            <p class="scene-status" id="scene-status" role="status">正在加载柜侧水路…</p>
+            <div class="viewer-bar">
+              <h2 id="view-title" tabindex="-1">柜侧水路</h2>
+              <div class="camera-actions" role="group" aria-label="镜头控制">
+                <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+                <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+                <button type="button" id="reset-camera" disabled>复位</button>
+              </div>
+            </div>
+          </div>
+          <div class="view-caption">
+            <p id="view-note">箭头标示设计流向。点测点标签查看近景。</p>
+            <button type="button" id="back-readings" hidden>返回读数 ↑</button>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sources">
+        <p>读数取自演示快照，流量测点位于多柜共用的柜侧总管。模型展示柜侧水路。</p>
+        <a href="https://www.vertiv.com/49eab6/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=72">CDU 水路参考 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
