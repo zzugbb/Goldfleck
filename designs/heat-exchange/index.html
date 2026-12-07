@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f2e9" />
+    <meta name="description" content="回看 CDU 板换两侧的供回温度与流量，从同一时刻的读数定位到实际接管。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>换热 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="topline" aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <span>演示数据</span>
+      </nav>
+      <header class="masthead">
+        <h1>换热 <span lang="en">Heat Exchange</span></h1>
+        <p>CDU 板换两侧核对</p>
+      </header>
+
+      <div class="replay">
+        <time id="sample-time">09:44</time>
+        <p id="sample-summary">柜侧供液升温</p>
+        <button type="button" id="event-jump" hidden>回到 <span>09:44</span><span aria-hidden="true"> ↗</span></button>
+      </div>
+
+      <div class="workbench">
+        <section class="trend" aria-labelledby="trend-title">
+          <div class="trend-header">
+            <h2 id="trend-title">两侧供温趋势</h2>
+            <div class="time-controls" role="group" aria-label="回放时刻">
+              <button type="button" id="previous" aria-label="上一分钟">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg>
+              </button>
+              <span id="time-range"></span>
+              <button type="button" id="next" aria-label="下一分钟">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="chart">
+            <span class="chart-unit">°C</span>
+            <div id="chart-scale" class="chart-scale" aria-hidden="true"></div>
+            <div class="chart-body">
+              <div class="plot" id="plot">
+                <svg id="trend-plot" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div id="plot-samples" class="plot-samples" role="group" aria-label="选择回放时刻"></div>
+              </div>
+              <div id="chart-ticks" class="chart-ticks" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="chart-key" aria-label="曲线图例">
+            <span data-side="facility"><i></i>设施供水</span>
+            <span data-side="cabinet"><i></i>柜侧供液</span>
+          </div>
+        </section>
+
+        <section class="side-panel" id="facility-panel" data-side="facility" aria-labelledby="facility-title">
+          <h2 id="facility-title">设施侧</h2>
+          <p class="side-link">干式冷却器 ↔ 板换</p>
+          <div class="readings" id="facility-points"></div>
+          <div class="difference" data-delta="facility">
+            <span>回水 − 供水</span><strong class="delta-value">—</strong>
+            <small class="delta-reason" hidden></small>
+          </div>
+        </section>
+
+        <section class="side-panel" id="cabinet-panel" data-side="cabinet" aria-labelledby="cabinet-title">
+          <h2 id="cabinet-title">柜侧</h2>
+          <p class="side-link">板换 ↔ 计算柜</p>
+          <div class="readings" id="cabinet-points"></div>
+          <div class="difference" data-delta="cabinet">
+            <span>回液 − 供液</span><strong class="delta-value">—</strong>
+            <small class="delta-reason" hidden></small>
+          </div>
+        </section>
+
+        <section class="instrument" aria-labelledby="view-title">
+          <div class="viewport">
+            <div class="scene" id="scene" aria-busy="true" data-render-state="loading"></div>
+            <p class="scene-status" id="scene-status" role="status">正在加载板换与接管…</p>
+            <div class="viewer-bar">
+              <h2 id="view-title" tabindex="-1">板式换热器</h2>
+              <div class="camera-actions" role="group" aria-label="镜头控制">
+                <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+                <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+                <button type="button" id="reset-camera" disabled>复位</button>
+              </div>
+            </div>
+          </div>
+          <div class="view-caption">
+            <div>
+              <p id="view-reading" class="view-reading" hidden><time></time><strong></strong><small hidden></small></p>
+              <p id="view-note">箭头标示流向。点读数或模型上的测点编号查看接管。</p>
+            </div>
+            <button type="button" id="back-readings" hidden>返回读数 ↑</button>
+          </div>
+        </section>
+      </div>
+
+      <p id="time-announcement" class="sr-only" role="status"></p>
+      <footer class="sources">
+        <p>两侧温差各取同侧同刻有效温度。管路位置与采样为示例。</p>
+        <a href="https://www.alfalaval.com/microsites/gphe/tools/how-gphes-work/">板换结构与流向参考 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

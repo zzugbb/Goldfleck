@@ -1,0 +1,452 @@
+import {
+  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, HemisphereLight, Mesh,
+  MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, Vector2,
+  Vector3, WebGLRenderer, type Intersection, type Object3D,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { createModel } from './model'
+import type { PointId } from './data'
+
+type Frame = { center: Vector3; size: Vector3; direction: Vector3 }
+type ScreenPoint = { x: number; y: number }
+type ScreenRect = { left: number; right: number; top: number; bottom: number }
+
+function softbox(renderer: WebGLRenderer) {
+  const room = new Scene()
+  room.background = new Color(.20, .22, .22)
+  const panels = [
+    [-3.2, 3.8, 3.1, 4.5, 1.62, 3.05],
+    [.6, 4.2, -.8, 3.8, 1.5, 2.4],
+    [3.4, 2.8, -3.4, 2.65, 2.62, 1.82],
+  ]
+  for (const [x, y, z, width, height, intensity] of panels) {
+    const pane = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({
+      color: new Color(intensity, intensity * .99, intensity * .95), toneMapped: false,
+    }))
+    pane.position.set(x, y, z)
+    pane.lookAt(0, 0, 0)
+    room.add(pane)
+  }
+  const generator = new PMREMGenerator(renderer)
+  const map = generator.fromScene(room, .024)
+  generator.dispose()
+  for (const pane of room.children) {
+    if (!(pane instanceof Mesh)) continue
+    pane.geometry.dispose()
+    pane.material.dispose()
+  }
+  return map
+}
+
+function groundShadow(scene: Scene) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 96
+  const ink = canvas.getContext('2d')!
+  const fade = ink.createRadialGradient(48, 48, 19, 48, 48, 47)
+  fade.addColorStop(0, '#514b35ac')
+  fade.addColorStop(.57, '#514b3564')
+  fade.addColorStop(1, '#514b3500')
+  ink.fillStyle = fade
+  ink.fillRect(0, 0, 96, 96)
+  const map = new CanvasTexture(canvas)
+  for (const [x, y, z, w, d, opacity] of [[0, -.0004, .084, 3.16, 1.76, .68],
+    [0, .0632, -.149, .96, .98, .52]]) {
+    const shadow = new Mesh(new PlaneGeometry(w, d), new MeshBasicMaterial({
+      map, transparent: true, opacity, depthWrite: false,
+    }))
+    shadow.rotation.x = -Math.PI / 2
+    shadow.position.set(x, y, z)
+    scene.add(shadow)
+  }
+}
+
+const clamped = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max))
+const rowDirection = new Vector3(.56, .34, 1.60).normalize()
+const compactDirection = new Vector3(.47, .36, 1.50).normalize()
+const cabinetDetail = new Vector3(.50, .34, 1.2).normalize()
+const facilityDetail = new Vector3(-.50, .34, 1.2).normalize()
+const markerOffsets = {
+  'TT-21': [20, 25], 'TT-22': [27, -22],
+  'TT-31': [-22, 26], 'TT-32': [-22, -25],
+  'FT-21': [17, 26], 'FT-31': [-15, -24],
+} satisfies Record<PointId, [number, number]>
+
+function markerRect(x: number, y: number, half: number, rise: number): ScreenRect {
+  return { left: x - half, right: x + half, top: y - rise, bottom: y + rise }
+}
+
+function overlaps(a: ScreenRect, b: ScreenRect, gap: number) {
+  return a.left < b.right + gap && a.right + gap > b.left && a.top < b.bottom + gap && a.bottom + gap > b.top
+}
+
+function partCorners(part: Object3D) {
+  const { min, max } = new Box3().setFromObject(part, true)
+  const corners: Vector3[] = []
+  for (const x of [min.x, max.x]) {
+    for (const y of [min.y, max.y]) {
+      for (const z of [min.z, max.z]) corners.push(new Vector3(x, y, z))
+    }
+  }
+  return corners
+}
+
+function viewAxes(direction: Vector3) {
+  const right = new Vector3(direction.z, 0, -direction.x).normalize()
+  return { right, up: new Vector3().crossVectors(direction, right) }
+}
+
+function frameHeight(frame: Frame, aspect: number) {
+  const { right, up } = viewAxes(frame.direction)
+  const { size } = frame
+  const x = Math.abs(right.x) * size.x + Math.abs(right.z) * size.z
+  const y = Math.abs(up.x) * size.x + Math.abs(up.y) * size.y + Math.abs(up.z) * size.z
+  return Math.max(x / aspect, y)
+}
+
+function fitOverview(root: Object3D, frame: Frame) {
+  // Project the real assembly so unused corners of its bounding box leave no extra margins.
+  const { right, up } = viewAxes(frame.direction)
+  const vertex = new Vector3()
+  let left = Infinity, rightmost = -Infinity, bottom = Infinity, top = -Infinity
+  root.traverseVisible(node => {
+    if (!(node instanceof Mesh)) return
+    const positions = node.geometry.attributes.position
+    for (let i = 0; i < positions.count; i++) {
+      vertex.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld).sub(frame.center)
+      const x = vertex.dot(right), y = vertex.dot(up)
+      left = Math.min(left, x)
+      rightmost = Math.max(rightmost, x)
+      bottom = Math.min(bottom, y)
+      top = Math.max(top, y)
+    }
+  })
+  const center = frame.center.clone().addScaledVector(right, (left + rightmost) / 2).addScaledVector(up, (bottom + top) / 2)
+  return { frame: { ...frame, center }, width: rightmost - left, height: top - bottom }
+}
+
+export function mountScene(container: HTMLElement, onPick: (target: PointId) => void) {
+  container.dataset.focus = 'overview'
+  container.dataset.renderState = 'loading'
+  let renderer: WebGLRenderer | undefined
+  let markers: HTMLDivElement | undefined
+  try {
+    const viewport = container.closest('.viewport') ?? container.parentElement ?? container
+    const title = viewport.querySelector<HTMLElement>('#view-title')
+    const controlsOverlay = [...viewport.querySelectorAll('#view-title, .camera-actions')]
+    renderer = new WebGLRenderer({ alpha: true, antialias: true })
+    const view = renderer
+    view.toneMapping = ACESFilmicToneMapping
+    view.toneMappingExposure = 1.02
+    const canvas = view.domElement
+    canvas.setAttribute('role', 'img')
+    canvas.setAttribute('aria-label', '板式换热器与四个接管。左侧为设施侧，供水从下口进入，回水从上口流出。右侧为柜侧，回液从上口进入，供液从下口流出。')
+    canvas.setAttribute('data-model-canvas', '')
+    canvas.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%;'
+    container.append(canvas)
+    const scene = new Scene()
+    scene.environment = softbox(view).texture
+    scene.environmentIntensity = 1.03
+    const daylight = new DirectionalLight('#fff5e6', 1.82)
+    daylight.position.set(-3.2, 5.5, 4.8)
+    const edge = new DirectionalLight('#e2f0f4', 1.43)
+    edge.position.set(3.8, 3.1, -2.3)
+    scene.add(daylight, edge, new HemisphereLight('#fbf8ef', '#9d9d90', 1.36))
+    groundShadow(scene)
+
+    const { root, components } = createModel()
+    scene.add(root)
+    const bounds = new Box3().setFromObject(root, true)
+    const frameBounds = { center: bounds.getCenter(new Vector3()), size: bounds.getSize(new Vector3()) }
+    root.updateMatrixWorld(true)
+    const overview = fitOverview(root, { ...frameBounds, direction: rowDirection })
+    const compactOverview = fitOverview(root, { ...frameBounds, direction: compactDirection })
+    const camera = new OrthographicCamera(-.5, .5, .5, -.5, .015, 40)
+    const controls = new OrbitControls(camera, canvas)
+    controls.enablePan = false
+    controls.enableZoom = false
+    controls.enableDamping = true
+    controls.dampingFactor = .17
+    controls.rotateSpeed = .55
+    controls.minPolarAngle = .38
+    controls.maxPolarAngle = 1.49
+    canvas.style.touchAction = 'pan-y'
+
+    markers = document.createElement('div')
+    markers.className = 'heat-markers'
+    markers.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;'
+    container.append(markers)
+    const overlay = markers
+    const labels = (Object.keys(components) as PointId[]).map(target => {
+      const leader = document.createElement('span')
+      leader.className = 'heat-marker-leader'
+      leader.style.cssText = 'position:absolute;height:1px;background:var(--model-leader,#716d5b);transform-origin:left center;'
+      leader.dataset.side = components[target].side
+      leader.setAttribute('aria-hidden', 'true')
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'heat-marker'
+      button.dataset.modelTarget = target
+      button.style.cssText = 'position:absolute;pointer-events:auto;white-space:nowrap;transform:translate(-50%,-50%);'
+      button.dataset.side = components[target].side
+      button.textContent = target
+      button.setAttribute('aria-label', `定位测点 ${target}`)
+      button.addEventListener('click', event => {
+        if (event.detail === 0) title?.focus({ preventScroll: true })
+        onPick(target)
+      })
+      overlay.append(leader, button)
+      return { target, leader, button, anchors: components[target].anchors, corners: partCorners(components[target].part) }
+    })
+
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const point = new Vector3(), destination = new Vector3()
+    const ray = new Raycaster(), pointer = new Vector2()
+    const hits: Intersection[] = []
+    let selected: PointId | null = null
+    let width = 1, height = 1, pending = 0, failed = false, zoomRatio = 1
+    let transition: { time: number; eye: Vector3; center: Vector3; zoom: number } | undefined
+    let interrupted = false
+    let down: { x: number; y: number; id: number } | undefined
+
+    function frame(): Frame {
+      if (!selected) return (width < 620 ? compactOverview : overview).frame
+      const part = components[selected]
+      return { center: part.center, size: part.size, direction: part.side === 'cabinet' ? cabinetDetail : facilityDetail }
+    }
+
+    function zoomFor(target: Frame) {
+      const aspect = width / height
+      if (selected) return zoomRatio / (frameHeight(target, aspect) * 1.26)
+      const compact = width < 620
+      const bounds = compact ? compactOverview : overview
+      const availableHeight = Math.max(height - 55, height * .74) / height
+      return zoomRatio * Math.min((compact ? .905 : .892) * aspect / bounds.width, availableHeight / bounds.height)
+    }
+
+    // A label and a click share the same hit test, including pipes in front of the part.
+    function targetAt(x: number, y: number) {
+      ray.setFromCamera(pointer.set(x, y), camera)
+      hits.length = 0
+      ray.intersectObject(root, true, hits)
+      for (let node: Object3D | null = hits[0]?.object ?? null; node; node = node.parent) {
+        if (node.userData.focusTarget) return node.userData.focusTarget as PointId
+      }
+    }
+
+    function visiblePoint(target: PointId, anchors: Vector3[], chrome: ScreenRect[]): ScreenPoint | undefined {
+      for (const anchor of anchors) {
+        point.copy(anchor).project(camera)
+        const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2
+        const onScreen = point.z >= -1 && point.z <= 1
+          && x > 6 && x < width - 6 && y > 6 && y < height - 6
+        if (onScreen && !chrome.some(box => overlaps(box, markerRect(x, y, 2, 2), 2))
+          && targetAt(point.x, point.y) === target) return { x, y }
+      }
+    }
+
+    function projectedPart(corners: Vector3[]): ScreenRect {
+      const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+      for (const corner of corners) {
+        point.copy(corner).project(camera)
+        const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2
+        box.left = Math.min(box.left, x)
+        box.right = Math.max(box.right, x)
+        box.top = Math.min(box.top, y)
+        box.bottom = Math.max(box.bottom, y)
+      }
+      return box
+    }
+
+    function setMarkerPositions() {
+      const viewport = container.getBoundingClientRect()
+      const occupied = controlsOverlay.map(control => {
+        const rect = control.getBoundingClientRect()
+        return {
+          left: rect.left - viewport.left, right: rect.right - viewport.left,
+          top: rect.top - viewport.top, bottom: rect.bottom - viewport.top,
+        }
+      })
+      const visible = labels.map(label => {
+        const anchor = !selected || selected === label.target ? visiblePoint(label.target, label.anchors, occupied) : undefined
+        return { ...label, anchor }
+      })
+      const anchors = visible.flatMap(({ anchor }) => anchor ? [markerRect(anchor.x, anchor.y, 2, 2)] : [])
+
+      for (const { target, leader, button, anchor, corners } of visible) {
+        button.hidden = leader.hidden = !anchor
+        if (!anchor) continue
+        const { x, y } = anchor
+        const half = button.offsetWidth / 2
+        const rise = button.offsetHeight / 2
+        const dx = half + 12, dy = rise + 14
+        const preferred = markerOffsets[target]
+        const part = selected === target ? projectedPart(corners) : undefined
+        const offsets = [preferred, [0, -dy], [0, dy], [dx, 0], [-dx, 0],
+          [dx, -dy], [-dx, -dy], [dx, dy], [-dx, dy]]
+        if (part) offsets.unshift(
+          [preferred[0], part.top - y - dy], [preferred[0], part.bottom - y + dy],
+          [part.left - x - dx, preferred[1]], [part.right - x + dx, preferred[1]],
+        )
+        const positions = offsets.map(([offsetX, offsetY]) => {
+          const tx = clamped(x + offsetX, half + 5, width - half - 5)
+          const ty = clamped(y + offsetY, rise + 5, height - rise - 5)
+          return { tx, ty, rect: markerRect(tx, ty, half, rise) }
+        }).filter(({ rect }) => !occupied.some(box => overlaps(box, rect, 6)) && !anchors.some(box => overlaps(box, rect, 3)))
+        const position = positions.find(({ rect }) => !part || !overlaps(rect, part, 6)) ?? positions[0]
+        if (!position || width < button.offsetWidth + 10) {
+          button.hidden = leader.hidden = true
+          continue
+        }
+        occupied.push(position.rect)
+        const { tx, ty, rect } = position
+        const ex = clamped(x, rect.left + 2, rect.right - 2)
+        const ey = clamped(y, rect.top + 2, rect.bottom - 2)
+        button.style.left = `${tx}px`
+        button.style.top = `${ty}px`
+        leader.style.left = `${x}px`
+        leader.style.top = `${y}px`
+        leader.style.width = `${Math.hypot(ex - x, ey - y)}px`
+        leader.style.transform = `rotate(${Math.atan2(ey - y, ex - x)}rad)`
+      }
+    }
+
+    function draw(now: number) {
+      pending = 0
+      if (failed) return
+      const target = frame()
+      if (transition) {
+        const progress = Math.min(1, (now - transition.time) / 430)
+        const ease = 1 - (1 - progress) ** 3
+        destination.copy(target.center).addScaledVector(target.direction, selected ? 2.9 : 8.2)
+        camera.position.lerpVectors(transition.eye, destination, ease)
+        controls.target.lerpVectors(transition.center, target.center, ease)
+        camera.zoom = Math.exp(Math.log(transition.zoom) * (1 - ease) + Math.log(zoomFor(target)) * ease)
+        camera.updateProjectionMatrix()
+        if (progress === 1) transition = undefined
+        else redraw()
+      }
+      if (controls.update()) redraw()
+      try {
+        view.render(scene, camera)
+        setMarkerPositions()
+        if (container.dataset.renderState !== 'ready') container.dataset.renderState = 'ready'
+      } catch {
+        showFallback()
+      }
+    }
+
+    function redraw() {
+      if (!failed && !pending) pending = requestAnimationFrame(draw)
+    }
+
+    function move(target: PointId | null, animate: boolean) {
+      selected = target
+      interrupted = false
+      zoomRatio = 1
+      container.dataset.focus = target ?? 'overview'
+      for (const { button, target: key } of labels) button.setAttribute('aria-pressed', String(key === target))
+      const f = frame()
+      if (animate && !motion.matches) {
+        transition = { time: performance.now(), eye: camera.position.clone(), center: controls.target.clone(), zoom: camera.zoom }
+      } else {
+        transition = undefined
+        controls.target.copy(f.center)
+        camera.position.copy(f.center).addScaledVector(f.direction, target ? 2.9 : 8.2)
+        camera.zoom = zoomFor(f)
+        camera.updateProjectionMatrix()
+        controls.update()
+      }
+      redraw()
+    }
+
+    function zoom(factor: number) {
+      if (failed || !Number.isFinite(factor) || factor <= 0) return
+      if (transition) move(selected, false)
+      zoomRatio = clamped(zoomRatio * factor, .72, 2.8)
+      camera.zoom = zoomFor(frame())
+      camera.updateProjectionMatrix()
+      redraw()
+    }
+
+    function resize() {
+      width = Math.max(1, container.clientWidth)
+      height = Math.max(1, container.clientHeight)
+      const aspect = width / height
+      camera.left = -aspect / 2
+      camera.right = aspect / 2
+      camera.zoom = zoomFor(frame())
+      camera.updateProjectionMatrix()
+      view.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8, Math.sqrt(2_500_000 / (width * height))))
+      view.setSize(width, height, false)
+      redraw()
+    }
+
+    controls.addEventListener('change', redraw)
+    canvas.addEventListener('pointerdown', event => {
+      if (!failed && event.isPrimary && event.button === 0) down = { x: event.clientX, y: event.clientY, id: event.pointerId }
+    })
+    canvas.addEventListener('pointermove', event => {
+      if (!down || down.id !== event.pointerId) return
+      const dx = event.clientX - down.x, dy = event.clientY - down.y
+      if (Math.hypot(dx, dy) <= 6) return
+      // A tap or a vertical page swipe should not interrupt a pending focus.
+      if (transition && (event.pointerType !== 'touch' || Math.abs(dx) > Math.abs(dy))) {
+        transition = undefined
+        interrupted = true
+      }
+      down = undefined
+    })
+    canvas.addEventListener('pointercancel', event => {
+      if (down?.id === event.pointerId) down = undefined
+    })
+    canvas.addEventListener('pointerup', event => {
+      const press = down
+      if (!press || press.id !== event.pointerId) return
+      down = undefined
+      if (Math.hypot(press.x - event.clientX, press.y - event.clientY) > 6) return
+      const rect = canvas.getBoundingClientRect()
+      const target = targetAt((event.clientX - rect.left) / rect.width * 2 - 1,
+        1 - (event.clientY - rect.top) / rect.height * 2)
+      if (target && !failed) onPick(target)
+    })
+    function showFallback() {
+      failed = overlay.hidden = true
+      controls.enabled = false
+      down = undefined
+      if (pending) cancelAnimationFrame(pending)
+      pending = 0
+      container.dataset.renderState = 'failed'
+    }
+    canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault()
+      scene.environment = null
+      showFallback()
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      try {
+        scene.environment = softbox(view).texture
+        failed = overlay.hidden = false
+        controls.enabled = true
+        redraw()
+      } catch {
+        showFallback()
+      }
+    })
+
+    new ResizeObserver(resize).observe(container)
+    resize()
+    move(null, false)
+    return {
+      focus(target: PointId | null) {
+        if (target === null || target !== selected || interrupted) move(target, true)
+      },
+      zoom,
+    }
+  } catch {
+    renderer?.domElement.remove()
+    renderer?.dispose()
+    markers?.remove()
+    container.dataset.renderState = 'failed'
+    return { focus: (_target: PointId | null) => {}, zoom: (_factor: number) => {} }
+  }
+}
