@@ -4,6 +4,8 @@
 
 两回路的外部主管、管径过渡和分支为示例布置。CDU 使用 Vertiv 的 XDU2300 顶出管版，机柜使用《液架》的 NVIDIA GB300 资产。场景从原始模型的接口节点取实际连接坐标，机柜供回端从顶进版连接点向上接管。
 
+在「顶部接口」切换回路时，镜头保留当前角度和倍率。FWS 选择突出设施水侧的两个法兰，A/B 柜选择突出两柜共用的 TCS 法兰。手机在模型下方显示当前回路的供回方向或接线两端。
+
 ## 机柜接管
 
 选 A 柜或 B 柜后打开「机柜接管」，从机柜后上方查看供液入口和回液出口。可旋转、缩放，短引线指向两处接合位置。全景用方向标记追踪回路，管材在点选前后保留本色。
@@ -24,6 +26,8 @@
 
 `cdu.glb` 采用米制，Y 轴向上，正面朝 +Z，原点为柜底中心。四个顶部连接点的空节点分别为 `fws_supply`、`fws_return`、`tcs_supply` 和 `tcs_return`，供回口法兰朝 +Y。空节点保留原始名称、方向及系统元数据。模型保留了原厂外壳和内部图层的几何。页面以两个独立回路和流向说明呈现换热关系。
 
+初次打开可先用二维图追踪回路。CDU 的单机、顶口和接线视图只需加载 CDU。整柜总览使用 `rack-overview.glb`，它由同一份 NVIDIA 模型减面生成，保留外形、材质及原厂供回液锚点。进入「机柜接管」才加载与《液架》共用的精细机柜，加载期间保留轻量图形。
+
 ## 重新转换
 
 下载固定版本的 `XDU2300_Top/simready_usd`，保留 `layers/`、`payloads/`、`materials/` 和 `textures/` 的相对目录。从仓库根目录使用支持 USD 与 Meshopt 的 Blender 运行。
@@ -31,4 +35,10 @@
 ```sh
 blender -b --factory-startup --python-exit-code 1 \
   --python designs/cdu-loop/convert_model.py -- /path/to/XDU2300_Top_main.usd designs/cdu-loop/cdu.glb
+```
+
+从完整机柜资产更新轻量概览时，安装仓库依赖后在根目录运行。
+
+```sh
+node designs/cdu-loop/build-rack-overview.mjs
 ```

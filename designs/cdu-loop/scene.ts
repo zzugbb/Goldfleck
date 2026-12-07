@@ -1,7 +1,7 @@
 import {
   ACESFilmicToneMapping, Box3, Box3Helper, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator,
-  Raycaster, RectAreaLight, Scene, Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
+  Raycaster, RectAreaLight, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
   type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -10,7 +10,8 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { buildPipes, type Ports } from './pipes'
 import { buildCduWiring } from './cdu-wiring'
-import { cduWires, type RouteId, type View, type WiringId } from './data'
+import { cduWires, flowColors, type RouteId, type View, type WiringId } from './data'
+import { pickVisibleWire } from './wire-picking'
 
 const slots = [
   { id: 'rack-a', label: 'A 柜', position: new Vector3(.42, 0, .10) },
@@ -19,6 +20,14 @@ const slots = [
 type RackId = typeof slots[number]['id']
 const cduPosition = new Vector3(-1.36, 0, 0)
 const wiringIds = Object.keys(cduWires) as WiringId[]
+
+type RackPart = 'overview' | 'detail'
+type RackState = 'idle' | 'loading' | 'ready' | 'error'
+interface ModelUrls {
+  cduUrl: string
+  overviewRackUrl: string
+  detailRackUrl: string
+}
 
 function anchor(root: Object3D, name: string) {
   const node = root.getObjectByName(name)
@@ -187,47 +196,28 @@ function frameFor(bounds: Box3) {
   return { center, corners }
 }
 
-export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl: string,
-  onSelect: (route: RouteId) => void, onWire: (id: WiringId) => void) {
+export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
+  onSelect: (route: RouteId) => void, onWire: (id: WiringId) => void,
+  onRackState: (part: RackPart, state: RackState) => void) {
+  const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const [{ scene: cdu }, { scene: rack }] = await Promise.all([loader.loadAsync(cduUrl), loader.loadAsync(rackUrl)])
+  const { scene: cdu } = await loader.loadAsync(urls.cduUrl).catch((error: unknown) => {
+    renderer.dispose()
+    throw error
+  })
   cdu.position.add(cduPosition)
   cdu.updateMatrixWorld(true)
   const fws = { supply: anchor(cdu, 'fws_supply'), return: anchor(cdu, 'fws_return') }
   const tcs = { supply: anchor(cdu, 'tcs_supply'), return: anchor(cdu, 'tcs_return') }
-  const rackPorts = {
-    supply: anchor(rack, 'spt_liq_supply'),
-    return: anchor(rack, 'spt_liq_return'),
-  }
-  const translated = (position: Vector3): Ports => ({
-    supply: rackPorts.supply.clone().add(position),
-    return: rackPorts.return.clone().add(position),
-  })
-  const rackA = translated(slots[0].position)
-  const rackB = translated(slots[1].position)
-  const network = buildPipes(fws, tcs, rackA, rackB)
   const wiring = buildCduWiring(cdu)
-  const cabinets = rackInstances(rack)
   const cduBounds = new Box3().setFromObject(cdu)
-  const rackBounds = new Box3().setFromObject(rack)
-  const cabinetBounds = slots.map(slot => ({ id: slot.id, box: rackBounds.clone().translate(slot.position) }))
-  const fullBounds = new Box3().setFromObject(network.group).union(cduBounds)
-  for (const { box } of cabinetBounds) fullBounds.union(box)
   const portBounds = new Box3().setFromPoints([fws.supply, fws.return, tcs.supply, tcs.return])
   portBounds.expandByVector(new Vector3(.32, .29, .26))
   const wireBounds = new Box3().setFromPoints(wiringIds.flatMap(id => wiring.samples[id]))
   wireBounds.expandByVector(new Vector3(.13, .17, .10))
   const wireFrame = frameFor(wireBounds)
-  const frames = { system: frameFor(fullBounds), unit: frameFor(cduBounds), ports: frameFor(portBounds), 'cdu-wiring': wireFrame }
-  const rackFrame = ({ supply, return: returning }: Ports) => {
-    const bounds = new Box3().setFromPoints([supply, returning])
-    bounds.min.add(new Vector3(-.19, -.12, -.18))
-    bounds.max.add(new Vector3(.19, .29, .28))
-    return frameFor(bounds)
-  }
-  const rackFrames = { 'rack-a': rackFrame(rackA), 'rack-b': rackFrame(rackB) }
+  const frames = { unit: frameFor(cduBounds), ports: frameFor(portBounds), 'cdu-wiring': wireFrame }
 
-  const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = .89
   const canvas = renderer.domElement
@@ -253,27 +243,31 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   fittingLight.visible = false
   const shadows = contactShadows()
   const floor = studioFloor()
-  scene.add(cdu, cabinets.group, network.group, wiring.group, key, edge, softbox, inspection, fittingLight, floor,
+  scene.add(cdu, wiring.group, key, edge, softbox, inspection, fittingLight, floor,
     new HemisphereLight('#dceeff', '#6d747b', 1.37), ...shadows)
 
-  const outlines = cabinetBounds.map(({ id, box }) => {
-    const outline = new Box3Helper(box, '#7ebef3')
-    outline.visible = false
-    scene.add(outline)
-    return { id, outline }
-  })
-
   const pins = [
-    { node: label(host, 'FWS 设施接管', 'facility'), point: network.facility, place: 'system' },
     { node: label(host, 'Vertiv XDU2300', 'cdu'), point: cduPosition.clone().add(new Vector3(0, .035, .65)), place: 'equipment' },
     ...slots.map(slot => ({
       node: label(host, slot.label, slot.id), point: slot.position.clone().add(new Vector3(0, .035, .66)), place: 'system',
     })),
-    { node: label(host, 'FWS · 供水入', 'fws-supply'), point: fws.supply, place: 'ports' },
-    { node: label(host, 'FWS · 回水出', 'fws-return'), point: fws.return, place: 'ports' },
-    { node: label(host, 'TCS · 供液出', 'tcs-supply'), point: tcs.supply, place: 'ports' },
-    { node: label(host, 'TCS · 回液入', 'tcs-return'), point: tcs.return, place: 'ports' },
   ] as const
+  const facilityPin = label(host, 'FWS 设施接管', 'facility')
+  const cduPorts = ([
+    { name: 'FWS · 供水入', circuit: 'fws', flow: 'supply', point: fws.supply },
+    { name: 'FWS · 回水出', circuit: 'fws', flow: 'return', point: fws.return },
+    { name: 'TCS · 供液出', circuit: 'tcs', flow: 'supply', point: tcs.supply },
+    { name: 'TCS · 回液入', circuit: 'tcs', flow: 'return', point: tcs.return },
+  ] as const).map(port => {
+    const pin = connectionPin(host, port.name, `${port.circuit}-${port.flow}`)
+    const highlight = new Mesh(new RingGeometry(.141, .146, 64),
+      new MeshBasicMaterial({ color: flowColors[port.flow], transparent: true, opacity: .88, toneMapped: false }))
+    highlight.rotation.x = -Math.PI / 2
+    highlight.position.copy(port.point).y += .004
+    highlight.visible = false
+    scene.add(highlight)
+    return { ...port, ...pin, highlight }
+  })
   const rackPins = [
     { flow: 'supply', ...connectionPin(host, '供液入口', 'rack-supply') },
     { flow: 'return', ...connectionPin(host, '回液出口', 'rack-return') },
@@ -298,15 +292,88 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   const first = new Vector3()
   const next = new Vector3()
   const focus = new Vector3()
+  const leadStart = new Vector3()
   let view: View = 'system'
   let route: RouteId = 'rack-a'
   let wire: WiringId = 'power-a'
   let width = 1
   let height = 1
   let pending = 0
+  let racks: ReturnType<typeof rackTopology> | undefined
+  const rackModels: Partial<Record<RackPart, ReturnType<typeof rackInstances>>> = {}
+  const rackStates: Record<RackPart, RackState> = { overview: 'idle', detail: 'idle' }
 
   const selectedRack = () => route === 'rack-b' ? 'rack-b' : 'rack-a'
-  const frame = () => view === 'rack-ports' ? rackFrames[selectedRack()] : frames[view]
+  const frame = () => {
+    if (view === 'system') return racks?.system ?? frames.unit
+    if (view === 'rack-ports') return racks?.details[selectedRack()] ?? frames.unit
+    return frames[view]
+  }
+
+  function rackTopology(model: Object3D) {
+    const supply = anchor(model, 'spt_liq_supply')
+    const returning = anchor(model, 'spt_liq_return')
+    const rackPortsAt = (position: Vector3): Ports => ({
+      supply: supply.clone().add(position), return: returning.clone().add(position),
+    })
+    const rackA = rackPortsAt(slots[0].position)
+    const rackB = rackPortsAt(slots[1].position)
+    const network = buildPipes(fws, tcs, rackA, rackB)
+    const rackBounds = new Box3().setFromObject(model)
+    const bounds = new Box3().setFromObject(network.group).union(cduBounds)
+    const cabinets = slots.map(({ id, position }) => {
+      const box = rackBounds.clone().translate(position)
+      bounds.union(box)
+      const outline = new Box3Helper(box, '#7ebef3')
+      outline.visible = false
+      scene.add(outline)
+      return { id, box, outline }
+    })
+    const detailFrame = (ports: Ports) => {
+      const local = new Box3().setFromPoints([ports.supply, ports.return])
+      local.min.add(new Vector3(-.19, -.12, -.18))
+      local.max.add(new Vector3(.19, .29, .28))
+      return frameFor(local)
+    }
+    scene.add(network.group)
+    network.select(route)
+    return { network, cabinets, system: frameFor(bounds), details: { 'rack-a': detailFrame(rackA), 'rack-b': detailFrame(rackB) } }
+  }
+
+  function loadRack(part: RackPart) {
+    if (rackStates[part] === 'loading' || rackStates[part] === 'ready') return
+    rackStates[part] = 'loading'
+    onRackState(part, 'loading')
+    void loader.loadAsync(part === 'overview' ? urls.overviewRackUrl : urls.detailRackUrl).then(({ scene: model }) => {
+      const cabinet = rackInstances(model)
+      const firstRack = !racks
+      racks ??= rackTopology(model)
+      rackModels[part] = cabinet
+      scene.add(cabinet.group)
+      if (firstRack && (view === 'system' || view === 'rack-ports')) reset(view)
+      else syncRacks()
+      rackStates[part] = 'ready'
+      onRackState(part, 'ready')
+      requestDraw()
+    }).catch(() => {
+      rackStates[part] = 'error'
+      onRackState(part, 'error')
+    })
+  }
+
+  function syncRacks() {
+    if (!racks) return
+    const rackDetail = view === 'rack-ports'
+    const system = view === 'system'
+    const visible = rackDetail ? rackModels.detail ?? rackModels.overview : rackModels.overview ?? rackModels.detail
+    for (const cabinet of Object.values(rackModels)) {
+      cabinet.group.visible = (system || rackDetail) && cabinet === visible
+      if (cabinet.group.visible) cabinet.show(rackDetail ? selectedRack() : undefined)
+    }
+    racks.network.group.visible = system || rackDetail
+    racks.network.directions.visible = system
+    for (const { id, outline } of racks.cabinets) outline.visible = system && id === route
+  }
 
   function project(point: Vector3, target: Vector3) {
     target.copy(point).project(camera)
@@ -337,31 +404,42 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     camera.top = halfHeight
     camera.bottom = -halfHeight
     camera.updateProjectionMatrix()
+    const portSide = route === 'facility' ? 'fws' : 'tcs'
+    for (const port of cduPorts) port.highlight.visible = view === 'ports' && port.circuit === portSide
     renderer.render(scene, camera)
 
     for (const { node, point, place } of pins) {
       project(point, projected)
-      const visible = place === 'equipment' ? view === 'system' || view === 'unit' : place === view
+      const visible = place === 'equipment' ? (view === 'system' && !!racks) || view === 'unit' : view === 'system' && !!racks
       const onScreen = projected.x > 6 && projected.x < width - 6 && projected.y > 8 && projected.y < height + 5
       node.hidden = !visible || !onScreen
       if (node.hidden) continue
       node.dataset.active = String(node.dataset.sceneTarget === route)
       const margin = node.offsetWidth / 2 + 6
-      const offset = place === 'ports' ? -8 : place === 'equipment' || point.y < .1 ? 9 : -5
+      const offset = 9
       node.style.left = Math.max(margin, Math.min(width - margin, projected.x)) + 'px'
       node.style.top = Math.min(height - 3, Math.max(node.offsetHeight + 5, projected.y + offset)) + 'px'
     }
 
-    drawRackLabels(height * camera.zoom / (halfHeight * 2))
+    facilityPin.hidden = view !== 'system' || !racks
+    if (!facilityPin.hidden && racks) {
+      project(racks.network.facility, projected)
+      facilityPin.style.left = `${projected.x}px`
+      facilityPin.style.top = `${projected.y - 5}px`
+      facilityPin.dataset.active = String(route === 'facility')
+    }
+    const pixelsPerMeter = height * camera.zoom / (halfHeight * 2)
+    drawCduPorts(portSide, pixelsPerMeter)
+    drawRackLabels(pixelsPerMeter)
     drawWireLabels()
   }
 
   function drawRackLabels(pixelsPerMeter: number) {
-    if (view !== 'rack-ports') {
+    if (view !== 'rack-ports' || !racks) {
       for (const { node, leader } of rackPins) node.hidden = leader.hidden = true
       return
     }
-    const connections = network.rackConnections[selectedRack()]
+    const connections = racks.network.rackConnections[selectedRack()]
     for (const pin of rackPins) project(connections[pin.flow], pin.projected)
     const middle = (rackPins[0].projected.x + rackPins[1].projected.x) / 2
     for (const { node, leader, projected: point } of rackPins) {
@@ -376,6 +454,52 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
       const rise = roomBeside ? 35 : Math.max(35, pixelsPerMeter * .052 + 12)
       const y = Math.max(node.offsetHeight + 10, point.y - rise)
       positionLabel(node, leader, point, x, y, x - side * (halfWidth - 2), y - 2)
+    }
+  }
+
+  function drawCduPorts(side: 'fws' | 'tcs', pixelsPerMeter: number) {
+    if (view !== 'ports') {
+      delete host.dataset.portSide
+      for (const { node, leader } of cduPorts) node.hidden = leader.hidden = true
+      return
+    }
+    host.dataset.portSide = side
+    for (const port of cduPorts) project(port.point, port.projected)
+    const midpoint = cduPorts.reduce((sum, port) => sum + port.projected.x, 0) / cduPorts.length
+    const middleHeight = cduPorts.reduce((sum, port) => sum + port.projected.y, 0) / cduPorts.length
+    for (const { circuit, node, leader, projected: point } of cduPorts) {
+      const onScreen = point.x > 4 && point.x < width - 4 && point.y > 5 && point.y < height - 5
+      node.hidden = leader.hidden = !onScreen
+      if (!onScreen) continue
+      const active = circuit === side
+      node.dataset.active = leader.dataset.active = String(active)
+      const outward = point.x < midpoint ? -1 : 1
+      const halfWidth = node.offsetWidth / 2
+      const labelHeight = node.offsetHeight
+      const radius = .14 * pixelsPerMeter
+      const margin = halfWidth + 8
+      const x = Math.max(margin, Math.min(width - margin, point.x + outward * (halfWidth + radius + 11)))
+      const roomBeside = Math.abs(x - point.x) - halfWidth >= radius + 3
+      const clampY = (y: number) => Math.max(labelHeight + 6, Math.min(height - 6, y))
+      const above = clampY(point.y - radius - 7)
+      const below = clampY(point.y + radius + 7 + labelHeight)
+      const crossesOpening = (y: number) => cduPorts.some(({ projected: opening }) => {
+        const dx = Math.max(0, Math.abs(opening.x - x) - halfWidth)
+        const dy = Math.max(0, opening.y - y, y - labelHeight - opening.y)
+        return Math.hypot(dx, dy) < .080 * pixelsPerMeter + 2
+      })
+      // At narrow widths the upper and lower labels leave from opposite ends.
+      const preferred = point.y < middleHeight ? [above, below] : [below, above]
+      const candidates = roomBeside ? [clampY(point.y + labelHeight / 2), ...preferred] : preferred
+      const y = candidates.find(candidate => !crossesOpening(candidate))
+      node.hidden = leader.hidden = y === undefined
+      if (y === undefined) continue
+      const edge = Math.max(x - halfWidth + 2, Math.min(x + halfWidth - 2, point.x))
+      const linkY = Math.max(y - labelHeight + 1, Math.min(y - 1, point.y))
+      const distance = Math.hypot(edge - point.x, linkY - point.y)
+      const inset = Math.min(.92 * radius / (distance || 1), .9)
+      leadStart.set(point.x + (edge - point.x) * inset, point.y + (linkY - point.y) * inset, 0)
+      positionLabel(node, leader, leadStart, x, y, edge, linkY)
     }
   }
 
@@ -431,9 +555,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     const rackDetail = view === 'rack-ports'
     const wiringDetail = view === 'cdu-wiring'
     cdu.visible = !rackDetail
-    cabinets.group.visible = network.group.visible = system || rackDetail
-    cabinets.show(rackDetail ? selectedRack() : undefined)
-    network.directions.visible = system
+    syncRacks()
     wiring.setVisible(wiringDetail)
     floor.visible = system || view === 'unit'
     softbox.intensity = view === 'unit' ? 9.2 : 4.2
@@ -443,13 +565,12 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     const center = frame().center
     fittingLight.position.copy(center).add(wiringDetail ? new Vector3(.70, .68, -.80) : new Vector3(-.70, .52, -.82))
     fittingLight.lookAt(center)
-    for (const { id, outline } of outlines) outline.visible = system && id === route
     shadows.forEach((shadow, index) => { shadow.visible = view === 'unit' ? index === 0 : system })
     orbit.minAzimuthAngle = system ? -.52 : rackDetail ? Math.PI - .49 : -Infinity
     orbit.maxAzimuthAngle = system ? .52 : rackDetail ? Math.PI + .49 : Infinity
     orbit.minPolarAngle = rackDetail ? .62 : wiringDetail ? .59 : .31
     orbit.maxPolarAngle = rackDetail ? 1.46 : wiringDetail ? .83 : Math.PI * .52
-    orbit.maxZoom = rackDetail || wiringDetail ? 2.25 : 2.65
+    orbit.maxZoom = rackDetail || wiringDetail || view === 'ports' ? 2.25 : 2.65
     orbit.target.copy(center)
     const polar = view === 'ports' ? .36 : view === 'unit' ? 1.38 : rackDetail ? 1.12 : 1.24
     const azimuth = view === 'unit' ? .34 : view === 'ports' ? .10 : rackDetail ? Math.PI - .24 : -.07
@@ -477,21 +598,16 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     const rect = canvas.getBoundingClientRect()
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
-    let closest = event.pointerType === 'touch' ? 12 ** 2 : 8 ** 2
+    const tolerance = event.pointerType === 'touch' ? 12 : 8
     if (view === 'cdu-wiring') {
-      let matched: WiringId | undefined
-      for (const id of wiringIds) {
-        const distance = pathDistance(wiring.samples[id], x, y)
-        if (distance < closest) {
-          closest = distance
-          matched = id
-        }
-      }
+      const matched = pickVisibleWire(camera, cdu, wiring.group, wiring.samples, x, y, width, height, tolerance)
       if (matched) onWire(matched)
       return
     }
+    if (!racks) return
+    let closest = tolerance ** 2
     let matched: RouteId | undefined
-    for (const pipe of network.piping) {
+    for (const pipe of racks.network.piping) {
       const distance = pathDistance(pipe.samples, x, y)
       if (distance < closest) {
         closest = distance
@@ -503,7 +619,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
       return
     }
     ray.setFromCamera(mouse.set(x * 2 / width - 1, 1 - y * 2 / height), camera)
-    const cabinet = cabinetBounds.find(({ box }) => ray.ray.intersectsBox(box))
+    const cabinet = racks.cabinets.find(({ box }) => ray.ray.intersectsBox(box))
     if (cabinet) onSelect(cabinet.id)
     else if (ray.ray.intersectsBox(cduBounds)) onSelect('facility')
   })
@@ -536,7 +652,6 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   new ResizeObserver(resize).observe(host)
   orbit.addEventListener('change', requestDraw)
   resize()
-  network.select(route)
   selectWire(wire)
   reset('system')
 
@@ -559,7 +674,11 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   }
 
   return {
-    view: reset,
+    view(nextView: View) {
+      reset(nextView)
+      if (nextView === 'system' || nextView === 'rack-ports') loadRack('overview')
+      if (nextView === 'rack-ports') loadRack('detail')
+    },
     selectWire,
     zoom(direction: 'in' | 'out') {
       const scale = direction === 'in' ? 1.3 : 1 / 1.3
@@ -569,12 +688,12 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     select(nextRoute: RouteId) {
       const rackChanged = nextRoute !== route
       route = nextRoute
-      network.select(route)
+      racks?.network.select(route)
       if (view === 'rack-ports' && rackChanged) {
         reset(view)
         return
       }
-      for (const { id, outline } of outlines) outline.visible = view === 'system' && id === route
+      syncRacks()
       requestDraw()
     },
   }

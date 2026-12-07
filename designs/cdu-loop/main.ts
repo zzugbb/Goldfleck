@@ -27,11 +27,18 @@ const wireReference = document.querySelector<HTMLAnchorElement>('#wire-reference
 const wireSchematic = document.querySelector<HTMLElement>('#wire-schematic')!
 const diagramSource = document.querySelector<HTMLElement>('#diagram-source')!
 const diagramTarget = document.querySelector<HTMLElement>('#diagram-target')!
+const mobileEnds = document.querySelector<HTMLElement>('#mobile-endpoints')!
+const firstLabel = document.querySelector<HTMLElement>('#mobile-first-label')!
+const secondLabel = document.querySelector<HTMLElement>('#mobile-second-label')!
+const firstEnd = document.querySelector<HTMLElement>('#mobile-first-end')!
+const secondEnd = document.querySelector<HTMLElement>('#mobile-second-end')!
 
 let scene: Scene | undefined
 let route: RouteId = 'rack-a'
 let view: View = 'system'
 let wire: WiringId = 'power-a'
+type AssetState = 'idle' | 'loading' | 'ready' | 'error'
+const rackAssets: Record<'overview' | 'detail', AssetState> = { overview: 'idle', detail: 'idle' }
 
 const wireButtons = (Object.keys(cduWires) as WiringId[]).map(id => {
   const button = document.createElement('button')
@@ -51,6 +58,14 @@ function showWire(id: WiringId) {
   scene?.selectWire(id)
 }
 
+function updateMobileEnds(wiring: boolean, first: string, second: string) {
+  mobileEnds.dataset.kind = wiring ? 'wiring' : 'fluid'
+  firstLabel.textContent = wiring ? 'CDU 端' : '供液'
+  secondLabel.textContent = wiring ? '柜外对端' : '回液'
+  firstEnd.textContent = first
+  secondEnd.textContent = second
+}
+
 function updateWireReadout() {
   const connection = cduWires[wire]
   host.dataset.wire = wire
@@ -59,6 +74,7 @@ function updateWireReadout() {
   diagramSource.textContent = connection.source
   wireTarget.textContent = connection.target
   diagramTarget.textContent = connection.target
+  updateMobileEnds(true, connection.source, connection.target)
   wireSchematic.style.setProperty('--wire-color', connection.color)
   wireNote.textContent = connection.note
   const power = wire === 'power-a'
@@ -71,32 +87,81 @@ function updateWireReadout() {
 function updateFluidReadout(mode: Exclude<View, 'cdu-wiring'>) {
   const selected = routes[route]
   const rack = route === 'rack-b' ? 'B 柜' : 'A 柜'
-  const rackPorts = mode === 'rack-ports'
+  const facility = route === 'facility'
   const names = {
     system: selected.name,
     unit: 'Vertiv XDU2300',
-    ports: 'XDU2300 · 顶部四口',
+    ports: facility ? 'XDU2300 · FWS 一次侧' : `${rack} · TCS 共用接口`,
     'rack-ports': `${rack} · GB300 接管`,
   }
   sceneRoute.textContent = names[mode]
-  summary.textContent = rackPorts ? `${rack} · 机柜顶部接管` : selected.subtitle
-  supply.textContent = rackPorts ? `供液支管 → ${rack}供液口` : selected.supply
-  returning.textContent = rackPorts ? `${rack}回液口 → 回液支管` : selected.return
+  let title: string = selected.subtitle
+  let outward: string = selected.supply
+  let inward: string = selected.return
+  if (mode === 'rack-ports') {
+    title = `${rack} · 机柜顶部接管`
+    outward = `供液支管 → ${rack}供液口`
+    inward = `${rack}回液口 → 回液支管`
+  } else if (mode === 'ports') {
+    title = facility ? 'FWS · 设施水侧的两个接口' : 'TCS · A、B 柜共用这对接口'
+    outward = facility ? '设施供水 → CDU 供水入口' : 'CDU 供液出口 → A、B 柜供液主管'
+    inward = facility ? 'CDU 回水出口 → 设施回水' : 'A、B 柜回液主管 → CDU 回液入口'
+  }
+  summary.textContent = title
+  supply.textContent = outward
+  returning.textContent = inward
+  updateMobileEnds(false, outward, inward)
+}
+
+function updateStage() {
+  const wiring = view === 'cdu-wiring'
+  const overviewReady = rackAssets.overview === 'ready'
+  const detailReady = rackAssets.detail === 'ready'
+  const hasRack = overviewReady || detailReady
+  const needsRack = view === 'system' || view === 'rack-ports'
+  const diagram = !scene || (needsRack && !hasRack)
+  host.dataset.presentation = diagram ? 'schematic' : 'model'
+  schematic.hidden = !diagram || wiring
+  wireSchematic.hidden = !diagram || !wiring
+  portZoom.hidden = diagram || (view !== 'ports' && view !== 'rack-ports' && !wiring)
+  gesture.hidden = diagram
+
+  let message = ''
+  if (host.dataset.state === 'error') {
+    message = wiring
+      ? '三维模型暂时无法加载，可在接线面板选择要核对的连接。'
+      : '三维模型暂时无法加载，点选下图可追踪回路。'
+  } else if (!scene) {
+    message = wiring ? '正在载入 CDU 模型，可先核对接线两端。' : '正在载入设备模型，可先点选回路。'
+  } else if (view === 'system' && !hasRack) {
+    message = rackAssets.overview === 'error'
+      ? '整柜概览暂时无法加载，点选下图可追踪回路。'
+      : '正在载入整柜概览，可先点选回路。'
+  } else if (view === 'rack-ports' && !detailReady) {
+    if (rackAssets.detail === 'error') {
+      message = overviewReady ? '接管细节暂时无法加载，当前显示概览模型。' : '机柜模型暂时无法显示，可先核对供回端点。'
+    } else {
+      message = overviewReady ? '当前显示概览模型，接管细节载入中…' : '正在载入机柜接管，可先核对供回端点。'
+    }
+  }
+  if (loading.textContent !== message) loading.textContent = message
+  loading.hidden = !message
+}
+
+function onRackState(part: 'overview' | 'detail', state: AssetState) {
+  rackAssets[part] = state
+  host.dataset[part === 'overview' ? 'overviewState' : 'detailState'] = state
+  updateStage()
 }
 
 function updateReadout() {
   const wiring = view === 'cdu-wiring'
-  const failed = host.dataset.state === 'error'
   for (const key of legend) key.hidden = view !== 'system' && view !== 'ports'
   inspectorTitle.textContent = wiring ? '接线核对' : '回路追踪'
   fluidPanel.hidden = wiring
   wiringPanel.hidden = !wiring
-  portZoom.hidden = !scene || (view !== 'rack-ports' && !wiring)
-  schematic.hidden = !failed || wiring
-  wireSchematic.hidden = !failed || !wiring
-  if (failed) loading.textContent = wiring
-    ? '三维模型暂时无法加载，可在接线面板选择要核对的连接。'
-    : '三维模型暂时无法加载，点选下图可追踪回路。'
+  mobileEnds.hidden = view === 'unit'
+  updateStage()
   if (view === 'cdu-wiring') updateWireReadout()
   else {
     delete host.dataset.wire
@@ -133,7 +198,7 @@ for (const button of routeButtons) {
   const id = button.dataset.route as RouteId
   button.textContent = routes[id].name
   button.addEventListener('click', () => {
-    if (scene && (view === 'unit' || view === 'ports')) showView('system')
+    if (view === 'unit') showView('system')
     showRoute(id)
   })
 }
@@ -149,26 +214,28 @@ for (const button of portZoom.querySelectorAll<HTMLButtonElement>('button')) {
   button.addEventListener('click', () => scene?.zoom(direction))
 }
 document.querySelector('#locate-route')!.addEventListener('click', () => {
-  if (scene && (view === 'unit' || view === 'ports')) showView('system')
+  if (view === 'unit') showView('system')
 })
 showRoute(route)
 
 async function start() {
   try {
     const { createLoopScene } = await import('./scene')
-    const cdu = new URL('./cdu.glb', import.meta.url).href
-    const rack = new URL('../liquid-rack/rack.glb', import.meta.url).href
-    scene = await createLoopScene(host, cdu, rack, showRoute, showWire)
+    const assets = {
+      cduUrl: new URL('./cdu.glb', import.meta.url).href,
+      overviewRackUrl: new URL('./rack-overview.glb', import.meta.url).href,
+      detailRackUrl: new URL('../liquid-rack/rack.glb', import.meta.url).href,
+    }
+    scene = await createLoopScene(host, assets, showRoute, showWire, onRackState)
+    host.dataset.state = 'ready'
     scene.select(route)
     if (view === 'cdu-wiring') scene.selectWire(wire)
     scene.view(view)
-    for (const button of viewButtons) button.disabled = false
-    gesture.hidden = false
-    loading.remove()
-    host.dataset.state = 'ready'
   } catch {
     scene = undefined
     host.dataset.state = 'error'
+    if (view !== 'system' && view !== 'cdu-wiring') showView('system')
+    for (const button of viewButtons) button.disabled = button.dataset.view !== 'system' && button.dataset.view !== 'cdu-wiring'
   } finally {
     updateReadout()
     host.setAttribute('aria-busy', 'false')

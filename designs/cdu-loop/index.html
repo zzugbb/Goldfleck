@@ -21,15 +21,15 @@
         <figure class="instrument" aria-label="一台冷却液分配单元与两台 GB300 机柜的供回液管路">
           <div class="view-controls" role="group" aria-label="三维视角">
             <button type="button" data-view="system" aria-pressed="true" aria-controls="loop-stage">全部设备</button>
-            <button type="button" data-view="unit" aria-pressed="false" aria-controls="loop-stage" disabled>CDU 近景</button>
-            <button type="button" data-view="ports" aria-label="CDU 顶部接口" aria-pressed="false" aria-controls="loop-stage" disabled>顶部接口</button>
-            <button type="button" data-view="rack-ports" aria-pressed="false" aria-controls="loop-stage directions" disabled>机柜接管</button>
+            <button type="button" data-view="unit" aria-pressed="false" aria-controls="loop-stage">CDU 近景</button>
+            <button type="button" data-view="ports" aria-label="CDU 顶部接口" aria-pressed="false" aria-controls="loop-stage directions">顶部接口</button>
+            <button type="button" data-view="rack-ports" aria-pressed="false" aria-controls="loop-stage directions">机柜接管</button>
             <button type="button" data-view="cdu-wiring" aria-pressed="false" aria-controls="loop-stage wiring-panel">CDU 接线</button>
             <span id="scene-gesture" hidden>拖动旋转 · 点选设备或管路</span>
           </div>
-          <div id="loop-stage" data-state="loading" data-route="rack-a" data-view="system" aria-busy="true">
-            <p id="load-status" role="status">正在加载 CDU 与机柜模型…</p>
-            <div id="loop-schematic" role="group" aria-label="二维回路图" hidden>
+          <div id="loop-stage" data-state="loading" data-overview-state="idle" data-detail-state="idle" data-presentation="schematic" data-route="rack-a" data-view="system" aria-busy="true">
+            <p id="load-status" role="status">正在载入设备模型，可先点选回路。</p>
+            <div id="loop-schematic" role="group" aria-label="二维回路图">
               <button type="button" data-fallback-route="facility" aria-pressed="false" aria-label="追踪设施水回路"><span>设施水</span><i aria-hidden="true"></i><span>CDU</span></button>
               <button type="button" data-fallback-route="rack-a" aria-pressed="true" aria-label="追踪 A 柜支路"><span>CDU</span><i aria-hidden="true"></i><span>A 柜</span></button>
               <button type="button" data-fallback-route="rack-b" aria-pressed="false" aria-label="追踪 B 柜支路"><span>CDU</span><i aria-hidden="true"></i><span>B 柜</span></button>
@@ -39,13 +39,19 @@
             </div>
           </div>
           <figcaption>
-            <span id="scene-route">A 柜支路</span>
-            <span class="line-key supply">供液</span>
-            <span class="line-key return">回液</span>
-            <div id="port-zoom" role="group" aria-label="近景缩放" hidden>
-              <button type="button" data-zoom="out" aria-label="缩小当前近景" aria-controls="loop-stage">−</button>
-              <button type="button" data-zoom="in" aria-label="放大当前近景" aria-controls="loop-stage">+</button>
+            <div class="caption-tools">
+              <span id="scene-route">A 柜支路</span>
+              <span class="line-key supply">供液</span>
+              <span class="line-key return">回液</span>
+              <div id="port-zoom" role="group" aria-label="近景缩放" hidden>
+                <button type="button" data-zoom="out" aria-label="缩小当前近景" aria-controls="loop-stage">−</button>
+                <button type="button" data-zoom="in" aria-label="放大当前近景" aria-controls="loop-stage">+</button>
+              </div>
             </div>
+            <dl id="mobile-endpoints" aria-label="图中所选连接的两端" data-kind="fluid">
+              <div><dt id="mobile-first-label">供液</dt><dd id="mobile-first-end">CDU → 供液主管 → A 柜供液口</dd></div>
+              <div><dt id="mobile-second-label">回液</dt><dd id="mobile-second-end">A 柜回液口 → 回液主管 → CDU</dd></div>
+            </dl>
           </figcaption>
         </figure>
         <aside class="inspector" aria-labelledby="inspector-title">
