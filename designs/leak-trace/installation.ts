@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -143,9 +143,23 @@ function floor(contact: CanvasTexture) {
   return { group, deck, deckContext }
 }
 
-function rope(points: Vector3[], radius: number, material: MeshStandardMaterial, segments = 240) {
-  const route = new CatmullRomCurve3(points)
-  return new Mesh(new TubeGeometry(route, segments, radius, 10, false), material)
+class FloorCable extends CatmullRomCurve3 {
+  private readonly ramps: { start: number; end: number; rise: number }[]
+
+  constructor(points: Vector3[], ramps: [Vector3, Vector3][]) {
+    super(points)
+    this.ramps = ramps.map(([start, end]) => ({ start: points.indexOf(start), end: points.indexOf(end), rise: end.y - start.y }))
+  }
+
+  override getPoint(t: number, target = new Vector3()) {
+    const point = super.getPoint(t, target)
+    const step = t * (this.points.length - 1)
+    // The horizontal spline can round the bends. A bounded vertical ramp
+    // keeps the jacket above the floor and flat at its contact and mating points.
+    let y = this.points[0].y
+    for (const ramp of this.ramps) y += ramp.rise * MathUtils.smoothstep(step, ramp.start, ramp.end)
+    return point.setY(y)
+  }
 }
 
 export function buildInstallation() {
@@ -165,10 +179,15 @@ export function buildInstallation() {
 
   const height = sensingCableRadius + .0003
   const endPosition = new Vector3(-.78, .0122, .694)
+  const leaveSocket = new Vector3(-.51, plugBase.y, plugBase.z)
+  const reachFloor = new Vector3(-.438, height, .735)
+  const leaveFloor = new Vector3(endPosition.x, height, .630)
+  const reachEndAxis = new Vector3(endPosition.x, endPosition.y, .677)
   const points = [
     plugBase,
-    new Vector3(-.51, .0312, .714),
-    new Vector3(-.438, height, .735),
+    plugBase.clone().add(new Vector3(.012, 0, 0)),
+    leaveSocket,
+    reachFloor,
     new Vector3(-.26, height, .753),
     new Vector3(.26, height, .756),
     new Vector3(.61, height, .756),
@@ -181,10 +200,11 @@ export function buildInstallation() {
     new Vector3(-.746, height, -.696),
     new Vector3(-.775, height, -.56),
     new Vector3(-.78, height, .50),
-    new Vector3(-.78, height, .654),
+    leaveFloor,
+    reachEndAxis,
     endPosition,
   ]
-  const route = new CatmullRomCurve3(points)
+  const route = new FloorCable(points, [[leaveSocket, reachFloor], [leaveFloor, reachEndAxis]])
   const sensingWire = new Mesh(new TubeGeometry(route, 540, sensingCableRadius, 12, false),
     buildSensingCableMaterial(route.getLength()))
   group.add(sensingWire)
@@ -208,12 +228,18 @@ export function buildInstallation() {
   }
 
   const wiringBase = detector.powerExit.clone().add(modulePosition)
-  const wiring = rope([wiringBase,
-    new Vector3(-.566, .03, .666), new Vector3(-.537, .017, .618),
-    new Vector3(-.583, .004, .574), new Vector3(-.694, .004, .587),
+  const wiringLeaveSocket = new Vector3(-.566, wiringBase.y, wiringBase.z)
+  const wiringReachFloor = new Vector3(-.583, .004, .574)
+  const wiringRoute = new FloorCable([wiringBase,
+    wiringBase.clone().add(new Vector3(.012, 0, 0)),
+    wiringLeaveSocket, new Vector3(-.537, .017, .618),
+    wiringReachFloor, new Vector3(-.694, .004, .587),
     new Vector3(-.737, .004, .643), new Vector3(-.739, .004, .781),
-    new Vector3(-.781, .004, .834), new Vector3(-1.12, .004, .85), new Vector3(-1.59, .004, .85),
-  ], .0032, new MeshStandardMaterial({ color: '#252b2a', roughness: .88 }), 150)
+    // Clear the front edges of the two 108 mm support plates at z = .90.
+    new Vector3(-.81, .004, .823), new Vector3(-1.12, .004, .830), new Vector3(-1.59, .004, .830),
+  ], [[wiringLeaveSocket, wiringReachFloor]])
+  const wiring = new Mesh(new TubeGeometry(wiringRoute, 150, .0032, 10, false),
+    new MeshStandardMaterial({ color: '#252b2a', roughness: .88 }))
   group.add(wiring)
 
   const zoneMaterial = new MeshBasicMaterial({
