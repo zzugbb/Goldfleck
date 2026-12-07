@@ -1,0 +1,169 @@
+import cduUrl from '../cdu-loop/cdu.glb?url'
+import rackUrl from '../cdu-loop/rack-overview.glb?url'
+import type { ValveSceneState } from './scene'
+
+type Scene = Awaited<ReturnType<typeof import('./scene').createValveScene>>
+type Rack = ValveSceneState['rack']
+type View = ValveSceneState['view']
+type Flow = Exclude<View, 'row'>
+type Position = ValveSceneState['positions'][Rack][Flow]
+type Result = { label: string; detail: string; status: 'pending' | 'open' | 'closed' }
+
+const flows: Flow[] = ['supply', 'return']
+const rackNames: Record<Rack, string> = { a: 'A 柜', b: 'B 柜' }
+const flowNames: Record<Flow, string> = { supply: '供液', return: '回液' }
+const stage = document.querySelector<HTMLElement>('#stage')!
+const stageMessage = document.querySelector<HTMLElement>('#stage-message')!
+const viewer = document.querySelector<HTMLElement>('#viewer')!
+const viewerContext = document.querySelector<HTMLElement>('#viewer-context')!
+const result = document.querySelector<HTMLElement>('#result')!
+const resultTitle = document.querySelector<HTMLElement>('#result-title')!
+const resultNote = document.querySelector<HTMLElement>('#result-note')!
+const planSummary = document.querySelector<HTMLElement>('#plan-summary')!
+const otherRackState = document.querySelector<HTMLElement>('#other-rack-state')!
+const rackButtons = document.querySelectorAll<HTMLButtonElement>('[data-rack-choice]')
+const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-view-choice]')
+const locateButtons = document.querySelectorAll<HTMLButtonElement>('[data-locate]')
+const planColumns = document.querySelectorAll<HTMLElement>('[data-plan-column]')
+const planButtons = document.querySelectorAll<HTMLButtonElement>('[data-plan-flow]')
+const cameraButtons = document.querySelectorAll<HTMLButtonElement>('[data-camera]')
+const observedInputs = document.querySelectorAll<HTMLInputElement>('input[name^="observed-"]')
+const valveTags = {
+  supply: document.querySelector<HTMLElement>('#supply-tag')!,
+  return: document.querySelector<HTMLElement>('#return-tag')!,
+}
+
+const state: ValveSceneState = {
+  rack: 'b',
+  view: 'row',
+  positions: { a: { supply: 'open', return: 'open' }, b: { supply: 'unknown', return: 'unknown' } },
+}
+let scene: Scene | undefined
+
+function tag(rack: Rack, flow: Flow) {
+  return rack.toUpperCase() + (flow === 'supply' ? '-S' : '-R')
+}
+
+function resultFor(positions: ValveSceneState['positions'][Rack]): Result {
+  const open = flows.filter(flow => positions[flow] === 'open')
+  const pending = flows.filter(flow => positions[flow] === 'unknown')
+  if (open.length) {
+    const names = open.map(flow => flowNames[flow]).join('、')
+    const stillPending = pending.map(flow => flowNames[flow]).join('、')
+    return {
+      status: 'open',
+      label: '有阀门记录为开位',
+      detail: names + '侧与预案关位不符。' + (stillPending ? stillPending + '侧待核对。' : ''),
+    }
+  }
+  if (pending.length) {
+    return {
+      status: 'pending',
+      label: '阀位待核对',
+      detail: pending.length === 2 ? '供液、回液阀均待核对。' : flowNames[pending[0]] + '侧待核对。',
+    }
+  }
+  return { status: 'closed', label: '两只阀均记录为关位', detail: '供回阀位与预案一致，支路压力待核对。' }
+}
+
+function otherSummary(rack: Rack, positions: ValveSceneState['positions'][Rack]) {
+  const name = rackNames[rack]
+  const { supply, return: outlet } = positions
+  if (supply === 'open' && outlet === 'open') return '按记录，' + name + '两侧仍与主管连通。'
+  if (supply === 'closed' && outlet === 'closed') return name + '两只阀均记录为关位。'
+  if (supply === 'unknown' || outlet === 'unknown') return name + '有阀位待核对，连通状态待确认。'
+  return '按记录，' + name + (supply === 'open' ? '供液' : '回液') + '侧仍与主管连通。'
+}
+
+function sync() {
+  const { rack, view, positions } = state
+  const other = rack === 'a' ? 'b' : 'a'
+  const current = positions[rack]
+  const check = resultFor(current)
+  const showExample = view === 'row'
+    ? flows.some(flow => current[flow] === 'unknown' || positions[other][flow] === 'unknown')
+    : current[view] === 'unknown'
+  stage.dataset.rack = rack
+  stage.dataset.view = view
+  result.dataset.status = check.status
+  resultTitle.textContent = check.label
+  resultNote.textContent = check.detail
+  planSummary.textContent = '计划隔离 · ' + rackNames[rack] + '供回支路'
+  otherRackState.textContent = otherSummary(other, positions[other])
+  const viewName = view === 'row' ? '当前预案 · ' + rackNames[rack] : tag(rack, view) + ' · ' + flowNames[view] + '隔离阀'
+  viewerContext.textContent = viewName + (showExample ? ' · 手柄方向示意' : '')
+  for (const button of rackButtons) button.setAttribute('aria-pressed', String(button.dataset.rackChoice === rack))
+  for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.viewChoice === view))
+  for (const button of locateButtons) {
+    const flow = button.dataset.locate as Flow
+    button.setAttribute('aria-label', '定位' + flowNames[flow] + '阀 ' + tag(rack, flow))
+    button.setAttribute('aria-pressed', String(flow === view))
+  }
+  for (const column of planColumns) column.dataset.selected = String(column.dataset.planColumn === rack)
+  for (const button of planButtons) {
+    const selected = button.dataset.planRack === rack && button.dataset.planFlow === view
+    button.setAttribute('aria-pressed', String(selected))
+  }
+  for (const flow of flows) valveTags[flow].textContent = tag(rack, flow)
+  for (const input of observedInputs) {
+    const flow = input.name === 'observed-supply' ? 'supply' : 'return'
+    input.checked = input.value === current[flow]
+  }
+  scene?.update(state)
+}
+
+function select(rack: Rack, view: View) {
+  state.rack = rack
+  state.view = view
+  sync()
+}
+
+function locate(rack: Rack, flow: Flow) {
+  select(rack, flow)
+  const bounds = viewer.getBoundingClientRect()
+  if (bounds.top < 0 || bounds.top + Math.min(bounds.height, window.innerHeight) > window.innerHeight) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    viewer.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'start' })
+  }
+}
+
+for (const button of rackButtons) {
+  button.addEventListener('click', () => select(button.dataset.rackChoice as Rack, 'row'))
+}
+for (const button of viewButtons) {
+  button.addEventListener('click', () => select(state.rack, button.dataset.viewChoice as View))
+}
+for (const button of locateButtons) {
+  button.addEventListener('click', () => locate(state.rack, button.dataset.locate as Flow))
+}
+for (const button of planButtons) {
+  button.addEventListener('click', () => locate(button.dataset.planRack as Rack, button.dataset.planFlow as Flow))
+}
+for (const input of observedInputs) {
+  input.addEventListener('change', () => {
+    const flow = input.name === 'observed-supply' ? 'supply' : 'return'
+    state.positions[state.rack][flow] = input.value as Position
+    sync()
+  })
+}
+for (const button of cameraButtons) {
+  button.addEventListener('click', () => {
+    const action = button.dataset.camera
+    if (action === 'reset') scene?.reset()
+    else scene?.zoom(action === 'in' ? 'in' : 'out')
+  })
+}
+
+sync()
+void import('./scene').then(({ createValveScene }) => createValveScene(stage, { cduUrl, rackUrl }, select)).then(result => {
+  scene = result
+  stage.dataset.scene = 'ready'
+  stage.setAttribute('aria-busy', 'false')
+  stageMessage.hidden = true
+  for (const button of cameraButtons) button.disabled = false
+  sync()
+}).catch(() => {
+  stage.dataset.scene = 'error'
+  stage.setAttribute('aria-busy', 'false')
+  stageMessage.textContent = '三维模型无法加载。可在隔离预案与现场记录中继续核对阀号和边界。'
+})

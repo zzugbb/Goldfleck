@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2f0e8" />
+    <meta name="description" content="从检修机柜找到供回液隔离阀，核对现场阀位和计划隔离范围。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>阀位 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="topline" aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <a href="../cdu-loop/">机房供回液 · 供回 ↗</a>
+      </nav>
+      <header class="masthead">
+        <div class="title"><h1>阀位</h1><span lang="en">Valve Check</span></div>
+        <p>液冷机房 · 检修隔离核对</p>
+      </header>
+
+      <div class="board">
+        <section class="intent" aria-labelledby="target-title">
+          <h2 id="target-title">检修目标</h2>
+          <div class="rack-choices" role="group" aria-label="选择检修机柜">
+            <button type="button" data-rack-choice="a" aria-pressed="false">A 柜</button>
+            <button type="button" data-rack-choice="b" aria-pressed="true">B 柜</button>
+          </div>
+        </section>
+
+        <figure class="viewer" id="viewer" aria-label="机柜隔离阀三维位置">
+          <div class="view-bar" role="group" aria-label="三维视角">
+            <button type="button" data-view-choice="row" aria-pressed="true" aria-controls="stage">整排</button>
+            <button type="button" data-view-choice="supply" aria-pressed="false" aria-controls="stage">供液阀</button>
+            <button type="button" data-view-choice="return" aria-pressed="false" aria-controls="stage">回液阀</button>
+          </div>
+          <div class="stage" id="stage" data-scene="loading" data-rack="b" data-view="row" aria-busy="true">
+            <p class="stage-message" id="stage-message" role="status">正在加载三维模型，隔离预案可先在下方核对。</p>
+          </div>
+          <figcaption class="view-footer">
+            <div class="camera-actions" role="group" aria-label="镜头控制">
+              <button type="button" data-camera="out" aria-label="缩小" disabled>−</button>
+              <button type="button" data-camera="in" aria-label="放大" disabled>＋</button>
+              <button type="button" data-camera="reset" disabled>复位</button>
+            </div>
+            <p id="viewer-context" aria-live="polite">当前预案 · B 柜</p>
+          </figcaption>
+        </figure>
+
+        <section class="plan" id="plan" aria-labelledby="plan-title">
+          <div class="plan-heading">
+            <h2 id="plan-title">隔离预案</h2>
+            <span id="plan-summary">计划隔离 · B 柜供回支路</span>
+          </div>
+          <div class="network" aria-label="CDU 与两柜的设备侧供回拓扑">
+            <div class="main-rail supply-rail"><span>供液主管</span></div>
+            <div class="main-rail return-rail"><span>回液主管</span></div>
+            <div class="cdu-column"><span class="cdu-node">CDU</span></div>
+
+            <div class="plan-column" data-plan-column="a" data-selected="false">
+              <button type="button" class="plan-port supply-port" data-plan-rack="a" data-plan-flow="supply" aria-label="定位 A 柜供液阀 A-S" aria-pressed="false" aria-controls="stage"><i aria-hidden="true"></i>A-S</button>
+              <span class="rack-node">A 柜</span>
+              <button type="button" class="plan-port return-port" data-plan-rack="a" data-plan-flow="return" aria-label="定位 A 柜回液阀 A-R" aria-pressed="false" aria-controls="stage"><i aria-hidden="true"></i>A-R</button>
+            </div>
+
+            <div class="plan-column" data-plan-column="b" data-selected="true">
+              <button type="button" class="plan-port supply-port" data-plan-rack="b" data-plan-flow="supply" aria-label="定位 B 柜供液阀 B-S" aria-pressed="false" aria-controls="stage"><i aria-hidden="true"></i>B-S</button>
+              <span class="rack-node">B 柜</span>
+              <button type="button" class="plan-port return-port" data-plan-rack="b" data-plan-flow="return" aria-label="定位 B 柜回液阀 B-R" aria-pressed="false" aria-controls="stage"><i aria-hidden="true"></i>B-R</button>
+            </div>
+          </div>
+          <div class="plan-bottom">
+            <span class="boundary-key"><i aria-hidden="true"></i>拟隔离边界</span>
+            <p id="other-rack-state" aria-live="polite">按记录，A 柜两侧仍与主管连通。</p>
+          </div>
+        </section>
+
+        <div class="result" id="result" data-status="pending" aria-live="polite" aria-atomic="true">
+          <strong id="result-title">阀位待核对</strong>
+          <p id="result-note">供液、回液阀均待核对。</p>
+        </div>
+
+        <section class="records" aria-labelledby="records-title">
+          <div class="records-heading">
+            <h2 id="records-title">现场阀位记录</h2>
+            <span>演示</span>
+          </div>
+          <p class="records-note">按现场观察记录阀位。预案目标为两侧关位。</p>
+          <div class="valve-record" data-record="supply">
+            <div class="valve-row">
+              <h3 id="supply-label"><code id="supply-tag">B-S</code><span>供液隔离阀</span></h3>
+              <button type="button" data-locate="supply" aria-controls="stage" aria-pressed="false" aria-label="定位供液阀 B-S">定位 <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="observations" role="group" aria-labelledby="supply-label">
+              <label><input type="radio" name="observed-supply" value="unknown" checked />待核对</label>
+              <label><input type="radio" name="observed-supply" value="open" />开位</label>
+              <label><input type="radio" name="observed-supply" value="closed" />关位</label>
+            </div>
+          </div>
+
+          <div class="valve-record" data-record="return">
+            <div class="valve-row">
+              <h3 id="return-label"><code id="return-tag">B-R</code><span>回液隔离阀</span></h3>
+              <button type="button" data-locate="return" aria-controls="stage" aria-pressed="false" aria-label="定位回液阀 B-R">定位 <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="observations" role="group" aria-labelledby="return-label">
+              <label><input type="radio" name="observed-return" value="unknown" checked />待核对</label>
+              <label><input type="radio" name="observed-return" value="open" />开位</label>
+              <label><input type="radio" name="observed-return" value="closed" />关位</label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sources" aria-label="参照资料">
+        <span>现场布置、阀号与阀位为演示。</span>
+        <a href="https://docs.nvidia.com/pdf/nvidia-mission-control-software-with-nvidia-gb200-nvl72-systems-administration-guide.pdf#page=72">机柜液冷隔离 · NVIDIA ↗</a>
+        <a href="https://www.rangervalve.com/products/data-center-cooling-valves/two-piece-ball-valves">支路球阀 · Ranger ↗</a>
+        <a href="https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top">CDU 模型 · Vertiv ↗</a>
+        <a href="https://huggingface.co/datasets/nvidia/simready-dsx/tree/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300">机柜模型 · NVIDIA ↗</a>
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
