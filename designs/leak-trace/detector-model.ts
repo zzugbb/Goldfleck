@@ -1,9 +1,10 @@
 import {
-  BoxGeometry, CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh,
+  BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Mesh,
   MeshStandardMaterial, Path, PlaneGeometry, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace,
   Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Vertiv SL-31045, pp. 1–2 and 6: enclosure dimensions, paired clips and LED legend.
 // Vertiv SL-31015, pp. 1–2: LT500Y cable, four-pin connector and LT500-ET terminator.
@@ -16,13 +17,35 @@ const labelZ = .005
 const ledRows = [.413, .554, .695]
 const ledX = -.0128
 
-const coating = new MeshStandardMaterial({ color: '#323235', roughness: .59, metalness: .17 })
-const steel = new MeshStandardMaterial({ color: '#848689', roughness: .36, metalness: .62 })
-const plastic = new MeshStandardMaterial({ color: '#252527', roughness: .58 })
-const rubber = new MeshStandardMaterial({ color: '#1a1a1b', roughness: .82 })
+const coating = new MeshStandardMaterial({ color: '#3c3c3d', roughness: .74, metalness: .12 })
+const steel = new MeshStandardMaterial({ color: '#9b9b96', roughness: .45, metalness: .62 })
+const plastic = new MeshStandardMaterial({ color: '#29292a', roughness: .68 })
+const rubber = new MeshStandardMaterial({ color: '#21201e', roughness: .86 })
 const contacts = new MeshStandardMaterial({ color: '#a58b65', roughness: .45, metalness: .61 })
-const collar = new MeshStandardMaterial({ color: '#cc5f25', roughness: .65 })
-const terminator = new MeshStandardMaterial({ color: '#595954', roughness: .73 })
+const collar = new MeshStandardMaterial({ color: '#b5542c', roughness: .71 })
+const terminator = new MeshStandardMaterial({ color: '#686661', roughness: .57 })
+
+function prepareCoating() {
+  if (coating.bumpMap) return
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const pen = canvas.getContext('2d')!
+  const pixels = pen.createImageData(128, 128)
+  let seed = 90583
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const grain = 103 + (seed >>> 27)
+    pixels.data.set([grain, grain, grain, 255], i)
+  }
+  pen.putImageData(pixels, 0, 0)
+  const texture = new CanvasTexture(canvas)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.repeat.set(3, 3)
+  texture.anisotropy = 8
+  coating.bumpMap = texture
+  coating.bumpScale = .00012
+  coating.needsUpdate = true
+}
 
 function box(group: Group, material: MeshStandardMaterial, width: number, height: number, depth: number,
   x: number, y: number, z: number, radius = 0) {
@@ -36,7 +59,7 @@ function box(group: Group, material: MeshStandardMaterial, width: number, height
 }
 
 function axial(group: Group, material: MeshStandardMaterial, profile: readonly [x: number, radius: number][]) {
-  const mesh = new Mesh(new LatheGeometry(profile.map(([x, radius]) => new Vector2(radius, x)), 32), material)
+  const mesh = new Mesh(new LatheGeometry(profile.map(([x, radius]) => new Vector2(radius, x)), 48), material)
   mesh.rotation.z = -Math.PI / 2
   group.add(mesh)
   return mesh
@@ -53,19 +76,28 @@ function cylinder(group: Group, material: MeshStandardMaterial, radius: number, 
 
 function grip(group: Group, x: number, length: number, radius: number, bore: number) {
   const edge = new Shape()
-  const ribs = 12
-  for (let i = 0; i <= ribs * 4; i++) {
-    const angle = 2 * Math.PI * i / (ribs * 4)
-    const r = i % 4 === 1 || i % 4 === 2 ? radius : radius * .87
-    if (i) edge.lineTo(r * Math.cos(angle), r * Math.sin(angle))
-    else edge.moveTo(r * Math.cos(angle), 0)
+  const bevel = .00028
+  const ribs = 12, steps = 10 * ribs
+  for (let i = 0; i < steps; i++) {
+    const angle = 2 * Math.PI * i / steps
+    const rib = 1 - .5 * (1 + Math.cos(ribs * angle))
+    const r = radius - bevel - .00126 * (1 - rib * rib)
+    const point = new Vector2(r * Math.cos(angle), r * Math.sin(angle))
+    if (i) edge.lineTo(point.x, point.y)
+    else edge.moveTo(point.x, point.y)
   }
+  edge.closePath()
   const opening = new Path()
-  opening.absarc(0, 0, bore, 0, 2 * Math.PI, true)
+  opening.absarc(0, 0, bore + bevel, 0, 2 * Math.PI, true)
   edge.holes.push(opening)
-  const body = new Mesh(new ExtrudeGeometry(edge, { depth: length, bevelEnabled: false }), plastic)
+  const shaft = new ExtrudeGeometry(edge, {
+    depth: length - .00078, bevelSize: bevel, bevelThickness: .00039, bevelSegments: 2, curveSegments: 20,
+  })
+  // The normal merge tolerance is defined in model units. Smooth this profile in millimetres.
+  shaft.scale(1000, 1000, 1000)
+  const body = new Mesh(toCreasedNormals(shaft, Math.PI / 5).scale(.001, .001, .001), plastic)
   body.rotation.y = Math.PI / 2
-  body.position.x = x
+  body.position.x = x + .00039
   group.add(body)
 }
 
@@ -91,6 +123,26 @@ function floorPlate(group: Group) {
   group.add(mesh)
 }
 
+function coverScrew(group: Group, z: number) {
+  const driver = new Path()
+  const half = .00186, arm = .00034
+  driver.moveTo(-half, -arm)
+  for (const [x, y] of [[-arm, -arm], [-arm, -half], [arm, -half], [arm, -arm], [half, -arm], [half, arm],
+    [arm, arm], [arm, half], [-arm, half], [-arm, arm], [-half, arm]]) driver.lineTo(x, y)
+  driver.closePath()
+  const head = new Shape()
+  head.absarc(0, 0, .00354, 0, Math.PI * 2)
+  head.holes.push(driver)
+  const shape = new ExtrudeGeometry(head, {
+    depth: .00074, bevelSize: .00012, bevelThickness: .00018, bevelSegments: 2, curveSegments: 24,
+  })
+  const mesh = new Mesh(shape, steel)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.set(0, .05054, z)
+  group.add(mesh)
+  cylinder(group, rubber, .0023, .00025, 0, .05057, z)
+}
+
 function droplet(context: CanvasRenderingContext2D, x: number, y: number, radius: number) {
   context.beginPath()
   context.moveTo(x, y - radius * 1.35)
@@ -107,8 +159,8 @@ function panelLabel() {
   const ink = canvas.getContext('2d')!
   ink.scale(1.5, 1.5)
   const paper = ink.createLinearGradient(0, 0, 512, 640)
-  paper.addColorStop(0, '#e3e4e4')
-  paper.addColorStop(1, '#bfc1c2')
+  paper.addColorStop(0, '#d8d8d5')
+  paper.addColorStop(1, '#c7c8c5')
   ink.fillStyle = paper
   ink.beginPath()
   ink.roundRect(2, 2, 508, 636, 13)
@@ -194,13 +246,17 @@ function panelLed(group: Group, color: string, unlit: string, z: number) {
 }
 
 export function buildDetector() {
+  prepareCoating()
   const group = new Group()
   group.name = 'Vertiv Liebert LT460'
   floorPlate(group)
-  box(group, coating, .079, .0441, .103, 0, .0238, 0, .00135)
-  box(group, rubber, .0812, .00065, .1062, 0, .0459, 0, .00018)
-  box(group, coating, .083, .0038, .108, 0, .0484, 0, .0009)
-  for (const z of [-.052, .052]) box(group, coating, .078, .006, .0024, 0, .005, z, .00038)
+  box(group, coating, .082, .0431, .103, 0, .02325, 0, .00115)
+  box(group, rubber, .0818, .0038, .1052, 0, .0462, 0, .00038)
+  box(group, coating, .083, .00175, .108, 0, .049425, 0, .00082)
+  for (const side of [-1, 1]) {
+    box(group, coating, .00112, .003, .106, side * .04094, .04716, 0, .00043)
+    box(group, coating, .076, .0048, .00165, 0, .0042, side * .05245, .00036)
+  }
 
   const label = new Mesh(new PlaneGeometry(labelWidth, labelLength), new MeshStandardMaterial({
     map: panelLabel(), roughness: .72, transparent: true, alphaTest: .3,
@@ -209,13 +265,10 @@ export function buildDetector() {
   label.position.set(0, labelY, labelZ)
   group.add(label)
 
-  const screwZ = -.0448
-  cylinder(group, steel, .0037, .00145, 0, .05065, screwZ)
-  box(group, rubber, .00365, .00013, .00064, 0, .05143, screwZ)
-  box(group, rubber, .00064, .00013, .00365, 0, .05145, screwZ)
+  coverScrew(group, -.0448)
   const resetZ = labelZ + labelLength * (.849 - .5)
-  cylinder(group, steel, .0051, .00074, ledX, labelY + .00036, resetZ)
-  cylinder(group, coating, .00425, .00125, ledX, labelY + .00085, resetZ)
+  cylinder(group, steel, .00485, .00042, ledX, labelY + .00021, resetZ)
+  cylinder(group, rubber, .00416, .00077, ledX, labelY + .00047, resetZ)
 
   const green = panelLed(group, '#5bd99a', '#37634e', labelZ + labelLength * (ledRows[0] - .5))
   panelLed(group, '#ffc445', '#44351b', labelZ + labelLength * (ledRows[1] - .5))
@@ -225,7 +278,7 @@ export function buildDetector() {
   const sensor = new Group()
   sensor.position.set(.041, .031, .024)
   group.add(sensor)
-  axial(sensor, plastic, [[0, 0], [0, .010], [.0028, .010], [.0038, .0096]])
+  axial(sensor, plastic, [[0, 0], [0, .0098], [.0006, .01035], [.0023, .01035], [.0028, .010], [.0038, .0096]])
   grip(sensor, .0031, .0105, .0114, .0071)
   axial(sensor, rubber, [[.010, 0], [.010, .00685], [.0166, .00685], [.0173, .0062], [.0173, .0048], [.0139, .0048], [.0139, 0]])
   for (const y of [-.0018, .0018]) {
@@ -237,8 +290,11 @@ export function buildDetector() {
   gland.position.set(.041, .031, -.020)
   group.add(gland)
   axial(gland, rubber, [[0, 0], [0, .0085], [.0031, .0085], [.0054, .0071], [.0073, .0063], [.0073, .0032], [.0043, .0032], [.0043, 0]])
-  box(gland, steel, .0016, .0025, .0218, .0051, -.0019, 0, .00045)
-  for (const side of [-.0088, .0088]) cylinder(gland, steel, .00145, .0011, .006, -.0019, side, true)
+  box(gland, steel, .00155, .00255, .0218, .0051, -.0019, 0, .00051)
+  for (const side of [-.0088, .0088]) {
+    cylinder(gland, steel, .00145, .00092, .006, -.0019, side, true)
+    box(gland, rubber, .00007, .00021, .00162, .00648, -.0019, side)
+  }
 
   return {
     group,
@@ -248,19 +304,46 @@ export function buildDetector() {
   }
 }
 
+function endSleeve(group: Group) {
+  // The molded resistor sleeve flattens where the end is sealed.
+  const rings = [
+    [.037, .0058, .0058], [.0469, .0061, .0061], [.04765, .00642, .00642],
+    [.049, .0065, .0065], [.0548, .0063, .0063], [.0568, .0055, .0058],
+    [.059, .00345, .00475], [.062, .00243, .00436], [.0659, .00187, .0051], [.06715, .0018, .0052],
+  ]
+  const vertices = []
+  const indices = []
+  const sides = 32
+  for (const [i, [x, yRadius, zRadius]] of rings.entries()) {
+    for (let j = 0; j < sides; j++) {
+      const angle = j / sides * Math.PI * 2
+      vertices.push(x, yRadius * Math.sin(angle), zRadius * Math.cos(angle))
+      if (i === rings.length - 1) continue
+      const current = i * sides + j, next = i * sides + (j + 1) % sides
+      indices.push(current, current + sides, next, next, current + sides, next + sides)
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  group.add(new Mesh(geometry, terminator))
+  box(group, rubber, .0037, .0038, .0107, .0687, 0, 0, .00048)
+}
+
 export function buildCableEnd(kind: 'plug' | 'termination' = 'termination') {
   const group = new Group()
   group.name = kind === 'termination' ? 'LT500Y with LT500-ET' : 'LT500Y four-pin connector'
-  axial(group, rubber, [[0, 0], [0, .0036], [.004, .0036], [.004, .0056], [.008, .0056], [.009, .0052],
-    [.014, .0087], [.022, .0094], [.024, .0088], [.026, .0088], [.026, 0]])
-  axial(group, collar, [[.0205, .0088], [.0205, .0097], [.022, .0101], [.0291, .0101], [.030, .0097], [.030, .0088]])
+  axial(group, rubber, [[0, 0], [0, .00335], [.0011, .00395], [.00365, .0042], [.0042, .0047], [.0047, .00545],
+    [.0065, .0056], [.00735, .00527], [.0089, .0053], [.012, .00675], [.0155, .0085], [.019, .00905],
+    [.022, .0094], [.024, .0088], [.026, .0088], [.026, 0]])
+  axial(group, collar, [[.0205, .0088], [.0205, .00933], [.0212, .0098], [.022, .0101], [.0282, .0101],
+    [.0291, .00992], [.030, .00955], [.030, .0088]])
   grip(group, .028, .0115, connectorRadius, .00805)
   axial(group, rubber, [[.033, 0], [.033, .0079], [.0394, .0079], [.0394, .0064], [.0353, .0064], [.0353, 0]])
   if (kind === 'termination') {
     // The threaded portion of the 38 mm part sits inside the installed plug.
-    axial(group, terminator, [[.037, 0], [.037, .0061], [.0477, .0061], [.0477, .0065],
-      [.0492, .0065], [.0545, .0063], [.057, .0051], [.0602, .0054], [.0669, .0061], [.0669, 0]])
-    box(group, rubber, .0037, .0037, .0107, .0687, 0, 0, .00065)
+    endSleeve(group)
   } else {
     for (const y of [-.0024, .0024]) {
       for (const z of [-.0024, .0024]) cylinder(group, contacts, .00078, .00155, .0361, y, z, true)
@@ -272,20 +355,26 @@ export function buildCableEnd(kind: 'plug' | 'termination' = 'termination') {
 // The clip straddles the cable surface while its pad sits to one side of the run.
 // In use, the second clip mirrors the first with a short offset along the cable.
 const clipProfile = new Shape()
-clipProfile.moveTo(-.018, 0)
-clipProfile.lineTo(-.0034, 0)
-clipProfile.lineTo(-.0034, .0014)
-clipProfile.lineTo(-.0044, .0031)
-clipProfile.quadraticCurveTo(-.0048, .0064, -.0014, .00665)
-clipProfile.lineTo(.0025, .00615)
-clipProfile.lineTo(.0027, .0072)
-clipProfile.quadraticCurveTo(.001, .0095, -.003, .0093)
-clipProfile.quadraticCurveTo(-.0072, .0088, -.0078, .0032)
-clipProfile.lineTo(-.018, .0022)
+clipProfile.moveTo(-.0177, .00035)
+clipProfile.lineTo(-.00353, .00035)
+clipProfile.quadraticCurveTo(-.00342, .00155, -.00434, .0032)
+clipProfile.quadraticCurveTo(-.00464, .0063, -.0014, .00665)
+clipProfile.quadraticCurveTo(.0004, .00663, .00219, .00614)
+clipProfile.quadraticCurveTo(.00268, .00611, .00255, .00669)
+clipProfile.bezierCurveTo(.00204, .00829, -.00045, .00922, -.003, .00896)
+clipProfile.bezierCurveTo(-.00548, .00875, -.007, .00665, -.00756, .00404)
+clipProfile.quadraticCurveTo(-.00781, .00296, -.00916, .00291)
+clipProfile.lineTo(-.0166, .00224)
+clipProfile.quadraticCurveTo(-.0176, .00223, -.0177, .00159)
 clipProfile.closePath()
-const clipGeometry = new ExtrudeGeometry(clipProfile, { depth: .0105, bevelEnabled: false, curveSegments: 5 })
+const clipGeometry = new ExtrudeGeometry(clipProfile, {
+  depth: .0098, bevelSize: .00031, bevelThickness: .00035, bevelSegments: 2, curveSegments: 8,
+})
+clipGeometry.scale(1000, 1000, 1000)
+toCreasedNormals(clipGeometry, Math.PI / 5)
+clipGeometry.scale(.001, .001, .001)
 clipGeometry.rotateY(Math.PI / 2)
-clipGeometry.translate(-.00525, 0, 0)
+clipGeometry.translate(-.0049, 0, 0)
 
 export function buildHoldDownClip() {
   const group = new Group()
@@ -297,7 +386,7 @@ export function buildHoldDownClip() {
 export function buildSensingCableMaterial(lengthMeters: number) {
   const map = document.createElement('canvas')
   const bump = document.createElement('canvas')
-  const size = 96
+  const size = 128
   map.width = map.height = bump.width = bump.height = size
   const ink = map.getContext('2d')!
   const relief = bump.getContext('2d')!
@@ -306,16 +395,19 @@ export function buildSensingCableMaterial(lengthMeters: number) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size
-      const twist = Math.abs(Math.sin(Math.PI * (2 * v - u)))
-      const sense = 1 - Math.min(1, Math.max(0, (twist - .14) / .16))
-      const braid = Math.cos(2 * Math.PI * (5 * u + 8 * v)) * Math.cos(2 * Math.PI * (6 * u - 12 * v))
-      const tread = 1 + .09 * braid - .08 * Math.cos(2 * Math.PI * (2 * v - u))
+      const twist = 2 * v - u
+      const strand = Math.abs(Math.sin(Math.PI * twist))
+      const sense = 1 - Math.min(1, Math.max(0, (strand - .091) / .122))
+      const warp = Math.cos(2 * Math.PI * (8 * u + 12 * v))
+      const weft = Math.cos(2 * Math.PI * (9 * u - 12 * v))
+      const braid = warp * weft
+      const tread = 1 + .083 * braid - .083 * Math.cos(2 * Math.PI * twist)
       const i = (y * size + x) * 4
-      colors.data[i] = (235 - 202 * sense) * tread
-      colors.data[i + 1] = (193 - 161 * sense) * tread
-      colors.data[i + 2] = (49 - 22 * sense) * tread
+      colors.data[i] = (219 - 170 * sense) * tread
+      colors.data[i + 1] = (177 - 133 * sense) * tread
+      colors.data[i + 2] = (52 - 14 * sense) * tread
       colors.data[i + 3] = 255
-      const gray = 128 + 29 * braid
+      const gray = 128 + 25 * braid - 13 * Math.cos(2 * Math.PI * twist)
       fibers.data.set([gray, gray, gray, 255], i)
     }
   }
@@ -330,5 +422,5 @@ export function buildSensingCableMaterial(lengthMeters: number) {
     item.repeat.set(periods, 1)
     item.anisotropy = 8
   }
-  return new MeshStandardMaterial({ map: texture, bumpMap, bumpScale: .00019, roughness: .81 })
+  return new MeshStandardMaterial({ map: texture, bumpMap, bumpScale: .00029, roughness: .86 })
 }

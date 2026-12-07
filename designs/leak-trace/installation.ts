@@ -1,104 +1,144 @@
 import {
-  BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TubeGeometry, Vector3,
+  BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { buildCableEnd, buildDetector, buildHoldDownClip, buildSensingCableMaterial, sensingCableRadius } from './detector-model'
 
 export const deckHeight = .32
 
-function surface(tones: [string, string, string], size: number, roughness: number) {
-  const seed = document.createElement('canvas')
-  seed.width = seed.height = 192
-  const ink = seed.getContext('2d')!
-  ink.fillStyle = tones[0]
-  ink.fillRect(0, 0, 192, 192)
-  let state = 203
-  for (let index = 0; index < 26000; index++) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    const x = (state >>> 4) % 192, y = (state >>> 16) % 192
-    ink.globalAlpha = .07 + .10 * ((state >>> 25) & 1)
-    ink.fillStyle = tones[state & 1 ? 1 : 2]
-    ink.fillRect(x, y, 1 + ((state >>> 29) & 1), 1)
+const slabWidth = 3.2
+
+function surface(base: [number, number, number], concrete: boolean) {
+  const canvas = document.createElement('canvas')
+  const relief = document.createElement('canvas')
+  const side = 256
+  canvas.width = canvas.height = relief.width = relief.height = side
+  const ink = canvas.getContext('2d')!, depth = relief.getContext('2d')!
+  const colors = ink.createImageData(side, side), heights = depth.createImageData(side, side)
+  let seed = 741
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const noise = (seed >>> 24) / 255 - .5
+      const aggregate = ((seed >>> 13) & 127) < 5 ? -12 : 0
+      const cloud = Math.sin((2 * x + y) * Math.PI / 128) * Math.sin((x - 3 * y) * Math.PI / 128)
+      const variation = noise * 9 + aggregate + cloud * (concrete ? 1.7 : .8)
+      const i = (y * side + x) * 4
+      colors.data.set([base[0] + variation, base[1] + variation, base[2] + variation, 255], i)
+      const height = 128 + noise * 36 + aggregate
+      heights.data.set([height, height, height, 255], i)
+    }
   }
-  const map = new CanvasTexture(seed)
+  ink.putImageData(colors, 0, 0)
+  depth.putImageData(heights, 0, 0)
+  const map = new CanvasTexture(canvas), bumpMap = new CanvasTexture(relief)
   map.colorSpace = SRGBColorSpace
-  map.wrapS = map.wrapT = RepeatWrapping
-  map.repeat.set(size, size)
-  map.anisotropy = 8
-  return new MeshStandardMaterial({ map, roughness })
+  for (const texture of [map, bumpMap]) {
+    texture.wrapS = texture.wrapT = RepeatWrapping
+    texture.repeat.setScalar(concrete ? 6 : 1)
+    texture.anisotropy = 8
+  }
+  return new MeshStandardMaterial({
+    map, bumpMap, bumpScale: concrete ? .00042 : .00016, roughness: concrete ? .91 : .69,
+  })
 }
 
-function mesh(parent: Group, geometry: BoxGeometry | CylinderGeometry | RoundedBoxGeometry,
-  material: MeshStandardMaterial, x: number, y: number, z: number) {
+function mesh(parent: Group, geometry: BoxGeometry, material: MeshStandardMaterial, x: number, y: number, z: number) {
   const piece = new Mesh(geometry, material)
   piece.position.set(x, y, z)
   parent.add(piece)
-  return piece
 }
 
-function shade(width: number, depth: number, x: number, y: number, z: number, opacity: number) {
-  const seed = document.createElement('canvas')
-  seed.width = seed.height = 64
-  const ink = seed.getContext('2d')!
-  const gradient = ink.createRadialGradient(32, 32, 5, 32, 32, 31)
-  gradient.addColorStop(0, '#121c1b')
-  gradient.addColorStop(.48, '#182423a8')
-  gradient.addColorStop(1, '#15232100')
+function shadowTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 96
+  const ink = canvas.getContext('2d')!
+  const gradient = ink.createRadialGradient(48, 48, 13, 48, 48, 47)
+  gradient.addColorStop(0, '#182024')
+  gradient.addColorStop(.60, '#18202498')
+  gradient.addColorStop(1, '#18202400')
   ink.fillStyle = gradient
-  ink.fillRect(0, 0, 64, 64)
-  const material = new MeshBasicMaterial({ map: new CanvasTexture(seed), transparent: true, depthWrite: false, opacity })
-  const shadow = new Mesh(new PlaneGeometry(width, depth), material)
+  ink.fillRect(0, 0, 96, 96)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
+}
+
+function shade(texture: CanvasTexture, width: number, depth: number, x: number, y: number, z: number, opacity: number) {
+  const shadow = new Mesh(new PlaneGeometry(width, depth),
+    new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity }))
   shadow.rotation.x = -Math.PI / 2
   shadow.position.set(x, y, z)
   return shadow
 }
 
-function floor() {
+function floor(contact: CanvasTexture) {
   const group = new Group(), deck = new Group(), deckContext = new Group()
   group.add(deck, deckContext)
 
-  const concrete = surface(['#676d66', '#393f3c', '#929b8e'], 7, .96)
-  const concreteEdge = new MeshStandardMaterial({ color: '#485451', roughness: .93 })
-  const tile = surface(['#acb4a9', '#767e72', '#ced2c4'], 1, .84)
-  const tileEdge = new MeshStandardMaterial({ color: '#3e4d48', roughness: .76 })
-  const steel = new MeshStandardMaterial({ color: '#8f9991', metalness: .66, roughness: .44 })
-  const rubber = new MeshStandardMaterial({ color: '#353f3b', roughness: .95 })
-  const raft = new Mesh(new BoxGeometry(3.2, .10, 3.2), [concreteEdge, concreteEdge, concrete, concreteEdge, concreteEdge, concreteEdge])
+  const concrete = surface([108, 107, 104], true)
+  const concreteEdge = new MeshStandardMaterial({ color: '#666864', roughness: .94 })
+  const tile = surface([177, 181, 181], false)
+  const trim = new MeshStandardMaterial({ color: '#505658', roughness: .83 })
+  const pan = new MeshStandardMaterial({ color: '#777e81', metalness: .53, roughness: .50 })
+  const steel = new MeshStandardMaterial({ color: '#a0a7a9', metalness: .73, roughness: .37 })
+  const rubber = new MeshStandardMaterial({ color: '#383f42', roughness: .94 })
+  const raft = new Mesh(new BoxGeometry(slabWidth, .10, slabWidth),
+    [concreteEdge, concreteEdge, concrete, concreteEdge, concreteEdge, concreteEdge])
   raft.position.y = -.05
   group.add(raft)
-  group.add(shade(2.5, 2.5, 0, .0003, 0, .48))
+  deck.add(shade(contact, 3.35, 3.35, 0, .0004, 0, .39))
 
-  const tileTop = new RoundedBoxGeometry(.595, .013, .595, 2, .0025)
-  const tileBottom = new BoxGeometry(.592, .032, .592)
+  const tileTop = new RoundedBoxGeometry(.594, .004, .594, 2, .0015)
+  const tileTrim = new RoundedBoxGeometry(.594, .006, .594, 2, .0015)
+  const tileBottom = new RoundedBoxGeometry(.589, .030, .589, 2, .0032)
   for (let row = -2; row <= 2; row++) {
     for (let col = -2; col <= 2; col++) {
       const parent = row === -2 || col === -2 ? deckContext : deck
-      mesh(parent, tileTop, tile, col * .6, deckHeight - .0065, row * .6)
-      mesh(parent, tileBottom, tileEdge, col * .6, deckHeight - .029, row * .6)
+      mesh(parent, tileTop, tile, col * .6, deckHeight - .002, row * .6)
+      mesh(parent, tileTrim, trim, col * .6, deckHeight - .007, row * .6)
+      mesh(parent, tileBottom, pan, col * .6, deckHeight - .025, row * .6)
     }
   }
 
-  const foot = new BoxGeometry(.115, .006, .115)
-  const shaft = new CylinderGeometry(.014, .018, .245, 12)
-  const rim = new CylinderGeometry(.024, .024, .012, 6)
-  const head = new BoxGeometry(.12, .014, .12)
-  for (let row = -2; row <= 2; row++) {
-    for (let col = -2; col <= 2; col++) {
-      const x = (col + .5) * .6, z = (row + .5) * .6
-      const parent = row === -2 || col === -2 ? deckContext : deck
-      mesh(parent, foot, steel, x, .003, z)
-      mesh(parent, shaft, steel, x, .123, z)
-      mesh(parent, rim, steel, x, .023, z)
-      mesh(parent, head, steel, x, .265, z)
-      mesh(parent, head, rubber, x, .275, z)
+  const contextPosts: Vector3[] = [], otherPosts: Vector3[] = []
+  const shadowMesh = new PlaneGeometry(.26, .24).rotateX(-Math.PI / 2)
+  const shadowMaterial = new MeshBasicMaterial({ map: contact, transparent: true, depthWrite: false, opacity: .32 })
+  for (let row = -3; row <= 2; row++) {
+    for (let col = -3; col <= 2; col++) {
+      const positions = row <= -2 || col <= -2 ? contextPosts : otherPosts
+      positions.push(new Vector3((col + .5) * .6, 0, (row + .5) * .6))
     }
   }
-  const beamX = new BoxGeometry(3, .029, .029)
-  const beamZ = new BoxGeometry(.029, .029, 3)
-  for (const coord of [-1.5, -.9, -.3, .3, .9, 1.5]) {
-    mesh(deck, beamX, steel, 0, .273, coord)
-    mesh(deck, beamZ, steel, coord, .273, 0)
+
+  const parts = [
+    { geometry: new RoundedBoxGeometry(.108, .005, .108, 2, .0018), y: .0025, material: steel },
+    { geometry: new CylinderGeometry(.013, .0165, .221, 20), y: .114, material: steel },
+    { geometry: new CylinderGeometry(.0105, .0105, .058, 16), y: .246, material: pan },
+    { geometry: new CylinderGeometry(.017, .017, .011, 6), y: .237, material: steel },
+    { geometry: new RoundedBoxGeometry(.105, .006, .105, 2, .0017), y: .273, material: steel },
+    { geometry: new BoxGeometry(.096, .004, .096), y: .278, material: rubber },
+    { geometry: shadowMesh, y: .0007, material: shadowMaterial },
+  ]
+  const transform = new Matrix4()
+  for (const [parent, posts] of [[deck, otherPosts], [deckContext, contextPosts]] as const) {
+    for (const { geometry, material, y } of parts) {
+      const instances = new InstancedMesh(geometry, material, posts.length)
+      posts.forEach(({ x, z }, index) => instances.setMatrixAt(index, transform.makeTranslation(x, y, z)))
+      parent.add(instances)
+    }
+  }
+
+  const railX = new RoundedBoxGeometry(.576, .033, .023, 2, .0017)
+  const railZ = new RoundedBoxGeometry(.023, .033, .576, 2, .0017)
+  for (let seam = -3; seam <= 2; seam++) {
+    const axis = (seam + .5) * .6
+    for (let tileIndex = -2; tileIndex <= 2; tileIndex++) {
+      const span = tileIndex * .6
+      mesh(seam <= -2 || tileIndex === -2 ? deckContext : deck, railX, pan, span, .261, axis)
+      mesh(seam <= -2 || tileIndex === -2 ? deckContext : deck, railZ, pan, axis, .261, span)
+    }
   }
   return { group, deck, deckContext }
 }
@@ -109,12 +149,13 @@ function rope(points: Vector3[], radius: number, material: MeshStandardMaterial,
 }
 
 export function buildInstallation() {
-  const { group, deck, deckContext } = floor()
+  const contact = shadowTexture()
+  const { group, deck, deckContext } = floor(contact)
   const detector = buildDetector()
   const modulePosition = new Vector3(-.66, .0004, .69)
   detector.group.position.copy(modulePosition)
   group.add(detector.group)
-  group.add(shade(.29, .24, modulePosition.x + .037, .0008, modulePosition.z, .62))
+  group.add(shade(contact, .128, .156, modulePosition.x + .005, .001, modulePosition.z + .006, .48))
 
   const plugBase = detector.cablePort.clone().add(modulePosition).add(new Vector3(.0395, 0, 0))
   const plug = buildCableEnd('plug')
@@ -151,6 +192,7 @@ export function buildInstallation() {
   termination.position.copy(endPosition)
   termination.rotation.y = -Math.PI / 2
   group.add(termination)
+  group.add(shade(contact, .040, .090, endPosition.x + .002, .001, endPosition.z + .032, .43))
 
   // Pairs on the floor immediately before/after each bend and on the straight run.
   const clipPositions = [.111, .127, .197, .210, .410, .426, .480, .495, .690, .704, .760, .773, .935, .950]
@@ -162,6 +204,7 @@ export function buildInstallation() {
     clip.position.y = .0003
     clip.rotation.y = -Math.atan2(tangent.z, tangent.x) + index % 2 * Math.PI
     group.add(clip)
+    group.add(shade(contact, .025, .032, clip.position.x, .001, clip.position.z, .34))
   }
 
   const wiringBase = detector.powerExit.clone().add(modulePosition)
@@ -174,14 +217,22 @@ export function buildInstallation() {
   group.add(wiring)
 
   const zoneMaterial = new MeshBasicMaterial({
-    color: new Color('#e89252'), transparent: true, opacity: .42, depthWrite: false,
+    color: new Color('#dc8b54'), transparent: true, opacity: .37, depthWrite: false,
   })
   const zone = new Group()
-  const tint = new Mesh(new PlaneGeometry(1.51, 1.51), zoneMaterial)
+  const perimeter = new Shape()
+  for (const [index, point] of route.getPoints(144).entries()) {
+    if (index === 0) perimeter.moveTo(point.x, -point.z)
+    else perimeter.lineTo(point.x, -point.z)
+  }
+  perimeter.closePath()
+  const tint = new Mesh(new ShapeGeometry(perimeter), zoneMaterial)
   tint.rotation.x = -Math.PI / 2
   tint.position.y = .00055
   zone.add(tint)
   group.add(zone)
 
+  const cabinetShadow = shade(contact, 2.03, 2.04, .05, deckHeight + .0005, .05, .62)
+  deck.add(cabinetShadow)
   return { group, deck, deckContext, zone, detector, modulePosition, endPosition, clipCenter }
 }

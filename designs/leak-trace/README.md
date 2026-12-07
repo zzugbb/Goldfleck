@@ -13,4 +13,4 @@
 - **CDU** 复用《供回》中的 XDU2300 Top 模型。原始 OpenUSD 资产由 Vertiv 发布，采用 CC BY 4.0 许可。《供回》将其转换为浏览器使用的 GLB。[原始资产及固定版本](https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top) · [许可](https://creativecommons.org/licenses/by/4.0/) · [《供回》转换说明](../cdu-loop/README.md)
 - **LT460 检测模块** 依据 Vertiv 安装指南的外壳和连接示意独立建模。手册展示了模块与感应线的连接，以及感应线围绕受监测区域的布置方式。[Vertiv Liebert Liqui-tect 460 安装指南](https://www.vertiv.com/493cba/globalassets/products/monitoring-control-and-management/monitoring/liebert-leak-detection-systems2/31045-liqui-tect-460-qig-rev10_08-22-final-locked.pdf)
 - **感应线和配件** 按 LT500Y、四针插头、LT500-ET 端帽和固定夹建模。未标注的夹具与护套尺寸按原厂图估算。[Vertiv 线缆与配件资料](https://www.vertiv.com/4a2464/globalassets/products/monitoring-control-and-management/monitoring/liebert-liqui-tect-cables-and-accesories.pdf)
-- **场地** 的地板分块、设备位置和线缆走向为示例布置。告警视角以原厂模型尺寸的机位投影标出 CDU，供电与继电器线束延伸至场景边界。
+- **场地** 的地板分块、设备位置和线缆走向为示例布置。地板按架空地板的面板、横梁和可调支座分层建模。告警色跟随感应线在底层地面的投影，虚线标出原厂模型的机位包络。供电与继电器线束延伸至场景边界。[架空地板剖面与支座图](https://www.unitileindia.com/assets/pdf/Data-Centers-Critical-Rooms/Nex-Gen/USF/NEX-GEN-2000_USF-HPL.pdf#page=3)

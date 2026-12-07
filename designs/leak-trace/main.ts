@@ -35,6 +35,7 @@ const note = document.querySelector<HTMLElement>('#view-note')!
 const heading = document.querySelector<HTMLElement>('#view-title')!
 const legend = document.querySelector<HTMLElement>('#legend')!
 const zoneLegend = document.querySelector<HTMLElement>('#zone-legend')!
+const footprintLegend = document.querySelector<HTMLElement>('#footprint-legend')!
 const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-view]')]
 const cameraButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-camera]')]
 
@@ -48,6 +49,7 @@ function select(next: View) {
   note.textContent = views[next].note
   legend.hidden = next === 'overview'
   zoneLegend.hidden = next !== 'zone'
+  footprintLegend.hidden = next !== 'zone' || host.dataset.cdu !== 'ready'
   floor.setAttribute('aria-pressed', String(next !== 'overview'))
   floor.textContent = next === 'overview' ? '查看地板下' : '合上地板'
   alarm.setAttribute('aria-pressed', String(next === 'zone'))
@@ -65,6 +67,7 @@ function revealStage() {
 
 function updateModel(state: 'loading' | 'ready' | 'error') {
   host.dataset.cdu = state
+  footprintLegend.hidden = view !== 'zone' || state !== 'ready'
   host.setAttribute('aria-busy', String(state === 'loading'))
   status.hidden = state === 'ready'
   status.textContent = state === 'error' ? 'CDU 模型未加载，仍可查看检测回路。' : '正在加载 CDU 模型…'

@@ -1,11 +1,12 @@
 import {
   ACESFilmicToneMapping, Box3, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight,
   Line, LineDashedMaterial, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator,
-  Scene, Vector3, WebGLRenderer,
+  RectAreaLight, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { buildInstallation, deckHeight } from './installation'
 import type { View } from './main'
 
@@ -16,14 +17,14 @@ interface Frame { target: Vector3; size: Vector3; direction: Vector3; label?: st
 
 function studio(renderer: WebGLRenderer) {
   const rig = new Scene()
-  rig.background = new Color(.23, .26, .25)
+  rig.background = new Color(.19, .20, .21)
   for (const [x, y, z, width, height, intensity] of [
-    [-3, 4.6, 2.9, 3.4, 5.3, 2.0],
-    [3.2, 3.4, -3.5, 2.5, 4.8, 2.12],
-    [.8, 6.1, .65, 3.2, 3.8, 1.7],
+    [-1.4, 2.9, 4.4, 3.3, 5.0, 2.75],
+    [3.2, 3.4, -3.5, 2.2, 4.8, 2.12],
+    [.8, 6.1, .65, 3.2, 3.8, 1.8],
   ]) {
     const panel = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({
-      color: new Color(intensity * .93, intensity, intensity * .97), toneMapped: false,
+      color: new Color(intensity * .97, intensity, intensity * 1.03), toneMapped: false,
     }))
     panel.position.set(x, y, z)
     panel.lookAt(0, .6, 0)
@@ -51,7 +52,7 @@ function footprint(bounds: Box3) {
     [bounds.min.x, bounds.min.z],
   ].map(([x, z]) => new Vector3(x, .0013, z))
   const outline = new Line(new BufferGeometry().setFromPoints(corners), new LineDashedMaterial({
-    color: '#4a433b', dashSize: .037, gapSize: .021,
+    color: '#453c39', dashSize: .039, gapSize: .023,
   }))
   outline.computeLineDistances()
   return outline
@@ -60,7 +61,7 @@ function footprint(bounds: Box3) {
 export function createScene(host: HTMLElement, pin: HTMLElement, cduUrl: string, onModel: (state: ModelState) => void) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = .99
+  renderer.toneMappingExposure = .97
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.domElement.setAttribute('role', 'img')
   renderer.domElement.setAttribute('aria-label', 'XDU2300 与架空地板下的 LT460 漏液检测回路')
@@ -68,12 +69,16 @@ export function createScene(host: HTMLElement, pin: HTMLElement, cduUrl: string,
 
   const scene = new Scene()
   scene.environment = studio(renderer).texture
-  scene.environmentIntensity = .9
-  const key = new DirectionalLight('#f4f4e8', 2.65)
-  key.position.set(-3.1, 6, 4)
-  const rim = new DirectionalLight('#dbf2f3', 1.67)
-  rim.position.set(4, 2.4, -3.1)
-  scene.add(key, rim, new HemisphereLight('#e7f2ef', '#8c9582', 1.75))
+  scene.environmentIntensity = .83
+  const key = new DirectionalLight('#fff4e9', 2.05)
+  key.position.set(-3.1, 5.1, 3.9)
+  const rim = new DirectionalLight('#e0edff', 1.25)
+  rim.position.set(4, 3, -3.1)
+  RectAreaLightUniformsLib.init()
+  const doorLight = new RectAreaLight('#f7f9ff', 4.4, 2.9, 3.4)
+  doorLight.position.set(.25, 1.7, 3.4)
+  doorLight.lookAt(0, 1.46, .2)
+  scene.add(key, rim, doorLight, new HemisphereLight('#e8edf1', '#8c8e91', 1.27))
 
   const installation = buildInstallation()
   const equipment = new Group()
@@ -92,16 +97,16 @@ export function createScene(host: HTMLElement, pin: HTMLElement, cduUrl: string,
 
   const { modulePosition, clipCenter, endPosition } = installation
   const frames: Record<View, Frame> = {
-    overview: focus(new Vector3(0, 1.54, 0), new Vector3(2.86, 3.18, 2.86),
-      new Vector3(.74, .49, 1.1), 'XDU2300', new Vector3(0, 1.91, .62)),
-    zone: focus(new Vector3(-.15, .13, -.14), new Vector3(2.35, .4, 2.14),
-      new Vector3(.41, 1.02, 1.16), 'XDU2300 机位投影', new Vector3(0, .01, .04)),
-    module: focus(modulePosition.clone().add(new Vector3(.037, .025, -.002)), new Vector3(.184, .056, .145),
-      new Vector3(.28, 1.23, .88)),
+    overview: focus(new Vector3(0, 1.50, 0), new Vector3(2.94, 3.18, 2.86),
+      new Vector3(.70, .43, 1.25), 'XDU2300', new Vector3(.62, 1.57, .58)),
+    zone: focus(new Vector3(-.09, .07, -.05), new Vector3(1.86, .26, 1.80),
+      new Vector3(.31, 1.48, 1.06)),
+    module: focus(modulePosition.clone().add(new Vector3(.026, .024, .003)), new Vector3(.166, .048, .126),
+      new Vector3(.24, 1.46, .78)),
     clip: focus(clipCenter.clone().add(new Vector3(0, .002, 0)), new Vector3(.144, .018, .077),
       new Vector3(.18, .72, 1.07)),
-    end: focus(endPosition.clone().add(new Vector3(.009, .008, .024)), new Vector3(.111, .028, .151),
-      new Vector3(.39, .70, 1.03)),
+    end: focus(endPosition.clone().add(new Vector3(-.012, .009, .028)), new Vector3(.101, .027, .135),
+      new Vector3(-.51, .78, .98)),
   }
 
   let view: View = 'overview'
@@ -151,6 +156,7 @@ export function createScene(host: HTMLElement, pin: HTMLElement, cduUrl: string,
     equipment.visible = installation.deck.visible = next === 'overview'
     installation.deckContext.visible = next === 'overview' || next === 'zone'
     installation.zone.visible = next === 'zone'
+    doorLight.visible = next === 'overview'
     pin.textContent = frame.label ?? ''
     if (animate && !motion.matches) {
       // Widen the zoom clamp during the change so closeups enter smoothly.

@@ -8,7 +8,7 @@
   --rule: #c6cbc1;
   --alert: #81341c;
   --alert-bg: #f3e3d6;
-  --stage: #273b3b;
+  --stage: #263438;
   --serif: "Songti SC", "Noto Serif CJK SC", "STSong", "SimSun", serif;
   --mono: "SFMono-Regular", Consolas, monospace;
 }
@@ -89,7 +89,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #905343; outline-offs
 .alarm-action { font-size: .81rem; border-top: 1px solid #d4a688; padding-top: 7px; }
 .alarm-action [aria-hidden] { font-size: 1.03rem; }
 
-.instrument { grid-area: viewer; border: 1px solid #273b3b; background: var(--stage); }
+.instrument { grid-area: viewer; border: 1px solid #263438; background: var(--stage); }
 .stage-header {
   display: flex;
   justify-content: space-between;
@@ -105,14 +105,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid #905343; outline-offs
 .legend > span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .legend i { display: inline-block; width: 14px; }
 .line-key { border-bottom: 2px solid #e9bd60; }
-.area-key { background: #dc88505c; border: 1px dashed #ffc68e; height: 9px; }
+.area-key { background: #dc885080; border: 1px solid #e3ab7c; height: 9px; }
+.footprint-key { border-bottom: 1px dashed #d2ccc4; }
 
 .stage {
   position: relative;
   height: clamp(464px, 60vh, 680px);
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(ellipse at 52% 38%, #4c6663 0%, #354d4b 48%, #253636 100%);
+  background: radial-gradient(ellipse at 51% 43%, #526467 0%, #36494e 50%, #253438 100%);
 }
 .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; }
 .stage canvas:active { cursor: grabbing; }
@@ -215,7 +216,12 @@ figcaption button:disabled { cursor: default; opacity: .53; }
   .alarm-action { padding-top: 5px; }
   .stage { height: clamp(305px, 49vh, 430px); }
   .stage-header { min-height: 38px; padding: 0 9px; }
+  .legend { gap: 7px; }
+  .legend > span { gap: 4px; }
+  .legend i { width: 10px; }
   figcaption { padding: 4px; min-height: 47px; }
+  figcaption button { min-height: 44px; }
+  .camera-actions button { min-width: 44px; }
   .inspection { padding-top: 5px; }
   .sources { margin-top: 16px; }
 }
