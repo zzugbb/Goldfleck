@@ -193,7 +193,7 @@ h2 { font: 700 clamp(1.36rem, 2vw, 1.7rem)/1.2 var(--serif); }
 .view-footer { justify-content: space-between; }
 .camera-actions { display: flex; gap: 5px; flex-shrink: 0; }
 .view-footer p { font-size: .76rem; text-align: right; line-height: 1.4; }
-#jump-record { background: #e8ebdf; border-color: #e8ebdf; color: #26392d; white-space: nowrap; }
+#jump-record { margin-left: auto; background: #e8ebdf; border-color: #e8ebdf; color: #26392d; white-space: nowrap; }
 #jump-record:hover { background: #f7f4e9; }
 
 .plan {

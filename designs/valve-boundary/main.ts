@@ -16,6 +16,9 @@ const stage = document.querySelector<HTMLElement>('#stage')!
 const stageMessage = document.querySelector<HTMLElement>('#stage-message')!
 const viewer = document.querySelector<HTMLElement>('#viewer')!
 const viewerContext = document.querySelector<HTMLElement>('#viewer-context')!
+const viewControls = document.querySelector<HTMLElement>('#view-controls')!
+const viewFooter = document.querySelector<HTMLElement>('#view-footer')!
+const cameraControls = document.querySelector<HTMLElement>('#camera-controls')!
 const locator = document.querySelector<HTMLElement>('#locator')!
 const locatorLabel = document.querySelector<HTMLElement>('#locator-label')!
 const locatorNote = document.querySelector<HTMLElement>('#locator-note')!
@@ -30,10 +33,10 @@ const planSummary = document.querySelector<HTMLElement>('#plan-summary')!
 const otherRackState = document.querySelector<HTMLElement>('#other-rack-state')!
 const recordsNote = document.querySelector<HTMLElement>('#records-note')!
 const rackButtons = document.querySelectorAll<HTMLButtonElement>('[data-rack-choice]')
-const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-view-choice]')
+const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view-choice]')]
 const locateButtons = document.querySelectorAll<HTMLButtonElement>('[data-locate]')
 const planColumns = document.querySelectorAll<HTMLElement>('[data-plan-column]')
-const planButtons = document.querySelectorAll<HTMLButtonElement>('[data-plan-flow]')
+const planButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-plan-flow]')]
 const cameraButtons = document.querySelectorAll<HTMLButtonElement>('[data-camera]')
 const observedInputs = document.querySelectorAll<HTMLInputElement>('input[name^="observed-"]')
 const valveTags = {
@@ -90,6 +93,7 @@ function otherSummary(rack: Rack, positions: ValveSceneState['positions'][Rack])
 
 function sync() {
   const { rack, view, positions } = state
+  const failed = stage.dataset.scene === 'error'
   const other = targetRack === 'a' ? 'b' : 'a'
   const current = positions[rack]
   const check = resultFor(positions[targetRack])
@@ -111,7 +115,9 @@ function sync() {
   otherRackState.textContent = otherSummary(other, positions[other])
   const viewName = view === 'row' ? '当前预案 · ' + rackNames[rack] : tag(rack, view) + ' · ' + flowNames[view] + '隔离阀'
   viewerContext.textContent = viewName + (showExample ? ' · 手柄方向示意' : '')
-  viewerContext.hidden = view !== 'row'
+  viewerContext.hidden = view !== 'row' || failed
+  viewFooter.hidden = failed && view === 'row'
+  viewControls.hidden = cameraControls.hidden = failed
   locator.hidden = view === 'row' || stage.dataset.scene !== 'ready'
   jumpRecord.hidden = view === 'row'
   if (view !== 'row') {
@@ -124,12 +130,20 @@ function sync() {
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.viewChoice === view))
   for (const button of locateButtons) {
     const flow = button.dataset.locate as Flow
-    button.setAttribute('aria-label', '定位' + flowNames[flow] + '阀 ' + tag(rack, flow))
+    const name = flowNames[flow] + '阀 ' + tag(rack, flow)
+    button.querySelector('span')!.textContent = failed ? '在预案定位' : '定位'
+    button.setAttribute('aria-label', (failed ? '在预案中定位' : '定位') + name)
+    button.setAttribute('aria-controls', failed ? 'plan' : 'stage')
     button.setAttribute('aria-pressed', String(flow === view))
   }
   for (const column of planColumns) column.dataset.selected = String(column.dataset.planColumn === targetRack)
   for (const button of planButtons) {
-    const selected = button.dataset.planRack === rack && button.dataset.planFlow === view
+    const buttonRack = button.dataset.planRack as Rack
+    const flow = button.dataset.planFlow as Flow
+    const name = rackNames[buttonRack] + flowNames[flow] + '阀 ' + tag(buttonRack, flow)
+    const selected = buttonRack === rack && flow === view
+    button.setAttribute('aria-label', failed ? '查看 ' + name + ' 的记录' : '定位 ' + name)
+    button.setAttribute('aria-controls', failed ? records[flow].id : 'stage')
     button.setAttribute('aria-pressed', String(selected))
   }
   for (const flow of flows) valveTags[flow].textContent = tag(rack, flow)
@@ -146,12 +160,36 @@ function select(rack: Rack, view: View) {
   sync()
 }
 
-function locate(rack: Rack, flow: Flow) {
-  select(rack, flow)
-  const bounds = viewer.getBoundingClientRect()
+function reveal(element: HTMLElement, block: ScrollLogicalPosition) {
+  const bounds = element.getBoundingClientRect()
   if (bounds.top < 0 || bounds.top + Math.min(bounds.height, window.innerHeight) > window.innerHeight) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    viewer.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'start' })
+    element.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block })
+  }
+}
+
+function focusRecord(flow: Flow) {
+  const record = records[flow]
+  reveal(record, 'center')
+  record.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true })
+}
+
+function locate(rack: Rack, flow: Flow, origin: 'plan' | 'record', event: MouseEvent) {
+  select(rack, flow)
+  if (stage.dataset.scene === 'error') {
+    if (origin === 'plan') focusRecord(flow)
+    else {
+      const port = planButtons.find(button => button.dataset.planRack === rack && button.dataset.planFlow === flow)
+      if (port) {
+        reveal(port, 'center')
+        port.focus({ preventScroll: true })
+      }
+    }
+    return
+  }
+  reveal(viewer, 'start')
+  if (event.detail === 0) {
+    viewButtons.find(button => button.dataset.viewChoice === flow)?.focus({ preventScroll: true })
   }
 }
 
@@ -170,22 +208,16 @@ for (const button of viewButtons) {
   })
 }
 for (const button of locateButtons) {
-  button.addEventListener('click', () => locate(state.rack, button.dataset.locate as Flow))
+  button.addEventListener('click', event => locate(state.rack, button.dataset.locate as Flow, 'record', event))
 }
 for (const button of planButtons) {
-  button.addEventListener('click', () => locate(button.dataset.planRack as Rack, button.dataset.planFlow as Flow))
+  button.addEventListener('click', event => locate(
+    button.dataset.planRack as Rack, button.dataset.planFlow as Flow, 'plan', event,
+  ))
 }
 jumpRecord.addEventListener('click', () => {
   const { view } = state
-  if (view === 'row') return
-  const record = records[view]
-  const radio = record.querySelector<HTMLInputElement>('input:checked')
-  const bounds = record.getBoundingClientRect()
-  if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    record.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'center' })
-  }
-  radio?.focus({ preventScroll: true })
+  if (view !== 'row') focusRecord(view)
 })
 for (const input of observedInputs) {
   input.addEventListener('change', () => {
@@ -216,4 +248,5 @@ void import('./scene').then(({ createValveScene }) => createValveScene(
   stage.dataset.scene = 'error'
   stage.setAttribute('aria-busy', 'false')
   stageMessage.textContent = '三维模型无法加载。可在隔离预案与现场记录中继续核对阀号和边界。'
+  sync()
 })

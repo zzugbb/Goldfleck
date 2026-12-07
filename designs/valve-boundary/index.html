@@ -30,7 +30,7 @@
         </section>
 
         <figure class="viewer" id="viewer" aria-label="机柜隔离阀三维位置">
-          <div class="view-bar" role="group" aria-label="三维视角">
+          <div class="view-bar" id="view-controls" role="group" aria-label="三维视角">
             <button type="button" data-view-choice="row" aria-pressed="true" aria-controls="stage">整排</button>
             <button type="button" data-view-choice="supply" aria-pressed="false" aria-controls="stage">供液阀</button>
             <button type="button" data-view-choice="return" aria-pressed="false" aria-controls="stage">回液阀</button>
@@ -51,8 +51,8 @@
               </div>
             </aside>
           </div>
-          <figcaption class="view-footer">
-            <div class="camera-actions" role="group" aria-label="镜头控制">
+          <figcaption class="view-footer" id="view-footer">
+            <div class="camera-actions" id="camera-controls" role="group" aria-label="镜头控制">
               <button type="button" data-camera="out" aria-label="缩小" disabled>−</button>
               <button type="button" data-camera="in" aria-label="放大" disabled>＋</button>
               <button type="button" data-camera="reset" disabled>复位</button>
@@ -105,7 +105,7 @@
           <div class="valve-record" id="record-supply" data-record="supply">
             <div class="valve-row">
               <h3 id="supply-label"><code id="supply-tag">B-S</code><span>供液隔离阀</span></h3>
-              <button type="button" data-locate="supply" aria-controls="stage" aria-pressed="false" aria-label="定位供液阀 B-S">定位 <span aria-hidden="true">↗</span></button>
+              <button type="button" data-locate="supply" aria-controls="stage" aria-pressed="false" aria-label="定位供液阀 B-S"><span>定位</span> <span aria-hidden="true">↗</span></button>
             </div>
             <div class="observations" role="group" aria-labelledby="supply-label">
               <label><input type="radio" name="observed-supply" value="unknown" checked />待核对</label>
@@ -117,7 +117,7 @@
           <div class="valve-record" id="record-return" data-record="return">
             <div class="valve-row">
               <h3 id="return-label"><code id="return-tag">B-R</code><span>回液隔离阀</span></h3>
-              <button type="button" data-locate="return" aria-controls="stage" aria-pressed="false" aria-label="定位回液阀 B-R">定位 <span aria-hidden="true">↗</span></button>
+              <button type="button" data-locate="return" aria-controls="stage" aria-pressed="false" aria-label="定位回液阀 B-R"><span>定位</span> <span aria-hidden="true">↗</span></button>
             </div>
             <div class="observations" role="group" aria-labelledby="return-label">
               <label><input type="radio" name="observed-return" value="unknown" checked />待核对</label>
