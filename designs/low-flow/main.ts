@@ -100,7 +100,7 @@ function updateView() {
 }
 
 function locate(target: FocusTarget | null) {
-  if (target !== focusTarget || target === null) scene?.focus(target)
+  scene?.focus(target)
   focusTarget = target
   for (const button of readings) {
     const active = button.dataset.target === target

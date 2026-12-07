@@ -192,6 +192,7 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
     let selected: FocusTarget | null = null
     let width = 1, height = 1, pending = 0, failed = false, zoomRatio = 1
     let transition: { time: number; eye: Vector3; center: Vector3; zoom: number } | undefined
+    let interrupted = false
     let down: { x: number; y: number; id: number } | undefined
 
     function frame(): Frame {
@@ -308,6 +309,7 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
 
     function move(target: FocusTarget | null, animate: boolean) {
       selected = target
+      interrupted = false
       zoomRatio = 1
       container.dataset.focus = target ?? 'overview'
       for (const { button, target: key } of labels) button.setAttribute('aria-pressed', String(key === target))
@@ -348,18 +350,28 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
     }
 
     controls.addEventListener('change', redraw)
-    controls.addEventListener('start', () => { transition = undefined })
     canvas.addEventListener('pointerdown', event => {
-      if (event.isPrimary && event.button === 0) down = { x: event.clientX, y: event.clientY, id: event.pointerId }
+      if (!failed && event.isPrimary && event.button === 0) down = { x: event.clientX, y: event.clientY, id: event.pointerId }
     })
     canvas.addEventListener('pointermove', event => {
-      if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) down = undefined
+      if (!down || down.id !== event.pointerId) return
+      const dx = event.clientX - down.x, dy = event.clientY - down.y
+      if (Math.hypot(dx, dy) <= 6) return
+      // A tap or a vertical page swipe should not interrupt a pending focus.
+      if (transition && (event.pointerType !== 'touch' || Math.abs(dx) > Math.abs(dy))) {
+        transition = undefined
+        interrupted = true
+      }
+      down = undefined
     })
-    canvas.addEventListener('pointercancel', () => { down = undefined })
+    canvas.addEventListener('pointercancel', event => {
+      if (down?.id === event.pointerId) down = undefined
+    })
     canvas.addEventListener('pointerup', event => {
       const press = down
+      if (!press || press.id !== event.pointerId) return
       down = undefined
-      if (!press || press.id !== event.pointerId || Math.hypot(press.x - event.clientX, press.y - event.clientY) > 6) return
+      if (Math.hypot(press.x - event.clientX, press.y - event.clientY) > 6) return
       const rect = canvas.getBoundingClientRect()
       const target = targetAt((event.clientX - rect.left) / rect.width * 2 - 1,
         1 - (event.clientY - rect.top) / rect.height * 2)
@@ -367,7 +379,8 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
     })
     function showFallback() {
       failed = overlay.hidden = true
-      transition = undefined
+      controls.enabled = false
+      down = undefined
       if (pending) cancelAnimationFrame(pending)
       pending = 0
       container.dataset.renderState = 'failed'
@@ -382,6 +395,7 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
         reflection = softbox(view)
         scene.environment = reflection.texture
         failed = overlay.hidden = false
+        controls.enabled = true
         redraw()
       } catch {
         showFallback()
@@ -391,7 +405,12 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
     new ResizeObserver(resize).observe(container)
     resize()
     move(null, false)
-    return { focus: (target: FocusTarget | null) => move(target, true), zoom }
+    return {
+      focus(target: FocusTarget | null) {
+        if (target === null || target !== selected || interrupted) move(target, true)
+      },
+      zoom,
+    }
   } catch {
     renderer?.domElement.remove()
     renderer?.dispose()
