@@ -245,8 +245,18 @@ void import('./scene').then(({ createValveScene }) => createValveScene(
   for (const button of cameraButtons) button.disabled = false
   sync()
 }).catch(() => {
+  const active = document.activeElement
+  const moveFocus = viewControls.contains(active) || cameraControls.contains(active)
   stage.dataset.scene = 'error'
   stage.setAttribute('aria-busy', 'false')
   stageMessage.textContent = '三维模型无法加载。可在隔离预案与现场记录中继续核对阀号和边界。'
   sync()
+  if (!moveFocus) return
+  const destination = state.view === 'row'
+    ? planButtons.find(button => button.dataset.planRack === targetRack && button.dataset.planFlow === 'supply')
+    : jumpRecord
+  if (destination) {
+    reveal(destination, 'center')
+    destination.focus({ preventScroll: true })
+  }
 })
