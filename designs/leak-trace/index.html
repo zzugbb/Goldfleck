@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3f0e8" />
+    <meta name="description" content="从告警定位液冷机房地板下的检测区，沿感应线回查检测模块。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>寻漏 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="topline" aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <a class="related" href="../cdu-loop/">冷却液怎么走 · 供回 ↗</a>
+      </nav>
+
+      <header class="masthead">
+        <div class="title"><h1>寻漏</h1><span lang="en">Leak Trace</span></div>
+        <p>液冷机房 · 漏液告警定位</p>
+      </header>
+
+      <div class="workbench">
+        <section class="alarm" aria-labelledby="alarm-title">
+          <div class="section-heading"><h2 id="alarm-title">告警记录</h2><span>模拟告警</span></div>
+          <button id="alarm" class="alarm-button" type="button" aria-controls="scene" aria-pressed="false">
+            <span class="alarm-meta"><span class="alarm-status">检测到漏液</span><time datetime="14:32:08">14:32:08</time></span>
+            <strong>CDU 下方检测区</strong>
+            <span class="alarm-action"><span>定位到地板下</span><span aria-hidden="true">↘</span></span>
+          </button>
+        </section>
+
+        <figure class="instrument">
+          <div class="stage-header">
+            <span class="stage-title" id="view-title">设备全景</span>
+            <div class="legend" id="legend" aria-label="当前视图图例" hidden>
+              <span><i class="line-key"></i> 感应线</span>
+              <span id="zone-legend" hidden><i class="area-key"></i> 告警区</span>
+            </div>
+          </div>
+          <div class="stage" id="scene" aria-busy="true">
+            <p id="scene-status" class="scene-status" role="status">正在加载三维场景…</p>
+            <span id="pin" class="scene-pin" aria-hidden="true" hidden></span>
+          </div>
+          <figcaption>
+            <button type="button" id="floor-toggle" aria-controls="scene" aria-pressed="false">查看地板下</button>
+            <div class="camera-actions" role="group" aria-label="镜头控制">
+              <button type="button" data-camera="out" aria-label="缩小">−</button>
+              <button type="button" data-camera="in" aria-label="放大">＋</button>
+              <button type="button" data-camera="reset">镜头复位</button>
+            </div>
+          </figcaption>
+        </figure>
+
+        <section class="inspection" aria-labelledby="inspection-title">
+          <div class="section-heading"><h2 id="inspection-title">检测回路</h2><span lang="en">ZONE 01</span></div>
+          <div class="checklist" role="group" aria-label="查看部件近景">
+            <button type="button" data-view="module" aria-controls="scene" aria-pressed="false">
+              <span><strong>检测模块</strong><small>Liebert LT460</small></span><span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" data-view="clip" aria-controls="scene" aria-pressed="false">
+              <span><strong>感应线与固定夹</strong><small>LT500Y · 沿底层地面布设</small></span><span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" data-view="end" aria-controls="scene" aria-pressed="false">
+              <span><strong>终端接头</strong><small>感应线末端</small></span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <p class="view-note" id="view-note" aria-live="polite">LT460 按检测区报警。收到这条告警后，到 CDU 下方沿感应线排查，具体沾液位置需现场确认。</p>
+        </section>
+      </div>
+
+      <footer class="sources">
+        <span>检测区与设备位置为示例布置。</span>
+        <a href="https://www.vertiv.com/globalassets/products/monitoring-control-and-management/monitoring/liebert-liqui-tect-460-installation-manual.pdf#page=3">Vertiv 感应线安装图 ↗</a>
+        <a href="https://www.vertiv.com/4a2464/globalassets/products/monitoring-control-and-management/monitoring/liebert-liqui-tect-cables-and-accesories.pdf">线缆与接头 ↗</a>
+        <a href="https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top">CDU 模型 · Vertiv ↗</a>
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
