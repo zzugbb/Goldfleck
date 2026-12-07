@@ -182,6 +182,14 @@ h1 {
   clip-path: polygon(0 35%, 93% 35%, 93% 0, 100% 50%, 93% 100%, 93% 65%, 0 65%);
 }
 #loop-schematic i::after { background: var(--return); transform: rotate(180deg); }
+#wire-schematic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(20px, 4vw, 42px) minmax(0, 1fr);
+  align-items: center;
+  width: min(100%, 400px);
+}
+#wire-schematic span { padding: 10px 8px; border: 1px solid #879dab; background: #1b374a; color: #edf3f6; font-size: 13px; line-height: 1.5; text-align: center; }
+#wire-schematic i { height: 3px; background: var(--wire-color); }
 .connection-leader {
   position: absolute;
   z-index: 1;
@@ -218,8 +226,8 @@ h1 {
   background: #1b3447;
   font-size: 12px;
 }
-.instrument figcaption:has(#port-zoom:not([hidden])) { padding-block: 4px; }
-#scene-route { margin-right: auto; color: #eaf1f5; font-weight: 550; }
+.instrument figcaption:has(#port-zoom:not([hidden])) { flex-wrap: nowrap; padding-block: 4px; }
+#scene-route { min-width: 0; margin-right: auto; overflow-wrap: anywhere; color: #eaf1f5; font-weight: 550; }
 .line-key { display: inline-flex; align-items: center; gap: 6px; color: #d9e5eb; }
 .line-key::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--supply); }
 .line-key.return::before { background: var(--return); }
@@ -247,7 +255,8 @@ h1 {
   letter-spacing: -.025em;
 }
 #locate-route { display: none; }
-.route-group { margin-top: clamp(17px, 1.45vw, 25px); }
+.inspector-content { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.route-group, #wire-options { margin-top: clamp(17px, 1.45vw, 25px); }
 .route-group h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
 .route-group h3 > span {
   padding: 2px 4px;
@@ -257,7 +266,7 @@ h1 {
   letter-spacing: .03em;
   color: #354e61;
 }
-.route-group button {
+.choices button {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -273,26 +282,46 @@ h1 {
   font-size: 15px;
   line-height: 1.4;
 }
-.route-group button + button { margin-top: 5px; }
-.route-group button::before { content: ""; width: 10px; height: 10px; border: 1px solid #60798c; border-radius: 50%; flex: none; }
-.route-group button[aria-pressed=true] { color: #fff; background: var(--navy); border-color: var(--navy); }
-.route-group button[aria-pressed=true]::before { border-color: #e6f4fa; outline: 2px solid #e6f4fa; outline-offset: 2px; width: 5px; height: 5px; margin-inline: 2.5px; background: #e6f4fa; }
-.route-group button:hover:not([aria-pressed=true]) { background: #e8f0f5; border-color: #809baa; }
-#directions { margin-top: clamp(21px, 1.85vw, 32px); padding-top: clamp(15px, 1.3vw, 22px); border-top: 1px solid var(--rule); }
+.choices button + button { margin-top: 5px; }
+.choices button::before { content: ""; width: 10px; height: 10px; border: 1px solid #60798c; border-radius: 50%; flex: none; }
+.choices button[aria-pressed=true] { color: #fff; background: var(--navy); border-color: var(--navy); }
+.choices button[aria-pressed=true]::before { border-color: #e6f4fa; outline: 2px solid #e6f4fa; outline-offset: 2px; width: 5px; height: 5px; margin-inline: 2.5px; background: #e6f4fa; }
+.choices button:hover:not([aria-pressed=true]) { background: #e8f0f5; border-color: #809baa; }
+#wire-options button::before {
+  width: 18px;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 2px;
+  background: var(--wire-color);
+  box-shadow: 0 0 0 1px #102d4229;
+}
+:is(#directions, #wire-details) { margin-top: clamp(21px, 1.85vw, 32px); padding-top: clamp(15px, 1.3vw, 22px); border-top: 1px solid var(--rule); }
 #route-summary { font-size: 14px; line-height: 1.55; font-weight: 650; }
-#directions dl { margin: 10px 0 0; }
-#directions dl > div { display: grid; grid-template-columns: 42px 1fr; margin-top: 6px; border: 1px solid var(--rule); }
-#directions dt { display: grid; place-items: center; position: relative; background: #213c50; color: #fff; font-size: 12px; white-space: nowrap; }
+:is(#directions, #wire-details) dl { margin: 10px 0 0; }
+:is(#directions, #wire-details) dl > div { display: grid; grid-template-columns: 42px 1fr; margin-top: 6px; border: 1px solid var(--rule); }
+:is(#directions, #wire-details) dt { display: grid; place-items: center; position: relative; background: #213c50; color: #fff; font-size: 12px; white-space: nowrap; }
 #directions dt::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--supply); }
 #directions dl > div:last-child dt::before { background: var(--return); }
-#directions dd { padding: 7px; overflow-wrap: anywhere; font-size: clamp(13px, 1vw, 16px); line-height: 1.55; }
+:is(#directions, #wire-details) dd { padding: 7px; overflow-wrap: anywhere; font-size: clamp(13px, 1vw, 16px); line-height: 1.55; }
 .exchange-note { margin-top: auto; padding-top: clamp(20px, 2.2vw, 40px); color: var(--muted); font-size: 12px; line-height: 1.7; }
+#wire-details dl { margin-top: 0; }
+#wire-details dl > div { grid-template-columns: 56px 1fr; }
+#wire-details dl > div:first-child { margin-top: 0; }
+#wire-note { margin-top: 14px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+#wire-reference { display: inline-flex; align-items: center; min-height: 32px; color: #31556c; font-size: 12px; text-underline-offset: 3px; }
+#wiring-panel .exchange-note { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .sources { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px 20px; border-top: 1px solid #91a4b1; padding: 13px 0 25px; }
 .sources > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 18px; }
 .sources span { color: #3c586a; font-size: 12px; }
 .sources a { color: #3c586a; font-size: 12px; text-underline-offset: 3px; text-decoration-color: #92a5b1; }
 .sources a:hover { color: #0e2e43; text-decoration-color: currentColor; }
-@media (min-width: 1600px) { .route-group button { min-height: 50px; } }
+@media (min-width: 1600px) { .choices button { min-height: 50px; } }
+@media (min-width: 721px) and (max-width: 1100px) {
+  .view-controls button { padding-inline: 8px; }
+  #scene-gesture { display: none; }
+}
 @media (max-width: 890px) {
   .workbench { grid-template-columns: minmax(0, 1.6fr) minmax(242px, 1fr); }
   .inspector { padding: 17px; }
@@ -307,7 +336,7 @@ h1 {
   .title p { padding-left: 15px; font-size: 20px; }
   .equipment { margin-top: 12px; }
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-block: 10px; }
-  .view-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px 4px; }
+  .view-controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 3px 4px; }
   .view-controls button { min-height: 44px; padding-inline: 2px; white-space: nowrap; }
   #loop-stage { min-height: clamp(264px, 80vw, 470px); }
   .instrument figcaption { min-height: 36px; column-gap: 12px; }
@@ -316,16 +345,21 @@ h1 {
   .inspector-heading { padding-bottom: 12px; }
   .inspector h2 { font-size: 26px; }
   #locate-route { display: inline-block; padding: 6px 0; color: #31556c; font-size: 12px; text-underline-offset: 3px; }
-  .route-group { margin-top: 14px; }
+  #wire-reference { min-height: 44px; }
+  .route-group, #wire-options { margin-top: 14px; }
   .route-group:has(button + button) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; }
   .route-group h3 { grid-column: 1/-1; }
   .route-group button + button { margin: 0; }
-  #directions { margin-top: 16px; padding-top: 13px; }
+  :is(#directions, #wire-details) { margin-top: 16px; padding-top: 13px; }
   .exchange-note { padding-top: 16px; }
   .sources > div { gap: 8px 12px; }
 }
 @media (max-width: 380px) {
   .catalog-bar > div, .sheet { padding-inline: 10px; }
   .inspector { padding: 14px; }
+  .view-controls button { padding-inline: 1px; font-size: 12px; letter-spacing: -.02em; }
   #loop-stage { min-height: 265px; }
+}
+@media (max-width: 319px) {
+  .view-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

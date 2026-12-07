@@ -10,6 +10,12 @@
 
 柜顶使用 NVIDIA 模型中 `spt_liq_supply` 和 `spt_liq_return` 两个锚点，保留柜侧原接头。外接软管和转接件按公开的顶进安装资料、厂商产品照片及机房实拍建模，属于示例外接方案。Lenovo 的顶进方案与 NVIDIA 原厂机柜的柜侧接头分别以各自资料为准。[Lenovo 顶进机柜资料](https://lenovopress.lenovo.com/lp2357-lenovo-nvidia-gb300-nvl72-rack-scale-ai#water-connections) · [Danfoss 软管及金属接头照片](https://assets.danfoss.com/documents/latest/599630/AD426643320679en-001001.pdf#page=5) · [Stäubli 机房连接实拍](https://www.staubli.com/global/de/fluid-connectors/success-story/coolit-electronics-cooling.html)
 
+## CDU 接线
+
+「CDU 接线」从后上方核对主电源 A、ETH A 和 SK11 的进线。主电源从后顶板入柜，接前顶盖下的电源箱。ETH A（屏蔽 Cat5e / RJ45）与 SK11（Modbus RTU / RS-485）位于后顶盖下。右栏列出柜内端点和示例柜外对端，并链接到所选线路的原厂接线图。[Vertiv 主电源路线，图 5.4](https://www.vertiv.com/49eab6/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=32) · [Vertiv 通信口位置，图 5.13](https://www.vertiv.com/49eab6/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=44)
+
+三条外线使用原始后顶板上已有的通孔，穿线孔分配和柜外走向为本场景示例。原厂公开几何提供屋面与盲盖，盖下端子以手册标明。原始 `electrical_input` 节点位于前面板，是电气仿真挂点。公开机房现场照片用于比对外部走线观感。[机房布线场景照片](https://szfzsb.jiujiang.gov.cn/tzjj_233/zsxm/202602/t20260227_7172569.html)
+
 ## 模型来源
 
 - **XDU2300 Top** 由 Vertiv 发布，资产版本 `2026.10.14_02`，许可为 CC BY 4.0。[固定版本 USD](https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top)

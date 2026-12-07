@@ -9,7 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { buildPipes, type Ports } from './pipes'
-import { type RouteId, type View } from './data'
+import { buildCduWiring } from './cdu-wiring'
+import { cduWires, type RouteId, type View, type WiringId } from './data'
 
 const slots = [
   { id: 'rack-a', label: 'A 柜', position: new Vector3(.42, 0, .10) },
@@ -17,6 +18,7 @@ const slots = [
 ] as const
 type RackId = typeof slots[number]['id']
 const cduPosition = new Vector3(-1.36, 0, 0)
+const wiringIds = Object.keys(cduWires) as WiringId[]
 
 function anchor(root: Object3D, name: string) {
   const node = root.getObjectByName(name)
@@ -155,6 +157,16 @@ function label(host: HTMLElement, text: string, target: string) {
   return node
 }
 
+function connectionPin(host: HTMLElement, text: string, target: string) {
+  const node = label(host, text, target)
+  const leader = document.createElement('span')
+  leader.className = 'connection-leader'
+  leader.hidden = true
+  leader.setAttribute('aria-hidden', 'true')
+  host.append(leader)
+  return { node, leader, projected: new Vector3() }
+}
+
 const projected = new Vector3()
 
 function segmentDistance(x: number, y: number, p: Vector3, q: Vector3) {
@@ -176,7 +188,7 @@ function frameFor(bounds: Box3) {
 }
 
 export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl: string,
-  onSelect: (route: RouteId) => void) {
+  onSelect: (route: RouteId) => void, onWire: (id: WiringId) => void) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [{ scene: cdu }, { scene: rack }] = await Promise.all([loader.loadAsync(cduUrl), loader.loadAsync(rackUrl)])
   cdu.position.add(cduPosition)
@@ -194,6 +206,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   const rackA = translated(slots[0].position)
   const rackB = translated(slots[1].position)
   const network = buildPipes(fws, tcs, rackA, rackB)
+  const wiring = buildCduWiring(cdu)
   const cabinets = rackInstances(rack)
   const cduBounds = new Box3().setFromObject(cdu)
   const rackBounds = new Box3().setFromObject(rack)
@@ -202,7 +215,10 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   for (const { box } of cabinetBounds) fullBounds.union(box)
   const portBounds = new Box3().setFromPoints([fws.supply, fws.return, tcs.supply, tcs.return])
   portBounds.expandByVector(new Vector3(.32, .29, .26))
-  const frames = { system: frameFor(fullBounds), unit: frameFor(cduBounds), ports: frameFor(portBounds) }
+  const wireBounds = new Box3().setFromPoints(wiringIds.flatMap(id => wiring.samples[id]))
+  wireBounds.expandByVector(new Vector3(.13, .17, .10))
+  const wireFrame = frameFor(wireBounds)
+  const frames = { system: frameFor(fullBounds), unit: frameFor(cduBounds), ports: frameFor(portBounds), 'cdu-wiring': wireFrame }
   const rackFrame = ({ supply, return: returning }: Ports) => {
     const bounds = new Box3().setFromPoints([supply, returning])
     bounds.min.add(new Vector3(-.19, -.12, -.18))
@@ -237,7 +253,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   fittingLight.visible = false
   const shadows = contactShadows()
   const floor = studioFloor()
-  scene.add(cdu, cabinets.group, network.group, key, edge, softbox, inspection, fittingLight, floor,
+  scene.add(cdu, cabinets.group, network.group, wiring.group, key, edge, softbox, inspection, fittingLight, floor,
     new HemisphereLight('#dceeff', '#6d747b', 1.37), ...shadows)
 
   const outlines = cabinetBounds.map(({ id, box }) => {
@@ -258,17 +274,14 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     { node: label(host, 'TCS · 供液出', 'tcs-supply'), point: tcs.supply, place: 'ports' },
     { node: label(host, 'TCS · 回液入', 'tcs-return'), point: tcs.return, place: 'ports' },
   ] as const
-  const rackPins = ([
-    { flow: 'supply', node: label(host, '供液入口', 'rack-supply') },
-    { flow: 'return', node: label(host, '回液出口', 'rack-return') },
-  ] as const).map(pin => {
-    const leader = document.createElement('span')
-    leader.className = 'connection-leader'
-    leader.hidden = true
-    leader.setAttribute('aria-hidden', 'true')
-    host.append(leader)
-    return { ...pin, leader, projected: new Vector3() }
-  })
+  const rackPins = [
+    { flow: 'supply', ...connectionPin(host, '供液入口', 'rack-supply') },
+    { flow: 'return', ...connectionPin(host, '回液出口', 'rack-return') },
+  ] as const
+  const wirePins = [
+    { end: 'entry', ...connectionPin(host, '', 'wire-entry') },
+    { end: 'endpoint', ...connectionPin(host, '', 'wire-endpoint') },
+  ] as const
   const camera = new OrthographicCamera(-1, 1, 1, -1, .05, 22)
   const orbit = new OrbitControls(camera, canvas)
   canvas.style.touchAction = 'pan-y'
@@ -284,8 +297,10 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   const up = new Vector3()
   const first = new Vector3()
   const next = new Vector3()
+  const focus = new Vector3()
   let view: View = 'system'
   let route: RouteId = 'rack-a'
+  let wire: WiringId = 'power-a'
   let width = 1
   let height = 1
   let pending = 0
@@ -302,6 +317,13 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   function draw() {
     pending = 0
     const aspect = width / height
+    if (view === 'cdu-wiring') {
+      const entry = wiring.connections[wire].entry
+      const zoomFocus = 1 - 1 / Math.max(1, camera.zoom)
+      focus.copy(wireFrame.center).lerp(entry, zoomFocus)
+      camera.position.add(focus).sub(orbit.target)
+      orbit.target.copy(focus)
+    }
     camera.updateMatrixWorld()
     right.setFromMatrixColumn(camera.matrixWorld, 0)
     up.setFromMatrixColumn(camera.matrixWorld, 1)
@@ -331,6 +353,7 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     }
 
     drawRackLabels(height * camera.zoom / (halfHeight * 2))
+    drawWireLabels()
   }
 
   function drawRackLabels(pixelsPerMeter: number) {
@@ -352,51 +375,91 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
       const roomBeside = Math.abs(x - point.x) - halfWidth >= clearance - 2
       const rise = roomBeside ? 35 : Math.max(35, pixelsPerMeter * .052 + 12)
       const y = Math.max(node.offsetHeight + 10, point.y - rise)
-      const dx = x - side * (halfWidth - 2) - point.x
-      const dy = y - 2 - point.y
-      node.style.left = `${x}px`
-      node.style.top = `${y}px`
-      leader.style.left = `${point.x}px`
-      leader.style.top = `${point.y}px`
-      leader.style.width = `${Math.hypot(dx, dy)}px`
-      leader.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
+      positionLabel(node, leader, point, x, y, x - side * (halfWidth - 2), y - 2)
     }
+  }
+
+  function drawWireLabels() {
+    const connection = wiring.connections[wire]
+    for (const pin of wirePins) project(connection[pin.end], pin.projected)
+    const [entry, outer] = wirePins
+    for (const { end, node, leader, projected: point } of wirePins) {
+      const onScreen = point.x >= 4 && point.x < width - 4 && point.y >= 4 && point.y < height - 4
+      node.hidden = leader.hidden = view !== 'cdu-wiring' || !onScreen
+      if (node.hidden) continue
+      const remote = end === 'endpoint'
+      const side = (remote === (outer.projected.x >= entry.projected.x)) ? 1 : -1
+      const half = node.offsetWidth / 2
+      const x = Math.max(half + 7, Math.min(width - half - 7, point.x + side * (half + 27)))
+      // The cabinet badge sits below its hole, the remote badge above the cut.
+      const y = remote ? Math.max(node.offsetHeight + 7, point.y - 25) : Math.min(height - 7, point.y + 53)
+      const linkY = remote ? y - 1 : y - node.offsetHeight + 1
+      const linkX = Math.max(x - half + 2, Math.min(x + half - 2, point.x))
+      positionLabel(node, leader, point, x, y, linkX, linkY)
+    }
+  }
+
+  function positionLabel(node: HTMLElement, leader: HTMLElement, point: Vector3, x: number, y: number,
+    linkX: number, linkY: number) {
+    const dx = linkX - point.x
+    const dy = linkY - point.y
+    node.style.left = `${x}px`
+    node.style.top = `${y}px`
+    leader.style.left = `${point.x}px`
+    leader.style.top = `${point.y}px`
+    leader.style.width = `${Math.hypot(dx, dy)}px`
+    leader.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
   }
 
   function requestDraw() {
     if (!pending) pending = requestAnimationFrame(draw)
   }
 
+  function aimWiringCamera() {
+    // The right-rear angle exposes the mains lead. From straight behind,
+    // both signal leads clear the two facility-water risers.
+    const power = wire === 'power-a'
+    const azimuth = power ? 2.55 : 3.08
+    orbit.minAzimuthAngle = azimuth - .11
+    orbit.maxAzimuthAngle = azimuth + .11
+    camera.position.setFromSphericalCoords(7, power ? .70 : .74, azimuth).add(orbit.target)
+  }
+
   function reset(nextView: View) {
     view = nextView
     const system = view === 'system'
     const rackDetail = view === 'rack-ports'
+    const wiringDetail = view === 'cdu-wiring'
     cdu.visible = !rackDetail
     cabinets.group.visible = network.group.visible = system || rackDetail
     cabinets.show(rackDetail ? selectedRack() : undefined)
     network.directions.visible = system
+    wiring.setVisible(wiringDetail)
     floor.visible = system || view === 'unit'
     softbox.intensity = view === 'unit' ? 9.2 : 4.2
     inspection.intensity = view === 'ports' ? 13 : view === 'unit' ? 6.2 : 2.5
-    fittingLight.visible = rackDetail
+    fittingLight.visible = rackDetail || wiringDetail
+    fittingLight.intensity = wiringDetail ? 7 : 4.6
     const center = frame().center
-    fittingLight.position.copy(center).add(new Vector3(-.7, .52, -.82))
+    fittingLight.position.copy(center).add(wiringDetail ? new Vector3(.70, .68, -.80) : new Vector3(-.70, .52, -.82))
     fittingLight.lookAt(center)
     for (const { id, outline } of outlines) outline.visible = system && id === route
     shadows.forEach((shadow, index) => { shadow.visible = view === 'unit' ? index === 0 : system })
     orbit.minAzimuthAngle = system ? -.52 : rackDetail ? Math.PI - .49 : -Infinity
     orbit.maxAzimuthAngle = system ? .52 : rackDetail ? Math.PI + .49 : Infinity
-    orbit.minPolarAngle = rackDetail ? .62 : .31
-    orbit.maxPolarAngle = rackDetail ? 1.46 : Math.PI * .52
-    orbit.maxZoom = rackDetail ? 2.25 : 2.65
+    orbit.minPolarAngle = rackDetail ? .62 : wiringDetail ? .59 : .31
+    orbit.maxPolarAngle = rackDetail ? 1.46 : wiringDetail ? .83 : Math.PI * .52
+    orbit.maxZoom = rackDetail || wiringDetail ? 2.25 : 2.65
     orbit.target.copy(center)
     const polar = view === 'ports' ? .36 : view === 'unit' ? 1.38 : rackDetail ? 1.12 : 1.24
     const azimuth = view === 'unit' ? .34 : view === 'ports' ? .10 : rackDetail ? Math.PI - .24 : -.07
-    camera.position.setFromSphericalCoords(7, polar, azimuth).add(orbit.target)
+    if (wiringDetail) aimWiringCamera()
+    else camera.position.setFromSphericalCoords(7, polar, azimuth).add(orbit.target)
     camera.zoom = 1
     canvas.setAttribute('aria-label', rackDetail
       ? `${selectedRack() === 'rack-b' ? 'B' : 'A'} 柜顶部的供液入口、回液出口与连接软管`
-      : '一台 XDU2300 和两台 GB300 机柜的三维供回液回路')
+      : wiringDetail ? 'XDU2300 后顶板的电源和通信穿线路径'
+        : '一台 XDU2300 和两台 GB300 机柜的三维供回液回路')
     orbit.update()
     requestDraw()
   }
@@ -410,22 +473,29 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     if (!event.isPrimary || !press) return
     const moved = press.distanceTo(mouse.set(event.clientX, event.clientY))
     press = null
-    if (moved > 6 || view !== 'system') return
+    if (moved > 6 || (view !== 'system' && view !== 'cdu-wiring')) return
     const rect = canvas.getBoundingClientRect()
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
     let closest = event.pointerType === 'touch' ? 12 ** 2 : 8 ** 2
-    let matched: RouteId | undefined
-    for (const pipe of network.piping) {
-      project(pipe.samples[0], first)
-      for (let i = 1; i < pipe.samples.length; i++) {
-        project(pipe.samples[i], next)
-        const distance = segmentDistance(x, y, first, next)
+    if (view === 'cdu-wiring') {
+      let matched: WiringId | undefined
+      for (const id of wiringIds) {
+        const distance = pathDistance(wiring.samples[id], x, y)
         if (distance < closest) {
           closest = distance
-          matched = pipe.routes.includes(route) ? route : pipe.routes[0]
+          matched = id
         }
-        first.copy(next)
+      }
+      if (matched) onWire(matched)
+      return
+    }
+    let matched: RouteId | undefined
+    for (const pipe of network.piping) {
+      const distance = pathDistance(pipe.samples, x, y)
+      if (distance < closest) {
+        closest = distance
+        matched = pipe.routes.includes(route) ? route : pipe.routes[0]
       }
     }
     if (matched) {
@@ -437,6 +507,17 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
     if (cabinet) onSelect(cabinet.id)
     else if (ray.ray.intersectsBox(cduBounds)) onSelect('facility')
   })
+
+  function pathDistance(samples: Vector3[], x: number, y: number) {
+    let distance = Infinity
+    project(samples[0], first)
+    for (let i = 1; i < samples.length; i++) {
+      project(samples[i], next)
+      distance = Math.min(distance, segmentDistance(x, y, first, next))
+      first.copy(next)
+    }
+    return distance
+  }
 
   canvas.addEventListener('webglcontextrestored', () => {
     environment.dispose()
@@ -456,10 +537,30 @@ export async function createLoopScene(host: HTMLElement, cduUrl: string, rackUrl
   orbit.addEventListener('change', requestDraw)
   resize()
   network.select(route)
+  selectWire(wire)
   reset('system')
+
+  function selectWire(id: WiringId) {
+    const angleChanged = (wire === 'power-a') !== (id === 'power-a')
+    wire = id
+    wiring.select(wire)
+    const details = cduWires[wire]
+    wirePins[0].node.textContent = details.entryLabel
+    wirePins[1].node.textContent = details.endpointLabel
+    for (const { node } of wirePins) {
+      node.style.borderLeftColor = details.color
+      node.style.borderLeftWidth = '3px'
+    }
+    if (view === 'cdu-wiring' && angleChanged) {
+      aimWiringCamera()
+      orbit.update()
+    }
+    requestDraw()
+  }
 
   return {
     view: reset,
+    selectWire,
     zoom(direction: 'in' | 'out') {
       const scale = direction === 'in' ? 1.3 : 1 / 1.3
       camera.zoom = Math.max(orbit.minZoom, Math.min(orbit.maxZoom, camera.zoom * scale))

@@ -9,5 +9,5 @@ export default {
   styleFamilies: ['diagram', 'object'],
   interactionPatterns: ['live-preview', 'source-locate'],
   styles: ['流向标注', '工业设备'],
-  keywords: ['冷板液冷', '冷却液分配单元', '换热器', '供液', '回液', '水路', '管路', '机柜', 'CDU', 'FWS', 'TCS', 'Vertiv', 'XDU2300', 'GB300'],
+  keywords: ['冷板液冷', '冷却液分配单元', '换热器', '供液', '回液', '水路', '管路', '机柜', 'CDU', 'FWS', 'TCS', 'Vertiv', 'XDU2300', 'GB300', 'CDU 接线', '电源进线', 'ETH A', 'SK11', 'RS-485', 'Modbus'],
 } satisfies DesignMeta

@@ -20,10 +20,11 @@
       <div class="workbench">
         <figure class="instrument" aria-label="一台冷却液分配单元与两台 GB300 机柜的供回液管路">
           <div class="view-controls" role="group" aria-label="三维视角">
-            <button type="button" data-view="system" aria-pressed="true" aria-controls="loop-stage" disabled>全部设备</button>
+            <button type="button" data-view="system" aria-pressed="true" aria-controls="loop-stage">全部设备</button>
             <button type="button" data-view="unit" aria-pressed="false" aria-controls="loop-stage" disabled>CDU 近景</button>
             <button type="button" data-view="ports" aria-label="CDU 顶部接口" aria-pressed="false" aria-controls="loop-stage" disabled>顶部接口</button>
             <button type="button" data-view="rack-ports" aria-pressed="false" aria-controls="loop-stage directions" disabled>机柜接管</button>
+            <button type="button" data-view="cdu-wiring" aria-pressed="false" aria-controls="loop-stage wiring-panel">CDU 接线</button>
             <span id="scene-gesture" hidden>拖动旋转 · 点选设备或管路</span>
           </div>
           <div id="loop-stage" data-state="loading" data-route="rack-a" data-view="system" aria-busy="true">
@@ -33,14 +34,17 @@
               <button type="button" data-fallback-route="rack-a" aria-pressed="true" aria-label="追踪 A 柜支路"><span>CDU</span><i aria-hidden="true"></i><span>A 柜</span></button>
               <button type="button" data-fallback-route="rack-b" aria-pressed="false" aria-label="追踪 B 柜支路"><span>CDU</span><i aria-hidden="true"></i><span>B 柜</span></button>
             </div>
+            <div id="wire-schematic" role="group" aria-label="接线两端" hidden>
+              <span id="diagram-source"></span><i aria-hidden="true"></i><span id="diagram-target"></span>
+            </div>
           </div>
           <figcaption>
             <span id="scene-route">A 柜支路</span>
             <span class="line-key supply">供液</span>
             <span class="line-key return">回液</span>
-            <div id="port-zoom" role="group" aria-label="机柜接管缩放" hidden>
-              <button type="button" data-zoom="out" aria-label="缩小机柜接管" aria-controls="loop-stage">−</button>
-              <button type="button" data-zoom="in" aria-label="放大机柜接管" aria-controls="loop-stage">+</button>
+            <div id="port-zoom" role="group" aria-label="近景缩放" hidden>
+              <button type="button" data-zoom="out" aria-label="缩小当前近景" aria-controls="loop-stage">−</button>
+              <button type="button" data-zoom="in" aria-label="放大当前近景" aria-controls="loop-stage">+</button>
             </div>
           </figcaption>
         </figure>
@@ -49,28 +53,42 @@
             <h2 id="inspector-title">回路追踪</h2>
             <a href="#loop-stage" id="locate-route">在图中查看 ↑</a>
           </div>
-          <div class="route-group" role="group" aria-labelledby="fws-heading">
-            <h3 id="fws-heading"><span lang="en">FWS</span> 设施水侧</h3>
-            <button type="button" data-route="facility" aria-pressed="false" aria-controls="loop-stage directions">设施水回路</button>
+          <div id="fluid-panel" class="inspector-content">
+            <div class="route-group choices" role="group" aria-labelledby="fws-heading">
+              <h3 id="fws-heading"><span lang="en">FWS</span> 设施水侧</h3>
+              <button type="button" data-route="facility" aria-pressed="false" aria-controls="loop-stage directions">设施水回路</button>
+            </div>
+            <div class="route-group choices" role="group" aria-labelledby="tcs-heading">
+              <h3 id="tcs-heading"><span lang="en">TCS</span> 设备冷却侧</h3>
+              <button type="button" data-route="rack-a" aria-pressed="true" aria-controls="loop-stage directions">A 柜支路</button>
+              <button type="button" data-route="rack-b" aria-pressed="false" aria-controls="loop-stage directions">B 柜支路</button>
+            </div>
+            <section id="directions" aria-label="所选回路的流向" aria-live="polite" aria-atomic="true">
+              <p id="route-summary">TCS · 设备冷却侧</p>
+              <dl>
+                <div><dt>供液</dt><dd id="supply-path">CDU → 供液主管 → A 柜供液口</dd></div>
+                <div><dt>回液</dt><dd id="return-path">A 柜回液口 → 回液主管 → CDU</dd></div>
+              </dl>
+            </section>
+            <p class="exchange-note">CDU 内的换热器在两侧之间传热，设施水和技术冷却液各自循环。</p>
           </div>
-          <div class="route-group" role="group" aria-labelledby="tcs-heading">
-            <h3 id="tcs-heading"><span lang="en">TCS</span> 设备冷却侧</h3>
-            <button type="button" data-route="rack-a" aria-pressed="true" aria-controls="loop-stage directions">A 柜支路</button>
-            <button type="button" data-route="rack-b" aria-pressed="false" aria-controls="loop-stage directions">B 柜支路</button>
+          <div id="wiring-panel" class="inspector-content" hidden>
+            <div id="wire-options" class="choices" role="group" aria-label="选择 CDU 接线"></div>
+            <section id="wire-details" aria-label="所选接线的两端和安装说明" aria-live="polite" aria-atomic="true">
+              <dl>
+                <div><dt>CDU 端</dt><dd id="wire-source"></dd></div>
+                <div><dt>柜外对端</dt><dd id="wire-target"></dd></div>
+              </dl>
+              <p id="wire-note"></p>
+              <a id="wire-reference" href="https://www.vertiv.com/49eab6/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=32">原厂电源接线说明 · PDF 第 32 页</a>
+            </section>
+            <p class="exchange-note">穿线孔分配、柜外对端为示例，端子位于顶盖下。</p>
           </div>
-          <section id="directions" aria-label="所选回路的流向" aria-live="polite" aria-atomic="true">
-            <p id="route-summary">TCS · 设备冷却侧</p>
-            <dl>
-              <div><dt>供液</dt><dd id="supply-path">CDU → 供液主管 → A 柜供液口</dd></div>
-              <div><dt>回液</dt><dd id="return-path">A 柜回液口 → 回液主管 → CDU</dd></div>
-            </dl>
-          </section>
-          <p class="exchange-note">CDU 内的换热器在两侧之间传热，设施水和技术冷却液各自循环。</p>
         </aside>
       </div>
       <footer class="sources">
         <div>
-          <span>设备模型经 GLB 转换，外部管路为示意布置。</span>
+          <span>设备模型经 GLB 转换，外部管路与接线为示意布置。</span>
           <a href="https://docs.omniverse.nvidia.com/dsx/latest/simready-assets.html">设备与四口定义</a>
           <a href="https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top">CDU 模型 · Vertiv</a>
           <a href="https://huggingface.co/datasets/nvidia/simready-dsx/tree/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300">机柜模型 · NVIDIA</a>
