@@ -45,8 +45,33 @@ function bentPath(points: Vector3[], radius: number) {
   return path
 }
 
-function tube(group: Group, path: Curve<Vector3>, radius: number, material = steelPipe) {
-  const mesh = new Mesh(new TubeGeometry(path, 56, radius, 20, false), material)
+function supplyHeaderPath(start: Vector3, end: Vector3) {
+  // Offset the supply toward the racks before turning across the return riser.
+  // The three quarter-turns use 229 mm centerline sweeps and straight tangents.
+  const offsetX = start.x + .53
+  const radius = .2286
+  const handle = 4 / 3 * Math.tan(Math.PI / 8) * radius
+  const points = [start, new Vector3(start.x, end.y, start.z),
+    new Vector3(offsetX, end.y, start.z), new Vector3(offsetX, end.y, end.z), end]
+  const path = new CurvePath<Vector3>()
+  let entry = start
+  for (let i = 1; i < points.length - 1; i++) {
+    const corner = points[i]
+    const incoming = corner.clone().sub(points[i - 1]).normalize()
+    const outgoing = points[i + 1].clone().sub(corner).normalize()
+    const a = corner.clone().addScaledVector(incoming, -radius)
+    const b = corner.clone().addScaledVector(outgoing, radius)
+    path.add(new LineCurve3(entry, a))
+    path.add(new CubicBezierCurve3(a, a.clone().addScaledVector(incoming, handle),
+      b.clone().addScaledVector(outgoing, -handle), b))
+    entry = b
+  }
+  path.add(new LineCurve3(entry, end))
+  return path
+}
+
+function tube(group: Group, path: Curve<Vector3>, radius: number, material = steelPipe, segments = 56) {
+  const mesh = new Mesh(new TubeGeometry(path, segments, radius, 20, false), material)
   group.add(mesh)
   return mesh
 }
@@ -75,7 +100,9 @@ export function buildDistribution(cdu: Object3D, racks: Record<Rack, Object3D>) 
     const y = supply ? 3.62 : 3.84
     const z = supply ? .73 : -.26
     const end = new Vector3(racks.b.position.x + .14, y, z)
-    tube(headers, bentPath([start, new Vector3(start.x, y, start.z), new Vector3(start.x, y, z), end], .15), pipeRadius)
+    const header = supply ? supplyHeaderPath(start, end)
+      : bentPath([start, new Vector3(start.x, y, start.z), new Vector3(start.x, y, z), end], .15)
+    tube(headers, header, pipeRadius, steelPipe, supply ? 128 : 56)
     closeHeaderEnd(headers, end, right)
     for (const rack of rackIds) {
       const branch = new Group()
