@@ -91,6 +91,7 @@
         </section>
 
         <div class="result" id="result" data-status="pending" aria-live="polite" aria-atomic="true">
+          <span id="result-target" hidden></span>
           <strong id="result-title">阀位待核对</strong>
           <p id="result-note">供液、回液阀均待核对。</p>
         </div>
@@ -100,7 +101,7 @@
             <h2 id="records-title">现场阀位记录</h2>
             <span>演示</span>
           </div>
-          <p class="records-note">按现场观察记录阀位。预案目标为两侧关位。</p>
+          <p class="records-note" id="records-note">按现场观察记录阀位。预案目标为两侧关位。</p>
           <div class="valve-record" id="record-supply" data-record="supply">
             <div class="valve-row">
               <h3 id="supply-label"><code id="supply-tag">B-S</code><span>供液隔离阀</span></h3>

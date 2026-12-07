@@ -83,6 +83,7 @@ h2 { font: 700 clamp(1.36rem, 2vw, 1.7rem)/1.2 var(--serif); }
   color: #713e0d;
 }
 .result strong { display: block; font-size: 1rem; }
+.result > span { display: block; margin-bottom: 3px; font-size: .75rem; }
 .result p { font-size: .8rem; line-height: 1.55; margin-top: 3px; }
 .result[data-status="open"] { border-color: #b35536; background: #f2ddd2; color: #753923; }
 .result[data-status="closed"] { border-color: #557262; background: #e2e8dc; color: #314b3f; }

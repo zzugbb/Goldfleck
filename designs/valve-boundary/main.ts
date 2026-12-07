@@ -23,10 +23,12 @@ const locatorCanvas = document.querySelector<HTMLCanvasElement>('#locator-image'
 const locatorMarker = document.querySelector<HTMLElement>('#locator-marker')!
 const jumpRecord = document.querySelector<HTMLButtonElement>('#jump-record')!
 const result = document.querySelector<HTMLElement>('#result')!
+const resultTarget = document.querySelector<HTMLElement>('#result-target')!
 const resultTitle = document.querySelector<HTMLElement>('#result-title')!
 const resultNote = document.querySelector<HTMLElement>('#result-note')!
 const planSummary = document.querySelector<HTMLElement>('#plan-summary')!
 const otherRackState = document.querySelector<HTMLElement>('#other-rack-state')!
+const recordsNote = document.querySelector<HTMLElement>('#records-note')!
 const rackButtons = document.querySelectorAll<HTMLButtonElement>('[data-rack-choice]')
 const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-view-choice]')
 const locateButtons = document.querySelectorAll<HTMLButtonElement>('[data-locate]')
@@ -48,6 +50,7 @@ const state: ValveSceneState = {
   view: 'row',
   positions: { a: { supply: 'open', return: 'open' }, b: { supply: 'unknown', return: 'unknown' } },
 }
+let targetRack: Rack = 'b'
 let scene: Scene | undefined
 
 function tag(rack: Rack, flow: Flow) {
@@ -87,18 +90,24 @@ function otherSummary(rack: Rack, positions: ValveSceneState['positions'][Rack])
 
 function sync() {
   const { rack, view, positions } = state
-  const other = rack === 'a' ? 'b' : 'a'
+  const other = targetRack === 'a' ? 'b' : 'a'
   const current = positions[rack]
-  const check = resultFor(current)
+  const check = resultFor(positions[targetRack])
+  const inspectingNeighbor = rack !== targetRack
   const showExample = view === 'row'
     ? flows.some(flow => current[flow] === 'unknown' || positions[other][flow] === 'unknown')
     : current[view] === 'unknown'
   stage.dataset.rack = rack
   stage.dataset.view = view
   result.dataset.status = check.status
+  resultTarget.hidden = !inspectingNeighbor
+  resultTarget.textContent = rackNames[targetRack] + ' · 检修目标'
   resultTitle.textContent = check.label
   resultNote.textContent = check.detail
-  planSummary.textContent = '计划隔离 · ' + rackNames[rack] + '供回支路'
+  recordsNote.textContent = inspectingNeighbor
+    ? '当前查看 ' + rackNames[rack] + '，可记录阀位并核对邻柜连通性。'
+    : '按现场观察记录阀位。预案目标为两侧关位。'
+  planSummary.textContent = '计划隔离 · ' + rackNames[targetRack] + '供回支路'
   otherRackState.textContent = otherSummary(other, positions[other])
   const viewName = view === 'row' ? '当前预案 · ' + rackNames[rack] : tag(rack, view) + ' · ' + flowNames[view] + '隔离阀'
   viewerContext.textContent = viewName + (showExample ? ' · 手柄方向示意' : '')
@@ -111,14 +120,14 @@ function sync() {
     jumpRecord.textContent = '记录 ' + tag(rack, view) + ' 阀位'
     jumpRecord.setAttribute('aria-controls', records[view].id)
   }
-  for (const button of rackButtons) button.setAttribute('aria-pressed', String(button.dataset.rackChoice === rack))
+  for (const button of rackButtons) button.setAttribute('aria-pressed', String(button.dataset.rackChoice === targetRack))
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.viewChoice === view))
   for (const button of locateButtons) {
     const flow = button.dataset.locate as Flow
     button.setAttribute('aria-label', '定位' + flowNames[flow] + '阀 ' + tag(rack, flow))
     button.setAttribute('aria-pressed', String(flow === view))
   }
-  for (const column of planColumns) column.dataset.selected = String(column.dataset.planColumn === rack)
+  for (const column of planColumns) column.dataset.selected = String(column.dataset.planColumn === targetRack)
   for (const button of planButtons) {
     const selected = button.dataset.planRack === rack && button.dataset.planFlow === view
     button.setAttribute('aria-pressed', String(selected))
@@ -147,10 +156,18 @@ function locate(rack: Rack, flow: Flow) {
 }
 
 for (const button of rackButtons) {
-  button.addEventListener('click', () => select(button.dataset.rackChoice as Rack, 'row'))
+  button.addEventListener('click', () => {
+    const rack = button.dataset.rackChoice as Rack
+    if (rack === targetRack) return
+    targetRack = rack
+    select(rack, 'row')
+  })
 }
 for (const button of viewButtons) {
-  button.addEventListener('click', () => select(state.rack, button.dataset.viewChoice as View))
+  button.addEventListener('click', () => {
+    const view = button.dataset.viewChoice as View
+    select(view === 'row' ? targetRack : state.rack, view)
+  })
 }
 for (const button of locateButtons) {
   button.addEventListener('click', () => locate(state.rack, button.dataset.locate as Flow))
