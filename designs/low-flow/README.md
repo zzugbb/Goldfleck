@@ -7,6 +7,7 @@
 - 14:24 的柜侧总流量为 64 L/min，低于 80 L/min 的演示下限。泵反馈运行，供液阀反馈开启，回液阀反馈过期。
 - 14:25–14:26 没有流量样本，趋势留白，快照显示断采。14:27 恢复采样时流量仍低，14:28 回到演示下限以上。
 - 泵与阀分别保留有效、过期和缺采状态。时间由两个方向键、上一分钟和下一分钟按钮或曲线上对应位置切换。四个测点共享同一个回放时刻。
+- 近景同步显示对应读数及采样时刻，阀近景另外标明阀柄方向为示意。旋转时，标注只指向可见的对应设备。
 - 流量采样来自多柜共用的柜侧总管，定位范围到 CDU 与总管。读数、采样周期和下限均用于演示。
 
 ## 模型
@@ -15,4 +16,5 @@
 
 - 柜侧回路与部件，见 [Vertiv CoolChip CDU2300 水路图](https://www.vertiv.com/49eab6/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=72)。
 - 板式换热器的四接管，见 [Alfa Laval 安装说明](https://www.alfalaval.com/globalassets/documents/products/heat-transfer/plate-heat-exchangers/brazed-plate-heat-exchangers/instruction-manuals/instruction-manual-brazed-plate-heat-exchangers-en.pdf#page=18)。
+- 端吸离心泵的前接管、顶出接管及底座装配，见 [KSB Etanorm 产品照片与说明](https://www.ksb.com/en-se/lc/products/pump/dry-installed-pump/etanorm-etanorm-myflow-etanorm-pro/e04b)。
 - 在线式电磁流量计，见 [Bürkert Type 8050 数据表](https://www.burkert.com/en/Media/plm/DTS/DS/ds8050-standard-eu-en.pdf#page=7)。

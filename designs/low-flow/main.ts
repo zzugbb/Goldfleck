@@ -4,7 +4,7 @@ import { mountTrend } from './trend'
 
 const equipment = {
   flow: { label: '流量计', location: '位于循环泵出口后的供液管上，测量多柜共用的总流量。' },
-  pump: { label: '循环泵', location: '位于板式换热器下游。液体从泵端进入，从顶部送往供液管。' },
+  pump: { label: '循环泵', location: '冷却液从泵正面的吸入口进入，经顶部排出口流向供液管。' },
   supply: { label: '供液阀', location: '位于流量计下游，靠近去往柜侧供液总管的接口。' },
   return: { label: '回液阀', location: '位于柜侧回液进入 CDU 的一端，阀后接入板式换热器。' },
 } satisfies Record<FocusTarget, { label: string; location: string }>
@@ -22,6 +22,10 @@ const readings = [...snapshot.querySelectorAll<HTMLButtonElement>('[data-target]
 const sceneHost = document.querySelector<HTMLElement>('#scene')!
 const sceneStatus = document.querySelector<HTMLElement>('#scene-status')!
 const viewTitle = document.querySelector<HTMLElement>('#view-title')!
+const viewReading = document.querySelector<HTMLElement>('#view-reading')!
+const viewTime = viewReading.querySelector('time')!
+const viewValue = viewReading.querySelector('strong')!
+const handleNote = document.querySelector<HTMLElement>('#handle-note')!
 const viewNote = document.querySelector<HTMLElement>('#view-note')!
 const backReadings = document.querySelector<HTMLButtonElement>('#back-readings')!
 const reset = document.querySelector<HTMLButtonElement>('#reset-camera')!
@@ -66,7 +70,18 @@ function selectSample(index: number) {
   previous.disabled = index === 0
   next.disabled = index === samples.length - 1
   updateTrend(index)
+  updateViewReading()
   announcement.textContent = sample.time + '，' + (flow === null ? '流量断采' : flow + ' L/min，' + flowStatus.textContent)
+}
+
+function updateViewReading() {
+  const reading = readings.find(button => button.dataset.target === focusTarget)
+  viewReading.hidden = !reading
+  if (!reading) return
+  viewTime.dateTime = viewTime.textContent = samples[activeIndex].time
+  viewValue.textContent = reading.querySelector('.reading-state')!.textContent
+  viewReading.dataset.readingState = reading.dataset.readingState
+  handleNote.hidden = focusTarget !== 'supply' && focusTarget !== 'return'
 }
 
 function updateView() {
@@ -81,12 +96,17 @@ function updateView() {
     : ready ? '箭头标示设计流向。点设备标签或时刻快照里的读数查看近景。'
       : '回液阀 → 板式换热器 → 循环泵 → 流量计 → 供液阀'
   backReadings.hidden = !focusTarget
+  updateViewReading()
 }
 
 function locate(target: FocusTarget | null) {
+  if (target !== focusTarget || target === null) scene?.focus(target)
   focusTarget = target
-  scene?.focus(target)
-  for (const button of readings) button.setAttribute('aria-pressed', String(button.dataset.target === target))
+  for (const button of readings) {
+    const active = button.dataset.target === target
+    button.setAttribute('aria-pressed', String(active))
+    button.querySelector('.reading-arrow')!.textContent = active ? '◎' : '↗'
+  }
   updateView()
 }
 

@@ -1,7 +1,7 @@
 import {
   ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, HemisphereLight, Mesh,
   MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, Vector2,
-  Vector3, WebGLRenderer, type Object3D,
+  Vector3, WebGLRenderer, type Intersection, type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createModel, type FocusTarget } from './model'
@@ -9,6 +9,8 @@ import { createModel, type FocusTarget } from './model'
 export type { FocusTarget } from './model'
 
 type Frame = { center: Vector3; size: Vector3; direction: Vector3 }
+type ScreenPoint = { x: number; y: number }
+type ScreenRect = { left: number; right: number; top: number; bottom: number }
 
 function softbox(renderer: WebGLRenderer) {
   const room = new Scene()
@@ -64,6 +66,20 @@ const rowDirection = new Vector3(.30, .135, 1.22).normalize()
 const compactDirection = new Vector3(.79, .62, 1.17).normalize()
 const detailDirection = new Vector3(.44, .43, 1.25).normalize()
 const pumpDirection = new Vector3(.85, .43, 1.10).normalize()
+const markerOffsets = {
+  flow: [-25, -25],
+  pump: [-28, 30],
+  supply: [30, -22],
+  return: [38, 31],
+} satisfies Record<FocusTarget, [number, number]>
+
+function markerRect(x: number, y: number, half: number, rise: number): ScreenRect {
+  return { left: x - half, right: x + half, top: y - rise, bottom: y + rise }
+}
+
+function overlaps(a: ScreenRect, b: ScreenRect, gap: number) {
+  return a.left < b.right + gap && a.right + gap > b.left && a.top < b.bottom + gap && a.bottom + gap > b.top
+}
 
 function viewAxes(direction: Vector3) {
   const right = new Vector3(direction.z, 0, -direction.x).normalize()
@@ -101,6 +117,8 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
   let renderer: WebGLRenderer | undefined
   let markers: HTMLDivElement | undefined
   try {
+    const title = container.parentElement!.querySelector<HTMLElement>('#view-title')
+    const controlsOverlay = [...container.parentElement!.querySelectorAll('#view-title, .camera-actions')]
     renderer = new WebGLRenderer({ alpha: true, antialias: true })
     const view = renderer
     view.toneMapping = ACESFilmicToneMapping
@@ -158,14 +176,19 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
       button.style.cssText = 'position:absolute;pointer-events:auto;white-space:nowrap;transform:translate(-50%,-50%);'
       button.textContent = target === 'supply' ? '供液阀' : target === 'return' ? '回液阀' : components[target].label
       button.setAttribute('aria-label', `定位${components[target].label}`)
-      button.addEventListener('click', () => onPick(target))
+      button.addEventListener('click', event => {
+        if (event.detail === 0) title?.focus({ preventScroll: true })
+        onPick(target)
+      })
       overlay.append(leader, button)
-      return { target, leader, button }
+      const { point, anchors } = components[target]
+      return { target, leader, button, anchors: [point, ...anchors] }
     })
 
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const point = new Vector3(), destination = new Vector3()
     const ray = new Raycaster(), pointer = new Vector2()
+    const hits: Intersection[] = []
     let selected: FocusTarget | null = null
     let width = 1, height = 1, pending = 0, failed = false, zoomRatio = 1
     let transition: { time: number; eye: Vector3; center: Vector3; zoom: number } | undefined
@@ -186,22 +209,65 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
       return zoomRatio * Math.min((compact ? .915 : .875) * aspect / bounds.width, availableHeight / bounds.height)
     }
 
-    function setMarkerPositions() {
-      for (const { target, leader, button } of labels) {
-        point.copy(components[target].point).project(camera)
+    // A label and a click share the same hit test, including pipes in front of the part.
+    function targetAt(x: number, y: number) {
+      ray.setFromCamera(pointer.set(x, y), camera)
+      hits.length = 0
+      ray.intersectObject(root, true, hits)
+      for (let node: Object3D | null = hits[0]?.object ?? null; node; node = node.parent) {
+        if (node.userData.focusTarget) return node.userData.focusTarget as FocusTarget
+      }
+    }
+
+    function visiblePoint(target: FocusTarget, anchors: Vector3[], chrome: ScreenRect[]): ScreenPoint | undefined {
+      for (const anchor of anchors) {
+        point.copy(anchor).project(camera)
         const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2
-        const visible = (!selected || target === selected) && point.z >= -1 && point.z <= 1
+        const onScreen = point.z >= -1 && point.z <= 1
           && x > 6 && x < width - 6 && y > 6 && y < height - 6
-        button.hidden = leader.hidden = !visible
-        if (!visible) continue
+        if (onScreen && !chrome.some(box => overlaps(box, markerRect(x, y, 2, 2), 2))
+          && targetAt(point.x, point.y) === target) return { x, y }
+      }
+    }
+
+    function setMarkerPositions() {
+      const viewport = container.getBoundingClientRect()
+      const occupied = controlsOverlay.map(control => {
+        const rect = control.getBoundingClientRect()
+        return {
+          left: rect.left - viewport.left, right: rect.right - viewport.left,
+          top: rect.top - viewport.top, bottom: rect.bottom - viewport.top,
+        }
+      })
+      const visible = labels.map(label => {
+        const anchor = !selected || selected === label.target ? visiblePoint(label.target, label.anchors, occupied) : undefined
+        return { ...label, anchor }
+      })
+      const anchors = visible.flatMap(({ anchor }) => anchor ? [markerRect(anchor.x, anchor.y, 2, 2)] : [])
+
+      for (const { target, leader, button, anchor } of visible) {
+        button.hidden = leader.hidden = !anchor
+        if (!anchor) continue
+        const { x, y } = anchor
         const half = button.offsetWidth / 2
         const rise = button.offsetHeight / 2
-        const offsets = target === 'flow' ? [-25, -25] : target === 'pump' ? [-28, 30]
-          : target === 'supply' ? [30, -22] : [38, 31]
-        const tx = clamped(x + offsets[0], half + 5, width - half - 5)
-        const ty = clamped(y + offsets[1], rise + 5, height - rise - 5)
-        const ex = clamped(x, tx - half + 2, tx + half - 2)
-        const ey = clamped(y, ty - rise + 2, ty + rise - 2)
+        const dx = half + 12, dy = rise + 14
+        const preferred = selected === 'pump' ? [-55, 54] : markerOffsets[target]
+        const offsets = [preferred, [0, -dy], [0, dy], [dx, 0], [-dx, 0],
+          [dx, -dy], [-dx, -dy], [dx, dy], [-dx, dy]]
+        const position = offsets.map(([offsetX, offsetY]) => {
+          const tx = clamped(x + offsetX, half + 5, width - half - 5)
+          const ty = clamped(y + offsetY, rise + 5, height - rise - 5)
+          return { tx, ty, rect: markerRect(tx, ty, half, rise) }
+        }).find(({ rect }) => !occupied.some(box => overlaps(box, rect, 6)) && !anchors.some(box => overlaps(box, rect, 3)))
+        if (!position || width < button.offsetWidth + 10) {
+          button.hidden = leader.hidden = true
+          continue
+        }
+        occupied.push(position.rect)
+        const { tx, ty, rect } = position
+        const ex = clamped(x, rect.left + 2, rect.right - 2)
+        const ey = clamped(y, rect.top + 2, rect.bottom - 2)
         button.style.left = `${tx}px`
         button.style.top = `${ty}px`
         leader.style.left = `${x}px`
@@ -295,16 +361,9 @@ export function mountScene(container: HTMLElement, onPick: (target: FocusTarget)
       down = undefined
       if (!press || press.id !== event.pointerId || Math.hypot(press.x - event.clientX, press.y - event.clientY) > 6) return
       const rect = canvas.getBoundingClientRect()
-      ray.setFromCamera(pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
-        1 - (event.clientY - rect.top) / rect.height * 2), camera)
-      for (let object = ray.intersectObject(root, true)[0]?.object; object; ) {
-        if (object.userData.focusTarget) {
-          onPick(object.userData.focusTarget as FocusTarget)
-          break
-        }
-        if (!object.parent) break
-        object = object.parent
-      }
+      const target = targetAt((event.clientX - rect.left) / rect.width * 2 - 1,
+        1 - (event.clientY - rect.top) / rect.height * 2)
+      if (target) onPick(target)
     })
     function showFallback() {
       failed = overlay.hidden = true

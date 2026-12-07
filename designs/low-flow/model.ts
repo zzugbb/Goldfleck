@@ -9,6 +9,7 @@ import { buildValve, valveDimensions } from '../valve-boundary/valve-model'
 export type FocusTarget = 'flow' | 'pump' | 'supply' | 'return'
 
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z)
+const worldPoints = (origin: Vector3, offsets: Vector3[]) => offsets.map(offset => origin.clone().add(offset))
 const up = at(0, 1, 0), across = at(1, 0, 0), forward = at(0, 0, 1)
 const tubeRadius = valveDimensions.tubeRadius * 2
 const port = valveDimensions.pipeEndX * 2
@@ -66,7 +67,7 @@ function bolt(parent: Group, center: Vector3, axis: Vector3, radius = .006, heig
   parent.add(piece)
 }
 
-function mountingFace(parent: Group, center: Vector3, axis: Vector3, outer: number, inner: number, width = .020) {
+function flangePlate(parent: Group, center: Vector3, axis: Vector3, outer: number, inner: number, width: number) {
   const face = ring(parent, flangeEdge, center, axis, outer, inner, width)
   const points = face.geometry.attributes.position
   const tones = new Float32Array(points.count * 3)
@@ -76,6 +77,19 @@ function mountingFace(parent: Group, center: Vector3, axis: Vector3, outer: numb
     tones.fill(tone, i * 3, i * 3 + 3)
   }
   face.geometry.setAttribute('color', new Float32BufferAttribute(tones, 3))
+  face.name = 'Machined flange half'
+}
+
+function flangeJoint(parent: Group, center: Vector3, axis: Vector3, outer: number, inner: number, width: number) {
+  const joint = new Group()
+  joint.name = 'Bolted flange pair'
+  parent.add(joint)
+  const sealWidth = .0028
+  const plateWidth = (width - sealWidth) / 2
+  for (const side of [-1, 1]) flangePlate(joint,
+    center.clone().addScaledVector(axis, side * (sealWidth + plateWidth) / 2), axis, outer, inner, plateWidth)
+  ring(joint, rubber, center, axis, outer - .014, inner, sealWidth).name = 'Compressed seal between flange faces'
+
   const right = at(1, 0, 0)
   if (Math.abs(axis.dot(right)) > .9) right.set(0, 0, 1)
   const into = at(0, 0, 0).crossVectors(axis, right).normalize()
@@ -83,8 +97,13 @@ function mountingFace(parent: Group, center: Vector3, axis: Vector3, outer: numb
     const t = (i + .5) * Math.PI / 2
     const point = center.clone().addScaledVector(right, Math.cos(t) * (outer - .010))
       .addScaledVector(into, Math.sin(t) * (outer - .010))
-      .addScaledVector(axis, width / 2 + .0035)
-    bolt(parent, point, axis)
+    const reach = width / 2 + .007
+    turned(joint, darkSteel, point, axis, [[-reach, 0], [-reach, .0035], [reach, .0035], [reach, 0]], 16)
+    for (const side of [-1, 1]) {
+      const seat = point.clone().addScaledVector(axis, side * (width / 2 + .0014))
+      ring(joint, darkSteel, seat, axis, .0082, .00355, .0028)
+      bolt(joint, point.clone().addScaledVector(axis, side * (width / 2 + .0073)), axis, .0071)
+    }
   }
 }
 
@@ -155,10 +174,9 @@ function exchanger(root: Group, low: Vector3, high: Vector3) {
   for (const [x, portY] of [[-1.112, .393], [-1.112, .942], [low.x, low.y], [high.x, high.y]]) {
     turned(chassis, flangeSteel, at(x, portY, .092), forward, [[0, .0221], [0, .038], [.010, .038],
       [.025, .031], [.074, .030], [.088, .041], [.101, .041], [.101, .0221], [0, .0221]])
-    ring(chassis, rubber, at(x, portY, .193), forward, .0375, .0221, .004)
-    mountingFace(chassis, at(x, portY, .213), forward, .047, .0221, .021)
-    turned(chassis, flangeSteel, at(x, portY, .222), forward, [[0, .0221], [0, .0385], [.009, .0362],
-      [.020, tubeRadius], [.020, .0221], [0, .0221]])
+    flangeJoint(chassis, at(x, portY, .200), forward, .047, .0221, .040)
+    turned(chassis, flangeSteel, at(x, portY, .219), forward, [[0, .0221], [0, .0365], [.009, .0345],
+      [.023, tubeRadius], [.023, .0221], [0, .0221]])
   }
   for (const x of [-1.136, -.762]) {
     box(chassis, support, x, .085, -.062, .105, .032, .52, .006)
@@ -183,20 +201,25 @@ function pump(group: Group) {
   }), paint)
   casting.position.z = .017
   group.add(casting)
-  ring(group, paintEdge, at(0, 0, .126), forward, .132, .043, .024)
-  ring(group, rubber, at(0, 0, .139), forward, .117, .043, .004)
-  turned(group, paint, at(0, 0, .142), forward, [[0, .027], [0, .106], [.010, .106],
-    [.024, .091], [.035, .071], [.049, .043], [.063, .036], [.099, .036], [.104, .029], [0, .027]])
+  ring(group, paintEdge, at(0, 0, .130), forward, .137, .042, .024).name = 'Volute casing rim'
+  ring(group, rubber, at(0, 0, .1427), forward, .127, .042, .0014).name = 'Recessed pump cover seal'
+  turned(group, paint, at(0, 0, .1434), forward, [[0, .0275], [0, .1275], [.004, .133], [.013, .133],
+    [.017, .129], [.017, .106], [.025, .096], [.039, .073], [.056, .044], [.067, .036], [.098, .036],
+    [.103, .030], [.103, .0275], [0, .0275]]).name = 'Pump cover and axial suction neck'
   for (let i = 0; i < 8; i++) {
     const t = 2 * Math.PI * i / 8
-    bolt(group, at(.1115 * Math.cos(t), .1115 * Math.sin(t), .1445), forward, .0074)
+    const x = .1165 * Math.cos(t), y = .1165 * Math.sin(t)
+    ring(group, darkSteel, at(x, y, .1619), forward, .0096, .0043, .003).name = 'Pump cover washer'
+    bolt(group, at(x, y, .1679), forward, .0068)
   }
-  mountingFace(group, at(0, 0, .2495), forward, .058, .0275, .020)
-  turned(group, flangeSteel, at(0, 0, .259), forward, [[0, .027], [0, .039], [.022, .037],
-    [.071, tubeRadius], [.071, .0221], [0, .027]])
+  flangeJoint(group, at(0, 0, .256), forward, .058, .0275, .035)
+  turned(group, flangeSteel, at(0, 0, .2725), forward, [[0, .0275], [0, .0365], [.018, .035],
+    [.0575, tubeRadius], [.0575, .0221], [0, .0275]])
   turned(group, paint, at(.075, 0, .067), up, [[.173, .0221], [.173, .048], [.205, .040],
-    [.249, .035], [.263, .035], [.263, .0221], [.173, .0221]])
-  mountingFace(group, at(.075, .263, .067), up, .055, .0221, .020)
+    [.228, .035], [.235, .035], [.235, .0221], [.173, .0221]])
+  flangeJoint(group, at(.075, .248, .067), up, .055, .0221, .033)
+  turned(group, flangeSteel, at(.075, 0, .067), up, [[.2635, .0221], [.2635, .033], [.267, .032],
+    [.273, tubeRadius], [.273, .0221], [.2635, .0221]])
 
   turned(group, darkSteel, at(0, 0, 0), forward, [[-.242, .050], [-.242, .111], [-.215, .113],
     [-.177, .081], [-.154, .071], [-.124, .071], [-.061, .107], [-.008, .119], [.023, .119], [.023, .052], [-.242, .050]])
@@ -212,10 +235,10 @@ function pump(group: Group) {
   for (const x of [-.052, .052]) for (const z of [-.479, -.356]) bolt(group, at(x, .177, z), up, .005, .004)
   box(group, paint, 0, -.123, -.458, .204, .067, .124, .010)
   for (const z of [.046, -.458]) for (const x of [-.086, .086]) {
-    box(group, iron, x, -.185, z, .071, .088, .126, .009)
-    box(group, rubber, x, -.228, z, .081, .022, .144, .010)
-    box(group, darkSteel, x, -.240, z, .083, .008, .148, .003)
-    bolt(group, at(x, -.216, z + .059), up, .008)
+    box(group, iron, x, -.179, z, .071, .076, .126, .009)
+    box(group, rubber, x, -.225, z, .081, .016, .144, .007).name = 'Pump vibration pad'
+    box(group, darkSteel, x, -.237, z, .083, .008, .148, .003).name = 'Pump mounting plate'
+    bolt(group, at(x, -.211, z + .059), up, .008)
   }
 }
 
@@ -234,12 +257,13 @@ function meter(group: Group, halfWidth: number) {
 function pipeStand(root: Group, x: number, y: number, z: number, supportZ: number) {
   const top = y - tubeRadius - .007
   box(root, support, x, (top + .068) / 2, supportZ, .038, top - .068, .038, .005)
-  box(root, support, x, .084, supportZ, .101, .027, .093, .006)
+  box(root, support, x, .0825, supportZ, .101, .027, .093, .006).name = 'Pipe stand mounting plate'
   if (Math.abs(z - supportZ) > .04) box(root, support, x, top - .012, (z + supportZ) / 2,
     .037, .024, Math.abs(z - supportZ) + .047, .004)
   ring(root, rubber, at(x, y, z), across, tubeRadius + .0033, tubeRadius - .0003, .023)
-  ring(root, support, at(x, y, z), across, tubeRadius + .007, tubeRadius + .0025, .018)
-  for (const dx of [-.031, .031]) bolt(root, at(x + dx, .101, supportZ), up, .007)
+  ring(root, support, at(x, y, z), across, tubeRadius + .007, tubeRadius + .0025, .018).name = 'Pipe clamp'
+  box(root, support, x, top - .003, z, .026, .008, .035, .002).name = 'Pipe clamp saddle'
+  for (const dx of [-.031, .031]) bolt(root, at(x + dx, .1005, supportZ), up, .007)
 }
 
 export function createModel() {
@@ -302,12 +326,28 @@ export function createModel() {
   pipeStand(root, 1.545, returnY, returnZ, .50)
   pipeStand(root, -.125, suctionPort.y, .684, .578)
 
+  // Each point lands in a solid part of the model for the scene's visibility ray.
+  const valveAnchors = [at(0, .022, .033), at(.192, .105, 0), at(0, .052, .006), at(-.125, .014, .052)]
   const components = {
-    flow: { part: gauge, point: gaugeCenter.clone().add(at(0, .119, .035)), center: gaugeCenter.clone().add(at(0, .062, .013)), size: at(.357, .268, .218), label: '流量计' },
-    pump: { part: pumpBody, point: pumpBase.clone().add(at(-.021, .04, .185)), center: pumpBase.clone().add(at(0, .045, -.092)), size: at(.524, .647, .855), label: '循环泵' },
-    supply: { part: supply.group, point: supplyCenter.clone().add(at(0, .074, .031)), center: supplyCenter.clone().add(at(.043, .036, 0)), size: at(.441, .237, .239), label: '供液隔离阀' },
-    return: { part: returning.group, point: returnCenter.clone().add(at(0, .073, .037)), center: returnCenter.clone().add(at(.036, .040, 0)), size: at(.455, .240, .246), label: '回液隔离阀' },
-  } satisfies Record<FocusTarget, { part: Group; point: Vector3; center: Vector3; size: Vector3; label: string }>
+    flow: {
+      part: gauge, point: gaugeCenter.clone().add(at(0, .119, .035)),
+      anchors: worldPoints(gaugeCenter, [at(0, .105, .049), at(0, .026, .035), at(-.064, .010, .027)]),
+      center: gaugeCenter.clone().add(at(0, .062, .013)), size: at(.357, .268, .218), label: '流量计',
+    },
+    pump: {
+      part: pumpBody, point: pumpBase.clone().add(at(-.021, .04, .185)),
+      anchors: worldPoints(pumpBase, [at(.070, .065, .161), at(-.104, -.042, .152), at(.125, -.040, .087), at(0, .160, -.418)]),
+      center: pumpBase.clone().add(at(0, .045, -.092)), size: at(.524, .647, .855), label: '循环泵',
+    },
+    supply: {
+      part: supply.group, point: supplyCenter.clone().add(at(0, .074, .031)), anchors: worldPoints(supplyCenter, valveAnchors),
+      center: supplyCenter.clone().add(at(.043, .036, 0)), size: at(.441, .237, .239), label: '供液隔离阀',
+    },
+    return: {
+      part: returning.group, point: returnCenter.clone().add(at(0, .073, .037)), anchors: worldPoints(returnCenter, valveAnchors),
+      center: returnCenter.clone().add(at(.036, .040, 0)), size: at(.455, .240, .246), label: '回液隔离阀',
+    },
+  } satisfies Record<FocusTarget, { part: Group; point: Vector3; anchors: Vector3[]; center: Vector3; size: Vector3; label: string }>
   for (const [target, item] of Object.entries(components)) item.part.userData.focusTarget = target
 
   return { root, components }
