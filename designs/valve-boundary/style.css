@@ -190,10 +190,18 @@ h2 { font: 700 clamp(1.36rem, 2vw, 1.7rem)/1.2 var(--serif); }
 .valve-cabinet-tag[data-active="true"] { color: #203228; background: #edf1e8; border-color: #57715e; }
 .valve-leader { position: absolute; height: 1px; transform-origin: left center; background: #26392caa; }
 
-.view-footer { justify-content: space-between; }
-.camera-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.view-footer { justify-content: space-between; flex-wrap: wrap; }
+.camera-actions { display: flex; gap: 5px; flex-wrap: wrap; max-width: 100%; }
 .view-footer p { font-size: .76rem; text-align: right; line-height: 1.4; }
-#jump-record { margin-left: auto; background: #e8ebdf; border-color: #e8ebdf; color: #26392d; white-space: nowrap; }
+#jump-record {
+  max-width: 100%;
+  margin-left: auto;
+  padding-block: 6px;
+  background: #e8ebdf;
+  border-color: #e8ebdf;
+  color: #26392d;
+  overflow-wrap: anywhere;
+}
 #jump-record:hover { background: #f7f4e9; }
 
 .plan {
@@ -204,7 +212,7 @@ h2 { font: 700 clamp(1.36rem, 2vw, 1.7rem)/1.2 var(--serif); }
   background: #f6f4ed;
 }
 .plan-heading, .plan-bottom { display: flex; justify-content: space-between; align-items: baseline; gap: 9px; }
-.plan-heading h2 { font-size: 1.24rem; }
+.plan-heading h2 { font-size: 1.24rem; white-space: nowrap; }
 .plan-heading > span, .plan-bottom { color: var(--muted); font-size: .75rem; }
 .network {
   --rail-height: 20px;
@@ -275,23 +283,28 @@ h2 { font: 700 clamp(1.36rem, 2vw, 1.7rem)/1.2 var(--serif); }
 .plan-column[data-selected="true"]::after { border: 1px dashed var(--boundary); background: #a84d2729; z-index: -2; }
 .plan-column[data-selected="true"] .rack-node { border-color: var(--boundary); color: #753c21; }
 .plan-port {
+  --port-padding: 8px;
+  --port-symbol-width: 14px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  justify-self: start;
   gap: 5px;
   z-index: 1;
-  width: 64px;
+  width: max-content;
+  min-width: 64px;
   min-height: 32px;
-  padding: 0 8px;
+  margin-inline-start: calc(50% - var(--port-padding) - var(--port-symbol-width) / 2 - 1px);
+  padding: 0 var(--port-padding);
   border: 1px solid transparent;
   background: transparent;
   border-radius: 2px;
-  transform: translateX(16px);
   font: 650 .73rem/1 var(--mono);
+  white-space: nowrap;
 }
 .plan-port i {
   position: relative;
-  width: 14px;
+  width: var(--port-symbol-width);
   height: 10px;
   flex: 0 0 auto;
   background: #f6f4ed;
