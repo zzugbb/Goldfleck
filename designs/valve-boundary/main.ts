@@ -16,6 +16,12 @@ const stage = document.querySelector<HTMLElement>('#stage')!
 const stageMessage = document.querySelector<HTMLElement>('#stage-message')!
 const viewer = document.querySelector<HTMLElement>('#viewer')!
 const viewerContext = document.querySelector<HTMLElement>('#viewer-context')!
+const locator = document.querySelector<HTMLElement>('#locator')!
+const locatorLabel = document.querySelector<HTMLElement>('#locator-label')!
+const locatorNote = document.querySelector<HTMLElement>('#locator-note')!
+const locatorCanvas = document.querySelector<HTMLCanvasElement>('#locator-image')!
+const locatorMarker = document.querySelector<HTMLElement>('#locator-marker')!
+const jumpRecord = document.querySelector<HTMLButtonElement>('#jump-record')!
 const result = document.querySelector<HTMLElement>('#result')!
 const resultTitle = document.querySelector<HTMLElement>('#result-title')!
 const resultNote = document.querySelector<HTMLElement>('#result-note')!
@@ -31,6 +37,10 @@ const observedInputs = document.querySelectorAll<HTMLInputElement>('input[name^=
 const valveTags = {
   supply: document.querySelector<HTMLElement>('#supply-tag')!,
   return: document.querySelector<HTMLElement>('#return-tag')!,
+}
+const records = {
+  supply: document.querySelector<HTMLElement>('#record-supply')!,
+  return: document.querySelector<HTMLElement>('#record-return')!,
 }
 
 const state: ValveSceneState = {
@@ -92,6 +102,15 @@ function sync() {
   otherRackState.textContent = otherSummary(other, positions[other])
   const viewName = view === 'row' ? '当前预案 · ' + rackNames[rack] : tag(rack, view) + ' · ' + flowNames[view] + '隔离阀'
   viewerContext.textContent = viewName + (showExample ? ' · 手柄方向示意' : '')
+  viewerContext.hidden = view !== 'row'
+  locator.hidden = view === 'row' || stage.dataset.scene !== 'ready'
+  jumpRecord.hidden = view === 'row'
+  if (view !== 'row') {
+    locatorLabel.textContent = rackNames[rack] + ' · ' + flowNames[view] + '支路'
+    locatorNote.hidden = !showExample
+    jumpRecord.textContent = '记录 ' + tag(rack, view) + ' 阀位'
+    jumpRecord.setAttribute('aria-controls', records[view].id)
+  }
   for (const button of rackButtons) button.setAttribute('aria-pressed', String(button.dataset.rackChoice === rack))
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.viewChoice === view))
   for (const button of locateButtons) {
@@ -139,6 +158,18 @@ for (const button of locateButtons) {
 for (const button of planButtons) {
   button.addEventListener('click', () => locate(button.dataset.planRack as Rack, button.dataset.planFlow as Flow))
 }
+jumpRecord.addEventListener('click', () => {
+  const { view } = state
+  if (view === 'row') return
+  const record = records[view]
+  const radio = record.querySelector<HTMLInputElement>('input:checked')
+  const bounds = record.getBoundingClientRect()
+  if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    record.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'center' })
+  }
+  radio?.focus({ preventScroll: true })
+})
 for (const input of observedInputs) {
   input.addEventListener('change', () => {
     const flow = input.name === 'observed-supply' ? 'supply' : 'return'
@@ -155,7 +186,9 @@ for (const button of cameraButtons) {
 }
 
 sync()
-void import('./scene').then(({ createValveScene }) => createValveScene(stage, { cduUrl, rackUrl }, select)).then(result => {
+void import('./scene').then(({ createValveScene }) => createValveScene(
+  stage, { cduUrl, rackUrl }, select, { canvas: locatorCanvas, marker: locatorMarker },
+)).then(result => {
   scene = result
   stage.dataset.scene = 'ready'
   stage.setAttribute('aria-busy', 'false')

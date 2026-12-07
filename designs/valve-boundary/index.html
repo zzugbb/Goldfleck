@@ -35,8 +35,21 @@
             <button type="button" data-view-choice="supply" aria-pressed="false" aria-controls="stage">供液阀</button>
             <button type="button" data-view-choice="return" aria-pressed="false" aria-controls="stage">回液阀</button>
           </div>
-          <div class="stage" id="stage" data-scene="loading" data-rack="b" data-view="row" aria-busy="true">
-            <p class="stage-message" id="stage-message" role="status">正在加载三维模型，隔离预案可先在下方核对。</p>
+          <div class="view-surface">
+            <div class="stage" id="stage" data-scene="loading" data-rack="b" data-view="row" aria-busy="true">
+              <p class="stage-message" id="stage-message" role="status">正在加载三维模型，隔离预案可先在下方核对。</p>
+            </div>
+            <aside class="locator" id="locator" aria-labelledby="locator-title locator-label" hidden>
+              <div class="locator-info">
+                <span id="locator-title">整排位置</span>
+                <strong id="locator-label"></strong>
+                <span id="locator-note" hidden>手柄方向示意</span>
+              </div>
+              <div class="locator-preview" aria-hidden="true">
+                <canvas id="locator-image" width="256" height="184"></canvas>
+                <i id="locator-marker" hidden></i>
+              </div>
+            </aside>
           </div>
           <figcaption class="view-footer">
             <div class="camera-actions" role="group" aria-label="镜头控制">
@@ -45,6 +58,7 @@
               <button type="button" data-camera="reset" disabled>复位</button>
             </div>
             <p id="viewer-context" aria-live="polite">当前预案 · B 柜</p>
+            <button type="button" id="jump-record" hidden>记录阀位</button>
           </figcaption>
         </figure>
 
@@ -87,7 +101,7 @@
             <span>演示</span>
           </div>
           <p class="records-note">按现场观察记录阀位。预案目标为两侧关位。</p>
-          <div class="valve-record" data-record="supply">
+          <div class="valve-record" id="record-supply" data-record="supply">
             <div class="valve-row">
               <h3 id="supply-label"><code id="supply-tag">B-S</code><span>供液隔离阀</span></h3>
               <button type="button" data-locate="supply" aria-controls="stage" aria-pressed="false" aria-label="定位供液阀 B-S">定位 <span aria-hidden="true">↗</span></button>
@@ -99,7 +113,7 @@
             </div>
           </div>
 
-          <div class="valve-record" data-record="return">
+          <div class="valve-record" id="record-return" data-record="return">
             <div class="valve-row">
               <h3 id="return-label"><code id="return-tag">B-R</code><span>回液隔离阀</span></h3>
               <button type="button" data-locate="return" aria-controls="stage" aria-pressed="false" aria-label="定位回液阀 B-R">定位 <span aria-hidden="true">↗</span></button>

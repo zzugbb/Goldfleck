@@ -1,7 +1,7 @@
 import {
   ACESFilmicToneMapping, Box3, BufferGeometry, CanvasTexture, Color, DirectionalLight,
   Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
-  OrthographicCamera, PlaneGeometry, PMREMGenerator, Raycaster, RectAreaLight, Scene, Vector2, Vector3,
+  OrthographicCamera, PlaneGeometry, PMREMGenerator, Raycaster, RectAreaLight, Scene, Vector2, Vector3, Vector4,
   WebGLRenderer, type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -83,7 +83,7 @@ function reflectionStudio(renderer: WebGLRenderer) {
 }
 
 export async function createValveScene(host: HTMLElement, urls: { cduUrl: string; rackUrl: string },
-  onPick: (rack: Rack, flow: Flow) => void) {
+  onPick: (rack: Rack, flow: Flow) => void, locator: { canvas: HTMLCanvasElement; marker: HTMLElement }) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [cduAsset, rackAsset] = await Promise.all([
@@ -165,6 +165,62 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   let width = 1, height = 1, baseZoom = 1, pending = 0, dead = false
   const projected = new Vector3()
   const selected = () => labels.find(unit => unit.rack === state.rack && unit.flow === state.view)
+  const miniCamera = new OrthographicCamera(-1, 1, .5, -.5, .01, 40)
+  miniCamera.position.copy(rowCenter).addScaledVector(rowDirection, 8.2)
+  miniCamera.lookAt(rowCenter)
+  miniCamera.updateMatrixWorld()
+  const miniInk = locator.canvas.getContext('2d')
+  let lastThumbnail = ''
+
+  function showAssembly(row: boolean) {
+    ground.visible = equipment.visible = doorLight.visible = network.headers.visible = row
+    for (const unit of labels) {
+      unit.branch.visible = row || (unit.rack === state.rack && unit.flow === state.view)
+      unit.detail(!row)
+    }
+  }
+
+  function updateLocator(center: Vector3) {
+    const { canvas: thumbnail, marker } = locator
+    if (!miniInk || !thumbnail.width || !thumbnail.height) return
+    const scale = Math.min(1, canvas.width / thumbnail.width, canvas.height / thumbnail.height)
+    const w = Math.max(1, Math.round(thumbnail.width * scale))
+    const h = Math.max(1, Math.round(thumbnail.height * scale))
+    const angles = labels.map(({ rack, flow }) => Number(state.positions[rack][flow] === 'closed')).join('')
+    const key = [thumbnail.width, thumbnail.height, w, h, angles].join('/')
+    if (key !== lastThumbnail) {
+      const aspect = thumbnail.width / thumbnail.height
+      miniCamera.left = -aspect / 2
+      miniCamera.right = aspect / 2
+      miniCamera.zoom = 1 / (fitHeight(rowSize, rowDirection, aspect) * 1.08)
+      miniCamera.updateProjectionMatrix()
+      const viewport = renderer.getViewport(new Vector4())
+      const scissor = renderer.getScissor(new Vector4())
+      const scissored = renderer.getScissorTest()
+      const dpr = renderer.getPixelRatio()
+      try {
+        showAssembly(true)
+        // The GL viewport starts in the lower left; drawImage crops from the upper left.
+        renderer.setViewport(0, 0, w / dpr, h / dpr)
+        renderer.setScissor(0, 0, w / dpr, h / dpr)
+        renderer.setScissorTest(true)
+        renderer.render(scene, miniCamera)
+        miniInk.clearRect(0, 0, thumbnail.width, thumbnail.height)
+        miniInk.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, thumbnail.width, thumbnail.height)
+        lastThumbnail = key
+      } finally {
+        renderer.setViewport(viewport)
+        renderer.setScissor(scissor)
+        renderer.setScissorTest(scissored)
+        showAssembly(false)
+      }
+    }
+    projected.copy(center).project(miniCamera)
+    marker.style.left = (1 + projected.x) * 50 + '%'
+    marker.style.top = (1 - projected.y) * 50 + '%'
+    marker.hidden = false
+  }
+
   function project(point: Vector3) {
     projected.copy(point).project(camera)
     return { x: (projected.x + 1) * width * .5, y: (1 - projected.y) * height * .5,
@@ -173,6 +229,8 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
   function render() {
     pending = 0
     if (dead) return
+    const unit = selected()
+    if (unit) updateLocator(unit.center)
     camera.updateMatrixWorld()
     renderer.render(scene, camera)
     const row = state.view === 'row'
@@ -253,12 +311,10 @@ export async function createValveScene(host: HTMLElement, urls: { cduUrl: string
     state = { ...next }
     const row = state.view === 'row'
     if (!row && overlay.contains(document.activeElement)) canvas.focus({ preventScroll: true })
-    ground.visible = equipment.visible = doorLight.visible = network.headers.visible = row
+    showAssembly(row)
     for (const unit of labels) {
       const position = state.positions[unit.rack][unit.flow]
       unit.valve.setPosition(position === 'unknown' ? 'open' : position)
-      unit.branch.visible = row || (unit.rack === state.rack && unit.flow === state.view)
-      unit.detail(!row)
       unit.button.textContent = row ? unit.id : unit.id + ' · ' + (position === 'unknown' ? '待核对' : names[unit.flow])
       unit.button.dataset.position = position
       unit.button.dataset.mode = row ? 'row' : 'detail'
