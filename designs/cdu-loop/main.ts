@@ -224,7 +224,7 @@ async function start() {
     const assets = {
       cduUrl: new URL('./cdu.glb', import.meta.url).href,
       overviewRackUrl: new URL('./rack-overview.glb', import.meta.url).href,
-      detailRackUrl: new URL('../liquid-rack/rack.glb', import.meta.url).href,
+      detailRackUrl: new URL('./rack-inspection.glb', import.meta.url).href,
     }
     scene = await createLoopScene(host, assets, showRoute, showWire, onRackState)
     host.dataset.state = 'ready'

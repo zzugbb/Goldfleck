@@ -1,7 +1,8 @@
 import {
   ACESFilmicToneMapping, Box3, Box3Helper, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator,
-  Raycaster, RectAreaLight, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
+  Raycaster, RectAreaLight, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type BufferGeometry,
+  type Intersection, type Material,
   type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -107,6 +108,7 @@ function rackInstances(model: Object3D) {
   const batches = new Map<BufferGeometry, Map<Material, Matrix4[]>>()
   const instances: { mesh: InstancedMesh; matrices: Matrix4[] }[] = []
   const separate: { mesh: Mesh; index: number }[] = []
+  const separateIds = new Map<Object3D, RackId>()
   model.updateMatrixWorld(true)
   const placements = slots.map(({ position }) => new Matrix4().makeTranslation(position.x, position.y, position.z))
   model.traverseVisible(node => {
@@ -119,6 +121,7 @@ function rackInstances(model: Object3D) {
         mesh.matrixAutoUpdate = false
         group.add(mesh)
         separate.push({ mesh, index })
+        separateIds.set(mesh, slots[index].id)
       }
       return
     }
@@ -140,6 +143,11 @@ function rackInstances(model: Object3D) {
   let shown: RackId | undefined
   return {
     group,
+    routeAt(hit: Intersection) {
+      if (hit.object.parent !== group) return undefined
+      if (hit.instanceId !== undefined) return slots[hit.instanceId % slots.length].id
+      return separateIds.get(hit.object)
+    },
     show(rack?: RackId) {
       if (rack === shown) return
       shown = rack
@@ -178,11 +186,10 @@ function connectionPin(host: HTMLElement, text: string, target: string) {
 
 const projected = new Vector3()
 
-function segmentDistance(x: number, y: number, p: Vector3, q: Vector3) {
-  const dx = q.x - p.x
-  const dy = q.y - p.y
-  const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1)))
-  return (x - p.x - t * dx) ** 2 + (y - p.y - t * dy) ** 2
+function visibleMeshes(root: Object3D) {
+  const meshes: Mesh[] = []
+  root.traverseVisible(node => { if (node instanceof Mesh) meshes.push(node) })
+  return meshes
 }
 
 function frameFor(bounds: Box3) {
@@ -209,6 +216,9 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
   cdu.updateMatrixWorld(true)
   const fws = { supply: anchor(cdu, 'fws_supply'), return: anchor(cdu, 'fws_return') }
   const tcs = { supply: anchor(cdu, 'tcs_supply'), return: anchor(cdu, 'tcs_return') }
+  const tcsRisers = new Set([
+    cdu.getObjectByName('CDU_RISER_TCS_SUPPLY'), cdu.getObjectByName('CDU_RISER_TCS_RETURN'),
+  ])
   const wiring = buildCduWiring(cdu)
   const cduBounds = new Box3().setFromObject(cdu)
   const portBounds = new Box3().setFromPoints([fws.supply, fws.return, tcs.supply, tcs.return])
@@ -292,6 +302,11 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
   const first = new Vector3()
   const next = new Vector3()
   const focus = new Vector3()
+  const zoomStep = 1.3
+  const portCenters = {
+    fws: fws.supply.clone().lerp(fws.return, .5),
+    tcs: tcs.supply.clone().lerp(tcs.return, .5),
+  }
   const leadStart = new Vector3()
   let view: View = 'system'
   let route: RouteId = 'rack-a'
@@ -384,10 +399,16 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
   function draw() {
     pending = 0
     const aspect = width / height
-    if (view === 'cdu-wiring') {
-      const entry = wiring.connections[wire].entry
-      const zoomFocus = 1 - 1 / Math.max(1, camera.zoom)
-      focus.copy(wireFrame.center).lerp(entry, zoomFocus)
+    const portSide = route === 'facility' ? 'fws' : 'tcs'
+    if (view === 'cdu-wiring' || view === 'ports') {
+      if (view === 'ports') {
+        // Keep both circuits in context through the first zoom step.
+        const blend = Math.max(0, (camera.zoom - zoomStep) / (orbit.maxZoom - zoomStep))
+        focus.lerpVectors(frames.ports.center, portCenters[portSide], blend)
+      } else {
+        const zoomFocus = 1 - 1 / Math.max(1, camera.zoom)
+        focus.lerpVectors(wireFrame.center, wiring.connections[wire].entry, zoomFocus)
+      }
       camera.position.add(focus).sub(orbit.target)
       orbit.target.copy(focus)
     }
@@ -404,7 +425,6 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
     camera.top = halfHeight
     camera.bottom = -halfHeight
     camera.updateProjectionMatrix()
-    const portSide = route === 'facility' ? 'fws' : 'tcs'
     for (const port of cduPorts) port.highlight.visible = view === 'ports' && port.circuit === portSide
     renderer.render(scene, camera)
 
@@ -467,12 +487,13 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
     for (const port of cduPorts) project(port.point, port.projected)
     const midpoint = cduPorts.reduce((sum, port) => sum + port.projected.x, 0) / cduPorts.length
     const middleHeight = cduPorts.reduce((sum, port) => sum + port.projected.y, 0) / cduPorts.length
-    for (const { circuit, node, leader, projected: point } of cduPorts) {
+    const ordered = [...cduPorts].sort((a, b) => Number(b.circuit === side) - Number(a.circuit === side))
+    const placed: { left: number; right: number; top: number; bottom: number }[] = []
+    for (const { circuit, node, leader, projected: point } of ordered) {
+      node.dataset.active = leader.dataset.active = String(circuit === side)
       const onScreen = point.x > 4 && point.x < width - 4 && point.y > 5 && point.y < height - 5
       node.hidden = leader.hidden = !onScreen
       if (!onScreen) continue
-      const active = circuit === side
-      node.dataset.active = leader.dataset.active = String(active)
       const outward = point.x < midpoint ? -1 : 1
       const halfWidth = node.offsetWidth / 2
       const labelHeight = node.offsetHeight
@@ -491,9 +512,15 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
       // At narrow widths the upper and lower labels leave from opposite ends.
       const preferred = point.y < middleHeight ? [above, below] : [below, above]
       const candidates = roomBeside ? [clampY(point.y + labelHeight / 2), ...preferred] : preferred
-      const y = candidates.find(candidate => !crossesOpening(candidate))
+      const left = x - halfWidth
+      const right = x + halfWidth
+      const nearby = placed.filter(rect => left < rect.right + 4 && right > rect.left - 4)
+      for (const rect of nearby) candidates.push(clampY(rect.top - 4), clampY(rect.bottom + labelHeight + 4))
+      const y = candidates.find(bottom => !crossesOpening(bottom) &&
+        nearby.every(rect => bottom <= rect.top - 4 || bottom - labelHeight >= rect.bottom + 4))
       node.hidden = leader.hidden = y === undefined
       if (y === undefined) continue
+      placed.push({ left, right, top: y - labelHeight, bottom: y })
       const edge = Math.max(x - halfWidth + 2, Math.min(x + halfWidth - 2, point.x))
       const linkY = Math.max(y - labelHeight + 1, Math.min(y - 1, point.y))
       const distance = Math.hypot(edge - point.x, linkY - point.y)
@@ -549,6 +576,18 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
     camera.position.setFromSphericalCoords(7, power ? .70 : .74, azimuth).add(orbit.target)
   }
 
+  function describeView() {
+    const circuit = route === 'facility' ? 'FWS 的供水入口和回水出口' : 'A、B 柜共用的 TCS 供液出口和回液入口'
+    const descriptions = {
+      system: '一台 XDU2300 和两台 GB300 机柜的三维供回液回路',
+      unit: 'Vertiv XDU2300 冷却液分配单元外观',
+      ports: `XDU2300 顶部四个接口，当前突出${circuit}`,
+      'rack-ports': `${selectedRack() === 'rack-b' ? 'B' : 'A'} 柜顶部的供液入口、回液出口与连接软管`,
+      'cdu-wiring': 'XDU2300 后顶板的电源和通信穿线路径',
+    }
+    canvas.setAttribute('aria-label', descriptions[view])
+  }
+
   function reset(nextView: View) {
     view = nextView
     const system = view === 'system'
@@ -577,10 +616,7 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
     if (wiringDetail) aimWiringCamera()
     else camera.position.setFromSphericalCoords(7, polar, azimuth).add(orbit.target)
     camera.zoom = 1
-    canvas.setAttribute('aria-label', rackDetail
-      ? `${selectedRack() === 'rack-b' ? 'B' : 'A'} 柜顶部的供液入口、回液出口与连接软管`
-      : wiringDetail ? 'XDU2300 后顶板的电源和通信穿线路径'
-        : '一台 XDU2300 和两台 GB300 机柜的三维供回液回路')
+    describeView()
     orbit.update()
     requestDraw()
   }
@@ -604,35 +640,62 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
       if (matched) onWire(matched)
       return
     }
-    if (!racks) return
-    let closest = tolerance ** 2
-    let matched: RouteId | undefined
-    for (const pipe of racks.network.piping) {
-      const distance = pathDistance(pipe.samples, x, y)
-      if (distance < closest) {
-        closest = distance
-        matched = pipe.routes.includes(route) ? route : pipe.routes[0]
-      }
-    }
-    if (matched) {
-      onSelect(matched)
-      return
-    }
-    ray.setFromCamera(mouse.set(x * 2 / width - 1, 1 - y * 2 / height), camera)
-    const cabinet = racks.cabinets.find(({ box }) => ray.ray.intersectsBox(box))
-    if (cabinet) onSelect(cabinet.id)
-    else if (ray.ray.intersectsBox(cduBounds)) onSelect('facility')
+    const matched = racks && pickSystem(racks, x, y, tolerance)
+    if (matched) onSelect(matched)
   })
 
-  function pathDistance(samples: Vector3[], x: number, y: number) {
-    let distance = Infinity
-    project(samples[0], first)
-    for (let i = 1; i < samples.length; i++) {
-      project(samples[i], next)
-      distance = Math.min(distance, segmentDistance(x, y, first, next))
-      first.copy(next)
+  function pickSystem(topology: NonNullable<typeof racks>, x: number, y: number, tolerance: number) {
+    const cabinet = rackModels.overview ?? rackModels.detail
+    const pipeMeshes = visibleMeshes(topology.network.group)
+    const cabinetMeshes = cabinet ? visibleMeshes(cabinet.group) : []
+    const cduMeshes = visibleMeshes(cdu)
+    const hitAt = (px: number, py: number) => {
+      ray.setFromCamera(mouse.set(px * 2 / width - 1, 1 - py * 2 / height), camera)
+      const hits = [ray.intersectObjects(pipeMeshes, false)[0]]
+      if (ray.ray.intersectsBox(cduBounds)) hits.push(ray.intersectObjects(cduMeshes, false)[0])
+      if (topology.cabinets.some(({ box }) => ray.ray.intersectsBox(box))) {
+        hits.push(ray.intersectObjects(cabinetMeshes, false)[0])
+      }
+      return hits.reduce<Intersection | undefined>((nearest, hit) =>
+        hit && (!nearest || hit.distance < nearest.distance) ? hit : nearest, undefined)
     }
-    return distance
+    const routeForPart = (options: readonly RouteId[]) => options.includes(route) ? route : options[0]
+    const exact = hitAt(x, y)
+    if (exact) {
+      const options = topology.network.routesAt(exact.object)
+      if (options) return routeForPart(options)
+      const rack = cabinet?.routeAt(exact)
+      if (rack) return rack
+      for (let part: Object3D | null = exact.object; part; part = part.parent) {
+        if (tcsRisers.has(part)) return route === 'rack-b' ? route : 'rack-a'
+      }
+      return 'facility'
+    }
+
+    // Only extend the target when the tap hits empty space. Check the solid
+    // again at the nearby point, so a pipe behind another surface cannot win.
+    let closest = tolerance ** 2
+    let nearby: RouteId | undefined
+    for (const { samples } of topology.network.piping) {
+      project(samples[0], first)
+      for (let i = 1; i < samples.length; i++) {
+        project(samples[i], next)
+        const dx = next.x - first.x
+        const dy = next.y - first.y
+        const t = Math.max(0, Math.min(1, ((x - first.x) * dx + (y - first.y) * dy) / (dx ** 2 + dy ** 2 || 1)))
+        const px = first.x + dx * t
+        const py = first.y + dy * t
+        const distance = (x - px) ** 2 + (y - py) ** 2
+        first.copy(next)
+        if (distance >= closest) continue
+        const part = hitAt(px, py)
+        const options = part && topology.network.routesAt(part.object)
+        if (!options) continue
+        closest = distance
+        nearby = routeForPart(options)
+      }
+    }
+    return nearby
   }
 
   canvas.addEventListener('webglcontextrestored', () => {
@@ -681,13 +744,14 @@ export async function createLoopScene(host: HTMLElement, urls: ModelUrls,
     },
     selectWire,
     zoom(direction: 'in' | 'out') {
-      const scale = direction === 'in' ? 1.3 : 1 / 1.3
+      const scale = direction === 'in' ? zoomStep : 1 / zoomStep
       camera.zoom = Math.max(orbit.minZoom, Math.min(orbit.maxZoom, camera.zoom * scale))
       requestDraw()
     },
     select(nextRoute: RouteId) {
       const rackChanged = nextRoute !== route
       route = nextRoute
+      if (view === 'ports') describeView()
       racks?.network.select(route)
       if (view === 'rack-ports' && rackChanged) {
         reset(view)

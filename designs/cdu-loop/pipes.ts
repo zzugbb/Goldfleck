@@ -1,6 +1,6 @@
 import {
   ConeGeometry, CubicBezierCurve3, CurvePath, Group, LineCurve3, Mesh,
-  MeshBasicMaterial, TubeGeometry, Vector3, type Curve, type MeshStandardMaterial,
+  MeshBasicMaterial, TubeGeometry, Vector3, type Curve, type MeshStandardMaterial, type Object3D,
 } from 'three'
 import { flowColors, type Flow, type RouteId } from './data'
 import {
@@ -13,6 +13,7 @@ export type Ports = Record<Flow, Vector3>
 export interface Pipe {
   routes: readonly RouteId[]
   samples: Vector3[]
+  targets: Mesh[]
   select(route: RouteId): void
 }
 
@@ -91,6 +92,7 @@ function addPipe(group: Group, directions: Group, path: Curve<Vector3>, radius: 
   return {
     routes,
     samples: path.getSpacedPoints(56),
+    targets: [mesh, ...markers],
     select(route: RouteId) {
       for (const marker of markers) marker.visible = routes.includes(route)
     },
@@ -102,6 +104,16 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
   const directions = new Group()
   group.add(directions)
   const piping: Pipe[] = []
+  const routesByPart = new Map<Object3D, readonly RouteId[]>()
+  const fittings = (routes: readonly RouteId[]) => {
+    const assembly = new Group()
+    routesByPart.set(assembly, routes)
+    group.add(assembly)
+    return assembly
+  }
+  const facilityFittings = fittings(facilityRoute)
+  const sharedFittings = fittings(rackRoutes)
+  const branchFittings = { 'rack-a': fittings(['rack-a']), 'rack-b': fittings(['rack-b']) }
   const facility = new Vector3(fws.supply.x - 1.54, 3.50, .42)
   const rackConnections = {
     'rack-a': { supply: rackA.supply.clone(), return: rackA.return.clone() },
@@ -120,11 +132,11 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
     const headA = new Vector3(rackA[flow].x, headerY, headerZ)
     const headB = new Vector3(rackB[flow].x, headerY, headerZ)
     const outer = new Vector3(facility.x, plantY, plantZ)
-    const plantPipe = mountCduFlange(group, primary)
-    const techPipe = mountCduFlange(group, secondary)
-    const plantEnd = mountFacilityEnd(group, outer, across)
+    const plantPipe = mountCduFlange(facilityFittings, primary)
+    const techPipe = mountCduFlange(sharedFittings, secondary)
+    const plantEnd = mountFacilityEnd(facilityFittings, outer, across)
     const headerEnd = headB.clone().addScaledVector(across, .13)
-    closeHeaderEnd(group, headerEnd, across)
+    closeHeaderEnd(branchFittings['rack-b'], headerEnd, across)
 
     piping.push(addPipe(group, directions, pipeBends([plantPipe, atHeight(plantPipe, plantY), atHeight(plantPipe, plantY, plantZ), plantEnd]),
       pipeRadius, steelPipe, flow, facilityRoute, supply))
@@ -134,9 +146,10 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
 
     for (const [point, tap, route] of [[rackA[flow], headA, 'rack-a'], [rackB[flow], headB, 'rack-b']] as const) {
       const face = point.clone().addScaledVector(up, -.0008)
-      mountTakeoff(group, tap)
-      const hoseTop = mountReducer(group, atHeight(tap, tap.y - .132))
-      const hoseBottom = mountHoseEnd(group, face)
+      const branch = branchFittings[route]
+      mountTakeoff(branch, tap)
+      const hoseTop = mountReducer(branch, atHeight(tap, tap.y - .132))
+      const hoseBottom = mountHoseEnd(branch, face)
       const hose = addPipe(group, directions, flexHose(hoseTop, hoseBottom), hoseRadius, rubberHose, flow, [route], !supply)
       hose.samples.unshift(tap)
       hose.samples.push(point)
@@ -144,12 +157,18 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
       rackConnections[route][flow].addScaledVector(up, .060)
     }
   }
+  for (const pipe of piping) {
+    for (const target of pipe.targets) routesByPart.set(target, pipe.routes)
+  }
   return {
     group,
     directions,
     piping,
     facility,
     rackConnections,
+    routesAt(object: Object3D) {
+      return routesByPart.get(object) ?? (object.parent ? routesByPart.get(object.parent) : undefined)
+    },
     select(route: RouteId) {
       for (const pipe of piping) pipe.select(route)
     },

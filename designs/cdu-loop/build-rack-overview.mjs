@@ -1,4 +1,5 @@
 // Run with Node after npm ci. Optionally pass an output path to compare variants.
+// Pass --inspection to retain the detailed original geometry around the roof.
 // The source is the full NVIDIA SimReady rack derivative next to this work.
 import fs from 'node:fs'
 import { Box3, Matrix3, Vector3 } from 'three'
@@ -7,7 +8,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 const input = new URL('../liquid-rack/rack.glb', import.meta.url)
-const output = process.argv[2] ?? new URL('./rack-overview.glb', import.meta.url)
+const args = process.argv.slice(2)
+const inspection = args.includes('--inspection')
+const output = args.find(arg => arg !== '--inspection')
+  ?? new URL(inspection ? './rack-inspection.glb' : './rack-overview.glb', import.meta.url)
 const bytes = fs.readFileSync(input)
 const original = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -24,6 +28,7 @@ const normal = new Vector3()
 const normalMatrix = new Matrix3()
 const box = new Box3()
 const buckets = new Map()
+const exactMeshes = new Map()
 let faces = 0
 
 function repeatedKey(mesh, budget) {
@@ -40,9 +45,39 @@ for (const part of exterior.children) {
   part.traverseVisible(mesh => {
     if (!mesh.isMesh) return
     const budget = plan(mesh, part.name)
-    const key = budget && repeatedKey(mesh, budget)
+    const key = budget && !inspectionZone(mesh, part.name) && repeatedKey(mesh, budget)
     if (key) repeats.set(key, (repeats.get(key) ?? 0) + 1)
   })
+}
+
+function inspectionZone(mesh, part) {
+  if (!inspection) return null
+  box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld)
+  // The complete two quick-disconnect assemblies are visible through the guard.
+  if (part.startsWith('tn__LC0600') || box.min.y >= 2.18) return 'whole'
+  // The original base fittings and seismic hardware set the floor and depth bounds.
+  if (/SEISMICKIT(?:ASSY|COVER)|HOSE1_2INID_LIQUIDEVAC/.test(mesh.parent.name)) return 'whole'
+  // The cast rear supports remain visible below the guard at the widest overhead angle.
+  if (box.max.y >= 1.28 && /CASTREARSUPPORT|SMASSYDGXCBLROUTEMIDMOUNT/.test(mesh.parent.name)) return 'whole'
+  // Retain original triangles through the upper rear guard and chassis rails.
+  const rear = /CABINETASSY|REAR_BEZEL/.test(part) && box.max.y >= 1.74 && box.min.z < -.36
+  if (box.max.y >= 2.18 || rear) return rear ? 'rear' : 'roof'
+  return null
+}
+
+function keepExact(mesh, indices, sourceCount) {
+  if (!indices.length) return
+  const full = indices.length === sourceCount
+  const key = full ? `${mesh.geometry.uuid}:${mesh.material.name}` : mesh.uuid
+  let group = exactMeshes.get(key)
+  if (!group) {
+    const material = materials.findIndex(candidate => candidate.name === mesh.material.name)
+    if (material < 0) throw new Error(`Unknown source material for ${mesh.name}`)
+    group = { indices, geometry: mesh.geometry, material, instances: [] }
+    exactMeshes.set(key, group)
+  }
+  group.instances.push({ name: mesh.name, matrix: mesh.matrixWorld.toArray() })
+  faces += indices.length / 3
 }
 
 function plan(mesh, part) {
@@ -101,8 +136,9 @@ function cluster(indices, positions, normals, cell) {
 
 function record(mesh, part) {
   const budget = plan(mesh, part)
-  if (!budget) return
-  const key = repeatedKey(mesh, budget)
+  const zone = inspectionZone(mesh, part)
+  if (!budget && !zone) return
+  const key = !zone && repeatedKey(mesh, budget)
   const repeated = repeats.get(key) > 1
   const cached = repeated && buckets.get(key)
   if (cached) {
@@ -111,12 +147,44 @@ function record(mesh, part) {
     return
   }
   const { position, normal: vertexNormals } = mesh.geometry.attributes
+  const sourceIndices = mesh.geometry.index?.array ?? Uint32Array.from({ length: position.count }, (_, index) => index)
+  if (zone === 'whole') {
+    keepExact(mesh, Uint32Array.from(sourceIndices), sourceIndices.length)
+    return
+  }
   let positions = new Float32Array(position.count * 3)
   for (let i = 0; i < position.count; i++) {
     point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(positions, i * 3)
   }
-  const sourceIndices = mesh.geometry.index?.array ?? Uint32Array.from({ length: position.count }, (_, index) => index)
   let selected = Uint32Array.from(sourceIndices)
+  if (zone) {
+    const exact = new Uint32Array(selected.length)
+    let detailCount = 0
+    let overviewCount = 0
+    for (let i = 0; i < sourceIndices.length; i += 3) {
+      const a = sourceIndices[i], b = sourceIndices[i + 1], c = sourceIndices[i + 2]
+      const maxY = Math.max(positions[a * 3 + 1], positions[b * 3 + 1], positions[c * 3 + 1])
+      const minZ = Math.min(positions[a * 3 + 2], positions[b * 3 + 2], positions[c * 3 + 2])
+      const detailed = maxY >= 2.18 || (zone === 'rear' && maxY >= 1.74 && minZ < -.36)
+      if (detailed) {
+        exact[detailCount++] = a
+        exact[detailCount++] = b
+        exact[detailCount++] = c
+      } else {
+        selected[overviewCount++] = a
+        selected[overviewCount++] = b
+        selected[overviewCount++] = c
+      }
+    }
+    // Keep small connected CAD pieces whole when they touch the detailed area.
+    if (detailCount && sourceIndices.length <= 9000) {
+      keepExact(mesh, Uint32Array.from(sourceIndices), sourceIndices.length)
+      return
+    }
+    keepExact(mesh, exact.subarray(0, detailCount), sourceIndices.length)
+    selected = selected.subarray(0, overviewCount)
+  }
+  if (!budget || !selected.length) return
   if (budget.frontOnly) {
     let offset = 0
     for (let i = 0; i < selected.length; i += 3) {
@@ -178,9 +246,11 @@ for (const part of exterior.children) {
 
 const extension = 'EXT_meshopt_compression'
 const gltf = {
-  asset: { version: '2.0', generator: 'Goldfleck GB300 overview conversion', copyright: original.asset.copyright },
+  asset: { version: '2.0', generator: inspection ? 'Goldfleck GB300 inspection conversion' : 'Goldfleck GB300 overview conversion', copyright: original.asset.copyright },
   extras: { source: 'https://huggingface.co/datasets/nvidia/simready-dsx/tree/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300',
-    adaptation: 'Reduced exterior for overview. Original PBR materials, cabinet extent and coolant anchors.',
+    adaptation: inspection
+      ? 'Original precision around the roof and upper rear cabinet. Reduced detail elsewhere. Original PBR materials and coolant anchors.'
+      : 'Reduced exterior for overview. Original PBR materials, cabinet extent and coolant anchors.',
     license: 'https://creativecommons.org/licenses/by/4.0/' },
   extensionsUsed: [extension], extensionsRequired: [extension], scene: 0, scenes: [{ nodes: [] }],
   nodes: [], meshes: [], bufferViews: [], accessors: [], materials,
@@ -241,6 +311,27 @@ for (const data of buckets.values()) {
   for (const matrix of data.instances ?? [[]]) {
     addNode({ name: materials[material].name, mesh, ...(matrix.length ? { matrix } : {}) })
   }
+}
+
+for (const { geometry, indices, material, instances } of exactMeshes.values()) {
+  const [remap, count] = MeshoptEncoder.reorderMesh(indices, true, true)
+  const positions = new Float32Array(count * 3)
+  const normals = new Float32Array(count * 3)
+  for (let i = 0; i < remap.length; i++) {
+    if (remap[i] >= count) continue
+    point.fromBufferAttribute(geometry.attributes.position, i).toArray(positions, remap[i] * 3)
+    normal.fromBufferAttribute(geometry.attributes.normal, i).toArray(normals, remap[i] * 3)
+  }
+  // The detailed area keeps the original local positions, normals and transforms.
+  const idx = count < 65536 ? new Uint16Array(indices) : indices
+  const attributes = {
+    POSITION: accessor(positions, 12, 5126, 'VEC3', 'ATTRIBUTES', 0, true),
+    NORMAL: accessor(normals, 12, 5126, 'VEC3', 'ATTRIBUTES'),
+  }
+  const primitive = { indices: accessor(idx, idx.BYTES_PER_ELEMENT, count < 65536 ? 5123 : 5125, 'SCALAR', 'TRIANGLES'),
+    attributes, material }
+  const mesh = gltf.meshes.push({ primitives: [primitive] }) - 1
+  for (const node of instances) addNode({ ...node, mesh })
 }
 
 for (const connection of ['spt_liq_supply', 'spt_liq_return']) {
