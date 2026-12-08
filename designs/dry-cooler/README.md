@@ -2,6 +2,8 @@
 
 巡检单上写着「风机 2」，现场却有两台外观相同的风机。《干冷》用一台 Liebert DSO225A 演示怎样从部件编号找到实物。两根铜接管集中在长侧板的一端，转到机器背面仍可沿这个参照数出两台风机。
 
+DSO225A 是一台低矮、顶出风的室外干式冷却器。泵送的水或乙二醇溶液在盘管内流动，空气从机底穿过翅片后向上排出。作品呈现外接管未安装的单机，CDU 水路是应用示例。同属干式冷却器的设备也有把盘管斜置成 V 形的布局，侧面外形随盘管布置而变。[Vertiv 结构和用途说明](https://www.vertiv.com/48ea08/globalassets/shared/liebert-air-cooled-direct-drive-drycoolers-technical-design-manual_00.pdf#page=7) · [Güntner V 型干冷器](https://guntner.com/products/dry-coolers/v-shape-vario-dc)
+
 ## 核对部件
 
 | 巡检项 | 看哪里 | 如何辨认 |
@@ -22,4 +24,4 @@
 
 ## 复用
 
-在 Three.js 场景中调用 `model.ts` 的 `createModel()`，把返回的 `root` 加入场景即可放置整机。模型单位为米，Y 轴向上，X 轴沿机身长边。铜接管位于靠 X− 端的 Z+ 长侧板，沿 Z+ 伸出。四个巡检项共享 `data.ts` 的 `PartId`。用 `components[id].part` 定位网格组，用 `center`、`size` 取近景范围，用 `inspectionBounds` 计算外露部件的最大放大倍率，用 `anchors` 放置标签。接入其他工单系统时，可更换显示编号并保留这组部件标识。
+在 Three.js 场景中调用 `model.ts` 的 `createModel()`，把返回的 `root` 加入场景即可放置整机。模型单位为米，Y 轴向上，X 轴沿机身长边。铜接管位于靠 X− 端的 Z− 长侧板，沿 Z− 伸出。短端的隔离开关靠 Z+ 一角。四个巡检项共享 `data.ts` 的 `PartId`。用 `components[id].part` 定位网格组，用 `center`、`size` 取近景范围，用 `inspectionBounds` 计算外露部件的最大放大倍率，用 `anchors` 放置标签。接入其他工单系统时，可更换显示编号并保留这组部件标识。

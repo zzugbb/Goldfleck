@@ -21,13 +21,14 @@ const roof = .962
 const underside = .457
 const guardHeight = 1.095
 const connectionEnd = -length / 2
-const pipeSide = width / 2
-const pipeTip = pipeSide + .121
+// DPN000274 shows the pipes beyond the far corner of the disconnect end.
+const pipeSide = -width / 2
+const pipeTip = pipeSide - .121
 const pipeRadius = .0269875
 const pipeX = connectionEnd + .100
 const inletY = .663
 const outletY = .561
-const inward = vec(0, 0, -1)
+const inward = vec(0, 0, 1)
 
 function rollingGrain() {
   const w = 128, h = 256, pixels = new Uint8Array(w * h * 4)
@@ -149,11 +150,13 @@ function skin(root: Group) {
 
   for (const sign of [-1, 1]) {
     for (const x of [-length / 4, length / 4]) {
-      if (sign > 0 && x < 0) {
+      if (sign < 0 && x < 0) {
         const panel = ovalPlate(length / 2 - .004, endH, .006)
-        hole(panel, pipeX - x, inletY - midY, .0314)
-        hole(panel, pipeX - x, outletY - midY, .0314)
-        sheet(root, panel, .0042, aluminium, vec(x, midY, pipeSide - .0042)).name = 'Long-side tube sheet with two relieved openings'
+        hole(panel, x - pipeX, inletY - midY, .0314)
+        hole(panel, x - pipeX, outletY - midY, .0314)
+        const tubeSheet = sheet(root, panel, .0042, aluminium, vec(x, midY, pipeSide + .0042))
+        tubeSheet.rotation.y = Math.PI
+        tubeSheet.name = 'Long-side tube sheet with two relieved openings'
       } else {
         box(root, aluminium, x, midY, sign * (width / 2 - .0021), length / 2 - .004, endH, .0042, .002)
       }
@@ -169,11 +172,12 @@ function skin(root: Group) {
   box(root, galvanized, 0, .746, 0, .010, .398, 1.061, .002).name = 'Full-width division between the fan chambers'
   // The disconnect is on the connection-end door shown in DPN000274.
   const controlX = connectionEnd - .001
-  cylinder(root, fastener, vec(controlX, .768, -.431), along, .032, .010)
-  cylinder(root, rubber, vec(controlX - .006, .768, -.431), along, .024, .015)
-  const handle = box(root, guardPaint, controlX - .016, .768, -.431, .014, .018, .038, .004)
+  const switchZ = .431
+  cylinder(root, fastener, vec(controlX, .768, switchZ), along, .032, .010)
+  cylinder(root, rubber, vec(controlX - .006, .768, switchZ), along, .024, .015)
+  const handle = box(root, guardPaint, controlX - .016, .768, switchZ, .014, .018, .038, .004)
   handle.name = 'Short-end electrical disconnect handle'
-  handle.rotation.x = -.38
+  handle.rotation.x = .38
 }
 
 function fanDeck(root: Group, x: number) {
@@ -388,8 +392,8 @@ function fan(root: Group, x: number, guard: BufferGeometry, blade: BufferGeometr
   const near = x < 0 ? -.34 : .34
   return {
     part,
-    anchors: [vec(x, 1.093, 0), vec(x, .970, .374), vec(x, .918, .145)],
-    center: vec(near, .965, .008), size: vec(1.345, .51, .96),
+    anchors: [vec(x, 1.093, 0), vec(x, .970, -.374), vec(x, .918, -.145)],
+    center: vec(near, .965, -.008), size: vec(1.345, .51, .96),
     inspectionBounds: new Box3(vec(x - .416, roof - .072, -.416), vec(x + .416, guardHeight, .416)),
   }
 }
@@ -399,7 +403,7 @@ function connection(root: Group, y: number): Target {
   part.position.set(pipeX, y, pipeTip)
   part.name = y === inletY ? 'Upper header copper inlet, OD 2⅛ inches' : 'Lower header copper outlet, OD 2⅛ inches'
   root.add(part)
-  const wall = .0028, lengthAtPanel = pipeTip - pipeSide
+  const wall = .0028, lengthAtPanel = pipeSide - pipeTip
   const stem = turn(part, copper, vec(0, 0, 0), inward, [
     [0, 0], [0, .004], [.004, .0105], [.010, .0194], [.018, .0245], [.030, pipeRadius],
     [lengthAtPanel + .029, pipeRadius], [lengthAtPanel + .029, pipeRadius - wall],
@@ -413,19 +417,19 @@ function connection(root: Group, y: number): Target {
   }
   stem.geometry.computeVertexNormals()
   if (y === inletY) {
-    const chargeTap = vec(0, pipeRadius + .0045, -.083)
+    const chargeTap = vec(0, pipeRadius + .0045, .083)
     cylinder(part, copper, chargeTap, up, .0082, .014)
     cylinder(part, steel, chargeTap.clone().addScaledVector(up, .0115), up, .0058, .010, 6).name = 'Capped factory charge valve'
   }
-  turn(root, foldedEdge, vec(pipeX, y, pipeSide + .0014), inward, [
+  turn(root, foldedEdge, vec(pipeX, y, pipeSide - .0014), inward, [
     [0, .0298], [0, .0317], [.0022, .033], [.005, .0314], [.005, .0298], [0, .0298],
   ]).name = 'Formed relief edge in the tube sheet'
   return {
     part,
-    anchors: [vec(pipeX, y + .014, pipeTip - .049), vec(pipeX - .005, y, pipeTip - .003), vec(pipeX + .022, y - .012, pipeTip - .087)],
-    center: vec(pipeX + .026, (inletY + outletY) / 2, pipeSide + .041), size: vec(.32, .31, .38),
-    inspectionBounds: new Box3(vec(pipeX - pipeRadius, y - pipeRadius, pipeSide),
-      vec(pipeX + pipeRadius, y + (y === inletY ? .048 : pipeRadius), pipeTip)),
+    anchors: [vec(pipeX, y + .014, pipeTip + .049), vec(pipeX - .005, y, pipeTip + .003), vec(pipeX + .022, y - .012, pipeTip + .087)],
+    center: vec(pipeX + .026, (inletY + outletY) / 2, pipeSide - .041), size: vec(.32, .31, .38),
+    inspectionBounds: new Box3(vec(pipeX - pipeRadius, y - pipeRadius, pipeTip),
+      vec(pipeX + pipeRadius, y + (y === inletY ? .048 : pipeRadius), pipeSide)),
   }
 }
 

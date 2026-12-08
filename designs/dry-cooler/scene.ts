@@ -64,17 +64,17 @@ function groundShadow(scene: Scene) {
 }
 
 const clamped = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max))
-const rowDirection = new Vector3(-1.08, .94, 1.75).normalize()
-const compactDirection = new Vector3(-.97, .88, 1.54).normalize()
-const undersideDirection = new Vector3(-.47, -.49, 1.78).normalize()
-const fanDetail = new Vector3(-.77, 1.53, 1.42).normalize()
-const portDetail = new Vector3(-.91, .53, 1.85).normalize()
+const rowDirection = new Vector3(-1.08, .94, -1.75).normalize()
+const compactDirection = new Vector3(-.97, .88, -1.54).normalize()
+const undersideDirection = new Vector3(-.47, -.49, -1.78).normalize()
+const fanDetail = new Vector3(-.77, 1.53, -1.42).normalize()
+const portDetail = new Vector3(-.91, .53, -1.85).normalize()
 const minimumZoom = .72
 const maximumZoom = 2.8
 const centeredFanZoom = 1.45
 const markerOffsets = {
-  'fan-1': [-35, -38], 'fan-2': [25, -34],
-  inlet: [-48, -30], outlet: [-40, 32],
+  'fan-1': [35, -38], 'fan-2': [-25, -34],
+  inlet: [48, -30], outlet: [40, 32],
 } satisfies Record<PartId, [number, number]>
 const keyboardRotation = {
   ArrowLeft: [-.16, 0], ArrowRight: [.16, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12],
