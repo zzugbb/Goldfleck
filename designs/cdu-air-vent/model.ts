@@ -8,13 +8,14 @@ import { spotIds, spots, type Spot } from './data'
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const up = v(0, 1, 0), side = v(1, 0, 0), front = v(0, 0, 1)
 
-function machinedGrain() {
+function metalGrain(turned: boolean) {
   const width = 32, height = 256, data = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++) {
-    const band = Math.sin(y * 4.27) * 6 + Math.sin(y * 1.49) * 4
+    const band = turned ? Math.sin(y * 4.27) * 6 + Math.sin(y * 1.49) * 4 : 0
     for (let x = 0; x < width; x++) {
       const index = 4 * (y * width + x)
-      const value = 221 + band + ((x * 37 + y * 61) % 17)
+      const grain = ((Math.imul(x + 91, 15485863) ^ Math.imul(y + 19, 32452843)) >>> 11) % 27
+      const value = 215 + band + grain
       data.fill(value, index, index + 3)
       data[index + 3] = 255
     }
@@ -27,7 +28,8 @@ function machinedGrain() {
   texture.needsUpdate = true
   return texture
 }
-const grain = machinedGrain()
+const grain = metalGrain(true)
+const castGrain = metalGrain(false)
 const shell = new MeshStandardMaterial({
   name: 'Satin stainless steel', color: '#77858b', metalness: .92, roughness: .40,
   roughnessMap: grain, bumpMap: grain, bumpScale: .000075,
@@ -35,10 +37,13 @@ const shell = new MeshStandardMaterial({
 const rim = new MeshStandardMaterial({ name: 'Machined stainless steel', color: '#b3bfc3', metalness: .89, roughness: .23 })
 const edge = new MeshStandardMaterial({ name: 'Untreated metal and welds', color: '#737c7d', metalness: .82, roughness: .43 })
 const nickel = new MeshStandardMaterial({
-  name: 'Satin nickel plated brass', color: '#aca395', metalness: .90, roughness: .30,
-  roughnessMap: grain, bumpMap: grain, bumpScale: .000035,
+  name: 'Cast nickel-plated brass', color: '#a6adb0', metalness: .89, roughness: .42,
+  roughnessMap: castGrain, bumpMap: castGrain, bumpScale: .00010,
 })
-const dark = new MeshStandardMaterial({ name: 'Black vent cap', color: '#252926', roughness: .59 })
+const nickelMachined = new MeshStandardMaterial({
+  name: 'Machined nickel-plated brass', color: '#c0c6c9', metalness: .94, roughness: .27,
+  roughnessMap: grain, bumpMap: grain, bumpScale: .00004,
+})
 const gasket = new MeshStandardMaterial({ name: 'EPDM gasket', color: '#25292a', roughness: .86 })
 const casting = new MeshStandardMaterial({ name: 'Coated pump casting', color: '#424c51', metalness: .38, roughness: .49 })
 const support = new MeshStandardMaterial({ name: 'Folded cabinet steel', color: '#3c484d', metalness: .48, roughness: .52 })
@@ -87,32 +92,92 @@ function knurl(root: Group, name: string, geometry: BufferGeometry, material: Me
   root.add(ring)
 }
 
+function saddleWeld(parent: Group, acrossPipe: 'x' | 'z', pipeRadius: number) {
+  const geometry = new TorusGeometry(.0176, .00165, 12, 96).rotateX(Math.PI / 2)
+  const vertices = geometry.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), z = vertices.getZ(i)
+    const offset = acrossPipe === 'x' ? x : z
+    const tubeSurface = Math.sqrt(pipeRadius ** 2 - offset ** 2) - pipeRadius
+    const beadHeight = .00066 + .00026 * Math.sin(25 * Math.atan2(z, x))
+    vertices.setY(i, vertices.getY(i) + tubeSurface + beadHeight)
+  }
+  geometry.computeVertexNormals()
+  mesh(parent, 'Weld bead following the pipe saddle', geometry, edge)
+}
+
+function exposedThread(parent: Group) {
+  const pitch = .00135, turns = 5
+  const path = new CatmullRomCurve3(Array.from({ length: 81 }, (_, i) => {
+    const fraction = i / 80, a = fraction * turns * Math.PI * 2
+    return v(.0081 * Math.cos(a), .029 + fraction * pitch * turns, .0081 * Math.sin(a))
+  }))
+  mesh(parent, 'Visible thread crest', new TubeGeometry(path, 112, .00048, 6, false), nickelMachined)
+}
+
 function airVent(id: Spot) {
   const root = new Group()
   root.name = id
   const [x, y, z] = spots[id].base
   root.position.set(x, y, z)
-  // The base is the pipe saddle. The male stem seats inside the upright boss.
-  turn(root, 'Welded threaded boss', [[0,-.006],[.018,-.006],[.018,.005],[.016,.009],[.016,.020],[.014,.024],[.009,.024],[.009,.004],[0,.004]], shell)
-  circle(root, 'Boss perimeter weld', v(0, .001, 0), up, .018, .0015, edge)
-  cylinder(root, 'Inlet hex fitting', v(0,.031,0), up, .016, .017, nickel, 6)
-  circle(root, 'Body seal', v(0,.043,0), up, .0165, .0015, gasket)
-  turn(root, 'Plated float chamber', [[0,.035],[.012,.035],[.016,.040],[.017,.045],[.026,.051],[.029,.058],[.029,.088],[.028,.092],[.026,.094],[0,.094]], nickel)
-  turn(root, 'Machined top cover', [[0,.092],[.027,.092],[.030,.094],[.030,.102],[.028,.105],[.022,.108],[.011,.109],[0,.109]], nickel)
-  circle(root, 'Cover joint', v(0,.094,0), up, .0287, .00075, edge)
-  knurl(root, 'Cover knurl', new CylinderGeometry(.00070, .00070, .006, 6), nickel, 64, .0297, .098)
-  turn(root, 'Air release neck', [[0,.106],[.009,.106],[.009,.114],[.0065,.116],[.0065,.125],[0,.125]], nickel)
-  turn(root, 'Bleed screw cap', [[0,.116],[.009,.116],[.0094,.118],[.0094,.127],[.0079,.130],[.002,.130],[.002,.126],[0,.126]], dark)
-  knurl(root, 'Cap grip', new BoxGeometry(.0011, .007, .0017), dark, 24, .0093, .122)
+  turn(root, 'Welded threaded boss', [[0,-.005],[.017,-.005],[.017,.002],[.015,.006],[.014,.018],[.012,.021],[.009,.021],[.009,-.005],[0,-.005]], shell)
+  if (id === 'pump-header') saddleWeld(root, 'z', .090)
+  else saddleWeld(root, 'x', .114)
+  cylinder(root, 'Hex socket adapter', v(0,.025,0), up, .0145,.009, nickelMachined, 6)
+  cylinder(root, 'Valve stem', v(0,.034,0), up, .0079,.016, nickelMachined)
+  exposedThread(root)
+
+  turn(root, 'Cast float chamber', [[0,.037],[.009,.037],[.012,.038],[.019,.039],[.022,.042],[.0235,.047],[.0237,.087],[.024,.091],[0,.091]], nickel)
+  turn(root, 'Flat machined cover', [[0,.088],[.024,.088],[.026,.090],[.0275,.092],[.0275,.101],[.0264,.103],[0,.103]], nickelMachined)
+  circle(root, 'Cover joint', v(0,.0895,0), up, .0247,.00048, edge)
+  knurl(root, 'Cover knurl', new CylinderGeometry(.00057,.00057,.008,6), nickelMachined, 76,.02735,.0966)
+
+  // The reference cap sits off centre and has a plated hex and knurled shoulder.
+  const release = new Group()
+  release.name = 'Offset metallic air release cap'
+  release.position.set(-.011,.103,.003)
+  root.add(release)
+  turn(release, 'Air release base', [[0,0],[.007,0],[.007,.002],[.0053,.004],[.0046,.010],[0,.010]], nickelMachined)
+  cylinder(release, 'Cap stem wrench flats', v(0,.013,0), up, .00565,.007, nickelMachined, 6)
+  circle(release, 'Cap neck joint', v(0,.018,0), up, .0043,.00055, edge)
+  turn(release, 'Machined cap crown', [[0,.017],[.0046,.017],[.0054,.019],[.0054,.025],[.00465,.027],[0,.027]], nickelMachined)
+  knurl(release, 'Cap grip', new CylinderGeometry(.00049,.00049,.005,6), nickelMachined, 28,.00528,.022)
   const anchor = new Object3D()
   anchor.name = id + '-anchor'
-  anchor.position.y = .130
-  root.add(anchor)
+  anchor.position.y = .027
+  release.add(anchor)
   return { root, anchor }
 }
 
+function filterClamp(housing: Group) {
+  const depth = .451, gap = .041, span = Math.PI - 2 * gap
+  const profile = [
+    [.121,-.014],[.132,-.014],[.135,-.009],[.135,.009],[.132,.014],[.121,.014],[.121,-.014],
+  ].map(([r, z]) => new Vector2(r, z))
+  for (const half of [0, Math.PI]) {
+    const band = mesh(housing, 'Split V-band clamp', new LatheGeometry(profile, 56, half - Math.PI / 2 + gap, span), shell)
+    band.rotation.x = Math.PI / 2
+    band.position.z = depth
+    for (const z of [.441,.461]) {
+      const lip = mesh(housing, 'Rolled clamp edge', new TorusGeometry(.132,.0022,8,52,span), rim)
+      lip.rotation.z = half + gap
+      lip.position.z = z
+    }
+  }
+  for (const y of [-.017,.017]) {
+    box(housing, 'Clamp hinge leaf', v(.135,y,depth), v(.028,.016,.025), rim)
+    box(housing, 'Swing bolt ear', v(-.137,y,depth), v(.031,.014,.024), rim)
+  }
+  cylinder(housing, 'Hinge knuckle', v(.145,0,depth), front, .009,.032, edge, 28)
+  cylinder(housing, 'Hinge pin', v(.145,0,depth), front, .0055,.041, rim, 24)
+  cylinder(housing, 'Swing pivot pin', v(-.148,-.019,depth), front, .006,.033, edge, 24)
+  cylinder(housing, 'Swing bolt stem', v(-.148,.005,depth), up, .0046,.044, edge, 24)
+  cylinder(housing, 'Latch washer', v(-.148,.026,depth), up, .010,.003, rim, 28)
+  cylinder(housing, 'Latch hex nut', v(-.148,.033,depth), up, .009,.010, nickelMachined, 6)
+}
+
 function filter(parent: Group, id: 'filter-left' | 'filter-right') {
-  const [x, y, z] = spots[id].base
+  const [x, y] = spots[id].base
   const axisY = y - .114
   const housing = new Group()
   housing.name = 'Secondary filter housing'
@@ -123,14 +188,7 @@ function filter(parent: Group, id: 'filter-left' | 'filter-right') {
   for (const depth of [-.117, .421]) circle(housing, 'Circumferential weld', v(0,0,depth), front, .114, .0019, edge)
   cylinder(housing, 'End cover', v(0,0,.461), front, .119, .019, rim)
   circle(housing, 'End cover gasket', v(0,0,.459), front, .122, .0022, gasket)
-  const clamp = turn(housing, 'Rolled clamp band', [[.121,-.014],[.132,-.014],[.135,-.009],[.135,.009],[.132,.014],[.121,.014],[.121,-.014]], shell)
-  clamp.rotation.x = Math.PI / 2
-  clamp.position.z = .451
-  for (const depth of [.441,.461]) circle(housing, 'Clamp lip', v(0,0,depth), front, .132, .0022, rim)
-  for (const offset of [-1,1]) {
-    box(housing, 'Clamp lug', v(offset*.137,.007,.451), v(.036,.036,.026), rim)
-    cylinder(housing, 'Clamp retaining nut', v(offset*.150,.025,.451), up, .012, .016, edge, 6)
-  }
+  filterClamp(housing)
   cylinder(housing, 'Cover handle socket', v(0,0,.477), front, .024,.025, edge, 6)
   cylinder(housing, 'Cover handle stem', v(0,0,.503), front, .008,.054, rim)
   cylinder(housing, 'Cover grip', v(0,0,.529), side, .010,.103, rim)
@@ -139,7 +197,6 @@ function filter(parent: Group, id: 'filter-left' | 'filter-right') {
     cylinder(housing, 'Outlet joint collar', v(0,h,-.057), up, .062,.014, rim)
     circle(housing, 'Outlet collar edge', v(0,h+.005,-.057), up, .059,.0015, edge)
   }
-  circle(housing, 'Vent takeoff weld seat', v(0,.113,z), up, .021,.0016, edge)
 }
 
 function bentManifolds(parent: Group) {

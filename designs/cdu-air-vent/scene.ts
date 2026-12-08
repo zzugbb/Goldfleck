@@ -14,6 +14,12 @@ const directions = {
   ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.11], ArrowDown: [0, .11],
 } as const
 
+function facing(camera: Vector3, target: Vector3) {
+  const x = camera.x - target.x, z = camera.z - target.z
+  const alignment = z / Math.hypot(x, z)
+  return alignment > .19 ? 'front' : alignment < -.19 ? 'rear' : 'side'
+}
+
 export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss: () => void) {
   let renderer: WebGLRenderer
   try { renderer = new WebGLRenderer({ alpha: true, antialias: true }) }
@@ -118,6 +124,13 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     camera.position.copy(controls.target).add(eye)
     controls.update()
     controls.enableDamping = true
+    syncFace()
+  }
+
+  function syncFace() {
+    const face = facing(camera.position, controls.target)
+    if (view === 'overview' && host.dataset.face !== face) host.dataset.face = face
+    return face
   }
 
   function frontHit() {
@@ -132,11 +145,12 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     }
   }
 
-  function drawMarkers() {
+  function drawMarkers(face: ReturnType<typeof facing>) {
     for (const id of spotIds) {
       const marker = controlsBySpot.get(id)!
       const detail = view === 'detail'
-      const eligible = detail ? id === active : cabinetSide(id) * (camera.position.z - controls.target.z) >= .08
+      const markerFace = cabinetSide(id) === 1 ? 'front' : 'rear'
+      const eligible = detail ? id === active : face === markerFace
       if (!eligible) { marker.hidden = true; continue }
       const world = model.vents.get(id)!.anchor
       world.getWorldPosition(point)
@@ -150,6 +164,7 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
       const x = (screen.x + 1) * width / 2, y = (1 - screen.y) * height / 2
       marker.style.left = `${x}px`
       marker.style.top = `${y}px`
+      marker.style.setProperty('--marker-lift', `${Math.max(0, Math.min(13, y - 22))}px`)
       if (!detail && id !== 'pump-header') {
         const other = id === 'filter-left' ? 'filter-right' : 'filter-left'
         model.vents.get(other)!.anchor.getWorldPosition(neighbor).project(camera)
@@ -165,7 +180,7 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     if (controls.update()) queue()
     try {
       renderer.render(scene, camera)
-      drawMarkers()
+      drawMarkers(syncFace())
       if (host.dataset.state !== 'ready') host.dataset.state = 'ready'
     } catch { fail() }
   }

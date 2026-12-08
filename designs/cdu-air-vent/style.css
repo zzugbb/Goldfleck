@@ -54,15 +54,16 @@ nav a { color: var(--ink); }
 .modes button[aria-pressed=true] { color: #2c3029; background: #e5ddc9; }
 .orbit-hint { color: #d5d8d1; padding-inline: 15px; font-size: 12px; }
 .marker {
+  --marker-lift: 13px;
   position: absolute; z-index: 1; display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 8px;
-  transform: translate(15px, calc(-50% - 13px)); border: 1px solid var(--tag);
+  transform: translate(15px, calc(-50% - var(--marker-lift))); border: 1px solid var(--tag);
   background: #262d2ddf; color: #fff1d6; font-size: 12px; font-weight: 700; white-space: nowrap;
 }
-.marker::before { content: ''; position: absolute; left: -16px; top: calc(50% + 13px); width: 15px; height: 1px; background: var(--tag); pointer-events: none; }
-.marker::after { content: ''; position: absolute; left: -19px; top: calc(50% + 10px); width: 6px; height: 6px; border-radius: 50%; background: var(--tag); pointer-events: none; }
+.marker::before { content: ''; position: absolute; left: -16px; top: calc(50% + var(--marker-lift)); width: 15px; height: 1px; background: var(--tag); pointer-events: none; }
+.marker::after { content: ''; position: absolute; left: -19px; top: calc(50% + var(--marker-lift) - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--tag); pointer-events: none; }
 .marker b { font-family: var(--mono); }
 .marker[aria-pressed=true] { color: #3b2c1a; background: var(--tag); }
-.marker[data-align=left] { transform: translate(calc(-100% - 15px), calc(-50% - 13px)); }
+.marker[data-align=left] { transform: translate(calc(-100% - 15px), calc(-50% - var(--marker-lift))); }
 .marker[data-align=left]::before { right: -16px; left: auto; }
 .marker[data-align=left]::after { right: -19px; left: auto; }
 #scene[data-view=overview] .marker span { display: none; }

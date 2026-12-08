@@ -20,6 +20,7 @@ const back = document.querySelector<HTMLButtonElement>('#back')!
 const mobile = matchMedia('(max-width: 800px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pointButtons = new Map<Spot, HTMLButtonElement>()
+const faceNames = { front: '柜前', rear: '柜后', side: '柜侧' } as const
 let scene: ReturnType<typeof import('./scene').mountScene>
 let active = firstSpot
 let view: View = 'detail'
@@ -84,8 +85,10 @@ function render() {
   detail.setAttribute('aria-pressed', String(!whole))
   overview.setAttribute('aria-pressed', String(whole))
   for (const [id, button] of pointButtons) button.setAttribute('aria-pressed', String(id === active))
-  viewTitle.textContent = whole ? `整柜定位 · ${spot.side}` : `${spot.side} · ${spot.mount}`
-  viewNote.textContent = whole ? `当前点位 ${spot.number} · ${spot.height}。点模型上的编号进入近景。` :
+  const face = faceNames[host.dataset.face as keyof typeof faceNames] ?? spot.side
+  const guidance = face === spot.side ? '点模型上的编号进入近景。' : '点「复位」回到所选点位所在柜面。'
+  viewTitle.textContent = whole ? `整柜定位 · ${face}` : `${spot.side} · ${spot.mount}`
+  viewNote.textContent = whole ? `已选 ${spot.number} · ${spot.side}${spot.height}。${guidance}` :
     active === 'pump-header' ? '沿阀体向下可看到安装座与横向集管的连接。' : '沿阀体向下可看到六角接头与滤筒顶部的安装座。'
   selectedNumber.textContent = spot.number
   selectedName.textContent = spot.name
@@ -123,7 +126,7 @@ back.addEventListener('click', () => {
   target.focus({ preventScroll: true })
   scrollTo(target, 'center')
 })
-new MutationObserver(render).observe(host, { attributes: true, attributeFilter: ['data-state', 'data-frame'] })
+new MutationObserver(render).observe(host, { attributes: true, attributeFilter: ['data-state', 'data-frame', 'data-face'] })
 render()
 void import('./scene').then(({ mountScene }) => {
   scene = mountScene(host, id => select(id, 'detail'), () => viewTitle.focus())
