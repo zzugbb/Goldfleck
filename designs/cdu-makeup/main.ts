@@ -1,5 +1,4 @@
-import { components, isWet, levels, readings, routes, source, type Component, type Level, type Reading, type Route, type Selection } from './data'
-import type { State } from './scene'
+import { components, initialState, isWet, levels, readings, routes, source, type Component, type Level, type Reading, type Route, type Selection, type State } from './data'
 
 const host=document.querySelector<HTMLElement>('#scene')!, viewport=document.querySelector<HTMLElement>('#viewport')!
 const viewTitle=document.querySelector<HTMLElement>('#view-title')!, inspect=document.querySelector<HTMLElement>('#inspect-title')!
@@ -7,13 +6,14 @@ const notice=document.querySelector<HTMLElement>('#scene-status')!
 const findingTitle=document.querySelector<HTMLElement>('#finding-title')!, findingNote=document.querySelector<HTMLElement>('#finding-note')!
 const detailNote=document.querySelector<HTMLElement>('#detail-note')!, detailSource=document.querySelector<HTMLAnchorElement>('#detail-source')!
 const reset=document.querySelector<HTMLButtonElement>('#reset')!, arrows=document.querySelector<HTMLButtonElement>('#arrows')!
-const overview=document.querySelector<HTMLButtonElement>('#overview')!, back=document.querySelector<HTMLButtonElement>('#back-check')!
+const overview=document.querySelector<HTMLButtonElement>('#overview')!, bay=document.querySelector<HTMLButtonElement>('#bay')!
+const back=document.querySelector<HTMLButtonElement>('#back-check')!
 const partList=document.querySelector<HTMLUListElement>('#parts')!, readingList=document.querySelector<HTMLElement>('#readings')!
 const routeButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-route]')]
 const levelButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-level]')]
 const partButtons=new Map<Component,HTMLButtonElement>(), readingButtons=new Map<Reading,HTMLButtonElement>()
 const mobile=matchMedia('(max-width: 800px)'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const state:State={route:'intake',level:'low',arrows:true,selection:null}
+const state:State={...initialState}
 let scene:ReturnType<typeof import('./scene').mountScene>
 let origin:HTMLElement|undefined
 let listedRoute:Route|undefined
@@ -28,6 +28,7 @@ function choose(selection:Selection, event?:MouseEvent){
   if(selection.part==='level'&&!selection.reading)selection={part:'level',reading:levels[state.level].reading}
   const ids:readonly Component[]=routes[state.route].points
   if(!ids.includes(selection.part))state.route=state.route==='intake'?'makeup':'intake'
+  state.scope='bay'
   state.selection=selection
   origin=event?.currentTarget as HTMLElement|undefined
   update(true)
@@ -52,14 +53,21 @@ for(const [id,reading] of Object.entries(readings) as [Reading,typeof readings[R
 function render(){
   const route=routes[state.route], level=levels[state.level], selected=state.selection
   const ready=host.dataset.renderState==='ready', failed=host.dataset.renderState==='failed'
+  const whole=state.scope==='overview'
   document.documentElement.dataset.route=state.route
   document.documentElement.dataset.level=state.level
   host.setAttribute('aria-busy',String(!ready&&!failed))
-  notice.hidden=ready&&host.dataset.frame!=='failed'
-  notice.textContent=failed?'三维画面暂不可用，仍可查看液位与管路。':host.dataset.frame==='failed'?'柜架载入失败，补液组件仍可查看。':'正在加载补液组件…'
-  reset.disabled=arrows.disabled=overview.disabled=!ready
-  overview.setAttribute('aria-pressed',String(!selected))
-  arrows.setAttribute('aria-pressed',String(state.arrows))
+  const frameFailed=host.dataset.frame==='failed'
+  const loadingWhole=whole&&!host.dataset.frame
+  notice.hidden=ready&&!frameFailed&&!loadingWhole
+  notice.textContent=failed?'三维画面暂不可用，仍可查看液位与管路。':
+    frameFailed?(whole?'柜体载入失败，可打开「补液舱」查看部件。':'柜体载入失败，当前仍可核对补液组件。'):
+    whole?'正在加载整柜模型…':'正在加载补液组件…'
+  reset.disabled=bay.disabled=overview.disabled=!ready
+  arrows.disabled=!ready||whole
+  overview.setAttribute('aria-pressed',String(whole))
+  bay.setAttribute('aria-pressed',String(!whole&&!selected))
+  arrows.setAttribute('aria-pressed',String(!whole&&state.arrows))
   findingTitle.textContent=level.headline
   findingNote.textContent=level.note
   document.querySelector('#p5-status')!.textContent=level.p5
@@ -85,7 +93,8 @@ function render(){
     button.dataset.wet=String(wet)
     button.querySelector('b')!.textContent=wet?'浸没':'干露'
   }
-  viewTitle.textContent=selected?.part==='level'?'储液罐 · 液位剖看':selected?components[selected.part].name:'柜右下层 · 补液组件'
+  viewTitle.textContent=selected?.part==='level'?'储液罐 · 液位剖看':
+    selected?components[selected.part].name:whole?'整柜总览':'柜右下层 · 补液舱'
   detailSource.hidden=!selected
   if(selected){
     const part=components[selected.part]
@@ -93,7 +102,8 @@ function render(){
     const sensor=selected.reading
     detailNote.textContent=sensor?`${readings[sensor].name}当前${isWet(state.level,sensor)?'浸没':'干露'}。剖看显示样板相对液位。`:part.note
   }else{
-    detailNote.textContent='点模型部件或右栏清单，核对这条路径的接头、泵和储液罐。'
+    detailNote.textContent=whole?'打开「补液舱」查看柜右下部管路，或从右栏直接定位部件。':
+      '点模型部件或右栏清单，核对这条路径的接头、泵和储液罐。'
   }
 }
 
@@ -104,6 +114,7 @@ function update(focus=false){
 
 for(const button of routeButtons)button.addEventListener('click',event=>{
   state.route=button.dataset.route as Route
+  state.scope='bay'
   state.selection=null
   origin=button
   update(true);scrollToModel(event)
@@ -112,7 +123,8 @@ for(const button of levelButtons)button.addEventListener('click',event=>{
   state.level=button.dataset.level as Level
   choose({part:'level',reading:levels[state.level].reading},event)
 })
-overview.addEventListener('click',()=>{state.selection=null;update(true)})
+overview.addEventListener('click',()=>{state.scope='overview';state.selection=null;update(true)})
+bay.addEventListener('click',()=>{state.scope='bay';state.selection=null;update(true)})
 arrows.addEventListener('click',()=>{state.arrows=!state.arrows;update()})
 reset.addEventListener('click',()=>scene?.reset())
 back.addEventListener('click',()=>{

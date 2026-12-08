@@ -4,6 +4,7 @@ export type Component = 'port' | 'p5' | 'tank' | 'level' | 'p4' | 'outlet'
 export type Level = 'high' | 'low' | 'empty'
 export type Reading = 'upper' | 'middle' | 'lower'
 export type Selection = { part: Component; reading?: Reading }
+export type State = { route:Route; level:Level; arrows:boolean; scope:'overview'|'bay'; selection:Selection|null }
 
 export const source = 'https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf'
 export const components = {
@@ -31,6 +32,10 @@ export const levels = {
   low: { name:'低液位', surface:.343, headline:'储液罐液位偏低', note:'低位开关已干露，极低位开关仍浸没。点测点查看它在罐体上的位置。', p5:'储液罐需补液', p4:'未触发极低位禁止', reading:'middle' },
   empty: { name:'极低液位', surface:.248, headline:'系统补液泵 P4 被禁止', note:'极低位开关干露，储液罐内液位不足。P5 对应外部容器至储液罐的路径。', p5:'储液罐需补液', p4:'极低位禁止', reading:'lower' },
 } as const satisfies Record<Level,{ name:string; surface:number; headline:string; note:string; p5:string; p4:string; reading:Reading }>
+
+export const initialState:State={
+  route:'intake',level:'low',arrows:true,scope:'bay',selection:{part:'level',reading:levels.low.reading},
+}
 
 export function isWet(level:Level, reading:Reading) {
   return levels[level].surface >= readings[reading].height

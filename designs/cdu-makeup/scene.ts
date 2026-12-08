@@ -3,15 +3,15 @@ import {
   Raycaster, Scene, Spherical, Vector2, Vector3, WebGLRenderer, type Object3D, type WebGLRenderTarget,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { components, levels, readings, type Component, type Level, type Point, type Reading, type Route, type Selection } from './data'
+import { components, initialState, levels, readings, type Component, type Point, type Reading, type Selection, type State } from './data'
 import { createModel, focusPoints } from './model'
 
-export type State = { route:Route; level:Level; arrows:boolean; selection:Selection|null }
-
 const views = {
-  overview: { target:[.38,.67,.330], eye:[1,.36,.48], width:1.46, height:1.50 },
+  overview: { target:[0,1.15,0], eye:[.68,.31,1], width:1.95, height:2.63 },
+  bay: { target:[.38,.67,.330], eye:[1,.36,.48], width:1.46, height:1.50 },
   port: { target:[.49,.925,.56], eye:[.30,.24,1], width:.34, height:.34 },
   p5: { target:[.441,.906,.325], eye:[1,.30,.26], width:.43, height:.39 },
   tank: { target:[.425,.442,.215], eye:[1,.22,.68], width:.53, height:.61 },
@@ -79,7 +79,8 @@ export function mountScene(host:HTMLElement, onPick:(value:Selection)=>void, onL
   const owners=new Map<Object3D,Selection>()
   for(const [key,group] of Object.entries(model.parts))owners.set(group,{part:key as Component})
   for(const [key,group] of Object.entries(model.tank.sensorParts))owners.set(group,{part:'level',reading:key as Reading})
-  let state:State={route:'intake',level:'low',arrows:true,selection:null}
+  let state:State={...initialState}
+  let exterior:Object3D|undefined
   let width=1,height=1,pending=0,failed=false
   let down:PointerEvent|undefined
 
@@ -87,7 +88,7 @@ export function mountScene(host:HTMLElement, onPick:(value:Selection)=>void, onL
   function fit(reset:boolean) {
     if(reset){ controls.enableDamping=false;controls.update() }
     else eye.copy(camera.position).sub(controls.target)
-    const id=state.selection?.part??'overview'
+    const id=state.selection?.part??state.scope
     const view=views[id], ratio=width/height
     camera.left=-ratio/2;camera.right=ratio/2;camera.top=.5;camera.bottom=-.5
     camera.zoom=Math.min(.94*ratio/view.width,.89/view.height)
@@ -160,16 +161,19 @@ export function mountScene(host:HTMLElement, onPick:(value:Selection)=>void, onL
   }
 
   function setState(next:State, focus=false) {
-    const switched=next.selection?.part!==state.selection?.part
+    const switched=next.selection?.part!==state.selection?.part||next.scope!==state.scope
     state={...next}
     const cutaway=state.selection?.part==='level'
+    const whole=state.scope==='overview'
+    model.bay.visible=!whole
+    if(exterior)exterior.visible=whole
     model.tank.panel.visible=!cutaway;model.tank.inside.visible=cutaway;model.tank.back.visible=cutaway
     const depth=levels[state.level].surface-model.tank.base
     model.tank.inside.scale.y=depth
     model.tank.inside.position.y=model.tank.base+depth/2
     for(const route of ['intake','makeup'] as const)model.flow[route].visible=state.arrows&&state.route===route
     if(switched||focus)fit(true)
-    host.dataset.focus=state.selection?.reading??state.selection?.part??'overview'
+    host.dataset.focus=state.selection?.reading??state.selection?.part??state.scope
     renderer.shadowMap.needsUpdate=true
     queue()
   }
@@ -201,9 +205,12 @@ export function mountScene(host:HTMLElement, onPick:(value:Selection)=>void, onL
   canvas.addEventListener('webglcontextrestored',()=>{try{configureEnvironment();failed=false;controls.enabled=true;queue()}catch{fail()}})
   controls.addEventListener('change',queue)
   configureEnvironment();new ResizeObserver(resize).observe(host);fit(true);resize();setState(state)
-  void new GLTFLoader().loadAsync(new URL('./chassis.glb',import.meta.url).href).then(gltf=>{
+  void new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./chassis.glb',import.meta.url).href).then(gltf=>{
+    exterior=gltf.scene.getObjectByName('Exterior_panels')
+    if(!exterior)throw new Error('Missing cabinet exterior')
+    exterior.visible=state.scope==='overview'
     applyShadows(gltf.scene);model.chassis.add(gltf.scene)
     host.dataset.frame='ready';renderer.shadowMap.needsUpdate=true;queue()
-  }).catch(()=>{host.dataset.frame='failed'})
+  }).catch(()=>{host.dataset.frame='failed';queue()})
   return { setState, reset:()=>{fit(true);queue()} }
 }

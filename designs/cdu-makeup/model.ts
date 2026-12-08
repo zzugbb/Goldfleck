@@ -230,9 +230,9 @@ export const focusPoints = {
 
 export function createModel() {
   const root=new Group();root.name='XDU2300 filling and makeup inspection'
-  const chassis=new Group();root.add(chassis)
+  const chassis=new Group(), bay=new Group();root.add(chassis,bay)
   const parts=Object.fromEntries(Object.keys(focusPoints).map(key=>[key,new Group()])) as Record<Component, Group>
-  for(const [key,group] of Object.entries(parts)){group.name=key;root.add(group)}
+  for(const [key,group] of Object.entries(parts)){group.name=key;bay.add(group)}
   const wand=portAndWand(parts.port)
   pump(parts.p5,.328,'P5 reservoir fill pump')
   pump(parts.p4,.079,'P4 secondary system fill pump')
@@ -242,7 +242,7 @@ export function createModel() {
   for(const [y,z] of [[.548,.120],[.252,.292]])ring(parts.tank,'Tank port weld bead',[.480,y,z],right,.013,.0018,polished)
   const intake=new Group(), makeup=new Group()
   const flow:Record<Route,Group>={intake:new Group(),makeup:new Group()}
-  root.add(intake,makeup,flow.intake,flow.makeup)
+  bay.add(intake,makeup,flow.intake,flow.makeup)
   const pathIntake=[
     curveTube(intake,'Wand to self-sealing socket',[wand,[.754,.493,1.030],[.722,.701,.958],[.614,.859,.835],[.50,.925,.656],[.50,.925,.605]],.0085,hose),
     curveTube(intake,'Socket to P5 suction',[[.50,.925,.512],[.50,.925,.476],[.557,.925,.427],[.558,.925,.396],[.531,.925,.372]],.0078,hose),
@@ -267,6 +267,6 @@ export function createModel() {
   flowArrows(flow.makeup,pathMakeup,'#edb77b')
 
   box(root,'Workshop floor',[0,-.026,.14],[2.7,.052,2.68],ground,.005)
-  mountsAndContext(root)
-  return {root,chassis,parts,flow,tank}
+  mountsAndContext(bay)
+  return {root,chassis,bay,parts,flow,tank}
 }

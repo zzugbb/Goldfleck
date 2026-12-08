@@ -18,17 +18,20 @@
   </header>
   <div class="layout">
     <section class="instrument" aria-labelledby="view-title">
-      <div id="viewport" class="viewport">
-        <div id="scene" aria-busy="true" data-render-state="loading">
-          <span id="model-label" hidden></span><span id="model-leader" hidden aria-hidden="true"></span>
+      <div class="model-panel">
+        <div id="viewport" class="viewport">
+          <div id="scene" aria-busy="true" data-render-state="loading">
+            <span id="model-label" hidden></span><span id="model-leader" hidden aria-hidden="true"></span>
+          </div>
+          <header class="scene-head">
+            <h2 id="view-title" tabindex="-1">储液罐 · 液位剖看</h2>
+            <button type="button" id="reset" disabled>复位角度</button>
+          </header>
+          <p id="scene-status" role="status">正在加载补液组件…</p>
         </div>
-        <header class="scene-head">
-          <h2 id="view-title" tabindex="-1">柜右下层 · 补液组件</h2>
-          <button type="button" id="reset" disabled>复位角度</button>
-        </header>
-        <p id="scene-status" role="status">正在加载补液组件…</p>
         <div class="scene-controls" aria-label="模型显示" role="group">
-          <button type="button" id="overview" aria-pressed="true" disabled>总览</button>
+          <button type="button" id="overview" aria-pressed="false" disabled>整柜总览</button>
+          <button type="button" id="bay" aria-pressed="false" disabled>补液舱</button>
           <button type="button" id="arrows" aria-pressed="true" disabled>流向标记</button>
         </div>
       </div>
@@ -36,7 +39,7 @@
         <b id="path-pump">P5</b><span id="path-start">外部容器</span><span class="path-arrow" aria-hidden="true">⟶</span><span id="path-end">储液罐</span>
       </div>
       <div class="detail" id="detail">
-        <p id="detail-note" aria-live="polite">点模型部件或右栏清单，核对这条路径的接头、泵和储液罐。</p>
+        <p id="detail-note" aria-live="polite">低位开关当前干露。剖看显示样板相对液位。</p>
         <a id="detail-source" hidden>原厂图 ↗</a>
         <button type="button" id="back-check">返回核对 ↓</button>
       </div>
