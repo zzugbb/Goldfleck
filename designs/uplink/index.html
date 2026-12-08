@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f4f1e8">
+  <meta name="description" content="桥架检修前，查看经过该区段的上联光纤，核对机柜还剩哪条已记录的路径。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>上联 · 碎金 Goldfleck</title>
+</head>
+<body>
+<main class="page">
+  <nav class="top" aria-label="作品导航">
+    <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+    <span class="imprint">碎金 <span lang="en">Goldfleck</span></span>
+    <a class="download" id="download" href="./room.glb" download="上联-桥架检修样板.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+  </nav>
+  <header class="mast">
+    <div class="identity"><h1>上联</h1><div><p lang="en">Ethernet Uplink</p><h2>桥架检修影响预览</h2></div></div>
+    <div class="scenario">
+      <span>检修区段</span>
+      <div class="segment" role="group" aria-label="检修区段">
+        <button type="button" data-section="none" aria-pressed="false">无检修</button>
+        <button type="button" data-section="T-01" aria-pressed="true" aria-label="T-01 共用桥架段">T-01</button>
+        <button type="button" data-section="T-02" aria-pressed="false" aria-label="T-02 备用桥架段">T-02</button>
+      </div>
+    </div>
+  </header>
+  <div class="workspace">
+    <section class="viewer" aria-labelledby="viewer-title">
+      <div class="viewer-bar" id="viewer-bar">
+        <h2 id="viewer-title">三维走线</h2>
+        <div class="view-tools segment" role="group" aria-label="三维视图">
+          <button type="button" data-view="iso" aria-pressed="true">斜视</button>
+          <button type="button" data-view="plan" aria-pressed="false">俯视</button>
+          <button type="button" data-zoom=".8" aria-label="缩小">−</button>
+          <button type="button" data-zoom="1.25" aria-label="放大">+</button>
+          <button type="button" id="reset">复位</button>
+        </div>
+      </div>
+      <div class="stage" id="stage" data-status="loading">
+        <div class="stage-caption"><strong id="stage-title">T-01 · 共用桥架段</strong><span id="stage-summary"></span></div>
+        <div class="markers" id="markers"></div>
+        <div class="legend" id="legend" aria-label="三维图例"></div>
+        <p class="notice" id="notice" role="status">正在载入三维机房</p>
+      </div>
+      <div class="focusbar" id="focusbar" hidden>
+        <span id="focus-id"></span>
+        <div class="segment" role="group" aria-label="所选光纤视图">
+          <button type="button" data-end="both" aria-pressed="true">看全线</button>
+          <button type="button" data-end="source" aria-pressed="false">源端</button>
+          <button type="button" data-end="target" aria-pressed="false">对端</button>
+        </div>
+      </div>
+    </section>
+    <aside class="inspector" aria-label="检修影响和上联台账">
+      <section aria-labelledby="impact-title">
+        <h2 id="impact-title">检修影响</h2>
+        <div id="impact" class="impact"></div>
+      </section>
+      <section class="ledger" aria-labelledby="ledger-title">
+        <div class="ledger-heading">
+          <h2 id="ledger-title">上联台账</h2>
+          <button type="button" id="show-all" class="text-action" hidden>看全部</button>
+        </div>
+        <div id="filters" class="filter-note" hidden></div>
+        <div id="links" class="links"></div>
+        <button type="button" id="missing" class="text-action missing" aria-pressed="false">模拟 F04 走线未登记</button>
+      </section>
+      <p class="footnote">样板布线 · 100GBASE-SR4 / MPO-12<br>保留条数按布线路径计算，链路运行状态需另行确认。</p>
+    </aside>
+  </div>
+  <p class="sr-only" role="status" id="announcement"></p>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
