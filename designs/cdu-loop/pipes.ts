@@ -3,6 +3,8 @@ import {
   MeshBasicMaterial, TubeGeometry, Vector3, type Curve, type MeshStandardMaterial, type Object3D,
 } from 'three'
 import { flowColors, type Flow, type RouteId } from './data'
+import { cduFaceOffsets } from './port-faces'
+import { mountFieldIsolation } from './field-isolation'
 import {
   closeHeaderEnd, hoseRadius, mountCduFlange, mountFacilityEnd, mountHoseEnd,
   mountReducer, mountTakeoff, pipeRadius, rubberHose, steelPipe,
@@ -23,19 +25,6 @@ const up = new Vector3(0, 1, 0)
 const across = new Vector3(1, 0, 0)
 const forward = new Vector3(0, 0, 1)
 const atHeight = (p: Vector3, y: number, z = p.z) => new Vector3(p.x, y, z)
-
-// Measure the raised-face centers relative to Vertiv's original guide nodes.
-// The four small corrections keep the mating flange on the CAD bolt circle.
-const faceOffsets = {
-  facility: {
-    supply: new Vector3(-.000085, -.002540, -.001293),
-    return: new Vector3(.002883, -.002536, .004853),
-  },
-  technology: {
-    supply: new Vector3(.007069, -.002495, .000303),
-    return: new Vector3(.004271, -.002536, .000811),
-  },
-}
 
 function pipeBends(points: Vector3[]) {
   const path = new CurvePath<Vector3>()
@@ -84,15 +73,21 @@ function directionMarkers(path: Curve<Vector3>, radius: number, flow: Flow, reve
 }
 
 function addPipe(group: Group, directions: Group, path: Curve<Vector3>, radius: number, material: MeshStandardMaterial,
-  flow: Flow, routes: readonly RouteId[], reverse: boolean) {
-  const mesh = new Mesh(new TubeGeometry(path, 80, radius, 28), material)
+  flow: Flow, routes: readonly RouteId[], reverse: boolean, isolation?: { group: Group; name: string }) {
+  let sections: readonly Curve<Vector3>[] = [path]
+  if (isolation && path instanceof CurvePath) {
+    const straight = path.curves.at(-1)!
+    sections = mountFieldIsolation(isolation.group, path, isolation.name,
+      straight.getPoint(.5), straight.getTangent(.5), radius, up)
+  }
+  const meshes = sections.map(section => new Mesh(new TubeGeometry(section, 80, radius, 28), material))
   const markers = directionMarkers(path, radius, flow, reverse)
-  group.add(mesh)
+  group.add(...meshes)
   directions.add(...markers)
   return {
     routes,
     samples: path.getSpacedPoints(56),
-    targets: [mesh, ...markers],
+    targets: [...meshes, ...markers],
     select(route: RouteId) {
       for (const marker of markers) marker.visible = routes.includes(route)
     },
@@ -121,8 +116,8 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
   }
   for (const flow of ['supply', 'return'] as const) {
     const supply = flow === 'supply'
-    const primary = fws[flow].clone().add(faceOffsets.facility[flow])
-    const secondary = tcs[flow].clone().add(faceOffsets.technology[flow])
+    const primary = fws[flow].clone().add(new Vector3(...cduFaceOffsets.facility[flow]))
+    const secondary = tcs[flow].clone().add(new Vector3(...cduFaceOffsets.technology[flow]))
     const plantY = supply ? 3.48 : 3.588
     const plantZ = supply ? .408 : -1.01
     // The return header passes over the lower FWS elbow. Leave both circuits
@@ -139,9 +134,9 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
     closeHeaderEnd(branchFittings['rack-b'], headerEnd, across)
 
     piping.push(addPipe(group, directions, pipeBends([plantPipe, atHeight(plantPipe, plantY), atHeight(plantPipe, plantY, plantZ), plantEnd]),
-      pipeRadius, steelPipe, flow, facilityRoute, supply))
+      pipeRadius, steelPipe, flow, facilityRoute, supply, {group: facilityFittings, name: 'FWS_' + flow + '_isolation_valve'}))
     piping.push(addPipe(group, directions, pipeBends([techPipe, atHeight(techPipe, headerY), atHeight(techPipe, headerY, headerZ), headA]),
-      pipeRadius, steelPipe, flow, rackRoutes, !supply))
+      pipeRadius, steelPipe, flow, rackRoutes, !supply, {group: sharedFittings, name: 'TCS_' + flow + '_isolation_valve'}))
     piping.push(addPipe(group, directions, new LineCurve3(headA, headerEnd), pipeRadius, steelPipe, flow, ['rack-b'], !supply))
 
     for (const [point, tap, route] of [[rackA[flow], headA, 'rack-a'], [rackB[flow], headB, 'rack-b']] as const) {
@@ -167,7 +162,10 @@ export function buildPipes(fws: Ports, tcs: Ports, rackA: Ports, rackB: Ports) {
     facility,
     rackConnections,
     routesAt(object: Object3D) {
-      return routesByPart.get(object) ?? (object.parent ? routesByPart.get(object.parent) : undefined)
+      for (let part: Object3D | null = object; part; part = part.parent) {
+        const routes = routesByPart.get(part)
+        if (routes) return routes
+      }
     },
     select(route: RouteId) {
       for (const pipe of piping) pipe.select(route)

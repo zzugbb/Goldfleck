@@ -2,7 +2,7 @@
 
 点击设备、管路或右侧回路按钮，可同时追踪供液和回液。设施水侧（FWS）在设施管网与 CDU 之间循环。设备冷却侧（TCS）经供回主管和 A、B 两条支路与 GB300 机柜相连。两侧通过 CDU 的换热器传热。
 
-两回路的外部主管、管径过渡和分支为示例布置。CDU 使用 Vertiv 的 XDU2300 顶出管版，机柜使用《液架》的 NVIDIA GB300 资产。场景从原始模型的接口节点取实际连接坐标，机柜供回端从顶进版连接点向上接管。
+两回路的外部主管、管径过渡和分支为示例布置。设施水与柜侧供回主管各有一对可见的隔离阀。阀体按同类沟槽蝶阀重建，点击阀体可追踪所属回路。[Vertiv 管路图](https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=72) · [Victaulic 蝶阀外观](https://assets.victaulic.com/assets/uploads/literature/08.20.pdf#page=1)CDU 使用 Vertiv 的 XDU2300 顶出管版，机柜使用《液架》的 NVIDIA GB300 资产。场景从原始模型的接口节点取实际连接坐标，机柜供回端从顶进版连接点向上接管。
 
 在「顶部接口」切换回路时，镜头保留当前角度和倍率。FWS 选择突出设施水侧的两个法兰，A/B 柜选择突出两柜共用的 TCS 法兰，较高倍率跟随当前这对接口。总览按最前面的可见管路、管件或机柜响应点击。手机在模型下方显示当前回路的供回方向或接线两端。
 

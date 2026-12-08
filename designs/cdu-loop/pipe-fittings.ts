@@ -83,9 +83,10 @@ const openStub = lathe([
   [.086, .027], [pipeRadius, .049], [pipeRadius, .052], [.076, .052], [.076, 0],
 ])
 
-export function mountFacilityEnd(parent: Group, face: Vector3, axis: Vector3) {
-  fitting(parent, openStub, machinedSteel, face, axis)
-  return face.clone().addScaledVector(axis, .051)
+export function mountFacilityEnd(parent: Group, face: Vector3, axis: Vector3, radius = pipeRadius) {
+  const scale = radius / pipeRadius
+  fitting(parent, openStub, machinedSteel, face, axis).scale.setScalar(scale)
+  return face.clone().addScaledVector(axis, .051 * scale)
 }
 
 const endCap = lathe([
@@ -94,8 +95,8 @@ const endCap = lathe([
   [0, .026], [.036, .024], [.062, .020], [.078, .015], [pipeRadius - .003, 0],
 ])
 
-export function closeHeaderEnd(parent: Group, face: Vector3, axis: Vector3) {
-  fitting(parent, endCap, steelPipe, face, axis)
+export function closeHeaderEnd(parent: Group, face: Vector3, axis: Vector3, radius = pipeRadius) {
+  fitting(parent, endCap, steelPipe, face, axis).scale.setScalar(radius / pipeRadius)
 }
 
 // Branch takeoff with the top cut to the cylindrical header. The visible
@@ -124,8 +125,10 @@ const takeoff = (() => {
   return mesh
 })()
 
-export function mountTakeoff(parent: Group, center: Vector3) {
-  fitting(parent, takeoff, steelPipe, center)
+export function mountTakeoff(parent: Group, center: Vector3, axis = up, radius = pipeRadius) {
+  const scale = radius / pipeRadius
+  fitting(parent, takeoff, steelPipe, center, axis).scale.setScalar(scale)
+  return center.clone().addScaledVector(axis, -.131 * scale)
 }
 
 const reducerHeight = .098
