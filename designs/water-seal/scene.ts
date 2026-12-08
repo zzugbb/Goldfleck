@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { elevation, gapMM, grateY, outletY, points, type Point, type State } from './data'
+import { elevation, gapMM, points, type Point, type State } from './data'
 import { createModel } from './model'
 
 const normal = new Vector3(.13,.32,1).normalize()
@@ -103,17 +103,28 @@ export function mountScene(host: HTMLElement, onPick: (point: Point, close: bool
     return { x:(projected.x+1)*width/2, y:(1-projected.y)*height/2, inView:Math.max(Math.abs(projected.x),Math.abs(projected.y))<.96 }
   }
 
-  function hitAt(x: number,y: number): Point | undefined {
+  function firstVisibleHit(x: number,y: number) {
     ray.setFromCamera(pointer.set(x/width*2-1,1-y/height*2),camera)
     for (const hit of ray.intersectObject(model.root,true)) {
       let visible = true
-      let point: Point | undefined
       for (let item: Object3D | null = hit.object; item; item = item.parent) {
         if (!item.visible) { visible = false; break }
-        point ??= item.userData.point as Point | undefined
       }
-      if (visible) return point
+      if (visible) return hit
     }
+  }
+
+  function hitAt(x: number,y: number): Point | undefined {
+    const hit = firstVisibleHit(x,y)
+    for (let item: Object3D | null = hit?.object ?? null; item; item = item.parent) {
+      if (item.userData.point) return item.userData.point as Point
+    }
+  }
+
+  function clearanceVisible(world: Vector3, screen: ReturnType<typeof onScreen>) {
+    const hit = firstVisibleHit(screen.x,screen.y)
+    // Allow the visible pipe lip or grate bar just in front of the measurement axis.
+    return !hit || hit.distance + .023 >= ray.ray.origin.distanceTo(world)
   }
 
   function placeOverlays() {
@@ -134,8 +145,10 @@ export function mountScene(host: HTMLElement, onPick: (point: Point, close: bool
       leader.style.width = `${Math.hypot(dx,dy)}px`
       leader.style.transform = `rotate(${Math.atan2(dy,dx)}rad)`
     }
-    const a = onScreen(new Vector3(.597,outletY,0)), b = onScreen(new Vector3(.597,grateY,0))
-    gap.hidden = gapLabel.hidden = current.point !== 'drain' || !current.close || !a.inView || !b.inView || Math.hypot(b.x-a.x,b.y-a.y)<15
+    const { mouth, grate } = model.clearance
+    const a = onScreen(mouth), b = onScreen(grate)
+    gap.hidden = gapLabel.hidden = current.point !== 'drain' || !current.close || !a.inView || !b.inView
+      || Math.hypot(b.x-a.x,b.y-a.y)<15 || !clearanceVisible(mouth,a) || !clearanceVisible(grate,b)
     if (!gap.hidden) {
       marker.hidden = leader.hidden = true
       gap.style.left = `${a.x}px`; gap.style.top = `${a.y}px`

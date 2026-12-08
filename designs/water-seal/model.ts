@@ -29,6 +29,7 @@ const trapEnd = v(-.421, .247)
 const runStart = v(profile.start, profile.startY)
 const runEnd = v(profile.end, elevation(1, 'grade'))
 const outletX = .597
+const outletMouth = v(outletX,outletY)
 const kappa = .55228475
 
 function solid(parent: Group, name: string, center: Vector3, dimensions: Vector3, material: MeshStandardMaterial, bevel = .003) {
@@ -214,20 +215,13 @@ function cabinet(parent: Group, pan: Group) {
   ring(pan, 'Drain hose clip', v(inletX, .487), up, .020, .017, .012, steel)
 }
 
-function junctions(parent: Group) {
+function inletJunction(parent: Group, trap: Group) {
   const first = new CurvePath<Vector3>()
   line(first, trapEnd, v(-.421, .241))
   bend(first, v(-.421, .241), v(-.400, .220), v(0,-1), v(1,0), .021)
   line(first, v(-.400, .220), runStart)
   pipe(parent, 'Field adapter and elbow', first, .017, .012, false, copper, copperEdge)
-  ring(parent, 'Water seal outlet union', v(-.421, .249), up, .024, .0125, .018, brass)
-  const last = new CurvePath<Vector3>()
-  const tangent = v(1,-profile.slope).normalize()
-  line(last, runEnd, v(.563, runEnd.y - .053 * profile.slope))
-  bend(last, v(.563, runEnd.y - .053 * profile.slope), v(outletX, runEnd.y - .036), tangent, v(0,-1), .034)
-  line(last, v(outletX, runEnd.y - .036), v(outletX, outletY))
-  pipe(parent, 'Open copper discharge above grate', last, .017, .012, false, copper, copperEdge)
-  ring(parent, 'Discharge end coupling', v(outletX, .119), up, .0203, .0158, .012, copper)
+  ring(trap, 'Water seal outlet union', v(-.421, .249), up, .024, .0125, .018, brass)
 }
 
 function externalPipe(parent: Group, condition: Condition) {
@@ -253,6 +247,14 @@ function externalPipe(parent: Group, condition: Condition) {
 }
 
 function drain(parent: Group) {
+  const last = new CurvePath<Vector3>()
+  const tangent = v(1,-profile.slope).normalize()
+  const elbowStart = v(.563,runEnd.y-.053*profile.slope), elbowEnd = v(outletX,runEnd.y-.036)
+  line(last, runEnd, elbowStart)
+  bend(last, elbowStart, elbowEnd, tangent, v(0,-1), .034)
+  line(last, elbowEnd, outletMouth)
+  pipe(parent, 'Open copper discharge above grate', last, .017, .012, false, copper, copperEdge)
+  ring(parent, 'Discharge end coupling', v(outletX, .119), up, .0203, .0158, .012, copper)
   const x = outletX, z = 0
   const bowl = new Mesh(new LatheGeometry([
     new Vector2(0,-.064), new Vector2(.034,-.064), new Vector2(.077,-.002),
@@ -284,11 +286,11 @@ export function createModel() {
   pipe(section, 'Cutaway of the U water seal', path, .017, .012, true, molded, moldedEdge, 106)
   retainedWater(section, 'Water retained in the U bend', path, .0118, .261, .073, .722, water)
   parts.trap.add(outer, section)
-  junctions(parts.run)
+  inletJunction(parts.run, parts.trap)
   const steady = new Group(), sagging = new Group()
   const runs = { grade: { group: steady, ...externalPipe(steady,'grade') }, sag: { group: sagging, ...externalPipe(sagging,'sag') } }
   parts.run.add(steady,sagging)
   drain(parts.drain)
   const anchors: Record<Point, Vector3> = { pan: v(-.66,.676,.042), trap: v(-.59,.154,-.007), run: v(.08,.215), drain: v(outletX,grateY+.002,.025) }
-  return { root, parts, trap: { outer, section }, runs, anchors }
+  return { root, parts, trap: { outer, section }, runs, anchors, clearance: { mouth: outletMouth, grate: v(outletX,grateY) } }
 }

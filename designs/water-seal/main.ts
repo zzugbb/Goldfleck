@@ -102,6 +102,6 @@ new MutationObserver(render).observe(host,{attributes:true,attributeFilter:['dat
 new ResizeObserver(drawProfile).observe(chart)
 render()
 void import('./scene').then(({mountScene})=>{
-  scene = mountScene(host,(point,close)=>select({...state,point,close},close),()=>inspect.focus())
+  scene = mountScene(host,(point,close)=>select({...state,point,close}),()=>inspect.focus())
   scene?.setState(state,true)
 }).catch(()=>{host.dataset.renderState='failed'})
