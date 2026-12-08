@@ -4,16 +4,17 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { hoseRadius, mountCduFlange, mountHoseEnd, pipeRadius, rubberHose } from '../cdu-loop/pipe-fittings.ts'
+import { mountFieldIsolation } from '../cdu-loop/field-isolation.ts'
+import { closeHeaderEnd, hoseRadius, mountCduFlange, mountFacilityEnd, mountHoseEnd, mountTakeoff, pipeRadius, rubberHose } from '../cdu-loop/pipe-fittings.ts'
 import { faceWidth, pitch, rackBase, rackSize, railCenter } from '../rack-headroom/data.ts'
 import { cableSupports, createCable, roundedPath } from '../rack-wiring/cable-geometry.ts'
 import { acFace, acLeadRadius } from '../rack-wiring/power.ts'
 import {
-  cableDropPath, cableLines, cablePort, cabinetPort, coilJacket, coilJacketPath, coilPort, coilWater, deviceIds, devices,
-  door, duct, facilityWater, room, roofPort, supplyPort, liquidRacks, rackIds, rackWater, rackWorldPoint, trays, waterLines, type LiquidRack, type Point,
+  cableDropPath, cableLines, cablePort, cabinetHeaderRadius, cabinetPort, coilJacket, coilJacketPath, coilPort, coilWater, deviceIds, devices,
+  door, duct, facilityWater, headerTail, room, roofPort, supplyPort, liquidRacks, rackIds, rackWater, rackWorldPoint, trays, waterLines, type LiquidRack, type Point,
 } from './data.ts'
 import { gb300NetworkHandoff, gb300NetworkWires, gb300PowerTails, xduPower } from './equipment.ts'
-import { makeCoilTube, makeTube } from './routes.ts'
+import { makeCoilTube, makeTube, makeWaterTube } from './routes.ts'
 
 const coating = (name:string, color:string, metalness=.12, roughness=.68) =>
   new MeshStandardMaterial({name,color,metalness,roughness})
@@ -458,6 +459,18 @@ function buildDevices(root:Group) {
   }
 }
 
+function mountIsolatedRun(parent:Group, connections:Group, points:Point[], radius:number, facility:boolean, supply:boolean) {
+  const {curve}=makeWaterTube(points,radius)
+  const valveCenter=facility
+    ? new Vector3(points[2][0],points[2][1],-4.51)
+    : new Vector3(points[2][0],(points[2][1]+points[3][1])/2,points[2][2])
+  const direction=facility?new Vector3(0,0,-1):new Vector3(0,-1,0)
+  const stem=facility?new Vector3(supply?1:-1,0,0):new Vector3(-1,0,0)
+  const valveName=(facility?'FWS':'TCS')+'_'+(supply?'supply':'return')+'_isolation_valve'
+  for(const run of mountFieldIsolation(connections,curve,valveName,valveCenter,direction,radius,stem))part(parent,
+    new TubeGeometry(run,Math.max(24,Math.ceil(run.getLength()/.033)),radius,28,false),materials.pipe,[0,0,0])
+}
+
 function buildLiquid(root:Group) {
   const group=named('Liquid_piping',root)
   const connections=named('Equipment_mating_fittings',group)
@@ -467,31 +480,49 @@ function buildLiquid(root:Group) {
     const points=[...line.points]
     const cduLine=line.name==='CDU 设施水'||line.name==='柜侧立管'
     if(cduLine){
-      // CDU routes have one endpoint on the original four flange faces.
-      const startsHigher=points[0][1]>points[points.length-1][1]
-      const startsAtCdu=startsHigher===(line.name==='柜侧立管')
-      const end=startsAtCdu?0:points.length-1
-      const outlet=mountCduFlange(connections,new Vector3(...points[end]))
+      const facility=line.name==='CDU 设施水'
+      const startsAtCdu=facility ? points[0][1]<points.at(-1)![1] : points[0][1]>points.at(-1)![1]
+      if(!startsAtCdu)points.reverse()
+      const supply=line.color===rackWater[0].color || (facility && points.at(-1)![1]===facilityWater[0].y)
+      const outlet=mountCduFlange(connections,new Vector3(...points[0]))
       const reducerLength=.066
-      part(connections,new CylinderGeometry(radius,pipeRadius,reducerLength,28),materials.pipe,
+      part(connections,new CylinderGeometry(radius,pipeRadius,reducerLength,48),materials.pipe,
         [outlet.x,outlet.y+reducerLength/2,outlet.z])
-      points[end]=[outlet.x,outlet.y+reducerLength,outlet.z]
-    }else if(line.name.endsWith('柜侧支管')){
-      const end=points[0][1]<points[points.length-1][1]?0:points.length-1
+      points[0]=[outlet.x,outlet.y+reducerLength,outlet.z]
+      if(facility){
+        const outside=mountFacilityEnd(connections,new Vector3(...points[2]),new Vector3(0,0,1),radius)
+        points[2]=[outside.x,outside.y,outside.z]
+      }
+      mountIsolatedRun(group,connections,points,radius,facility,supply)
+      continue
+    }
+    if(line.name.endsWith('柜侧支管')){
+      const end=points[0][1]<points.at(-1)![1]?0:points.length-1
+      const start=end===0?points.length-1:0
       const outlet=mountHoseEnd(connections,new Vector3(...points[end]))
       const union=points[end][1]+.22
-      tube(connections,[[outlet.x,outlet.y,outlet.z],[outlet.x,union,outlet.z]],hoseRadius,rubberHose)
-      cylinder(connections,.039,.036,[outlet.x,union,outlet.z],materials.joint,[0,1,0],12)
+      part(connections,makeWaterTube([[outlet.x,outlet.y,outlet.z],[outlet.x,union,outlet.z]],hoseRadius).geometry,rubberHose,[0,0,0])
+      cylinder(connections,.033,.036,[outlet.x,union,outlet.z],materials.joint,[0,1,0],12)
       points[end]=[outlet.x,union,outlet.z]
+
+      const [x,y,z]=points[start]
+      const direction=Math.sign(outlet.z-z)
+      const fittingPoint=mountTakeoff(connections,new Vector3(x,y,z),new Vector3(0,0,-direction),cabinetHeaderRadius)
+      points[start]=[fittingPoint.x,fittingPoint.y,fittingPoint.z]
     }
-    tube(group,points,radius,materials.pipe)
+    part(group,makeWaterTube(points,radius).geometry,materials.pipe,[0,0,0])
   }
 
-  for(const id of liquidRacks)for(const {index,y:trunkY,outer} of rackWater){
-    const [x,,z]=cabinetPort(id,index)
-    const trunkZ=Math.sign(z)*outer
-    cylinder(group,.055,.095,[x,trunkY,trunkZ],materials.pipe,[1,0,0],16)
-    cylinder(group,.040,.086,[x,trunkY,trunkZ-Math.sign(z)*.05],materials.joint,[0,0,1],12)
+  for(const {index,y,outer,riserX} of rackWater){
+    const mainTee=named(index===0?'A_row_supply_tee':'A_row_return_tee',connections)
+    for(const [axis,at,length] of [
+      [[0,0,1],[riserX,y,-outer],.176],
+      [[1,0,0],[riserX+.037,y,-outer],.092],
+    ] as const)cylinder(mainTee,.0516,length,at,materials.pipe,axis,48)
+    for(const id of ['lc-a2','lc-b2'] as const){
+      const [x,,z]=cabinetPort(id,index)
+      closeHeaderEnd(connections,new Vector3(x+headerTail,y,Math.sign(z)*outer),new Vector3(1,0,0),cabinetHeaderRadius)
+    }
   }
 
   // Clamps bear on steel channels. The rise above each channel follows pipe elevation.
@@ -499,10 +530,7 @@ function buildLiquid(root:Group) {
     const z=sign*3.17
     box(group,[.072,.043,.62],[x,2.58,z],materials.flange)
     for(const {y,outer} of rackWater){
-      const bottom=y-.052
-      const pipeZ=sign*outer
-      box(group,[.040,bottom-2.58,.058],[x,(bottom+2.58)/2,pipeZ],materials.flange)
-      cylinder(group,.060,.034,[x,y,pipeZ],materials.joint,[1,0,0],18)
+      overheadClamp(group,x,y,sign*outer,true)
     }
     for(const offset of [-.27,.27]){
       cylinder(group,.010,1.38,[x,3.27,z+offset],materials.joint,[0,1,0],8)
@@ -512,8 +540,7 @@ function buildLiquid(root:Group) {
   for(const z of [-1.51,1.34]){
     box(group,[.90,.043,.080],[-5.18,2.58,z],materials.flange)
     for(const {riserX:x,y} of rackWater){
-      box(group,[.058,y-.052-2.58,.040],[x,(y-.052+2.58)/2,z],materials.flange)
-      cylinder(group,.062,.034,[x,y,z],materials.joint,[0,0,1],18)
+      overheadClamp(group,x,y,z,false)
     }
     for(const x of [-5.62,-4.72]){
       cylinder(group,.010,1.38,[x,3.27,z],materials.joint,[0,1,0],8)
@@ -523,6 +550,23 @@ function buildLiquid(root:Group) {
 
   buildCoilWater(group)
   mergeParts(group)
+}
+
+function overheadClamp(parent:Group,x:number,y:number,z:number,alongX:boolean) {
+  const clamp=named('Split_pipe_support',parent)
+  clamp.position.set(x,y,z)
+  if(alongX)clamp.rotation.y=Math.PI/2
+  const ring=[[cabinetHeaderRadius,-.014],[.054,-.014],[.056,-.012],[.056,.012],[.054,.014],[cabinetHeaderRadius,.014],[cabinetHeaderRadius,-.014]]
+  for(const side of [-1,1]){
+    const geometry=new LatheGeometry(ring.map(([r,h])=>new Vector2(r,h)),26,.035,Math.PI-.07).rotateX(Math.PI/2)
+    part(clamp,geometry,materials.clampBand,[0,0,0]).rotation.z=side===1?Math.PI/2:-Math.PI/2
+    box(clamp,[.023,.009,.033],[side*.060,0,0],materials.clampBand,.002)
+    cylinder(clamp,.0045,.021,[side*.064,0,0],materials.joint,[0,1,0],6)
+  }
+  const height=y-.056-2.60
+  box(clamp,[.058,height,.038],[0,-.056-height/2,0],materials.flange)
+  box(clamp,[.079,.011,.052],[0,-.059,0],materials.flange,.002)
+  mergeParts(clamp)
 }
 
 function buildCoilWater(parent:Group) {

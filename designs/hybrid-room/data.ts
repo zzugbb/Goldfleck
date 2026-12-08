@@ -1,3 +1,4 @@
+import { cduFaceOffsets } from '../cdu-loop/port-faces.ts'
 import { gb300Envelope,gb300Coolant,gb300NetworkHandoff,gb300PowerHandoff,xduEnvelope,xduCoolant,xduPower } from './equipment.ts'
 
 export type Point = readonly [number, number, number]
@@ -26,13 +27,16 @@ export type LiquidRack = typeof liquidRacks[number]
 export const aisle = { cold:2 * (Math.abs(devices['lc-a1'].z) - devices['lc-a1'].depth / 2) }
 export const door = { x:3.4, z:-room.depth/2, width:1.64, height:2.48 }
 export const rackWater = [
-  { index:0, y:2.72, outer:3.01, riserX:-5.49, rise:3.46, color:'#1f6a97' },
-  { index:1, y:2.96, outer:3.33, riserX:-4.87, rise:3.64, color:'#b35332' },
+  { index:0, y:2.72, outer:3.01, riserX:-5.49, rise:3.56, color:'#1f6a97' },
+  { index:1, y:2.96, outer:3.33, riserX:-4.87, rise:3.68, color:'#b35332' },
 ] as const
 export const facilityWater = [
-  { index:0, y:3.43, color:'#59558c' },
-  { index:1, y:3.64, color:'#59558c' },
+  { index:0, y:3.50, color:'#59558c' },
+  { index:1, y:3.74, color:'#59558c' },
 ] as const
+export const cabinetHeaderRadius = .050
+export const headerTail = .19
+const rowElbowTail = .36
 export const coilWater = [
   { index:0, x:5.77, y:.52, z:2.64, color:'#287671' },
   { index:1, x:6.04, y:.27, z:2.95, color:'#287671' },
@@ -75,7 +79,9 @@ export function rackWorldPoint(id:LiquidRack,point:Point):Point {
 export function roofPort(side: 'cabinet'|'facility', index: number): Point {
   const {x,z}=devices.cdu
   const [localX,y,localZ]=xduCoolant[side][index]
-  return [x+localX,y,z+localZ]
+  const circuit = side==='cabinet' ? cduFaceOffsets.technology : cduFaceOffsets.facility
+  const [dx,dy,dz] = index===0 ? circuit.supply : circuit.return
+  return [x+localX+dx,y+dy,z+localZ+dz]
 }
 export function coilPort(index: number): Point {
   const ac=devices.acu
@@ -98,24 +104,26 @@ export function waterLines(): Line[] {
     const shared={system:'liquid' as const,color}
     const oriented=(points:Point[])=>supply?points:[...points].reverse()
     const core:Line[]=[
-      {...shared,name:'柜侧立管',radius:.050,owners:['cdu',...liquidRacks],
+      {...shared,name:'柜侧立管',radius:cabinetHeaderRadius,owners:['cdu',...liquidRacks],
         points:oriented([cap,[cap[0],rise,cap[2]],[riserX,rise,cap[2]],[riserX,y,cap[2]],junctionA])},
-      {...shared,name:'跨列供回液干管',radius:.050,owners:['cdu','lc-b1','lc-b2'],
-        points:oriented([junctionA,junctionB])},
+      {...shared,name:'跨列供回液干管',radius:cabinetHeaderRadius,owners:['cdu','lc-b1','lc-b2'],
+        points:oriented([junctionA,junctionB,[riserX+rowElbowTail,y,outer]])},
       {...shared,name:'CDU 设施水',color:facilityColor,radius:.041,owners:['cdu'],
         points:oriented([[facility[0],facilityY,-5.08],[facility[0],facilityY,facility[2]],facility])},
     ]
     for(const sign of [-1,1]) {
       const row=liquidRacks.filter(id=>Math.sign(devices[id].z)===sign)
       const trunkZ=outer*sign
-      let lastX:number=riserX
+      let lastX:number=sign===1 ? riserX+rowElbowTail : riserX
       for(const [position,id] of row.entries()){
-        const port=cabinetPort(id,index)
-        core.push({...shared,name:'列间分配总管',radius:.046,owners:['cdu',...row.slice(position)],
-          points:oriented([[lastX,y,trunkZ],[port[0],y,trunkZ]])})
+        const [x,portY,z]=cabinetPort(id,index)
+        const isLast=position===row.length-1
+        const headEnd=x+(isLast?headerTail:0)
+        core.push({...shared,name:'列间分配总管',radius:cabinetHeaderRadius,owners:['cdu',...row.slice(position)],
+          points:oriented([[lastX,y,trunkZ],[headEnd,y,trunkZ]])})
         core.push({...shared,name:devices[id].code+' 柜侧支管',radius:.030,owners:[id,'cdu'],
-          points:oriented([[port[0],y,trunkZ],[port[0],y,port[2]],port])})
-        lastX=port[0]
+          points:oriented([[x,y,trunkZ],[x,y,z],[x,portY,z]])})
+        lastX=headEnd
       }
     }
     return core
