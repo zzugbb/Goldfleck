@@ -1,5 +1,6 @@
 import {
-  BoxGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, TorusGeometry,
+  BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D,
+  Path, Shape, TorusGeometry, type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeTube } from '../hybrid-room/routes.ts'
@@ -16,7 +17,6 @@ const skin = material('#46545d',.40)
 const dark = material('#192229',.22)
 const tray = material('#657680',.39)
 const blank = material('#364048',.26)
-const port = material('#19232a',.16)
 const rail = material('#8698a3',.67,.41)
 const steel = material('#84999c',.77,.34)
 const matt = material('#394d53',.23)
@@ -64,8 +64,8 @@ function cylinder(parent: Group, radius: number, height: number, position: Point
   parent.add(item)
   return item
 }
-function repeated(parent: Group, size: Point, positions: Point[], surface: MeshStandardMaterial) {
-  const mesh = new InstancedMesh(new BoxGeometry(...size), surface, positions.length)
+function repeated(parent: Group, size: Point | BufferGeometry, positions: Point[], surface: MeshStandardMaterial) {
+  const mesh = new InstancedMesh(Array.isArray(size) ? new BoxGeometry(...size) : size, surface, positions.length)
   const dummy = new Object3D()
   positions.forEach((point,index) => {
     dummy.position.set(...point)
@@ -89,6 +89,23 @@ function fitting(parent: Group, x: number, y: number, z: number, band: MeshStand
   cylinder(parent,.041*size,.025,[x,y+.087,z],seal)
 }
 
+function mountingRail() {
+  const half = .014, bore = .0046
+  const bottom = rackBase - .016, top = rackBase + rackSize * pitch + .022
+  const face = new Shape().moveTo(-half,bottom).lineTo(half,bottom).lineTo(half,top).lineTo(-half,top).closePath()
+  for(let u=1;u<=rackSize;u++){
+    const y=rackBase+(u-.5)*pitch
+    for(const offset of [-.015875,0,.015875]){
+      const hole = y + offset
+      face.holes.push(new Path().moveTo(-bore,hole-bore).lineTo(-bore,hole+bore)
+        .lineTo(bore,hole+bore).lineTo(bore,hole-bore).closePath())
+    }
+  }
+  return new ExtrudeGeometry(face,{depth:.002,bevelEnabled:false,curveSegments:1})
+}
+
+const mountingFace = mountingRail()
+
 function cabinet(parent: Group, id: typeof rackIds[number]) {
   const rackX = racks[id].x
   const rack = group(parent,'Rack_'+id,[rackX,0,rackZ])
@@ -96,8 +113,16 @@ function cabinet(parent: Group, id: typeof rackIds[number]) {
   for (const x of [-.38,.38]) {
     box(rack,[.037,2.045,1.105],[x,1.067,0],skin,'Side_panel')
     box(rack,[.046,1.96,.048],[x,1.078,rackDepth],frame,'Front_post')
-    box(rack,[.028,1.91,.028],[Math.sign(x)*railCenter,1.065,faceZ-.006],rail,'19in_mounting_angle')
-    box(rack,[.020,1.89,.024],[Math.sign(x)*railCenter,1.055,-.33],frame,'Rear_mounting_angle')
+    const sign=Math.sign(x)
+    for(const [z,name] of [[faceZ-.004,'Front'],[-.331,'Rear']] as const){
+      const angle=new Mesh(mountingFace,rail)
+      angle.name=name+'_19in_punched_rail'
+      angle.position.set(sign*railCenter,0,z)
+      rack.add(angle)
+      box(rack,[.002,rackSize*pitch+.038,.026],
+        [sign*(railCenter+.013),rackBase+rackSize*pitch/2+.003,z+(name==='Front'?-.012:.014)],
+        rail,name+'_rail_return_fold')
+    }
     box(rack,[.098,1.91,.031],[x*.803,1.075,faceZ-.016],blank,'Cable_manager_cover')
     box(rack,[.009,1.97,1.025],[x*1.052,1.081,0],frame,'Flanged_side_cover')
     for (const z of [-.47,.47]) {
@@ -112,17 +137,20 @@ function cabinet(parent: Group, id: typeof rackIds[number]) {
   box(rack,[.80,.066,1.147],[0,rackHeight-.036,.006],skin,'Roof')
   box(rack,[.78,.064,1.166],[0,.09,.003],frame,'Plinth')
   box(rack,[.72,.055,.052],[0,2.04,rackDepth],frame,'Upper_crossmember')
-  const apertures: Point[] = [], ventRibs: Point[] = [], ventBars: Point[] = []
-  const handles: Point[] = [], lamps: Point[] = []
+  const ventRibs: Point[] = [], ventBars: Point[] = []
+  const handles: Point[] = [], lamps: Point[] = [], screws:Point[] = []
   for (let u = 1; u <= rackSize; u++) {
     const y = rackBase+(u-.5)*pitch
-    for (const x of [-railCenter,railCenter]) for (const dy of [-.015875,0,.015875])
-      apertures.push([x,y+dy,faceZ+.009])
     const state = slotState(id,u)
     if (state === 'free') {
-      for (const x of [-.215,.215]) box(rack,[.023,.005,.61],[x,y-pitch*.40,.20],rail,`Guide_U${u}`)
+      for (const x of [-.215,.215]) {
+        box(rack,[.023,.003,.86],[x,y-pitch*.40,.098],rail,`Guide_U${u}`)
+        box(rack,[.002,.013,.86],[x+Math.sign(x)*.011,y-pitch*.40+.005,.098],rail)
+      }
       continue
     }
+    const screwZ = faceZ + (state === 'reserved' ? .012 : .014)
+    screws.push([-railCenter,y,screwZ],[railCenter,y,screwZ])
     if (state === 'reserved') {
       box(rack,[faceWidth,pitch*.87,.016],[0,y,faceZ+.003],blank,`Blank_U${u}`)
       continue
@@ -137,7 +165,7 @@ function cabinet(parent: Group, id: typeof rackIds[number]) {
     handles.push([-.213,y,faceZ+.017],[.216,y,faceZ+.017])
     lamps.push([.183,y+.006,faceZ+.015])
   }
-  repeated(rack,[.009,.009,.004],apertures,port)
+  repeated(rack,new CylinderGeometry(.0046,.0046,.004,12).rotateX(Math.PI/2),screws,steel)
   repeated(rack,[.0034,.026,.014],ventRibs,tray)
   repeated(rack,[.365,.0032,.008],ventBars,tray)
   repeated(rack,[.013,.022,.013],handles,frame)
