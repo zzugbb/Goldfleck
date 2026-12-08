@@ -206,7 +206,7 @@ export function mountScene(container: HTMLElement, onPick: (target: SceneTarget)
     const point = new Vector3(), destination = new Vector3()
     const ray = new Raycaster(), pointer = new Vector2()
     const hits: Intersection[] = []
-    const visibleTargets = new Set<PointId>()
+    const visibleMarkers = new Set<PointId>()
     const instrumentCorners = new Map(labels.map(({ target, corners }) => [target, corners]))
     let selected: SceneTarget | null = null
     let width = 1, height = 1, pending = 0, failed = false, zoomRatio = 1
@@ -296,10 +296,9 @@ export function mountScene(container: HTMLElement, onPick: (target: SceneTarget)
           top: rect.top - viewport.top, bottom: rect.bottom - viewport.top,
         }
       })
-      visibleTargets.clear()
+      visibleMarkers.clear()
       const visible = labels.map(label => {
         const anchor = !selected || selected === label.target ? visiblePoint(label.target, label.anchors, occupied) : undefined
-        if (anchor) visibleTargets.add(label.target)
         return { ...label, anchor, bounds: projectedPart(label.corners) }
       })
       const anchors = visible.flatMap(({ anchor }) => anchor ? [markerRect(anchor.x, anchor.y, 2, 2)] : [])
@@ -335,6 +334,7 @@ export function mountScene(container: HTMLElement, onPick: (target: SceneTarget)
           button.hidden = leader.hidden = true
           continue
         }
+        visibleMarkers.add(target)
         occupied.push(position.rect)
         const { tx, ty, rect } = position
         const ex = clamped(x, rect.left + 2, rect.right - 2)
@@ -477,7 +477,7 @@ export function mountScene(container: HTMLElement, onPick: (target: SceneTarget)
     move(null, false)
     return {
       focus(target: SceneTarget | null) {
-        const hiddenInstrument = target && target !== 'exchanger' && !failed && !transition && !visibleTargets.has(target)
+        const hiddenInstrument = target && target !== 'exchanger' && !failed && !transition && !visibleMarkers.has(target)
         if (target === null || target !== selected || interrupted || hiddenInstrument) move(target, true)
       },
       zoom,

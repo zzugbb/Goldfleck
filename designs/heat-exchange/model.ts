@@ -10,12 +10,16 @@ import type { PointId } from './data'
 type Side = 'cabinet' | 'facility'
 type Profile = ReadonlyArray<readonly [distance: number, radius: number]>
 type Target = { part: Group; anchors: Vector3[]; center: Vector3; size: Vector3; side: Side }
+type PipePath = CurvePath<Vector3> | LineCurve3
 
 const point = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const up = point(0, 1, 0), across = point(1, 0, 0), forward = point(0, 0, 1)
 const pipeRadius = .03015
 const bore = .025
 const frontZ = .122
+const socketStart = frontZ + .070
+const socketEngagement = .010
+const endCollarWidth = .021
 const runZ = .435
 const endX = 1.185
 const deckTop = .063
@@ -139,10 +143,10 @@ function plateGeometry(shape: Shape, width: number, bevel = 0) {
 }
 
 function drilledFlange(parent: Group, material: MeshStandardMaterial, center: Vector3, axis: Vector3,
-  outer: number, width: number, boltOffset: number, boltHole: number, bevel = .0012) {
+  outer: number, width: number, boltOffset: number, boltHole: number, bevel = .0012, opening = bore) {
   const shape = new Shape()
   shape.absarc(0, 0, outer - bevel, 0, Math.PI * 2)
-  hole(shape, 0, 0, bore + bevel)
+  hole(shape, 0, 0, opening + bevel)
   for (const x of [-boltOffset, boltOffset]) {
     for (const y of [-boltOffset, boltOffset]) hole(shape, x, y, boltHole + bevel)
   }
@@ -295,22 +299,42 @@ function portConnection(root: Group, x: number, y: number, side: Side) {
     ring(root, machined, bolt.clone().addScaledVector(forward, .006), forward, .0135, .0075, .004)
     fasten(root, bolt.clone().addScaledVector(forward, .013), forward, .0105, .010)
   }
-  turned(root, machined, point(x, y, frontZ + .021), forward, [
-    [0, bore], [0, .053], [.012, .048], [.022, .038],
-    [.049, pipeRadius], [.059, pipeRadius], [.059, bore], [0, bore],
+  const flangeFace = frontZ + .022
+  const shoulder = socketStart - flangeFace
+  const tip = shoulder + socketEngagement
+  turned(root, machined, point(x, y, flangeFace), forward, [
+    [0, bore], [0, .053], [.011, .048], [.021, .038],
+    [shoulder, pipeRadius], [shoulder + .001, .0287], [tip, .0287], [tip, bore], [0, bore],
   ]).name = 'Weld-neck port adapter'
+  ring(root, brushed, point(x, y, socketStart), forward, pipeRadius + .0011, pipeRadius - .0003, .0036).name = 'Socket shoulder weld'
 }
 
-function pipe(root: Group, path: CurvePath<Vector3> | LineCurve3) {
+function linerPath(path: PipePath, entryInset: number, exitInset: number) {
+  if (!entryInset && !exitInset) return path
+  const sections = path instanceof LineCurve3 ? [path] : path.curves
+  const liner = new CurvePath<Vector3>()
+  for (const [index, section] of sections.entries()) {
+    if (section instanceof LineCurve3) {
+      const tangent = section.getTangent(0)
+      const from = section.v1.clone().addScaledVector(tangent, index === 0 ? entryInset : 0)
+      const to = section.v2.clone().addScaledVector(tangent, index === sections.length - 1 ? -exitInset : 0)
+      liner.add(new LineCurve3(from, to))
+    } else liner.add(section)
+  }
+  return liner
+}
+
+function pipe(root: Group, path: PipePath, entryInset = 0, exitInset = 0) {
   const divisions = Math.ceil(path.getLength() / .010) + 8
   const mesh = new Mesh(new TubeGeometry(path, divisions, pipeRadius, 32, false), steel)
   mesh.name = 'Stainless pipe'
-  const lining = new Mesh(new TubeGeometry(path, divisions, bore, 24, false), pipeLining)
+  // A fitting already supplies the bore through its insertion length.
+  const lining = new Mesh(new TubeGeometry(linerPath(path, entryInset, exitInset), divisions, bore, 24, false), pipeLining)
   lining.name = 'Visible wall inside pipe bore'
   root.add(mesh, lining)
 }
 
-function bentPipe(root: Group, start: Vector3, finish: Vector3, sign: number) {
+function bentPipe(root: Group, start: Vector3, finish: Vector3, sign: number, terminal: boolean) {
   const sweep = .115, handle = .55228475 * sweep
   const incoming = point(start.x, start.y, runZ - sweep)
   const outgoing = point(start.x + sweep * sign, start.y, runZ)
@@ -319,7 +343,7 @@ function bentPipe(root: Group, start: Vector3, finish: Vector3, sign: number) {
   path.add(new CubicBezierCurve3(incoming, incoming.clone().addScaledVector(forward, handle),
     outgoing.clone().addScaledVector(across, -sign * handle), outgoing))
   path.add(new LineCurve3(outgoing, finish))
-  pipe(root, path)
+  pipe(root, path, socketEngagement, terminal ? endCollarWidth / 2 : 0)
   // Both welded seams mark the manufactured elbow ends.
   ring(root, brushed, incoming, forward, pipeRadius + .0011, pipeRadius - .0003, .0034)
   ring(root, brushed, outgoing, across, pipeRadius + .0011, pipeRadius - .0003, .0034)
@@ -373,7 +397,7 @@ function tempSensor(root: Group, origin: Vector3, side: Side, sign: number): Tar
   part.name = 'Temperature transmitter and thermowell'
   root.add(part)
   // A strapped sleeve depicts the welded branch and the immersed socket.
-  ring(part, brushed, point(0, 0, 0), forward, pipeRadius + .003, bore, .054)
+  ring(part, brushed, point(0, 0, 0), forward, pipeRadius + .003, pipeRadius - .0002, .054).name = 'External thermowell reinforcing sleeve'
   turned(part, brushed, point(0, 0, 0), up, [
     [-.001, .002], [-.001, .0075], [.023, .009], [.030, .019], [.038, .016], [.043, .013], [.043, 0],
   ])
@@ -406,12 +430,12 @@ function flowSensor(root: Group, origin: Vector3, side: Side): Target {
   part.name = 'Flanged inline electromagnetic flow sensor and transmitter'
   root.add(part)
   turned(part, casting, point(0, 0, 0), across, [
-    [-.089, bore], [-.089, pipeRadius], [-.063, pipeRadius], [-.052, .039],
+    [-.091, bore], [-.091, pipeRadius], [-.063, pipeRadius], [-.052, .039],
     [-.039, .052], [.039, .052], [.052, .039], [.063, pipeRadius],
-    [.089, pipeRadius], [.089, bore], [-.089, bore],
-  ])
+    [.091, pipeRadius], [.091, bore], [-.091, bore],
+  ]).name = 'Continuous flowmeter body bore'
   for (const sign of [-1, 1]) {
-    drilledFlange(part, brushed, point(sign * .083, 0, 0), across, .052, .016, .027, .0055)
+    drilledFlange(part, brushed, point(sign * .083, 0, 0), across, .052, .016, .027, .0055, .0012, .02925)
     ring(part, seal, point(sign * .092, 0, 0), across, .032, bore, .002)
     drilledFlange(part, machined, point(sign * .100, 0, 0), across, .053, .014, .027, .0055)
     for (const y of [-.027, .027]) for (const z of [-.027, .027]) {
@@ -459,17 +483,17 @@ export function createModel() {
     const hasMeter = 'meter' in route
     const tail = point(endX * sign, y, runZ)
     portConnection(root, x, y, side)
-    bentPipe(root, point(x, y, frontZ + .070), hasMeter ? point(meterX - meterHalf * sign, y, runZ) : tail, sign)
+    bentPipe(root, point(x, y, socketStart), hasMeter ? point(meterX - meterHalf * sign, y, runZ) : tail, sign, !hasMeter)
     components[temp] = tempSensor(root, point(x, y, .249), side, sign)
     if (hasMeter) {
       const center = point(meterX, y, runZ)
       components[route.meter] = flowSensor(root, center, side)
-      pipe(root, new LineCurve3(point(meterX + meterHalf * sign, y, runZ), tail))
+      pipe(root, new LineCurve3(point(meterX + meterHalf * sign, y, runZ), tail), 0, endCollarWidth / 2)
     }
     const stripe = point(sign * (hasMeter ? .493 : .635), y, runZ)
     ring(root, color[side], stripe, across, pipeRadius + .0017, pipeRadius - .0004, .027)
     arrow(root, stripe.clone().add(point((into ? -.072 : .054) * sign, 0, 0)), side, into ? -sign : sign)
-    ring(root, machined, tail, across, .044, bore, .021).name = 'Continuation flange'
+    ring(root, machined, tail, across, .044, bore, endCollarWidth).name = 'Continuation flange'
   }
   for (const sign of [-1, 1]) pipeStandard(root, sign)
   for (const [id, { part }] of Object.entries(components)) part.userData.focusTarget = id
