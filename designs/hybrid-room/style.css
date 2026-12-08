@@ -204,3 +204,31 @@ h1 { font:700 clamp(3rem,5.15vw,5.35rem)/1.02 var(--serif); letter-spacing:-.065
   .unit { font-size:.72rem; }
   .marker { min-width:24px; font-size:.63rem; }
 }
+@media(orientation:landscape) and (max-height:560px){
+  .stage { height:clamp(195px,calc(100svh - 62px),460px); }
+}
+@media(orientation:landscape) and (max-height:560px) and (min-width:540px){
+  .room-page { padding-inline:clamp(12px,2vw,26px); }
+  .topbar { min-height:40px; }
+  .download { padding-block:7px; }
+  .masthead { flex-direction:row; align-items:flex-end; gap:12px; padding:9px 0 12px; }
+  .subtitle { font-size:.66rem; margin-bottom:4px; }
+  h1 { font-size:clamp(2.05rem,4.4vw,3rem); }
+  .intro { text-align:right; }
+  .workspace {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) clamp(179px,28vw,240px);
+    gap:12px;
+    padding-top:10px;
+  }
+  .viewer { position:sticky; align-self:start; top:8px; }
+  .viewer-bar { flex-wrap:nowrap; }
+  .viewer-bar button { min-height:38px; }
+  .stage-heading .dimensions-separator,.stage-heading #scene-view { display:none; }
+  .drag-hint { display:none; }
+  .inspector { border-top:0; border-left:1px solid var(--line); padding:0 0 0 11px; }
+  .inspector h2 { font-size:1.24rem; }
+  .layer-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .layer-summary { min-height:0; }
+  .unit-list { display:block; }
+}

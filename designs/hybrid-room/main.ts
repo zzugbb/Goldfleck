@@ -59,7 +59,8 @@ function update() {
 
 function revealStage() {
   const rect=stage.getBoundingClientRect()
-  if(viewer && (rect.top<-20||rect.top>innerHeight*.42))
+  const clippedBottom=rect.height<=innerHeight-56 && rect.bottom>innerHeight
+  if(viewer && (rect.top<-20||rect.top>innerHeight*.42||clippedBottom))
     stage.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
 
@@ -138,7 +139,10 @@ clear.addEventListener('click',()=>{
   if(previous)inventory.get(previous)?.focus({preventScroll:true})
 })
 for(const button of viewButtons)
-  button.addEventListener('click',()=>setView(button.dataset.view as View))
+  button.addEventListener('click',()=>{
+    const next=button.dataset.view as View
+    if(next!==view)setView(next)
+  })
 for(const button of zoomButtons)
   button.addEventListener('click',()=>viewer?.zoomBy(button.dataset.zoom==='1'?1.22:1/1.22))
 reset.addEventListener('click',()=>setView('iso'))
