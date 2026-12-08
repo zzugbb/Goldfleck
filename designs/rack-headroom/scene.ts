@@ -1,16 +1,15 @@
 import {
-  ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, DirectionalLight, EdgesGeometry, Group,
-  HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, OrthographicCamera,
+  ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, Color, DirectionalLight, EdgesGeometry, Group,
+  HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
   PCFShadowMap, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { makeTube } from '../hybrid-room/routes.ts'
 import {
-  busY, cdus, cduHeight, cduZ, circuit, colors, faceWidth, faceZ, liquidLine,
+  busY, cdus, cduHeight, cduZ, circuit, colors, faceWidth, faceZ,
   panelHeight, panels, panelZ, pitch, rackBase, rackHeight, rackIds, racks, rackZ, sides, water,
-  type CduId, type Focus, type Mode, type Point, type RackId, type Range, type Side,
+  type CduId, type Focus, type Mode, type Point, type RackId, type Range,
 } from './data.ts'
 
 export type View = 'iso' | 'plan' | 'front'
@@ -82,41 +81,51 @@ export async function createScene(
     for (const x of [bounds.min.x,bounds.max.x]) for (const y of [bounds.min.y,bounds.max.y]) for (const z of [bounds.min.z,bounds.max.z])
       corners.push(new Vector3(x,y,z))
   }
-  const powerPaths = new Map<Side, { id: RackId; nodes: Group }[]>()
-  const coolantPaths = new Map<CduId, Group>()
-  const traceSurface = (color: string) => new MeshBasicMaterial({color,toneMapped:false})
-  function trace(group: Group, points: Point[], radius: number, material: MeshBasicMaterial, elbow = .12) {
-    group.add(new Mesh(makeTube(points,radius,elbow).geometry,material))
-  }
-  for (const side of sides) {
-    const {x,z,feeder,tapX} = circuit(side)
-    const material = traceSurface(colors[side])
-    powerPaths.set(side,rackIds.map(id => {
-      const nodes = new Group()
-      const branch = tapX(id)
-      const strip = new Mesh(new BoxGeometry(branch-x,.011,.020),material)
-      strip.position.set((branch+x)/2,busY+.063,z+.031)
-      nodes.add(strip)
-      trace(nodes,feeder.map(([x,y,z])=>[x+.027,y+.027,z+.018]),.011,material,.15)
-      trace(nodes,[[branch,busY-.231,z+.016],[branch,rackHeight+.056,z+.016]],.009,material)
-      const boxTag = new Mesh(new BoxGeometry(.059,.024,.008),material)
-      boxTag.position.set(branch-.036,busY-.083,z+.134)
-      nodes.add(boxTag)
-      scene.add(nodes)
-      return {id,nodes}
-    }))
-  }
-  for (const id of Object.keys(cdus) as CduId[]) {
-    const nodes = new Group()
-    for (const kind of water) {
-      const line = liquidLine(id,kind)
-      const material = traceSurface(colors[kind])
-      trace(nodes,line.header.map(([x,y,z])=>[x+.018,y+.032,z+.029]),.018,material,.14)
-      for (const rack of line.ids)
-        trace(nodes,line.hose(rack).map(([x,y,z])=>[x+.011,y+.018,z+.014]),.012,material,.11)
+  function pathTint(root: Object3D | undefined, names: readonly string[], tint: string) {
+    const color = new Color(tint)
+    const meshes: { mesh: Mesh; normal: MeshStandardMaterial; active: MeshStandardMaterial }[] = []
+    root?.traverse(mesh => {
+      if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return
+      const sourceName = typeof mesh.userData.name === 'string' ? mesh.userData.name : mesh.name
+      if (!names.includes(sourceName)) return
+      const normal = mesh.material
+      const active = normal.clone()
+      active.color.lerp(color, .64)
+      active.emissive.copy(color)
+      active.emissiveIntensity = .12
+      meshes.push({mesh,normal,active})
+    })
+    return (selected: boolean) => {
+      for (const {mesh,normal,active} of meshes) mesh.material = selected ? active : normal
     }
-    coolantPaths.set(id,nodes)
-    scene.add(nodes)
+  }
+
+  const powerPaths = sides.map(side => {
+    const {x,z,tapX} = circuit(side)
+    const busway = sample.getObjectByName('Busway_'+side)
+    const tintFeeder = pathTint(busway,['Panel_feed'],colors[side])
+    const tintDrops = rackIds.map(id => ({
+      id,
+      select:pathTint(busway?.getObjectByName(`Tap_off_${id}_${side}`),['Rack_drop','Circuit_marker'],colors[side]),
+    }))
+    const strip = new Mesh(new BoxGeometry(1,.002,.022),new MeshBasicMaterial({color:colors[side],toneMapped:false}))
+    scene.add(strip)
+    return {
+      side,
+      select(id: RackId, active: boolean) {
+        const length = tapX(id)-x
+        strip.position.set(x+length/2,busY+.057,z+.031)
+        strip.scale.x = length
+        strip.visible = active
+        tintFeeder(active)
+        for (const drop of tintDrops) drop.select(active && drop.id===id)
+      },
+    }
+  })
+  const coolantPaths = new Map<CduId, ((active: boolean) => void)[]>()
+  for (const id of Object.keys(cdus) as CduId[]) {
+    coolantPaths.set(id,water.map(kind => pathTint(sample.getObjectByName(id+'_'+kind),
+      ['Rigid_distribution_header','Flexible_hose'],colors[kind])))
   }
 
   const footprint = new Group()
@@ -134,7 +143,7 @@ export async function createScene(
   const edges = new LineSegments(new EdgesGeometry(volume),new LineBasicMaterial({color:'#ffe3a0',toneMapped:false}))
   ghost.add(fill,edges)
   const intake = new Group()
-  const intakeMaterial = traceSurface(colors.air)
+  const intakeMaterial = new MeshBasicMaterial({color:colors.air,toneMapped:false})
   const intakeHeight = 42*pitch
   for (const x of [-1,1]) for (const y of [-1,1]) {
     const tick = new Mesh(new BoxGeometry(.052,.008,.014),intakeMaterial)
@@ -271,10 +280,9 @@ export async function createScene(
     }
     intake.visible = mode === 'cooling' && focus === 'air'
     intake.position.set(racks[id].x,rackBase+intakeHeight/2,rackZ+faceZ+.049)
-    for (const [side,paths] of powerPaths)
-      for (const path of paths) path.nodes.visible = mode === 'power' && (!focus || focus === side) && path.id === id
-    for (const [cdu,path] of coolantPaths)
-      path.visible = mode === 'cooling' && focus !== 'air' && racks[id].cdu === cdu
+    for (const path of powerPaths) path.select(id,mode === 'power' && (!focus || focus === path.side))
+    for (const [cdu,paths] of coolantPaths)
+      for (const select of paths) select(mode === 'cooling' && focus !== 'air' && racks[id].cdu === cdu)
     recenter()
   }
 
