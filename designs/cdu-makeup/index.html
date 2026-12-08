@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efede4">
+  <meta name="description" content="从 Vertiv XDU2300 储液罐低液位定位实物，核对补液快接、P5、P4 及管路去向。">
+  <title>补液 · 碎金</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="sheet">
+  <nav aria-label="作品导航"><a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a></nav>
+  <header class="mast">
+    <h1>补液 <i lang="en">Coolant Makeup</i></h1>
+    <div><b>CDU 储液罐低液位巡检</b><small lang="en">Vertiv CoolChip XDU2300</small></div>
+  </header>
+  <div class="layout">
+    <section class="instrument" aria-labelledby="view-title">
+      <div id="viewport" class="viewport">
+        <div id="scene" aria-busy="true" data-render-state="loading">
+          <span id="model-label" hidden></span><span id="model-leader" hidden aria-hidden="true"></span>
+        </div>
+        <header class="scene-head">
+          <h2 id="view-title" tabindex="-1">柜右下层 · 补液组件</h2>
+          <button type="button" id="reset" disabled>复位角度</button>
+        </header>
+        <p id="scene-status" role="status">正在加载补液组件…</p>
+        <div class="scene-controls" aria-label="模型显示" role="group">
+          <button type="button" id="overview" aria-pressed="true" disabled>总览</button>
+          <button type="button" id="arrows" aria-pressed="true" disabled>流向标记</button>
+        </div>
+      </div>
+      <div class="connection" aria-label="所选管路">
+        <b id="path-pump">P5</b><span id="path-start">外部容器</span><span class="path-arrow" aria-hidden="true">⟶</span><span id="path-end">储液罐</span>
+      </div>
+      <div class="detail" id="detail">
+        <p id="detail-note" aria-live="polite">点模型部件或右栏清单，核对这条路径的接头、泵和储液罐。</p>
+        <a id="detail-source" hidden>原厂图 ↗</a>
+        <button type="button" id="back-check">返回核对 ↓</button>
+      </div>
+    </section>
+    <aside class="inspection" aria-labelledby="inspect-title">
+      <h2 id="inspect-title" tabindex="-1">补液核对</h2>
+      <div class="levels" role="group" aria-label="模拟液位">
+        <button type="button" data-level="high" aria-pressed="false">高液位</button>
+        <button type="button" data-level="low" aria-pressed="true">低液位</button>
+        <button type="button" data-level="empty" aria-pressed="false">极低液位</button>
+      </div>
+      <div class="finding">
+        <div role="status"><strong id="finding-title">储液罐液位偏低</strong><p id="finding-note"></p></div>
+        <dl>
+          <div><dt>P5</dt><dd id="p5-status"></dd></div>
+          <div><dt>P4</dt><dd id="p4-status"></dd></div>
+        </dl>
+      </div>
+      <div class="routes" role="group" aria-label="补液路径">
+        <button type="button" data-route="intake" aria-pressed="true"><b>P5</b> 向储液罐补液</button>
+        <button type="button" data-route="makeup" aria-pressed="false"><b>P4</b> 向二次侧补液</button>
+      </div>
+      <ul id="parts" class="parts" aria-label="部件核对"></ul>
+      <div id="readings" class="readings" role="group" aria-label="罐侧液位测点" hidden></div>
+    </aside>
+  </div>
+  <footer class="sources">
+    <p>液位状态为巡检样板。柜内补液件和未公开的管段按结构示意重建。</p>
+    <div>
+      <a href="https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=50">原厂补液原理 ↗</a>
+      <a href="https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=68">原厂部件位置 ↗</a>
+    </div>
+  </footer>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
