@@ -1,6 +1,6 @@
-import { CatmullRomCurve3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three'
+import { CubicBezierCurve3, CurvePath, CylinderGeometry, Group, LineCurve3, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { circuits, coupledSocketX, createCoupling, type Circuit } from './model'
+import { circuits, coupledSocketX, createCoupling, hoseSeatX, nodeMountX, type Circuit } from './model'
 
 export type Focus = 'node' | 'manifold' | 'plug' | 'socket'
 export type Pick = { circuit: Circuit; focus?: Focus }
@@ -12,6 +12,7 @@ const fastener = new MeshStandardMaterial({ color: '#8d969e', metalness: .77, ro
 const stainless = new MeshStandardMaterial({ color: '#a7aeb0', metalness: .86, roughness: .29 })
 const rubber = new MeshStandardMaterial({ color: '#222a30', roughness: .88 })
 const up = v(0, 1, 0)
+const couplingX = -.091
 
 function plate(parent: Group, name: string, center: Vector3, size: Vector3, material: MeshStandardMaterial) {
   const result = new Mesh(new RoundedBoxGeometry(size.x, size.y, size.z, 2, .0016), material)
@@ -39,7 +40,6 @@ function branch(parent: Group, circuit: Circuit) {
   const y = isSupply ? .055 : -.048
   const headerX = isSupply ? .139 : .208
   const headerZ = isSupply ? -.023 : .024
-  const couplingX = -.091
   const node = v(couplingX - .033, y, .026)
   const manifold = v(headerX - .021, y, headerZ + .006)
   const root = new Group()
@@ -67,13 +67,16 @@ function branch(parent: Group, circuit: Circuit) {
   cylinder(header, 'Welded branch boss', v(headerX - .013, y, headerZ), v(1, 0, 0), .0105, .010, stainless)
   cylinder(header, 'Hose adapter flats', v(headerX - .020, y, headerZ), v(1, 0, 0), .009, .010, fastener, 6)
 
-  const startX = couplingX + coupledSocketX + .0493
-  const path = new CatmullRomCurve3([
-    v(startX, y, .020), v(startX + .042, y, .020),
-    v(headerX - .113, y + (isSupply ? -.026 : .029), isSupply ? -.001 : .059),
-    v(headerX - .068, y + (isSupply ? -.012 : .016), headerZ),
-    v(headerX - .041, y, headerZ), v(headerX - .024, y, headerZ),
-  ])
+  const start = v(couplingX + coupledSocketX + hoseSeatX, y, .020)
+  const end = v(headerX - .024, y, headerZ)
+  const lead = start.clone().add(v(.040, 0, 0)), tail = end.clone().add(v(-.034, 0, 0))
+  const middle = v((lead.x + tail.x) / 2, y + (isSupply ? -.025 : .028), isSupply ? -.001 : .052)
+  const reach = v((tail.x - lead.x) * .16, 0, 0)
+  const path = new CurvePath<Vector3>()
+  path.add(new LineCurve3(start, lead))
+  path.add(new CubicBezierCurve3(lead, lead.clone().add(reach), middle.clone().sub(reach), middle))
+  path.add(new CubicBezierCurve3(middle, middle.clone().add(reach), tail.clone().sub(reach), tail))
+  path.add(new LineCurve3(tail, end))
   const hoseMaterial = rubber.clone()
   const hose = new Mesh(new TubeGeometry(path, 64, .0070, 24, false), hoseMaterial)
   hose.name = 'Coolant hose'
@@ -95,7 +98,7 @@ export function createOverview() {
   for (const x of [-.169, -.245]) {
     cylinder(root, 'Lid screw', v(x, .122, .032), up, .0025, .0014, fastener)
   }
-  plate(root, 'Node rear cover', v(-.1373, .013, .014), v(.022, .168, .072), folded)
+  plate(root, 'Node rear cover', v(couplingX + nodeMountX - .011, .013, .014), v(.022, .168, .072), folded)
   for (const y of [-.064, .090]) {
     for (const z of [-.013, .042]) {
       cylinder(root, 'Rear cover captive screw', v(-.1259, y, z), v(1, 0, 0), .0034, .0018, fastener)

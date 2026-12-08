@@ -10,9 +10,10 @@ import { circuits, coupledSocketX } from './model'
 
 export type ViewState = Pick & { view: 'overview' | 'detail'; separated: boolean }
 const overviewDirection = new Vector3(.53, .40, 1).normalize()
-const detailDirection = new Vector3(-.38, .34, 1).normalize()
+const detailDirection = new Vector3(-.51, .49, 1).normalize()
 const separatedSocketX = .032
 const arrows = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.13], ArrowDown: [0, .13] }
+const tagOffsets = [[0, 0, 0], [-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1], [0, 0, 1]]
 
 export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void, onLost: () => void) {
   const tags = [...host.querySelectorAll<HTMLButtonElement>('button[data-focus]')].map(button => {
@@ -73,7 +74,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
   controls.minPolarAngle = .28
   controls.maxPolarAngle = 2.1
   canvas.style.touchAction = 'pan-y'
-  const ray = new Raycaster(), pointer = new Vector2(), projected = new Vector3(), eye = new Vector3()
+  const ray = new Raycaster(), pointer = new Vector2(), projected = new Vector3(), localPoint = new Vector3(), eye = new Vector3()
   const angles = new Spherical()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let state: ViewState = { circuit: 'supply', view: 'overview', separated: false }
@@ -110,8 +111,28 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
     switch (focus) {
       case 'node': return branch.node
       case 'manifold': return branch.manifold
-      case 'plug': return projected.set(-.031, .006, .008)
-      case 'socket': return projected.set(detail.socket.position.x + .016, .015, .003)
+      case 'plug': return localPoint.set(-.031, .006, .008)
+      case 'socket': return localPoint.set(detail.socket.position.x + .016, .015, .003)
+    }
+  }
+
+  function pickAt(x: number, y: number): Pick | undefined {
+    ray.setFromCamera(pointer.set(x, y), camera)
+    const model = state.view === 'overview' ? overview.root : details[state.circuit].root
+    const first = ray.intersectObject(model, true)[0]
+    for (let item: Object3D | null = first?.object ?? null; item; item = item.parent) {
+      if (item.userData.pick) return item.userData.pick as Pick
+    }
+  }
+
+  function visibleAnchor(focus: Focus) {
+    const preferred = anchor(focus)
+    const step = state.view === 'detail' ? .0025 : .004
+    for (const [dx, dy, dz] of tagOffsets) {
+      projected.set(preferred.x + dx * step, preferred.y + dy * step, preferred.z + dz * step).project(camera)
+      if (Math.abs(projected.x) > .96 || Math.abs(projected.y) > .96 || Math.abs(projected.z) > 1) continue
+      const hit = pickAt(projected.x, projected.y)
+      if (hit?.circuit === state.circuit && hit.focus === focus) return projected
     }
   }
 
@@ -123,10 +144,10 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
         button.hidden = line.hidden = true
         continue
       }
-      const point = projected.copy(anchor(focus)).project(camera)
+      const point = visibleAnchor(focus)
+      button.hidden = line.hidden = !point
+      if (!point) continue
       const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2
-      button.hidden = line.hidden = Math.abs(point.x) > .96 || Math.abs(point.y) > .96 || Math.abs(point.z) > 1
-      if (button.hidden) continue
       const w = button.offsetWidth, h = button.offsetHeight
       const left = focus === 'node' || focus === 'plug'
       const detail = state.view === 'detail'
@@ -249,15 +270,8 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
     press = undefined
     if (failed || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return
     const rect = canvas.getBoundingClientRect()
-    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2)
-    ray.setFromCamera(pointer, camera)
-    const model = state.view === 'overview' ? overview.root : details[state.circuit].root
-    const first = ray.intersectObject(model, true)[0]
-    for (let item: Object3D | null = first?.object ?? null; item; item = item.parent) {
-      if (!item.userData.pick) continue
-      onPick(item.userData.pick as Pick)
-      break
-    }
+    const hit = pickAt((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2)
+    if (hit) onPick(hit)
   })
   for (const { button, focus } of tags) button.addEventListener('click', () => onPick({ circuit: state.circuit, focus }))
   controls.addEventListener('change', redraw)
