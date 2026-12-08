@@ -147,20 +147,24 @@ for(const button of zoomButtons)
   button.addEventListener('click',()=>viewer?.zoomBy(button.dataset.zoom==='1'?1.22:1/1.22))
 reset.addEventListener('click',()=>setView('iso'))
 
+function setGraphicsStatus(status:'recovering'|'ready'|'unavailable') {
+  stage.dataset.status=status
+  notice.hidden=status==='ready'
+  if(status==='recovering')notice.textContent='正在恢复三维画面…'
+  if(status==='unavailable')notice.textContent='当前无法显示三维视图。可下载 GLB 查看模型。'
+  for(const button of [...viewButtons,...zoomButtons,reset])button.disabled=status==='unavailable'
+  dragHint.hidden=status==='unavailable'
+}
+
 update()
 setView('iso')
 try{
-  viewer=await createRoomScene(stage,markers,setSelection)
-  stage.dataset.status='ready'
-  notice.hidden=true
+  viewer=await createRoomScene(stage,markers,setSelection,setGraphicsStatus)
+  setGraphicsStatus('ready')
   viewer.setView(view)
   update()
 } catch(error) {
   console.error(error)
-  stage.dataset.status='unavailable'
-  const canvas=stage.querySelector('canvas')
-  canvas?.remove()
-  notice.textContent='当前无法加载三维视图。可下载 GLB 查看模型。'
-  for(const button of [...viewButtons,...zoomButtons,reset])button.disabled=true
-  dragHint.hidden=true
+  stage.querySelector('canvas')?.remove()
+  setGraphicsStatus('unavailable')
 }

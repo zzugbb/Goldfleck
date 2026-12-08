@@ -169,8 +169,16 @@ export function airLines(): Line[] {
   const supply={system:'air' as const,color:'#14758b'}
   const exhaust={system:'air' as const,color:'#a35725'}
   const airReturn:Point=[air.x,.74,air.z+air.depth/2+.09]
+  const traceY=duct.y+.245
+  const onDuct=(x:number):Point=>[x,traceY,duct.z]
+  const columns=[...new Set(rackIds.map(id=>devices[id].x))].sort((a,b)=>b-a)
   const lines:Line[]=[{...supply,name:'高位送风管',owners:['acu',...rackIds],
-    points:[[air.x,duct.y+.245,air.z],[air.x,duct.y+.245,0],[duct.xMin+.10,duct.y+.245,0]]}]
+    points:[[air.x,traceY,air.z],onDuct(air.x),onDuct(columns[0])]}]
+  for(const [index,x] of columns.entries()){
+    const next=columns[index+1]??duct.xMin+.10
+    lines.push({...supply,name:'高位送风管',owners:['acu',...rackIds.filter(id=>devices[id].x<=next)],
+      points:[onDuct(x),onDuct(next)]})
+  }
   for(const sign of [-1,1]){
     const row=rackIds.filter(id=>Math.sign(devices[id].z)===sign)
     const exhaustZ=sign*3.43
@@ -178,9 +186,11 @@ export function airLines(): Line[] {
       const {x,z,front,depth}=devices[id]
       const frontFace=z+depth*front/2
       const rearFace=z-depth*front/2
+      const outlet=supplyPort(id)
       lines.push(
+        {...supply,name:'风口投影',owners:['acu',id],points:[onDuct(x),[x,traceY,outlet[2]]]},
         {...supply,name:'柜前送风',owners:['acu',id],
-          points:[supplyPort(id),[x,2.28,-.53*front],[x,1.47,frontFace+.16*front]]},
+          points:[outlet,[x,2.28,-.53*front],[x,1.47,frontFace+.16*front]]},
         {...exhaust,name:'柜后排风',owners:['acu',id],
           points:[[x,1.35,rearFace-.12*front],[x,1.60,exhaustZ]]},
       )
@@ -209,7 +219,7 @@ export function deviceSummary(id: Device, layer: Layer) {
     if(id==='acu')return '顶部送风到中央冷通道，下部接收从两侧绕回的暖空气。'
     if(d.kind==='network')return '柜前从中央冷通道进风，柜后排热进入外侧回风区。'
     if(d.kind==='rack')return '冷板带走主要热量，节点的空气侧余热经柜后排至回风区。'
-    return '位于机房内，正面保留可达检修空间。'
+    return 'CDU 服务液冷回路，可切到「液冷管路」查看它的供回液接口。'
   }
   if(layer==='cables') {
     if(id==='cdu'||id==='acu')return '设备电源沿独立配电桥架接出机房。'

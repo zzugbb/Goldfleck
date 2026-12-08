@@ -1,8 +1,8 @@
 import {
-  ACESFilmicToneMapping, AmbientLight, BoxGeometry, Color, ConeGeometry, DirectionalLight, Group,
+  ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, Color, ConeGeometry, DirectionalLight, Group,
   HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
   PCFShadowMap, PlaneGeometry, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
-  type Object3D,
+  type Object3D, type Quaternion,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -36,13 +36,21 @@ function deviceOutline() {
   return mark
 }
 
-function lighting(scene:Scene, renderer:WebGLRenderer) {
-  const pmrem=new PMREMGenerator(renderer)
-  const environment=new RoomEnvironment()
-  scene.environment=pmrem.fromScene(environment,.03).texture
+type GraphicsStatus = 'recovering'|'ready'|'unavailable'
+
+function bakeEnvironment(renderer:WebGLRenderer) {
+  const generator=new PMREMGenerator(renderer)
+  const room=new RoomEnvironment()
+  try {
+    return generator.fromScene(room,.03)
+  } finally {
+    room.dispose()
+    generator.dispose()
+  }
+}
+
+function lighting(scene:Scene) {
   scene.environmentIntensity=.61
-  environment.dispose()
-  pmrem.dispose()
   scene.add(new HemisphereLight('#e6f1ff','#7d7864',1.36),new AmbientLight('#aab7b7',.24))
   const key=new DirectionalLight('#fff3d9',2.65)
   key.position.set(-4.4,15.3,6.2)
@@ -94,6 +102,7 @@ export async function createRoomScene(
   host:HTMLElement,
   markers:ReadonlyMap<Device,HTMLButtonElement>,
   select:(id:Device)=>void,
+  setGraphicsStatus:(status:GraphicsStatus)=>void,
 ) {
   const scene=new Scene()
   const renderer=new WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -106,21 +115,25 @@ export async function createRoomScene(
   renderer.shadowMap.autoUpdate=false
   renderer.domElement.setAttribute('aria-hidden','true')
   host.prepend(renderer.domElement)
+  let environment:ReturnType<typeof bakeEnvironment>
   try {
-    lighting(scene,renderer)
+    environment=bakeEnvironment(renderer)
   } catch(error) {
     renderer.domElement.remove()
     renderer.dispose()
     throw error
   }
 
-  const floor=new Mesh(new PlaneGeometry(190,190),new MeshStandardMaterial({color:'#7e9c9d',roughness:1}))
+  scene.environment=environment.texture
+  lighting(scene)
+
+  const floor=new Mesh(new PlaneGeometry(400,400),new MeshStandardMaterial({color:'#7e9c9d',roughness:1}))
   floor.rotation.x=-Math.PI/2
   floor.position.y=-.309
   floor.receiveShadow=true
   scene.add(floor)
 
-  const camera=new OrthographicCamera(-1,1,1,-1,.05,130)
+  const camera=new OrthographicCamera(-1,1,1,-1,.05,300)
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enablePan=false
   controls.enableZoom=false
@@ -137,13 +150,27 @@ export async function createRoomScene(
     asset=(await new GLTFLoader().loadAsync(assetUrl)).scene
   } catch(error) {
     controls.dispose()
+    environment.dispose()
     renderer.domElement.remove()
     renderer.dispose()
     throw error
   }
   scene.add(asset)
+  const assetBounds=new Box3().setFromObject(asset)
+  const referenceBounds=new Box3(
+    new Vector3(-room.width/2,-.30,-room.depth/2),
+    new Vector3(room.width/2,3.67,5.18),
+  )
+  const referenceCamera=new OrthographicCamera()
+  const frustumPoint=new Vector3()
   const models=new Map(deviceIds.map(id=>[id,asset.getObjectByName('Device_'+id)] as const))
-  if([...models.values()].some(model=>!model))throw new Error('缺少机房设备节点')
+  if([...models.values()].some(model=>!model)){
+    controls.dispose()
+    environment.dispose()
+    renderer.domElement.remove()
+    renderer.dispose()
+    throw new Error('缺少机房设备节点')
+  }
   const objects=[...models.entries()].flatMap(([id,model])=>model?[{id,model}]:[])
   asset.traverse(object=>{
     if(object instanceof Mesh){
@@ -159,11 +186,13 @@ export async function createRoomScene(
   let selection:Device|null=null
   let zoom=1
   let frame=0
+  let graphicsReady=true
   let dragStart:Vector2|null=null
   let width=1,height=1
 
   function paint() {
     frame=0
+    if(!graphicsReady)return
     camera.updateMatrixWorld()
     const known: {x:number;y:number;halfWidth:number}[]=[]
     const priority=(id:Device)=>selection===id?0:markers.get(id)===document.activeElement?1:2
@@ -210,21 +239,28 @@ export async function createRoomScene(
     if(!frame)frame=requestAnimationFrame(paint)
   }
 
+  function projectedSize(bounds:Box3, rotation:Quaternion, aspect:number, plan=false) {
+    const yValues=plan?[0]:[bounds.min.y,bounds.max.y]
+    const target=views[view].target
+    let extentX=0,extentY=0
+    for(const x of [bounds.min.x,bounds.max.x])for(const y of yValues)for(const z of [bounds.min.z,bounds.max.z]){
+      frustumPoint.set(x,y,z).sub(target).applyQuaternion(rotation)
+      extentX=Math.max(extentX,Math.abs(frustumPoint.x))
+      extentY=Math.max(extentY,Math.abs(frustumPoint.y))
+    }
+    return Math.max(extentY,extentX/aspect)
+  }
+
   function fit() {
     const aspect=width/height
-    const rotation=views[view]
-    const base=new OrthographicCamera()
-    base.position.copy(rotation.position)
-    base.lookAt(rotation.target)
-    base.updateMatrixWorld()
-    let extentX=0,extentY=0
-    for(const x of [-room.width/2,room.width/2])for(const y of [-.30,view==='plan'?0:3.67])for(const z of [-room.depth/2,5.18]){
-      const point=new Vector3(x,y,z).applyMatrix4(base.matrixWorldInverse)
-      extentX=Math.max(extentX,Math.abs(point.x))
-      extentY=Math.max(extentY,Math.abs(point.y))
-    }
+    const pose=views[view]
+    referenceCamera.position.copy(pose.position)
+    referenceCamera.lookAt(pose.target)
+    const plan=view==='plan'
     const margin=width<=550?1.069:1.085
-    const extent=Math.max(extentY,extentX/aspect)*margin
+    const reference=projectedSize(referenceBounds,referenceCamera.quaternion.clone().invert(),aspect,plan)*margin
+    const current=projectedSize(assetBounds,camera.quaternion.clone().invert(),aspect,plan)*1.035
+    const extent=Math.max(reference,current)
     camera.left=-extent*aspect
     camera.right=extent*aspect
     camera.bottom=-extent
@@ -239,6 +275,8 @@ export async function createRoomScene(
     zoom=1
     const pose=views[next]
     camera.position.copy(pose.position)
+    // Keep the orthographic near plane above the studio floor even at low pitch.
+    if(next==='iso')camera.position.sub(pose.target).multiplyScalar(3.15).add(pose.target)
     controls.target.copy(pose.target)
     controls.enableRotate=next==='iso'
     controls.minPolarAngle=next==='iso'?.55:0
@@ -292,7 +330,10 @@ export async function createRoomScene(
     resize()
     setView('iso')
   }
-  controls.addEventListener('change',invalidate)
+  controls.addEventListener('change',()=>{
+    fit()
+    invalidate()
+  })
   renderer.domElement.addEventListener('pointerdown',event=>{dragStart=new Vector2(event.clientX,event.clientY)})
   renderer.domElement.addEventListener('pointercancel',()=>{dragStart=null})
   renderer.domElement.addEventListener('pointerup',event=>{
@@ -314,6 +355,25 @@ export async function createRoomScene(
         select(entry.id)
         return
       }
+    }
+  })
+  renderer.domElement.addEventListener('webglcontextlost',()=>{
+    graphicsReady=false
+    setGraphicsStatus('recovering')
+  })
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    try {
+      const restored=bakeEnvironment(renderer)
+      environment.dispose()
+      environment=restored
+      scene.environment=environment.texture
+      renderer.shadowMap.needsUpdate=true
+      graphicsReady=true
+      setGraphicsStatus('ready')
+      invalidate()
+    } catch(error) {
+      console.error(error)
+      setGraphicsStatus('unavailable')
     }
   })
   const observer=new ResizeObserver(resize)
