@@ -1,0 +1,289 @@
+import {
+  ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, DirectionalLight, EdgesGeometry, Group,
+  HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, OrthographicCamera,
+  PCFShadowMap, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Object3D,
+} from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { makeTube } from '../hybrid-room/routes.ts'
+import {
+  cdus, cduHeight, cduZ, panelHeight, panels, panelZ, pitch, rackBase, rackDepth, rackHeight, rackIds, racks, rackZ, routes,
+  type Mode, type Point, type RackId, type Range, type CduId,
+} from './data.ts'
+
+export type View = 'iso' | 'plan' | 'front'
+type State = 'ready' | 'unavailable' | 'recovering'
+export type MarkerId = RackId | CduId | 'A' | 'B'
+export const modelUrl = new URL('./room.glb',import.meta.url).href
+const markers: Record<MarkerId,Point> = {
+  R01: [racks.R01.x,rackHeight-.12,rackZ+.64],
+  R02: [racks.R02.x,rackHeight-.12,rackZ+.64],
+  R03: [racks.R03.x,rackHeight-.12,rackZ+.64],
+  A: [panels.A,panelHeight+.08,panelZ+.01],
+  B: [panels.B,panelHeight+.08,panelZ+.01],
+  'CDU-01': [cdus['CDU-01'].x,cduHeight+.08,cduZ+.25],
+  'CDU-02': [cdus['CDU-02'].x,cduHeight+.08,cduZ+.25],
+}
+
+export async function createScene(
+  stage: HTMLElement, labels: Map<MarkerId,HTMLButtonElement>,
+  select: (id:MarkerId) => void, setStatus: (state:State) => void,
+) {
+  const renderer = new WebGLRenderer({antialias:true, powerPreference:'high-performance'})
+  const canvas = renderer.domElement
+  const scene = new Scene()
+  try {
+    const generator = new PMREMGenerator(renderer)
+    const environment = new RoomEnvironment()
+    try { scene.environment = generator.fromScene(environment,.035).texture }
+    finally { environment.dispose(); generator.dispose() }
+    const model = (await new GLTFLoader().loadAsync(modelUrl)).scene
+    scene.add(model)
+  } catch (error) {
+    scene.environment?.dispose()
+    renderer.dispose()
+    throw error
+  }
+
+  canvas.setAttribute('aria-hidden','true')
+  stage.prepend(canvas)
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  renderer.setClearColor('#172329')
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.14
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  scene.environmentIntensity = .70
+  const light = new DirectionalLight('#fff1dc',2.55)
+  light.position.set(-3.8,10,7)
+  light.castShadow = true
+  Object.assign(light.shadow.camera,{left:-8,right:8,top:8,bottom:-8,far:24})
+  light.shadow.mapSize.set(2048,2048)
+  light.shadow.normalBias = .016
+  light.shadow.bias = -.00035
+  light.shadow.radius = 3
+  const rim = new DirectionalLight('#c2e2fa',2.1)
+  rim.position.set(5,7,-5)
+  scene.add(light,rim,new AmbientLight('#c2d6db',.18),new HemisphereLight('#e7f3ff','#7e6b56',.95))
+  const sample = scene.getObjectByName('Rack_Headroom_Sample')!
+  sample.traverse(item => {
+    if (!(item instanceof Mesh)) return
+    item.castShadow = item.parent?.name !== 'Floor'
+    item.receiveShadow = true
+  })
+  const bounds = new Box3()
+  const corners: Vector3[] = []
+  for (const child of sample.children) {
+    bounds.setFromObject(child)
+    if (bounds.isEmpty()) continue
+    for (const x of [bounds.min.x,bounds.max.x]) for (const y of [bounds.min.y,bounds.max.y]) for (const z of [bounds.min.z,bounds.max.z])
+      corners.push(new Vector3(x,y,z))
+  }
+  const highlighted = routes.flatMap(route => {
+    const fullBus = route.mode === 'power' && route.ids.length === rackIds.length
+    const sets = fullBus ? rackIds.map(id => [id]) : [route.ids]
+    return sets.map(ids => {
+      const points = route.points.map((point,index): Point => fullBus && index === route.points.length-1
+        ? [racks[ids[0]].x+(route.name.startsWith('A') ? -.28 : .28),point[1],point[2]] : point)
+      const { geometry } = makeTube(points,route.radius+.004,.12)
+      const mesh = new Mesh(geometry,new MeshBasicMaterial({color:route.color,toneMapped:false}))
+      mesh.visible = false
+      scene.add(mesh)
+      return {mode:route.mode,ids,mesh}
+    })
+  })
+
+  const footprint = new Group()
+  const accent = new MeshBasicMaterial({color:'#f0db9e',toneMapped:false})
+  for (const x of [-1,1]) for (const z of [-1,1]) {
+    const across = new Mesh(new BoxGeometry(.21,.008,.024),accent)
+    const along = new Mesh(new BoxGeometry(.024,.008,.21),accent)
+    across.position.set(x*.365,.012,z*.676)
+    along.position.set(x*.458,.012,z*.58)
+    footprint.add(across,along)
+  }
+  const ghost = new Group()
+  const volume = new BoxGeometry(.593,pitch*.975,.066)
+  const fill = new Mesh(volume,new MeshBasicMaterial({color:'#e8cd82',opacity:.38,transparent:true,toneMapped:false,depthWrite:false}))
+  const edges = new LineSegments(new EdgesGeometry(volume),new LineBasicMaterial({color:'#ffe3a0',toneMapped:false}))
+  ghost.add(fill,edges)
+  scene.add(footprint,ghost)
+
+  const camera = new OrthographicCamera(-1,1,1,-1,.05,100)
+  const controls = new OrbitControls(camera,canvas)
+  controls.enablePan = false
+  controls.enableZoom = false
+  controls.rotateSpeed = .55
+  controls.minAzimuthAngle = -.62
+  controls.maxAzimuthAngle = .82
+  const overview = new Vector3(0,1.21,-.18)
+  const point = new Vector3()
+  const nearest = new Raycaster()
+  const mouse = new Vector2()
+  let width = 1, height = 1, frame = 0, zoom = 1, ready = true
+  let view: View = 'iso', selected: RackId = 'R01', mode: Mode = 'cooling'
+  let pointer: {id:number; x:number; y:number} | null = null
+
+  function fit() {
+    const ratio = width/height
+    const rotation = camera.quaternion.clone().invert()
+    let field = 0
+    for (const corner of corners) {
+      point.copy(corner).sub(overview).applyQuaternion(rotation)
+      field = Math.max(field,Math.abs(point.x)/ratio,Math.abs(point.y))
+    }
+    field = view === 'front' ? Math.max(1.24,.64/ratio) : field*(width < 550 ? 1.09 : 1.16)
+    camera.left = -field*ratio
+    camera.right = field*ratio
+    camera.top = field
+    camera.bottom = -field
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+  }
+
+  function placeMarkers() {
+    const rect = stage.getBoundingClientRect()
+    const blocked = [...stage.querySelectorAll('.stage-caption,.legend')].map(node => node.getBoundingClientRect())
+    const placements: {x:number;y:number;w:number}[] = []
+    const ids = [...labels.keys()].sort((a,b) => Number(b===selected)-Number(a===selected))
+    for (const id of ids) {
+      const label = labels.get(id)!
+      const isRack = rackIds.includes(id as RackId)
+      const isCdu = id.startsWith('CDU')
+      const show = view === 'front' ? id === selected : isRack || (isCdu ? mode === 'cooling' && racks[selected].cdu === id : mode === 'power')
+      point.fromArray(markers[id])
+      if (view === 'plan' && isRack) point.z -= .65
+      point.project(camera)
+      const x = (point.x*.5+.5)*width, y = (.5-point.y*.5)*height
+      const w = isCdu ? 34 : 25
+      const shift = show && [0,24,-24,46,-46].find(d => {
+        const cy = y+d
+        return x>w+2 && x<width-w-2 && cy>16 && cy<height-16 && y>0 && y<height &&
+          !placements.some(other => Math.abs(other.x-x)<other.w+w+4 && Math.abs(other.y-cy)<28) &&
+          !blocked.some(item => x+w>item.left-rect.left && x-w<item.right-rect.left &&
+            cy+12>item.top-rect.top && cy-12<item.bottom-rect.top)
+      })
+      label.hidden = shift === false || shift === undefined
+      if (shift === false || shift === undefined) continue
+      label.style.left = x+'px'
+      label.style.top = y+shift+'px'
+      label.style.setProperty('--stem',Math.abs(shift)+'px')
+      label.dataset.stem = shift > 0 ? 'above' : 'below'
+      placements.push({x,y:y+shift,w})
+    }
+  }
+
+  function invalidate() {
+    if (frame || !ready) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      if (!ready) return
+      camera.updateMatrixWorld()
+      placeMarkers()
+      renderer.render(scene,camera)
+    })
+  }
+
+  function recenter() {
+    const next = overview.clone()
+    if (view === 'front') next.set(racks[selected].x,1.06,rackZ)
+    else if (mode === 'space' && zoom>1) {
+      const rack = racks[selected]
+      next.lerp(new Vector3(rack.x,1.05,rackZ),Math.min(1,zoom-1))
+    }
+    camera.position.add(next.clone().sub(controls.target))
+    controls.target.copy(next)
+    controls.update()
+    fit()
+    invalidate()
+  }
+  function setView(next: View) {
+    view = next
+    zoom = 1
+    const position: Point = view === 'iso' ? [9.3,12.6,22] : view === 'plan' ? [0,25,-.179] : [racks[selected].x,1.09,14]
+    camera.position.set(...position)
+    if (view === 'front') controls.target.set(racks[selected].x,1.06,rackZ)
+    else controls.target.copy(overview)
+    controls.enableRotate = view === 'iso'
+    controls.minAzimuthAngle = view === 'iso' ? -.62 : 0
+    controls.maxAzimuthAngle = view === 'iso' ? .82 : 0
+    controls.minPolarAngle = view === 'iso' ? .48 : 0
+    controls.maxPolarAngle = view === 'iso' ? 1.22 : view === 'plan' ? .001 : Math.PI/2
+    controls.update()
+    fit()
+    invalidate()
+  }
+
+  function update(id: RackId, nextMode: Mode, placement: Range|null) {
+    if (mode !== nextMode) zoom = 1
+    selected = id
+    mode = nextMode
+    footprint.position.set(racks[id].x,0,rackZ)
+    ghost.visible = mode === 'space' && !!placement
+    if (placement) {
+      ghost.scale.y = placement[1]-placement[0]+1
+      ghost.position.set(racks[id].x,rackBase+(placement[0]-1+ghost.scale.y*.5)*pitch,rackZ+rackDepth+.037)
+    }
+    for (const route of highlighted) route.mesh.visible = route.mode === mode && route.ids.includes(id)
+    recenter()
+  }
+
+  const resourceNames: [string,MarkerId][] = [
+    ...rackIds.map(id => ['Rack_'+id,id] as [string,MarkerId]),
+    ['Panel_A','A'],['Panel_B','B'],['CDU-01','CDU-01'],['CDU-02','CDU-02'],
+  ]
+  canvas.addEventListener('pointerdown',event => {
+    if (event.isPrimary && event.button===0) pointer = {id:event.pointerId,x:event.clientX,y:event.clientY}
+  })
+  canvas.addEventListener('pointermove',event => {
+    if (pointer?.id===event.pointerId && Math.hypot(pointer.x-event.clientX,pointer.y-event.clientY)>6) pointer = null
+  })
+  canvas.addEventListener('pointercancel',() => { pointer = null })
+  canvas.addEventListener('pointerup',event => {
+    if (pointer?.id!==event.pointerId || !ready) return
+    pointer = null
+    const rect = canvas.getBoundingClientRect()
+    nearest.setFromCamera(mouse.set((event.clientX-rect.left)/width*2-1,1-(event.clientY-rect.top)/height*2),camera)
+    const closest = nearest.intersectObject(sample,true)[0]
+    for (let node:Object3D|null = closest?.object??null; node; node = node.parent) {
+      const marker = resourceNames.find(([name]) => name === node!.name)
+      if (marker) { select(marker[1]); break }
+    }
+  })
+
+  controls.addEventListener('change',() => { fit(); invalidate() })
+  const resize = () => {
+    width = Math.max(stage.clientWidth,1)
+    height = Math.max(stage.clientHeight,1)
+    renderer.setSize(width,height)
+    fit()
+    invalidate()
+  }
+  new ResizeObserver(resize).observe(stage)
+  renderer.shadowMap.needsUpdate = true
+  canvas.addEventListener('webglcontextlost',event => {
+    event.preventDefault()
+    ready = false
+    labels.forEach(label => { label.hidden = true })
+    setStatus('recovering')
+  })
+  canvas.addEventListener('webglcontextrestored',() => {
+    ready = true
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.needsUpdate = true
+    setStatus('ready')
+    resize()
+  })
+  setView('iso')
+  resize()
+  setStatus('ready')
+  return {
+    update,setView,
+    zoom: (scale: number) => {
+      zoom = Math.min(view === 'front' ? 1.8 : mode === 'space' ? 3.6 : 2.25,Math.max(1,zoom*scale))
+      recenter()
+    },
+  }
+}

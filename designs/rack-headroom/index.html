@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eeeae0">
+  <meta name="description" content="把一台液冷服务器分别试放进三台机柜，核对连续 U 位、单路供电和共用 CDU 的容量。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>余量 · 碎金 Goldfleck</title>
+</head>
+<body>
+<main class="page">
+  <nav class="top" aria-label="作品导航">
+    <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+    <span class="top-name">碎金 <span lang="en">Goldfleck</span></span>
+    <a id="model-download" class="download" href="./room.glb" download="余量-液冷机房样板.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+  </nav>
+  <header class="mast">
+    <div class="title"><h1>余量</h1><div><p lang="en">Rack headroom</p><h2>液冷服务器上架预审</h2></div></div>
+    <form id="server-form" class="server-form" novalidate aria-label="待上架设备参数">
+      <label for="server-units">设备高度<span class="input"><input id="server-units" aria-label="设备高度（U）" type="number" inputmode="numeric" min="1" max="42" step="1" required value="4"><span aria-hidden="true">U</span></span></label>
+      <label for="server-power">新增电力<span class="input"><input id="server-power" aria-label="新增电力（kW）" type="number" inputmode="decimal" min=".1" max="100" step=".1" required value="8.0"><span aria-hidden="true">kW</span></span></label>
+      <label for="server-liquid">液冷带走<span class="input"><input id="server-liquid" aria-label="液冷带走（kW）" type="number" inputmode="decimal" min="0" max="100" step=".1" required value="6.0"><span aria-hidden="true">kW</span></span></label>
+      <button type="submit">试放</button>
+      <p id="input-error" class="input-error" role="alert" hidden></p>
+    </form>
+  </header>
+  <div class="workspace">
+    <section class="viewer" aria-labelledby="room-title">
+      <div class="viewer-toolbar">
+        <h2 id="room-title">机房视图</h2>
+        <div class="view-tools" role="group" aria-label="三维视图控制">
+          <button type="button" data-view="iso" aria-pressed="true">斜视</button>
+          <button type="button" data-view="plan" aria-pressed="false">俯视</button>
+          <button type="button" data-view="front" aria-pressed="false">柜前</button>
+          <button type="button" data-zoom=".8" aria-label="缩小">−</button>
+          <button type="button" data-zoom="1.25" aria-label="放大">+</button>
+          <button type="button" id="reset-view">复位</button>
+        </div>
+      </div>
+      <div class="view-modes" role="group" aria-label="模型定位">
+        <button type="button" data-mode="space" aria-pressed="false">机位</button>
+        <button type="button" data-mode="power" aria-pressed="false">供电</button>
+        <button type="button" data-mode="cooling" aria-pressed="true">冷却</button>
+      </div>
+      <div class="stage" id="stage" data-status="loading">
+        <div class="stage-caption"><strong id="stage-focus">R01 → CDU-01</strong><span id="stage-description">仅服务 R01</span></div>
+        <div id="markers" class="markers"></div>
+        <div id="legend" class="legend" aria-label="模型图例"></div>
+        <p class="stage-notice" id="stage-notice" role="status">正在载入机房模型</p>
+      </div>
+      <div class="candidate-head"><h2>候选机柜</h2><span id="candidate-count"></span></div>
+      <div id="candidates" class="candidates" role="group" aria-label="候选机柜"></div>
+    </section>
+    <aside class="inspector" aria-labelledby="detail-heading">
+      <header class="detail-heading">
+        <div><p>预审结果</p><h2 id="detail-heading">R01</h2></div>
+        <span id="verdict" class="verdict"></span>
+      </header>
+      <div id="detail-rows"></div>
+    </aside>
+  </div>
+  <footer class="footer">样板数据 · 每台机柜单独试放，容量按配置预算核对。</footer>
+  <div class="sr-only" role="status" id="announcement"></div>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
