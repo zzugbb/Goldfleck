@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, ConeGeometry, CurvePath, CylinderGeometry, Group, LineCurve3, Mesh,
-  MeshStandardMaterial, QuadraticBezierCurve3, TubeGeometry, Vector3,
+  BoxGeometry, CurvePath, CylinderGeometry, DoubleSide, Group, LineCurve3, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, QuadraticBezierCurve3, Shape, ShapeGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { createModel as createDryCooler } from '../dry-cooler/model'
@@ -13,6 +13,7 @@ const copper = new MeshStandardMaterial({ color: '#ac775b', metalness: .71, roug
 const exposedCopper = new MeshStandardMaterial({ color: '#ae7857', metalness: .70, roughness: .35 })
 const insulation = new MeshStandardMaterial({ color: '#303c3e', roughness: .80 })
 const fittings = new MeshStandardMaterial({ color: '#9eaaa7', metalness: .58, roughness: .39 })
+const seam = new MeshStandardMaterial({ color: '#886252', metalness: .68, roughness: .45 })
 const pad = new MeshStandardMaterial({ color: '#909285', roughness: .87 })
 const paving = new MeshStandardMaterial({ color: '#6d7a72', roughness: .94 })
 const wallMaterial = new MeshStandardMaterial({ color: '#999d92', roughness: .93 })
@@ -52,6 +53,19 @@ function roundedPath(points: Vector3[], bend: number) {
   return path
 }
 
+function arrowShape() {
+  const outline = new Shape()
+  outline.moveTo(-.012, -.058)
+  outline.lineTo(.012, -.058)
+  outline.lineTo(.012, .006)
+  outline.lineTo(.033, .006)
+  outline.lineTo(0, .062)
+  outline.lineTo(-.033, .006)
+  outline.lineTo(-.012, .006)
+  outline.closePath()
+  return new ShapeGeometry(outline)
+}
+
 function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStandardMaterial) {
   const root = new Group()
   root.name = id
@@ -66,17 +80,20 @@ function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStand
   const direction = points.at(-2)!.clone().sub(end).normalize()
   cylinder(root, 'Wall sleeve', end.clone().addScaledVector(direction, .03), direction, radius + .017, .046, fittings)
 
-  const color = new MeshStandardMaterial({ color: routes[id].color, metalness: .15, roughness: .48 })
-  const arrows = [ .39, .67, .87 ].map(t => {
+  const arrowGeometry = arrowShape()
+  const color = new MeshBasicMaterial({ color: routes[id].color, side: DoubleSide, toneMapped: false })
+  const arrows = [.29, .58, .83].map(t => {
     const point = path.getPointAt(t)
     const tangent = path.getTangentAt(t).normalize()
-    const arrow = new Mesh(new ConeGeometry(.032, .115, 4), color)
+    const arrow = new Mesh(arrowGeometry, color)
     arrow.raycast = () => {}
     const offset = up.clone().addScaledVector(tangent, -tangent.y)
-    if (offset.lengthSq() < .1) offset.copy(forward)
-    arrow.position.copy(point).addScaledVector(offset.normalize(), radius + .014)
+    if (offset.lengthSq() < .1) offset.copy(forward).addScaledVector(tangent, -tangent.z)
+    offset.normalize()
+    arrow.position.copy(point).addScaledVector(offset, radius + .025)
     // This trace is constructed from equipment toward the wall.
-    arrow.quaternion.setFromUnitVectors(up, tangent.multiplyScalar(routes[id].outward ? -1 : 1))
+    tangent.multiplyScalar(routes[id].outward ? -1 : 1)
+    arrow.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(tangent, offset), tangent, offset))
     root.add(arrow)
     return arrow
   })
@@ -137,6 +154,15 @@ export function createSite() {
     supply: trace('supply', [sup, v(sup.x, sup.y, -.31), v(1.385, sup.y, -.31), v(1.385, sup.y, -1.705)], .037, insulation),
   }
   for (const line of Object.values(lines)) root.add(line.root)
+  for (const [id, port, diameter] of [['hot-gas', gas, condenser.ports['hot-gas-in'].diameter],
+    ['liquid', liquid, condenser.ports['liquid-out'].diameter]] as const) {
+    const radius = diameter / 2
+    cylinder(lines[id].root, 'Field copper coupling', port, up, radius + .0028, .038, copper)
+    for (const offset of [-.018, .018]) cylinder(lines[id].root, 'Brazed coupling edge', port.clone().add(v(0, offset, 0)), up, radius + .0029, .004, seam)
+  }
+  for (const [id, joint] of [['return', ret], ['supply', sup]] as const) {
+    cylinder(lines[id].root, 'Insulation end finish', joint.clone().add(v(0, 0, -.010)), forward, .039, .019, insulation)
+  }
 
   for (const [x, y, z, radius] of [
     [-.345, .205, .08, .015], [-.145, .101, .08, .012], [-.345, .205, -.88, .015], [-.145, .101, -.88, .012],
@@ -144,6 +170,7 @@ export function createSite() {
   ]) {
     rounded(root, 'Pipe support base', v(x, .034, z), v(.124, .068, .095), .005, fittings)
     rounded(root, 'Pipe support stand', v(x, (y - radius) / 2, z), v(.035, y - radius, .038), .003, fittings)
+    cylinder(root, 'Pipe support collar', v(x, y, z), forward, radius + .0025, .031, fittings)
   }
   for (const [x, y] of [[-.345, .85], [-.145, 1.033], [1.119, ret.y], [1.385, sup.y]]) {
     rounded(root, 'Wall penetration mounting plate', v(x, y, -1.711), v(.13, .13, .012), .008, fittings)

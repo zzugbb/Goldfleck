@@ -43,14 +43,16 @@ function punch(shape: Shape, x: number, y: number, radius: number) {
   shape.holes.push(opening)
 }
 
-function slot(shape: Shape) {
+function slot(shape: Shape, x: number, y: number, angle: number) {
   const opening = new Path()
-  const radius = .0065, center = .006
-  opening.moveTo(-center, radius)
-  opening.lineTo(center, radius)
-  opening.absarc(center, 0, radius, Math.PI / 2, -Math.PI / 2, true)
-  opening.lineTo(-center, -radius)
-  opening.absarc(-center, 0, radius, -Math.PI / 2, Math.PI / 2, true)
+  const radius = .0065, span = .006
+  const dx = Math.cos(angle), dy = Math.sin(angle)
+  const [ax, ay, bx, by] = [x - span * dx, y - span * dy, x + span * dx, y + span * dy]
+  opening.moveTo(ax - radius * dy, ay + radius * dx)
+  opening.lineTo(bx - radius * dy, by + radius * dx)
+  opening.absarc(bx, by, radius, angle + Math.PI / 2, angle - Math.PI / 2, true)
+  opening.lineTo(ax + radius * dy, ay - radius * dx)
+  opening.absarc(ax, ay, radius, angle - Math.PI / 2, angle + Math.PI / 2, true)
   opening.closePath()
   shape.holes.push(opening)
 }
@@ -106,12 +108,11 @@ function supports(root: Group) {
   for (const x of [-1.198, 1.199]) for (const z of [-.4995, .4995]) {
     const side = Math.sign(z)
     const vertical = rectangle(.093, .530)
-    punch(vertical, 0, .126, .010)
-    const leg = sheet(root, 'Slotted folded leg upright', vertical, .004, zinc, pos(x, .267, z + side * .035))
+    slot(vertical, 0, .126, Math.PI / 2)
+    sheet(root, 'Slotted folded leg upright', vertical, .004, zinc, pos(x, .267, z + side * .035))
     plate(root, 'Folded leg return', zinc, pos(x + .043, .267, z + side * .003), pos(.004, .530, .069))
-    leg.name = 'Folded leg with relief hole'
     const basePlate = rectangle(.093, .060)
-    slot(basePlate)
+    slot(basePlate, 0, 0, 0)
     const foot = sheet(root, 'Obround anchor slot', basePlate, .004, zinc, pos(x, 0, z))
     foot.rotation.x = -Math.PI / 2
     for (const t of [-.028, .028]) screw(root, pos(x + t, .503, z + side * .041), true)
@@ -128,7 +129,8 @@ function fanGeometry() {
   }
   for (let i = 0; i < 8; i++) {
     const angle = i * Math.PI / 4 + Math.PI / 8
-    const curve = new CatmullRomCurve3([.04, .18, .29, .35, .39, .414].map(r =>
+    const foot = i % 2 === 0 ? .445 : .414
+    const curve = new CatmullRomCurve3([.04, .18, .29, .35, .39, .408, foot].map(r =>
       pos(r * Math.cos(angle), r > .4 ? .005 : height(r), r * Math.sin(angle))))
     wires.push(new TubeGeometry(curve, 16, .0035, 8, false))
   }
@@ -161,6 +163,13 @@ function fans(root: Group) {
     const cage = new Mesh(guard, grille)
     cage.name = 'Raised steel-wire fan guard'
     assembly.add(cage)
+    for (let i = 0; i < 4; i++) {
+      const angle = i * Math.PI / 2 + Math.PI / 8
+      const mounting = pos(.445 * Math.cos(angle), .003, .445 * Math.sin(angle))
+      const tab = plate(assembly, 'Fan guard mounting tab', grille, mounting, pos(.032, .006, .019), .003)
+      tab.rotation.y = -angle
+      screw(assembly, mounting.clone().add(pos(0, .004, 0)))
+    }
     const center = new Mesh(new CylinderGeometry(.057, .058, .007, 42), grille)
     center.position.y = guardTop - roof - .0035
     assembly.add(center)

@@ -1,14 +1,14 @@
 import {
   ACESFilmicToneMapping, Box3, DirectionalLight, HemisphereLight, OrthographicCamera, PCFSoftShadowMap,
   PMREMGenerator, Raycaster, Scene, Spherical, Vector2, Vector3, WebGLRenderer,
-  type Intersection, type Object3D,
+  type Intersection, type Object3D, type WebGLRenderTarget,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createSite } from './site'
 import { routes, type RouteId, type Selection, type SystemId } from './data'
 
-type DeviceTag = { system: SystemId; endpoint: boolean; button: HTMLButtonElement; leader: HTMLSpanElement }
+type DeviceTag = { system: SystemId; endpoint: boolean; route?: RouteId; button: HTMLButtonElement; leader: HTMLSpanElement }
 type Rect = { x: number; y: number; width: number; height: number }
 type View = 'overview' | 'connection'
 
@@ -40,7 +40,9 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     leader.setAttribute('aria-hidden', 'true')
     leader.hidden = true
     button.before(leader)
-    return { button, leader, system: button.dataset.modelSystem as SystemId, endpoint: button.dataset.endpoint !== undefined } satisfies DeviceTag
+    const route = button.dataset.modelRoute as RouteId | undefined
+    if (route) button.style.setProperty('--route-color', routes[route].color)
+    return { button, leader, route, system: button.dataset.modelSystem as SystemId, endpoint: button.dataset.endpoint !== undefined } satisfies DeviceTag
   })
   let renderer: WebGLRenderer
   try {
@@ -77,13 +79,19 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
   key.shadow.normalBias = .015
   scene.add(key, new HemisphereLight('#e5edf1', '#7e8779', 1.03))
 
+  let environmentTarget: WebGLRenderTarget | undefined
   function environment() {
     const room = new RoomEnvironment()
     const generator = new PMREMGenerator(renderer)
-    scene.environment = generator.fromScene(room, .04).texture
-    scene.environmentIntensity = 1.03
-    generator.dispose()
-    room.dispose()
+    try {
+      environmentTarget?.dispose()
+      environmentTarget = generator.fromScene(room, .04)
+      scene.environment = environmentTarget.texture
+      scene.environmentIntensity = 1.03
+    } finally {
+      generator.dispose()
+      room.dispose()
+    }
     renderer.shadowMap.needsUpdate = true
   }
 
@@ -151,12 +159,18 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
       const r = element.getBoundingClientRect()
       return { x: r.left - outer.left, y: r.top - outer.top, width: r.width, height: r.height }
     })
-    for (const tag of [...tags].sort((a, b) => Number(b.endpoint) - Number(a.endpoint))) {
-      if (view === 'connection' && tag.system !== selection.system) {
+    const activeTags = [...tags].sort((a, b) => Number(b.endpoint) - Number(a.endpoint))
+    for (const tag of activeTags) {
+      const show = view === 'overview' ? !tag.route : tag.system === selection.system && Boolean(tag.route)
+      if (!show) {
         tag.button.hidden = tag.leader.hidden = true
         continue
       }
-      const marker = site.markers[tag.system][tag.endpoint ? 'wall' : 'body']
+      const marker = tag.route ? visibleJoint(tag.route) : site.markers[tag.system][tag.endpoint ? 'wall' : 'body']
+      if (!marker) {
+        tag.button.hidden = tag.leader.hidden = true
+        continue
+      }
       dot.copy(marker).project(camera)
       const x = (dot.x + 1) * width / 2, y = (1 - dot.y) * height / 2
       raycaster.setFromCamera(pointer.set(dot.x, dot.y), camera)
@@ -166,7 +180,10 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
       if (tag.button.hidden) continue
       const w = tag.button.offsetWidth, h = tag.button.offsetHeight
       const nearEdge = tag.system === 'condenser' ? -w - 10 : 10
-      const offsets = tag.endpoint ? [[nearEdge, -h - 16], [-w / 2, -h - 22], [15, -2 * h - 13], [-w - 15, -2 * h - 13],
+      const offsets = tag.route ? (tag.route === 'hot-gas' || tag.route === 'return'
+        ? [[-w - 21, -h - 7], [21, -h - 9], [-w - 17, 12], [20, 12]]
+        : [[20, 11], [-w - 20, 12], [21, -h - 10], [-w - 20, -h - 10]])
+        : tag.endpoint ? [[nearEdge, -h - 16], [-w / 2, -h - 22], [15, -2 * h - 13], [-w - 15, -2 * h - 13],
         [12, -h - 12], [-w - 12, -h - 12], [nearEdge, 12]]
         : width < 480 ? [[nearEdge, 19], [-w / 2, 28], [nearEdge, -6], [-w / 2, -h - 12]]
           : [[-w / 2, -h - 12], [-w - 12, -15], [12, -15], [-w / 2, 12]]
@@ -251,7 +268,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
       line.material.emissive.set(next.route === id ? route.color : '#000000')
       line.material.emissiveIntensity = next.route === id ? .63 : 0
     }
-    for (const { button, system } of tags) button.setAttribute('aria-pressed', String(next.system === system))
+    for (const { button, system, route } of tags) button.setAttribute('aria-pressed', String(route ? next.route === route : next.system === system))
     if (view === 'connection' && changedSystem) frame(view, true)
     redraw()
   }
@@ -262,6 +279,15 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     raycaster.intersectObject(site.root, true, hits)
     for (let item: Object3D | null = hits[0]?.object ?? null; item; item = item.parent) {
       if (item.userData.selection) return item.userData.selection as Selection
+    }
+  }
+
+  function visibleJoint(route: RouteId) {
+    const path = site.lines[route].path
+    for (const t of [.019, .036, .053, .073]) {
+      const point = path.getPointAt(t)
+      dot.copy(point).project(camera)
+      if (Math.abs(dot.x) < .96 && Math.abs(dot.y) < .96 && pickAt(dot.x, dot.y)?.route === route) return point
     }
   }
 
@@ -280,10 +306,9 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
 
   for (const tag of tags) tag.button.addEventListener('click', event => {
     if (event.detail === 0) title.focus({ preventScroll: true })
-    onPick({ system: tag.system })
+    onPick({ system: tag.system, route: tag.route })
   })
   controls.addEventListener('change', redraw)
-  controls.addEventListener('start', () => { move = undefined })
   canvas.addEventListener('keydown', event => {
     const angles = directions[event.key as keyof typeof directions]
     if (!angles || event.altKey || event.ctrlKey || event.metaKey || failed) return
@@ -300,7 +325,11 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     if (event.isPrimary && event.button === 0) start = { id: event.pointerId, x: event.clientX, y: event.clientY }
   })
   canvas.addEventListener('pointermove', event => {
-    if (start && event.pointerId === start.id && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) start = undefined
+    if (!start || event.pointerId !== start.id) return
+    const dx = event.clientX - start.x, dy = event.clientY - start.y
+    if (Math.hypot(dx, dy) <= 6) return
+    if (event.pointerType !== 'touch' || Math.abs(dx) > Math.abs(dy)) move = undefined
+    start = undefined
   })
   canvas.addEventListener('pointercancel', () => { start = undefined })
   canvas.addEventListener('pointerup', event => {
@@ -314,12 +343,22 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     const selection = pickAt(x, y) ?? (event.pointerType === 'touch' ? nearbyRoute(x, y) : undefined)
     if (selection) onPick(selection)
   })
-  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fail() })
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault()
+    // The old render target belongs to the context that has just been lost.
+    scene.environment = null
+    environmentTarget = undefined
+    fail()
+  })
   canvas.addEventListener('webglcontextrestored', () => {
-    failed = false
-    controls.enabled = true
-    environment()
-    redraw()
+    try {
+      environment()
+      failed = false
+      controls.enabled = true
+      redraw()
+    } catch {
+      fail()
+    }
   })
 
   environment()

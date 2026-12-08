@@ -134,7 +134,8 @@ a { color: inherit; }
   white-space: nowrap;
 }
 
-.model-tag-wall { font: 650 11px/1.2 system-ui, sans-serif; }
+.model-tag-wall, .model-tag-joint { font: 650 11px/1.2 system-ui, sans-serif; }
+.model-tag-joint { border-inline-start: 3px solid var(--route-color); }
 .model-tag[aria-pressed='true'] { background: var(--accent); color: white; }
 .model-tag[aria-pressed='false']:hover { background: #e0e7dc; }
 .tag-leader { position: absolute; height: 1px; background: #53675b; transform-origin: left center; pointer-events: none; }
