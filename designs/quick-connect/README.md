@@ -5,7 +5,7 @@
 ## 实物依据
 
 - 采用 CPC Everis UQD04 的手动快接组合。软管侧为 3/8 英寸锁定倒钩插座 `UQD04D17006LBLU/LRED`，节点侧为 SAE-6 插头 `UQD04D46006BLU/RED`。外壳、六角扳手位、嵌入壳体的锁扣与蓝红标记参考原厂部件照。模型外露螺纹采用 9/16-18 的螺距。[插座产品图](https://www.cpcworldwide.com/Liquid-Cooling/Products/Blind-Mate/UQD04-UQDB04/ID/UQD04D17006LBLU) · [插头产品图](https://www.cpcworldwide.com/Liquid-Cooling/Products/Blind-Mate/UQD04-UQDB04/ID/UQD04D46006BLU)
-- 插头总长 45.4 mm，插座总长约 71.5 mm。定位肩、配合面和受口比例参考 OCP 的 UQD04 接口图。CPC 新版表格的插座总长英制栏为 2.81 英寸，模型采用与英制栏相符的约 71.5 mm。可见阀面和插合行程为外观示意，节点面板、歧管及软管路径为巡检样板。[CPC 尺寸图](https://www.cpcworldwide.com/Portals/0/Downloadable-Content/TRM/Literature/Spec-Sheets/CPC-Everis-UQD04-UQDB04-Spec-Sheet.pdf#page=2) · [OCP UQD 接口规范](https://www.opencompute.org/documents/ocp-universal-quick-disconnect-uqd-specification-rev-1-0-2-pdf/#page=6)
+- 插头总长 45.4 mm，插座总长约 71.5 mm。定位肩、配合面和受口比例参考 OCP 的 UQD04 接口图。CPC 新版表格的插座总长英制栏为 2.81 英寸，模型采用与英制栏相符的约 71.5 mm。可见阀面和插合行程为外观示意，节点面板、歧管及软管路径为巡检样板。两根支路软管在倒钩上压接，歧管顶部用独立接头接柜外的供回液总管，模型在机柜外边界截断。歧管安装和供回软管参考公开设备资料。[nVent 歧管安装图](https://www.nvent.com/sites/default/files/acquiadam_assets/2022-11/nVent-SB-H85398-DNSCooling-USEN.pdf#page=8)[CPC 尺寸图](https://www.cpcworldwide.com/Portals/0/Downloadable-Content/TRM/Literature/Spec-Sheets/CPC-Everis-UQD04-UQDB04-Spec-Sheet.pdf#page=2) · [OCP UQD 接口规范](https://www.opencompute.org/documents/ocp-universal-quick-disconnect-uqd-specification-rev-1-0-2-pdf/#page=6)
 
 ## 资产复用
 

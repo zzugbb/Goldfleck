@@ -94,10 +94,10 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
     camera.right = ratio / 2
     camera.top = .5
     camera.bottom = -.5
-    camera.zoom = detail ? Math.min(ratio * .83 / (.103 + spread * .061), 9.2 - spread * 1.2) : Math.min(ratio * .90 / .49, 2.05)
+    camera.zoom = detail ? Math.min(ratio * .83 / (.103 + spread * .061), 9.2 - spread * 1.2) : Math.min(ratio * .90 / .56, 1.92)
     camera.updateProjectionMatrix()
-    const targetX = detail ? MathUtils.lerp(.006, .029, spread) : -.011
-    const targetY = detail ? .004 : .011
+    const targetX = detail ? MathUtils.lerp(.006, .029, spread) : .015
+    const targetY = detail ? .004 : .047
     const direction = detail ? detailDirection : overviewDirection
     if (reset) eye.copy(direction).multiplyScalar(detail ? .42 : 1.05)
     else eye.copy(camera.position).sub(controls.target)

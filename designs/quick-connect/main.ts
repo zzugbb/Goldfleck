@@ -52,7 +52,9 @@ function render() {
   }
   plugPart.textContent = info.plug
   socketPart.textContent = info.socket
-  let description = `${info.from} → ${info.to}`
+  let description = circuit === 'supply'
+    ? `柜外 CDU → ${info.from} → ${info.to}`
+    : `${info.from} → ${info.to} → 柜外 CDU`
   if (view === 'detail') {
     description = separated ? '分离 · 可查看插座口、锁扣和插头配合面' : '插合 · 软管插座与节点端插头沿同一轴线连接'
     if (focus === 'plug') description = '插头 · SAE-6 螺纹固定在节点端'
