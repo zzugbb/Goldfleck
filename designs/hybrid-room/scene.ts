@@ -4,6 +4,7 @@ import {
   PCFShadowMap, PlaneGeometry, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
   type Object3D, type Quaternion,
 } from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -13,6 +14,7 @@ import {
 import { routeGeometry } from './routes.ts'
 
 export const assetUrl=new URL('./room.glb',import.meta.url).href
+const inspectionUrl=new URL('../cdu-loop/rack-inspection.glb',import.meta.url).href
 
 const layerModels:Partial<Record<Layer,string>>={
   liquid:'Liquid_piping', air:'Supply_duct', cables:'Cable_trays_and_drops',
@@ -70,10 +72,16 @@ function lighting(scene:Scene) {
 
 function routes() {
   const result=new Group()
+  const liquidMaterials:MeshStandardMaterial[]=[]
   for(const line of traces){
     const air=line.system==='air'
     const arrowMaterial=new MeshBasicMaterial({color:line.color})
     const material=air?arrowMaterial:new MeshStandardMaterial({color:line.color,metalness:.47,roughness:.43})
+    if(line.system==='liquid' && material instanceof MeshStandardMaterial){
+      material.transparent=true
+      material.depthWrite=false
+      liquidMaterials.push(material)
+    }
     const node=new Group()
     node.userData={line}
     const {curve,geometry}=routeGeometry(line)
@@ -95,7 +103,7 @@ function routes() {
     node.visible=false
     result.add(node)
   }
-  return result
+  return { overlay:result,liquidMaterials }
 }
 
 export async function createRoomScene(
@@ -143,11 +151,12 @@ export async function createRoomScene(
   controls.maxAzimuthAngle=Math.PI*.47
   controls.rotateSpeed=.67
   const highlight=deviceOutline()
-  const overlay=routes()
+  const { overlay,liquidMaterials }=routes()
   scene.add(highlight,overlay)
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   let asset:Object3D
   try {
-    asset=(await new GLTFLoader().loadAsync(assetUrl)).scene
+    asset=(await loader.loadAsync(assetUrl)).scene
   } catch(error) {
     controls.dispose()
     environment.dispose()
@@ -189,6 +198,39 @@ export async function createRoomScene(
   let graphicsReady=true
   let dragStart:Vector2|null=null
   let width=1,height=1
+  let inspection:Object3D|undefined
+  let inspectionRequest:Promise<void>|undefined
+  let overview:Object3D|undefined
+
+  function maxZoom() {
+    return view==='iso'&&selection ? 5.5 : 2.2
+  }
+
+  function syncInspection() {
+    const rack=view==='iso'&&zoom>=2.2&&selection&&devices[selection].kind==='rack'
+      ? models.get(selection) : undefined
+    const nextOverview=rack?.getObjectByName('CAD_'+selection)
+    if(rack&&nextOverview&&!inspection){
+      inspectionRequest??=loader.loadAsync(inspectionUrl).then(({scene})=>{
+        inspection=scene
+        scene.traverse(object=>{
+          if(object instanceof Mesh)object.castShadow=object.receiveShadow=true
+        })
+        syncInspection()
+      }).catch(()=>{})
+      return
+    }
+    if(nextOverview===overview)return
+    if(overview)overview.visible=true
+    overview=nextOverview
+    inspection?.removeFromParent()
+    if(rack&&overview&&inspection){
+      overview.visible=false
+      rack.add(inspection)
+    }
+    renderer.shadowMap.needsUpdate=true
+    invalidate()
+  }
 
   function paint() {
     frame=0
@@ -266,6 +308,8 @@ export async function createRoomScene(
     camera.bottom=-extent
     camera.top=extent
     camera.zoom=zoom
+    const opacity=1-.68*Math.min(1,Math.max(0,(zoom-2.2)/1.45))
+    for(const material of liquidMaterials)material.opacity=opacity
     host.classList.toggle('is-zoomed',zoom>1)
     camera.updateProjectionMatrix()
   }
@@ -282,6 +326,7 @@ export async function createRoomScene(
     controls.minPolarAngle=next==='iso'?.55:0
     controls.update()
     fit()
+    syncInspection()
     invalidate()
   }
 
@@ -299,7 +344,11 @@ export async function createRoomScene(
   function update(layer:Layer,id:Device|null) {
     const changed=selection!==id
     selection=id
-    if(changed&&zoom>1)centerView()
+    if(changed&&zoom>1){
+      zoom=Math.min(zoom,maxZoom())
+      centerView()
+    }
+    syncInspection()
     for(const [key,name] of Object.entries(layerModels)){
       const object=asset.getObjectByName(name)
       if(object)object.visible=layer==='room'||layer===key
@@ -383,9 +432,10 @@ export async function createRoomScene(
     setView,
     update,
     zoomBy(amount:number){
-      zoom=Math.max(1,Math.min(2.2,zoom*amount))
+      zoom=Math.max(1,Math.min(maxZoom(),zoom*amount))
       centerView()
       fit()
+      syncInspection()
       invalidate()
     },
   }

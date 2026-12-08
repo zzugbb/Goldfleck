@@ -1,16 +1,18 @@
+import { gb300Envelope,gb300Coolant,xduEnvelope,xduCoolant } from './equipment.ts'
+
 export type Point = readonly [number, number, number]
 export type Layer = 'room' | 'liquid' | 'air' | 'cables'
 export type View = 'iso' | 'plan'
 
 export const room = { width:12.6, depth:9.6, height:4.0 } as const
 export const devices = {
-  'lc-a1': { code:'A1', name:'液冷计算柜 A1', kind:'rack', x:-2.55, z:-1.83, front:1, width:.80, height:2.12, depth:1.18, nodes:7 },
-  'lc-a2': { code:'A2', name:'液冷计算柜 A2', kind:'rack', x:-.90, z:-1.83, front:1, width:.80, height:2.12, depth:1.18, nodes:7 },
+  'lc-a1': { code:'A1', name:'液冷计算柜 A1 · GB300', kind:'rack', x:-2.55, z:-1.83, front:1, ...gb300Envelope },
+  'lc-a2': { code:'A2', name:'液冷计算柜 A2 · GB300', kind:'rack', x:-.90, z:-1.83, front:1, ...gb300Envelope },
   'net-a3': { code:'A3', name:'风冷网络柜 A3', kind:'network', x:.75, z:-1.83, front:1, width:.80, height:2.12, depth:1.18, nodes:0 },
-  'lc-b1': { code:'B1', name:'液冷计算柜 B1', kind:'rack', x:-2.55, z:1.83, front:-1, width:.80, height:2.12, depth:1.18, nodes:7 },
-  'lc-b2': { code:'B2', name:'液冷计算柜 B2', kind:'rack', x:-.90, z:1.83, front:-1, width:.80, height:2.12, depth:1.18, nodes:6 },
+  'lc-b1': { code:'B1', name:'液冷计算柜 B1 · GB300', kind:'rack', x:-2.55, z:1.83, front:-1, ...gb300Envelope },
+  'lc-b2': { code:'B2', name:'液冷计算柜 B2 · GB300', kind:'rack', x:-.90, z:1.83, front:-1, ...gb300Envelope },
   'net-b3': { code:'B3', name:'风冷网络柜 B3', kind:'network', x:.75, z:1.83, front:-1, width:.80, height:2.12, depth:1.18, nodes:0 },
-  cdu: { code:'CDU', name:'冷却液分配单元', kind:'cdu', x:-4.68, z:-3.65, front:1, width:1.06, height:2.20, depth:1.16, nodes:0 },
+  cdu: { code:'CDU', name:'冷却液分配单元 · XDU2300', kind:'cdu', x:-4.68, z:-3.65, front:1, ...xduEnvelope, nodes:0 },
   acu: { code:'ACU', name:'上送风精密空调', kind:'air', x:4.80, z:2.87, front:1, width:1.36, height:2.08, depth:.90, nodes:0 },
 } as const
 
@@ -23,12 +25,12 @@ export type LiquidRack = typeof liquidRacks[number]
 export const aisle = { cold:2 * (Math.abs(devices['lc-a1'].z) - devices['lc-a1'].depth / 2) }
 export const door = { x:3.4, z:-room.depth/2, width:1.64, height:2.48 }
 export const rackWater = [
-  { index:0, y:2.67, outer:3.01, color:'#1f6a97' },
-  { index:1, y:2.84, outer:3.33, color:'#b35332' },
+  { index:0, y:2.72, outer:3.01, riserX:-5.49, rise:3.46, color:'#1f6a97' },
+  { index:1, y:2.96, outer:3.33, riserX:-4.87, rise:3.64, color:'#b35332' },
 ] as const
 export const facilityWater = [
-  { index:0, y:2.50, color:'#59558c' },
-  { index:1, y:2.68, color:'#59558c' },
+  { index:0, y:3.43, color:'#59558c' },
+  { index:1, y:3.64, color:'#59558c' },
 ] as const
 export const coilWater = [
   { index:0, x:5.77, y:.34, z:2.65, color:'#287671' },
@@ -61,11 +63,13 @@ export type Line = {
 
 export function cabinetPort(id: LiquidRack, index: number): Point {
   const d=devices[id]
-  return [d.x+(index===0?-.23:.23)*d.front,d.height+.035,d.z-.40*d.front]
+  const [x,y,z]=gb300Coolant[index]
+  return [d.x+x*d.front,y,d.z+z*d.front]
 }
 export function roofPort(side: 'cabinet'|'facility', index: number): Point {
-  const {x,z,height}=devices.cdu
-  return [x+(index===0?-.22:.22),height+.055,z+(side==='cabinet'?.25:-.29)]
+  const {x,z}=devices.cdu
+  const [localX,y,localZ]=xduCoolant[side][index]
+  return [x+localX,y,z+localZ]
 }
 export function coilPort(index: number): Point {
   const ac=devices.acu
@@ -74,17 +78,17 @@ export function coilPort(index: number): Point {
 }
 
 export function waterLines(): Line[] {
-  const cabinet=rackWater.flatMap(({index,y,outer,color})=>{
+  const cabinet=rackWater.flatMap(({index,y,outer,riserX,rise,color})=>{
     const supply=index===0
     const {y:facilityY,color:facilityColor}=facilityWater[index]
     const cap=roofPort('cabinet',index), facility=roofPort('facility',index)
-    const junctionA:Point=[cap[0],y,-outer]
-    const junctionB:Point=[cap[0],y,outer]
+    const junctionA:Point=[riserX,y,-outer]
+    const junctionB:Point=[riserX,y,outer]
     const shared={system:'liquid' as const,color}
     const oriented=(points:Point[])=>supply?points:[...points].reverse()
     const core:Line[]=[
       {...shared,name:'柜侧立管',radius:.050,owners:['cdu',...liquidRacks],
-        points:oriented([cap,[cap[0],y,cap[2]],junctionA])},
+        points:oriented([cap,[cap[0],rise,cap[2]],[riserX,rise,cap[2]],[riserX,y,cap[2]],junctionA])},
       {...shared,name:'跨列供回液干管',radius:.050,owners:['cdu','lc-b1','lc-b2'],
         points:oriented([junctionA,junctionB])},
       {...shared,name:'CDU 设施水',color:facilityColor,radius:.041,owners:['cdu'],
@@ -93,7 +97,7 @@ export function waterLines(): Line[] {
     for(const sign of [-1,1]) {
       const row=liquidRacks.filter(id=>Math.sign(devices[id].z)===sign)
       const trunkZ=outer*sign
-      let lastX=cap[0]
+      let lastX:number=riserX
       for(const [position,id] of row.entries()){
         const port=cabinetPort(id,index)
         core.push({...shared,name:'列间分配总管',radius:.046,owners:['cdu',...row.slice(position)],
@@ -121,8 +125,9 @@ export const trays = [
 
 export function cablePort(id: Device, network: boolean): Point {
   const d=devices[id]
-  if(id==='cdu')return [d.x-.42,d.height+.04,d.z-.36]
+  if(id==='cdu')return [d.x+.33,2.341,d.z-.46]
   if(id==='acu')return [d.x+.51,d.height+.04,d.z+.27]
+  if(d.kind==='rack')return [d.x+(network?.24:-.24)*d.front,2.303,d.z+.10*d.front]
   return [d.x+(network?.23:-.23),d.height+.032,d.z+.06*d.front]
 }
 
@@ -138,8 +143,12 @@ export function cableLines(): Line[] {
     for(const id of owners) {
       const port=cablePort(id,t.id==='network')
       const takeoff=trayTakeoff(port,t.end)
+      const side=Math.sign(port[2]-t.z)
+      const lip=t.z+.14*side
       lines.push({...base,owners:[id],
-        points:[[takeoff,t.y,t.z],[port[0],t.y,t.z],[port[0],t.y,port[2]],port]})
+        points:[[takeoff,t.y,t.z],[takeoff,t.y+.062,lip-.050*side],
+          [takeoff,t.y+.062,lip+.050*side],[takeoff,t.y,lip+.12*side],
+          [port[0],t.y,port[2]],port]})
     }
     return lines
   })
@@ -222,10 +231,10 @@ export function deviceSummary(id: Device, layer: Layer) {
     return 'CDU 服务液冷回路，可切到「液冷管路」查看它的供回液接口。'
   }
   if(layer==='cables') {
-    if(id==='cdu'||id==='acu')return '设备电源沿独立配电桥架接出机房。'
-    return '供电和网络由柜顶接入，各走一座桥架并从不同位置穿墙。'
+    if(id==='cdu'||id==='acu')return '示例电源进线沿独立配电桥架接出机房。'
+    return '从柜顶走线位置追踪供电和网络，两路分别通过各自桥架穿墙。'
   }
-  if (d.kind==='rack') return `${d.nodes} 台样板节点。柜前朝中央冷通道，柜后留作接管与维护。`
+  if (d.kind==='rack') return `${d.nodes} 个 GB300 计算托盘。柜前朝中央冷通道，柜后留作接管与维护。`
   if(d.kind==='network')return '柜前朝中央冷通道，以空气侧制冷。'
   if(id==='cdu')return '连接两排液冷柜与穿墙设施水管，检修面朝室内。'
   return '顶部接高位送风管，正面下部回风，机身右下方接冷冻水。'

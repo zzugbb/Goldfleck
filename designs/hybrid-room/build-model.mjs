@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { buildRoom } from './model.ts'
+import { composeEquipment } from './compose-assets.mjs'
 
 globalThis.FileReader = class {
   readAsArrayBuffer(blob) {
@@ -11,4 +12,4 @@ globalThis.FileReader = class {
 }
 
 const binary=await new GLTFExporter().parseAsync(buildRoom(),{binary:true})
-await writeFile(new URL('./room.glb',import.meta.url),new Uint8Array(binary))
+await writeFile(new URL('./room.glb',import.meta.url),await composeEquipment(binary))
