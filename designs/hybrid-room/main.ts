@@ -1,4 +1,4 @@
-import { deviceIds, deviceSummary, devices, layers, type Device, type Layer, type View } from './data'
+import { deviceIds, deviceSummary, devices, layers, showsTrace, traces, type Device, type Layer, type View } from './data'
 import { assetUrl, createRoomScene } from './scene'
 
 const stage=document.querySelector<HTMLElement>('#room-stage')!
@@ -38,8 +38,10 @@ function update() {
   sceneSelection.hidden=!selection
   sceneSelection.textContent=selection?devices[selection].name:''
   summary.textContent=info.summary
-  sceneKey.hidden=!info.legend.length
-  sceneKey.replaceChildren(...info.legend.map(({name,color})=>{
+  const visibleColors=new Set(traces.filter(line=>showsTrace(line,layer,selection)).map(line=>line.color))
+  const legend=info.legend.filter(({color})=>visibleColors.has(color))
+  sceneKey.hidden=!legend.length
+  sceneKey.replaceChildren(...legend.map(({name,color})=>{
     const item=document.createElement('span')
     item.style.setProperty('--route-color',color)
     item.textContent=name
@@ -70,7 +72,8 @@ function setView(next:View) {
   view=next
   stage.dataset.view=next
   sceneView.textContent=view==='iso'?'三维剖视':'俯视平面'
-  dragHint.textContent=view==='iso'?'拖动旋转 · 点选定位':'上方为机房后墙'
+  const rotateHint=matchMedia('(pointer: coarse)').matches?'横向拖动旋转':'拖动旋转'
+  dragHint.textContent=view==='iso'?rotateHint+' · 点选定位':'上方为机房后墙'
   for(const button of viewButtons)button.setAttribute('aria-pressed',String(button.dataset.view===view))
   viewer?.setView(next)
 }

@@ -22,7 +22,6 @@ function routeCurve(points:Point[], elbow=.16) {
   return curve
 }
 
-
 export function makeTube(points:Point[],radius:number,elbow=.16) {
   const curve=routeCurve(points,elbow)
   const count=Math.ceil(curve.getLength()/.14)+(points.length-2)*5
@@ -32,5 +31,5 @@ export function makeTube(points:Point[],radius:number,elbow=.16) {
 export function routeGeometry(line:Line) {
   if(line.system==='air')return makeTube(line.points,.029,.48)
   if(line.system==='liquid')return makeTube(line.points,(line.radius??.042)+.008)
-  return makeTube(line.points,line.owners.length>1?.066:.031,line.owners.length>1?.135:.19)
+  return makeTube(line.points,line.radius??.031,line.radius ? .135 : .19)
 }

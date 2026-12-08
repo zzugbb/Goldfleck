@@ -4,8 +4,8 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
-  cableLines, cablePort, cabinetPort, deviceIds, devices, door, duct, room, roofPort, supplyPort,
-  rackIds, trays, waterLines, type Device, type Point,
+  cableLines, cablePort, cabinetPort, coilPort, coilWater, deviceIds, devices, door, duct, facilityWater, room, roofPort, supplyPort,
+  liquidRacks, rackIds, rackWater, trays, waterLines, type Device, type Point,
 } from './data.ts'
 import { makeTube } from './routes.ts'
 
@@ -36,6 +36,7 @@ const materials = {
   ledBlue:coating('Equipment display / blue-gray','#75a7b2',.04),
   pipe:coating('Liquid pipes / brushed stainless steel','#a4aeab',.73,.36),
   joint:coating('Pipe unions and flanges / stainless steel','#727f80',.72,.33),
+  insulation:coating('Chilled water / aluminum insulation jacket','#82999b',.47,.47),
   rubber:coating('Cable and gasket / graphite elastomer','#344248',.09),
   duct:coating('Duct / galvanized steel','#bec7bd',.49,.46),
   flange:coating('Duct seams and hangers / zinc steel','#829292',.63,.43),
@@ -127,16 +128,20 @@ function architecture(root:Group) {
   const back=(start:number,end:number,bottom:number,high:number,material=materials.wall)=>{
     box(walls,[end-start,high-bottom,thickness],[(start+end)/2,(bottom+high)/2,door.z],material)
   }
-  let edge=west
-  for(const [index,y] of [[0,2.50],[1,2.68]] as const){
-    const [x]=roofPort('facility',index)
-    back(edge,x-.071,0,top)
-    back(x-.071,x+.071,0,Math.min(top,y-.071))
-    if(y+.071<top)back(x-.071,x+.071,y+.071,top)
-    edge=x+.071
+  const waterSleeves=[
+    ...facilityWater.map(({index,y})=>({x:roofPort('facility',index)[0],y})),
+    ...coilWater.map(({x,y})=>({x,y})),
+  ]
+  for(const [start,end] of [[west,leftDoor],[rightDoor,east]]){
+    let edge=start
+    for(const {x,y} of waterSleeves.filter(sleeve=>sleeve.x>start&&sleeve.x<end)){
+      back(edge,x-.071,0,top)
+      back(x-.071,x+.071,0,Math.min(top,y-.071))
+      if(y+.071<top)back(x-.071,x+.071,y+.071,top)
+      edge=x+.071
+    }
+    back(edge,end,0,top)
   }
-  back(edge,leftDoor,0,top)
-  back(rightDoor,east,0,top)
   back(leftDoor,rightDoor,door.height,top)
   back(west,-4.55,top,top+.036,materials.cut)
   back(-4.37,leftDoor,top,top+.036,materials.cut)
@@ -180,9 +185,11 @@ function architecture(root:Group) {
   back(-4.39,-4.13,top,2.814)
   back(-4.53,-4.39,2.751,2.814)
   back(-5.22,-4.13,2.814,2.843,materials.cut)
-  for(const index of [0,1]){
-    const [x]=roofPort('facility',index)
-    part(walls,new RingGeometry(.047,.086,24),materials.flange,[x,index===0?2.50:2.68,door.z+.083])
+  for(const {x,y} of waterSleeves){
+    for(const side of [-1,1]){
+      const collar=part(walls,new RingGeometry(.048,.086,24),materials.flange,[x,y,door.z+side*.078],side===1?0:Math.PI)
+      collar.name='Sleeve flange'
+    }
   }
   mergeParts(walls)
 }
@@ -278,9 +285,19 @@ function equipmentPanels(group:Group,id:'cdu'|'acu') {
   box(group,[.109,.035,.008],[d.width*.243,d.height-.414,front+.039],materials.sticker,.003)
   if(air){
     box(group,[d.width-.136,1.45,.023],[0,.856,front+.014],materials.recess,.013)
-    for(let y=.18;y<1.55;y+=.058)
-      box(group,[d.width-.160,.024,.050],[0,y,front+.034],materials.gearFront,.004)
+    for(const side of [-1,1]){
+      for(let y=.18;y<1.55;y+=.053)
+        box(group,[.584,.018,.047],[side*.304,y,front+.033],materials.gearFront,.004)
+      box(group,[.036,1.47,.037],[side*.607,.857,front+.028],materials.gearFront,.004)
+    }
+    box(group,[.024,1.46,.044],[0,.86,front+.035],materials.gearFront,.004)
     box(group,[.85,.025,.63],[0,d.height-.003,0],materials.flange,.006)
+    for(const {index} of coilWater){
+      const [x,y,z]=coilPort(index)
+      const side=x-d.x
+      cylinder(group,.065,.021,[side-.028,y,z-d.z],materials.joint,[1,0,0],20)
+      cylinder(group,.051,.040,[side-.014,y,z-d.z],materials.pipe,[1,0,0],12)
+    }
   } else {
     for(const x of [-.227,.227]){
       box(group,[.441,1.447,.037],[x,.887,front+.011],materials.gear,.014)
@@ -289,12 +306,19 @@ function equipmentPanels(group:Group,id:'cdu'|'acu') {
     }
     for(const side of ['cabinet','facility'] as const)for(const index of [0,1]){
       const p=roofPort(side,index)
-      cylinder(group,.080,.022,[p[0]-d.x,d.height+.011,p[2]-d.z],materials.joint,[0,1,0],20)
-      cylinder(group,.052,.066,[p[0]-d.x,d.height+.048,p[2]-d.z],materials.pipe)
-      cylinder(group,.064,.019,[p[0]-d.x,d.height+.067,p[2]-d.z],materials.joint,[0,1,0],12)
+      const x=p[0]-d.x, z=p[2]-d.z
+      cylinder(group,.079,.024,[x,d.height+.011,z],materials.joint,[0,1,0],24)
+      cylinder(group,.052,.067,[x,d.height+.047,z],materials.pipe)
+      cylinder(group,.066,.022,[x,d.height+.070,z],materials.joint,[0,1,0],12)
+      for(let bolt=0;bolt<6;bolt++){
+        const angle=bolt*Math.PI/3
+        cylinder(group,.010,.013,[x+Math.cos(angle)*.062,d.height+.025,z+Math.sin(angle)*.062],materials.pipe,[0,1,0],6)
+      }
     }
   }
   for(const x of [-d.width/2,d.width/2]){
+    for(const h of [.215,d.height-.145])
+      cylinder(group,.009,.009,[x-Math.sign(x)*.045,h,front+.023],materials.joint,[0,0,1],8)
     box(group,[.020,d.height-.23,d.depth-.095],[x-.010*Math.sign(x),d.height/2+.032,0],materials.gearFront,.008)
     box(group,[.011,d.height-.258,d.depth-.120],[x,d.height/2+.032,0],materials.gear,.006)
   }
@@ -322,22 +346,65 @@ function buildDevices(root:Group) {
 function buildLiquid(root:Group) {
   const group=named('Liquid_piping',root)
   for(const line of waterLines()){
-    tube(group,line.points,line.radius??.042,materials.pipe)
-    if(line.name.includes('支管')){
-      const id=line.owners[0]
-      if(id==='cdu'||id==='acu'||id==='net-a3'||id==='net-b3')continue
-      const at=cabinetPort(id,line.color==='#1f6a97'?0:1)
-      cylinder(group,.043,.042,[at[0],at[1]+.119,at[2]],materials.joint)
-      cylinder(group,.050,.014,[at[0],at[1]+.124,at[2]],materials.pipe,[0,1,0],12)
-    }
+    const coating=line.name==='空调冷冻水'?materials.insulation:materials.pipe
+    tube(group,line.points,line.radius??.042,coating)
   }
-  for(const x of [-3.67,-1.81])for(const sign of [-1,1]){
-    const z=sign*3.18
-    box(group,[.075,.045,.58],[x,2.587,z],materials.flange)
-    for(const offset of [-.276,.276]){
-      cylinder(group,.012,1.35,[x,3.276,z+offset],materials.joint,[0,1,0],8)
+
+  for(const id of liquidRacks)for(const {index,y:trunkY,outer} of rackWater){
+    const [x,y,z]=cabinetPort(id,index)
+    cylinder(group,.041,.147,[x,y+.077,z],materials.rubber)
+    cylinder(group,.045,.033,[x,y+.014,z],materials.pipe,[0,1,0],12)
+    cylinder(group,.046,.030,[x,y+.143,z],materials.joint,[0,1,0],12)
+    cylinder(group,.050,.013,[x,y+.158,z],materials.pipe,[0,1,0],12)
+    const trunkZ=Math.sign(z)*outer
+    cylinder(group,.055,.095,[x,trunkY,trunkZ],materials.pipe,[1,0,0],16)
+    cylinder(group,.040,.086,[x,trunkY,trunkZ-Math.sign(z)*.05],materials.joint,[0,0,1],12)
+  }
+
+  // Clamps bear on steel channels. The rise above each channel follows pipe elevation.
+  for(const sign of [-1,1])for(const x of [-3.78,-1.94]){
+    const z=sign*3.17
+    box(group,[.072,.043,.62],[x,2.58,z],materials.flange)
+    for(const {y,outer} of rackWater){
+      const bottom=y-.052
+      const pipeZ=sign*outer
+      box(group,[.040,bottom-2.58,.058],[x,(bottom+2.58)/2,pipeZ],materials.flange)
+      cylinder(group,.060,.034,[x,y,pipeZ],materials.joint,[1,0,0],18)
+    }
+    for(const offset of [-.27,.27]){
+      cylinder(group,.010,1.38,[x,3.27,z+offset],materials.joint,[0,1,0],8)
       cylinder(group,.038,.026,[x,3.959,z+offset],materials.flange)
     }
+  }
+  for(const z of [-1.51,1.34]){
+    box(group,[.73,.043,.080],[-4.68,2.58,z],materials.flange)
+    for(const {index,y} of rackWater){
+      const [x]=roofPort('cabinet',index)
+      box(group,[.058,y-.052-2.58,.040],[x,(y-.052+2.58)/2,z],materials.flange)
+      cylinder(group,.062,.034,[x,y,z],materials.joint,[0,0,1],18)
+    }
+    for(const x of [-5.01,-4.35]){
+      cylinder(group,.010,1.38,[x,3.27,z],materials.joint,[0,1,0],8)
+      cylinder(group,.038,.026,[x,3.959,z],materials.flange)
+    }
+  }
+
+  for(const z of [-4.07,-2.45,-.81,.83,2.19]){
+    box(group,[.49,.032,.16],[5.90,.017,z],materials.flange,.005)
+    for(const {x,y} of coilWater){
+      box(group,[.042,y-.039,.065],[x,(y-.019)/2,z],materials.flange)
+      cylinder(group,.054,.038,[x,y,z],materials.joint,[0,0,1],18)
+    }
+  }
+  for(const {x,y,z,index} of coilWater){
+    const jointX=coilPort(index)[0]
+    cylinder(group,.055,.058,[jointX+.022,y,z],materials.pipe,[1,0,0],12)
+    const valveZ=index===0?1.84:1.60
+    cylinder(group,.062,.185,[x,y,valveZ],materials.joint,[0,0,1],12)
+    for(const end of [-1,1])
+      cylinder(group,.072,.024,[x,y,valveZ+end*.088],materials.pipe,[0,0,1],16)
+    cylinder(group,.029,.065,[x,y+.066,valveZ],materials.pipe)
+    box(group,[.036,.019,.19],[x,y+.106,valveZ-.044],materials.gearFront,.004)
   }
   mergeParts(group)
 }
@@ -353,6 +420,8 @@ function buildAir(root:Group) {
     box(group,[.030,height+.031,width+.037],[x,y,0],materials.flange,.009)
   for(const z of [.63,1.45,2.35])
     box(group,[.813,height+.030,.025],[ac.x,y,z],materials.flange,.006)
+  box(group,[xMax-xMin-.45,.013,.019],[(xMin+xMax)/2-.22,y+height/2+.003,-.29],materials.flange)
+  box(group,[.017,.012,ac.z-.38],[ac.x+.31,y+height/2+.003,ac.z/2+.12],materials.flange)
   for(const h of [2.12,2.48,2.95])box(group,[.813,.026,.635],[ac.x,h,ac.z],materials.flange,.008)
   for(const id of rackIds){
     const [x,portY,z]=supplyPort(id)
@@ -373,15 +442,15 @@ function buildAir(root:Group) {
 function buildCables(root:Group) {
   const group=named('Cable_trays_and_drops',root)
   for(const t of trays){
-    const y=t.y-.033
+    const y=t.y-.023
     for(const side of [-1,1]){
       box(group,[t.end-t.start+.29,.058,.021],[(t.start+t.end)/2,y,t.z+side*.14],materials.flange)
       box(group,[.021,.058,t.z+room.depth/2+.05],[t.end+side*.14,y,(t.z-room.depth/2)/2],materials.flange)
     }
     for(let x=t.start+.09;x<t.end-.12;x+=.245)
-      box(group,[.029,.019,.282],[x,y-.025,t.z],materials.flange)
+      box(group,[.029,.019,.282],[x,y-.008,t.z],materials.flange)
     for(let z=-room.depth/2+.045;z<t.z-.12;z+=.235)
-      box(group,[.282,.019,.029],[t.end,y-.025,z],materials.flange)
+      box(group,[.282,.019,.029],[t.end,y-.008,z],materials.flange)
     for(const x of [-3.19,.05,2.45]){
       box(group,[.038,.028,.389],[x,y-.055,t.z],materials.flange)
       for(const z of [t.z-.186,t.z+.186]){

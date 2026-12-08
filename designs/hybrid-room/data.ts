@@ -22,21 +22,42 @@ export type Rack = typeof rackIds[number]
 export type LiquidRack = typeof liquidRacks[number]
 export const aisle = { cold:2 * (Math.abs(devices['lc-a1'].z) - devices['lc-a1'].depth / 2) }
 export const door = { x:3.4, z:-room.depth/2, width:1.64, height:2.48 }
+export const rackWater = [
+  { index:0, y:2.67, outer:3.01, color:'#1f6a97' },
+  { index:1, y:2.84, outer:3.33, color:'#b35332' },
+] as const
+export const facilityWater = [
+  { index:0, y:2.50, color:'#59558c' },
+  { index:1, y:2.68, color:'#59558c' },
+] as const
+export const coilWater = [
+  { index:0, x:5.77, y:.34, z:2.65, color:'#287671' },
+  { index:1, x:6.04, y:.59, z:2.96, color:'#287671' },
+] as const
 
 export const layers = {
-  room: { name:'设备布置', summary:'两排柜面对中央冷通道。泵站接液冷柜，空调同时服务两排。', legend:[] },
-  liquid: { name:'液冷管路', summary:'两排液冷柜并联接入 CDU，设施水经另一对管路出房。', legend:[
-    { name:'柜侧供液', color:'#1f6a97' },{ name:'柜侧回液', color:'#b35332' },{ name:'设施侧供回水', color:'#6460a4' },
+  room: { name:'设备布置', summary:'两排柜面对中央冷通道。CDU 服务液冷柜，精密空调服务两排的空气侧。', legend:[] },
+  liquid: { name:'液冷管路', summary:'液冷柜并联接入 CDU，精密空调的盘管经独立冷冻水管接出机房。', legend:[
+    { name:'柜侧供液', color:rackWater[0].color },{ name:'柜侧回液', color:rackWater[1].color },
+    { name:'CDU 设施水', color:facilityWater[0].color },{ name:'空调冷冻水', color:coilWater[0].color },
   ] },
   air: { name:'送回风', summary:'高位风口向中央冷通道送风，气流从柜后进入两侧回风区。', legend:[
     { name:'送风', color:'#14758b' },{ name:'开放回风', color:'#a35725' },
   ] },
   cables: { name:'桥架走线', summary:'供电和网络分走两座桥架，路径追踪到各自的出房口。', legend:[
-    { name:'供电桥架', color:'#9b591e' },{ name:'网络桥架', color:'#6552a5' },
+    { name:'供电线路', color:'#9b591e' },{ name:'网络线路', color:'#6552a5' },
   ] },
 } as const
 
-export type Line = { points: Point[]; color: string; system: 'liquid'|'air'|'cables'; owners: readonly Device[]; name: string; radius?: number }
+export type Line = {
+  points: Point[]
+  color: string
+  system: 'liquid'|'air'|'cables'
+  owners: readonly Device[]
+  name: string
+  radius?: number
+  visibility?: 'overview'|'selection'
+}
 
 export function cabinetPort(id: LiquidRack, index: number): Point {
   const d=devices[id]
@@ -46,39 +67,55 @@ export function roofPort(side: 'cabinet'|'facility', index: number): Point {
   const {x,z,height}=devices.cdu
   return [x+(index===0?-.22:.22),height+.055,z+(side==='cabinet'?.25:-.29)]
 }
+export function coilPort(index: number): Point {
+  const ac=devices.acu
+  const {y,z}=coilWater[index]
+  return [ac.x+ac.width/2+.031,y,z]
+}
+
 export function waterLines(): Line[] {
-  return [0,1].flatMap(index=>{
-    const supply=index===0, y=supply?2.67:2.84, outer=supply?3.01:3.33, color=supply?'#1f6a97':'#b35332'
-    const cap=roofPort('cabinet',index)
-    const roomEnd: Point=[cap[0],y,-outer]
-    const facility=roofPort('facility',index), fy=supply?2.50:2.68
+  const cabinet=rackWater.flatMap(({index,y,outer,color})=>{
+    const supply=index===0
+    const {y:facilityY,color:facilityColor}=facilityWater[index]
+    const cap=roofPort('cabinet',index), facility=roofPort('facility',index)
+    const junctionA:Point=[cap[0],y,-outer]
+    const junctionB:Point=[cap[0],y,outer]
     const shared={system:'liquid' as const,color}
-    const oriented=(p:Point[])=>supply?p:[...p].reverse()
+    const oriented=(points:Point[])=>supply?points:[...points].reverse()
     const core:Line[]=[
-      {...shared, name:'柜侧立管', radius:.050, owners:['cdu',...liquidRacks],
-        points:oriented([cap,[cap[0],y,cap[2]],roomEnd,[cap[0],y,outer]])},
-      {...shared, name:'设施水出房', color:'#6460a4', radius:.041, owners:['cdu'],
-        points:oriented([[facility[0],fy,-5.08],[facility[0],fy,facility[2]],facility])},
+      {...shared,name:'柜侧立管',radius:.050,owners:['cdu',...liquidRacks],
+        points:oriented([cap,[cap[0],y,cap[2]],junctionA])},
+      {...shared,name:'跨列供回液干管',radius:.050,owners:['cdu','lc-b1','lc-b2'],
+        points:oriented([junctionA,junctionB])},
+      {...shared,name:'CDU 设施水',color:facilityColor,radius:.041,owners:['cdu'],
+        points:oriented([[facility[0],facilityY,-5.08],[facility[0],facilityY,facility[2]],facility])},
     ]
     for(const sign of [-1,1]) {
       const row=liquidRacks.filter(id=>Math.sign(devices[id].z)===sign)
       const trunkZ=outer*sign
-      const right=Math.max(...row.map(id=>cabinetPort(id,index)[0]))
-      core.push({...shared,name:'行间供回液总管',radius:.046,owners:['cdu',...row],
-        points:oriented([[cap[0],y,trunkZ],[right,y,trunkZ]])})
-      for(const id of row) {
-        const p=cabinetPort(id,index)
-        core.push({...shared, name:devices[id].code+' 柜侧支管', radius:.030,owners:[id,'cdu'],
-          points:oriented([[p[0],y,trunkZ],[p[0],y,p[2]],p])})
+      let lastX=cap[0]
+      for(const [position,id] of row.entries()){
+        const port=cabinetPort(id,index)
+        core.push({...shared,name:'列间分配总管',radius:.046,owners:['cdu',...row.slice(position)],
+          points:oriented([[lastX,y,trunkZ],[port[0],y,trunkZ]])})
+        core.push({...shared,name:devices[id].code+' 柜侧支管',radius:.030,owners:[id,'cdu'],
+          points:oriented([[port[0],y,trunkZ],[port[0],y,port[2]],port])})
+        lastX=port[0]
       }
     }
     return core
   })
+  const coil=coilWater.map(({index,x,y,z,color}):Line=>{
+    const points:Point[]=[[x,y,-5.08],[x,y,z],coilPort(index)]
+    return {system:'liquid',name:'空调冷冻水',color,radius:.044,owners:['acu'],
+      points:index===0?points:points.reverse()}
+  })
+  return [...cabinet,...coil]
 }
 
 export const duct = { xMin:-3.54, xMax:4.80, y:3.49, z:0, width:.71, height:.44 }
 export const trays = [
-  { id:'power', name:'配电桥架', y:3.00, z:.86, start:-5.10, end:3.93, color:'#9b591e' },
+  { id:'power', name:'配电桥架', y:3.05, z:.86, start:-5.10, end:3.93, color:'#9b591e' },
   { id:'network', name:'网络桥架', y:3.23, z:-.86, start:-3.40, end:2.91, color:'#6552a5' },
 ] as const
 
@@ -89,6 +126,10 @@ export function cablePort(id: Device, network: boolean): Point {
   return [d.x+(network?.23:-.23),d.height+.032,d.z+.06*d.front]
 }
 
+function trayTakeoff(port: Point, end: number) {
+  return port[0]>=end?end-.24:port[0]
+}
+
 export function cableLines(): Line[] {
   return trays.flatMap(t=>{
     const base={name:t.name, system:'cables' as const, color:t.color}
@@ -96,7 +137,7 @@ export function cableLines(): Line[] {
     const lines: Line[]=[{...base, owners, points:[[t.start,t.y,t.z],[t.end,t.y,t.z],[t.end,t.y,-5.08]]}]
     for(const id of owners) {
       const port=cablePort(id,t.id==='network')
-      const takeoff=Math.min(port[0],t.end)
+      const takeoff=trayTakeoff(port,t.end)
       lines.push({...base,owners:[id],
         points:[[takeoff,t.y,t.z],[port[0],t.y,t.z],[port[0],t.y,port[2]],port]})
     }
@@ -108,27 +149,52 @@ export function supplyPort(id: Rack): Point {
   const d=devices[id]
   return [d.x,duct.y-duct.height/2-.09,-.22*d.front]
 }
-export function airLines(): Line[] {
-  const air=devices.acu
-  const supply:Line={
-    name:'高位送风管',system:'air',owners:['acu',...rackIds],color:'#14758b',
-    points:[[air.x,duct.y+.245,air.z],[air.x,duct.y+.245,0],[duct.xMin+.10,duct.y+.245,0]],
-  }
-  const branches=rackIds.flatMap((id):Line[]=>{
-    const {x,z,front,depth}=devices[id]
-    const edge=z-depth*front/2
-    const cold=z+depth*front/2
-    const outer=Math.sign(z)*3.45
-    const sideX=z<0?5.80:3.32
+export function cableHighlightLines(): Line[] {
+  return cableLines().flatMap((line):Line[]=>{
+    if(line.owners.length===1)return [line]
+    const tray=trays.find(t=>t.name===line.name)!
+    const [,corner,exit]=line.points
     return [
-      {name:'柜前送风',system:'air',owners:['acu',id],color:'#14758b',
-        points:[supplyPort(id),[x,2.28,-.53*front],[x,1.47,cold+.22*front]]},
-      {name:'开放回风',system:'air',owners:['acu',id],color:'#a35725',
-        points:[[x,1.35,edge-.10*front],[x,1.60,outer],[sideX,1.60,outer],
-          [sideX,1.00,3.98],[air.x,.61,air.z+air.depth/2+.06]]},
+      {...line,visibility:'overview',radius:.068},
+      ...line.owners.map((id):Line=>{
+        const takeoff=trayTakeoff(cablePort(id,tray.id==='network'),tray.end)
+        return {...line,visibility:'selection',radius:.068,owners:[id],points:[[takeoff,tray.y,tray.z],corner,exit]}
+      }),
     ]
   })
-  return [supply,...branches]
+}
+
+export function airLines(): Line[] {
+  const air=devices.acu
+  const supply={system:'air' as const,color:'#14758b'}
+  const exhaust={system:'air' as const,color:'#a35725'}
+  const airReturn:Point=[air.x,.74,air.z+air.depth/2+.09]
+  const lines:Line[]=[{...supply,name:'高位送风管',owners:['acu',...rackIds],
+    points:[[air.x,duct.y+.245,air.z],[air.x,duct.y+.245,0],[duct.xMin+.10,duct.y+.245,0]]}]
+  for(const sign of [-1,1]){
+    const row=rackIds.filter(id=>Math.sign(devices[id].z)===sign)
+    const exhaustZ=sign*3.43
+    for(const [index,id] of row.entries()){
+      const {x,z,front,depth}=devices[id]
+      const frontFace=z+depth*front/2
+      const rearFace=z-depth*front/2
+      lines.push(
+        {...supply,name:'柜前送风',owners:['acu',id],
+          points:[supplyPort(id),[x,2.28,-.53*front],[x,1.47,frontFace+.16*front]]},
+        {...exhaust,name:'柜后排风',owners:['acu',id],
+          points:[[x,1.35,rearFace-.12*front],[x,1.60,exhaustZ]]},
+      )
+      const next=row[index+1]
+      if(next)lines.push({...exhaust,name:'列后回风区',owners:['acu',...row.slice(0,index+1)],
+        points:[[x,1.60,exhaustZ],[devices[next].x,1.60,exhaustZ]]})
+    }
+    const east:Point=[devices[row[row.length-1]].x,1.60,exhaustZ]
+    const points:Point[]=sign<0
+      ?[east,[5.91,1.60,exhaustZ],[5.91,1.12,3.78],airReturn]
+      :[east,[3.35,1.60,exhaustZ],[4.13,1.20,3.57],airReturn]
+    lines.push({...exhaust,name:'开放回风',owners:['acu',...row],points})
+  }
+  return lines
 }
 
 export function deviceSummary(id: Device, layer: Layer) {
@@ -136,7 +202,8 @@ export function deviceSummary(id: Device, layer: Layer) {
   if (layer==='liquid') {
     if (d.kind==='rack') return '柜后双管接本列高位总管，与另外三台液冷柜并联。'
     if (id==='cdu') return '一对管口往机柜侧循环冷却液，另一对接设施水路。两侧经换热器传热。'
-    return '此设备无柜侧液冷接管。'
+    if (id==='acu') return '冷冻水从机身右下方接入盘管，供回水沿右侧出房。'
+    return '此设备通过空气侧散热。'
   }
   if(layer==='air') {
     if(id==='acu')return '顶部送风到中央冷通道，下部接收从两侧绕回的暖空气。'
@@ -146,11 +213,19 @@ export function deviceSummary(id: Device, layer: Layer) {
   }
   if(layer==='cables') {
     if(id==='cdu'||id==='acu')return '设备电源沿独立配电桥架接出机房。'
-    if(d.kind==='network')return '网络接入沿独立数据桥架接出机房。'
-    return '柜后从配电与数据两座桥架分别接入。'
+    return '供电和网络由柜顶接入，各走一座桥架并从不同位置穿墙。'
   }
   if (d.kind==='rack') return `${d.nodes} 台样板节点。柜前朝中央冷通道，柜后留作接管与维护。`
   if(d.kind==='network')return '柜前朝中央冷通道，以空气侧制冷。'
   if(id==='cdu')return '连接两排液冷柜与穿墙设施水管，检修面朝室内。'
-  return '顶部接高位送风管，下部回风。服务网络柜与液冷柜的空气侧余热。'
+  return '顶部接高位送风管，正面下部回风，机身右下方接冷冻水。'
+}
+
+export const traces = [...waterLines(),...airLines(),...cableHighlightLines()]
+
+export function showsTrace(line: Line, layer: Layer, selection: Device|null) {
+  if(line.system!==layer)return false
+  return selection
+    ? line.visibility!=='overview' && line.owners.includes(selection)
+    : line.visibility!=='selection'
 }

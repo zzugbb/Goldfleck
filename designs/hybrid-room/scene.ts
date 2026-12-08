@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
-  airLines, cableLines, deviceIds, devices, room, waterLines, type Device, type Layer, type View,
+  deviceIds, devices, room, showsTrace, traces, type Device, type Layer, type Line, type View,
 } from './data.ts'
 import { routeGeometry } from './routes.ts'
 
@@ -39,7 +39,7 @@ function deviceOutline() {
 function lighting(scene:Scene, renderer:WebGLRenderer) {
   const pmrem=new PMREMGenerator(renderer)
   const environment=new RoomEnvironment()
-  scene.environment=pmrem.fromScene(environment,.05).texture
+  scene.environment=pmrem.fromScene(environment,.03).texture
   scene.environmentIntensity=.61
   environment.dispose()
   pmrem.dispose()
@@ -62,11 +62,12 @@ function lighting(scene:Scene, renderer:WebGLRenderer) {
 
 function routes() {
   const result=new Group()
-  for(const line of [...waterLines(),...airLines(),...cableLines()]){
+  for(const line of traces){
     const air=line.system==='air'
-    const material=new MeshBasicMaterial({color:line.color, transparent:true, opacity:air?.85:.94, depthWrite:false})
+    const arrowMaterial=new MeshBasicMaterial({color:line.color})
+    const material=air?arrowMaterial:new MeshStandardMaterial({color:line.color,metalness:.47,roughness:.43})
     const node=new Group()
-    node.userData={...line}
+    node.userData={line}
     const {curve,geometry}=routeGeometry(line)
     const mesh=new Mesh(geometry,material)
     mesh.renderOrder=2
@@ -76,7 +77,7 @@ function routes() {
       const steps=air && length>3 ? Math.max(2,Math.round(length/2.3)) : 1
       for(let index=0;index<steps;index++){
         const t=(index+1)/(steps+1)
-        const arrow=new Mesh(new ConeGeometry(air?.075:.057,air?.22:.18,12),material)
+        const arrow=new Mesh(new ConeGeometry(air?.075:.057,air?.22:.18,12),arrowMaterial)
         arrow.position.copy(curve.getPointAt(t))
         arrow.quaternion.setFromUnitVectors(new Vector3(0,1,0),curve.getTangentAt(t))
         arrow.renderOrder=3
@@ -164,12 +165,18 @@ export async function createRoomScene(
   function paint() {
     frame=0
     camera.updateMatrixWorld()
-    const known: {x:number;y:number}[]=[]
-    const hits=[...objects].sort((a,b)=> {
-      if (selection===a.id) return -1
-      if (selection===b.id) return 1
-      return 0
-    })
+    const known: {x:number;y:number;halfWidth:number}[]=[]
+    const priority=(id:Device)=>selection===id?0:markers.get(id)===document.activeElement?1:2
+    const hits=[...objects].sort((a,b)=>priority(a.id)-priority(b.id))
+    const top=host.querySelector('.stage-heading')?.getBoundingClientRect()
+    const key=host.querySelector<HTMLElement>('.scene-key')
+    const bottom=key?.hidden?null:key?.getBoundingClientRect()
+    const area=host.getBoundingClientRect()
+    const hasTextAt=(x:number,y:number,halfWidth:number)=>{
+      const collides=(rect:DOMRect|null|undefined)=>rect && x+halfWidth>rect.left-area.left-4 &&
+        x-halfWidth<rect.right-area.left+4 && y+12>rect.top-area.top-3 && y-12<rect.bottom-area.top+3
+      return collides(top)||collides(bottom)
+    }
     for(const {id} of hits){
       const marker=markers.get(id)
       if(!marker)continue
@@ -178,13 +185,22 @@ export async function createRoomScene(
       projected.set(device.x,markerY,device.z+.14*device.front).project(camera)
       const x=(projected.x*.5+.5)*width
       const y=(-projected.y*.5+.5)*height
-      const collides=known.some(point=>Math.abs(point.x-x)<(width<=550?26:34)&&Math.abs(point.y-y)<23)
-      const safe=x>25&&x<width-25&&y>17&&y<height-17
-      marker.hidden=!safe||(collides&&selection!==id)
-      if (!marker.hidden) {
-        marker.style.left=Math.max(24,Math.min(width-24,x))+'px'
-        marker.style.top=Math.max(17,Math.min(height-17,y))+'px'
-        known.push({x,y})
+      const halfWidth=marker.textContent.length>2?(width<=340?15:18):(width<=550?13:15)
+      // Slide crowded badges along their vertical leaders before dropping any labels.
+      const fixedX=x>halfWidth+3&&x<width-halfWidth-3
+      const anchored=y>=13&&y<=height-13
+      const offset=fixedX&&anchored?[0,-12,12,-22,22,-32,32,-42,42].find(shift=>{
+        const candidate=y+shift
+        return candidate>=13&&candidate<=height-13 && !hasTextAt(x,candidate,halfWidth) &&
+          !known.some(point=>Math.abs(point.x-x)<point.halfWidth+halfWidth+2 && Math.abs(point.y-candidate)<25)
+      }):undefined
+      marker.hidden=offset===undefined
+      if (offset!==undefined) {
+        marker.style.left=x+'px'
+        marker.style.top=y+offset+'px'
+        marker.style.setProperty('--leader-size',Math.max(4,Math.abs(offset)-8)+'px')
+        marker.dataset.leader=offset>0?'above':'below'
+        known.push({x,y:y+offset,halfWidth})
       }
     }
     renderer.render(scene,camera)
@@ -214,6 +230,7 @@ export async function createRoomScene(
     camera.bottom=-extent
     camera.top=extent
     camera.zoom=zoom
+    host.classList.toggle('is-zoomed',zoom>1)
     camera.updateProjectionMatrix()
   }
 
@@ -250,10 +267,7 @@ export async function createRoomScene(
       if(object)object.visible=layer==='room'||layer===key
     }
     for(const node of overlay.children){
-      const {system,owners,name}=node.userData
-      const returnOverview=name==='开放回风'&&(!id||id==='acu')
-      const representative=owners.includes('net-a3')||owners.includes('net-b3')
-      node.visible=layer===system && (!id||owners.includes(id)) && (!returnOverview||representative)
+      node.visible=showsTrace(node.userData.line as Line,layer,id)
     }
     highlight.visible=!!id
     if(id){
