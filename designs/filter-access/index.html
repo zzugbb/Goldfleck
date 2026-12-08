@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f1efe6" />
+  <meta name="description" content="沿 XDU2300 二次侧滤网的出筒、抬升和移出路径，核对上方横管与柜前通道。" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+  <title>抽芯 · 碎金</title>
+</head>
+<body>
+<main class="sheet">
+  <nav aria-label="作品导航"><a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a></nav>
+  <header class="mast">
+    <h1>抽芯 <i lang="en">Filter Withdrawal</i></h1>
+    <div><b>CDU 二次侧滤网检修空间核对</b><small lang="en">Vertiv CoolChip XDU2300</small></div>
+  </header>
+  <div class="workbench">
+    <section class="instrument" aria-labelledby="view-title">
+      <div class="viewport" id="viewport">
+        <div id="scene" data-render-state="loading" aria-busy="true"><span id="filter-leader" aria-hidden="true" hidden></span><span id="filter-badge" hidden>所查滤网</span></div>
+        <h2 id="view-title" tabindex="-1">柜前检修总览</h2>
+        <p id="scene-status" role="status">正在加载检修模型…</p>
+        <button id="reset" type="button" disabled>复位视角</button>
+        <div class="view-controls" role="group" aria-label="模型视角及边界">
+          <button type="button" data-view="overview" aria-pressed="true">总览</button>
+          <button type="button" data-view="near" aria-pressed="false">滤网近景</button>
+          <button type="button" id="envelope" aria-pressed="true">滤网包络</button>
+        </div>
+      </div>
+      <div class="transport">
+        <button type="button" id="play">预览抽出</button>
+        <div class="travel">
+          <label class="sr-only" for="position">抽出进度</label>
+          <input id="position" type="range" min="0" max="3" step=".001" value="0" />
+          <div class="end-labels" aria-hidden="true"><span>在位</span><span>移出柜前</span></div>
+        </div>
+        <button type="button" id="home">回到在位</button>
+      </div>
+      <div class="caption"><p id="stage-note"></p><button type="button" id="back-check">返回核对 ↓</button></div>
+    </section>
+    <aside class="inspection" aria-labelledby="inspect-title">
+      <h2 id="inspect-title" tabindex="-1">空间核对</h2>
+      <div class="cases" role="group" aria-label="切换障碍样板">
+        <button type="button" data-case="clear">通道空闲</button>
+        <button type="button" data-case="overhead">上方横管</button>
+        <button type="button" data-case="cart">柜前推车</button>
+      </div>
+      <div class="result" role="status"><strong id="result-title"></strong><p id="result-note"></p></div>
+      <ol id="phases" class="phases"></ol>
+      <dl class="dimensions">
+        <div><dt>样板柜前检修带</dt><dd id="aisle"></dd></div>
+        <div><dt>无障碍时最远伸出柜面</dt><dd id="reach"></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <footer class="sources">
+    <p>滤网尺寸、抬升与障碍为几何核对样板。行程从卡箍解除后计算。</p>
+    <div>
+      <a href="https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=62">原厂滤网维护图 ↗</a>
+      <a href="https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=70">原厂机柜尺寸图 ↗</a>
+    </div>
+  </footer>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
