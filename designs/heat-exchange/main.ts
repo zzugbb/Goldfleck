@@ -1,4 +1,5 @@
 import { defaultSampleIndex, samples, temperatureDifference, type PointId, type Reading, type Sample } from './data'
+import type { SceneTarget } from './scene'
 import { mountTrend } from './trend'
 
 const points = {
@@ -30,6 +31,7 @@ const viewReading = document.querySelector<HTMLElement>('#view-reading')!
 const viewTime = viewReading.querySelector('time')!
 const viewValue = viewReading.querySelector('strong')!
 const viewObservation = viewReading.querySelector('small')!
+const focusExchanger = document.querySelector<HTMLButtonElement>('#focus-exchanger')!
 const backReadings = document.querySelector<HTMLButtonElement>('#back-readings')!
 const reset = document.querySelector<HTMLButtonElement>('#reset-camera')!
 const zoomIn = document.querySelector<HTMLButtonElement>('#zoom-in')!
@@ -45,7 +47,7 @@ const deltaPanels = [...document.querySelectorAll<HTMLElement>('[data-delta]')].
 }))
 
 let activeIndex = defaultSampleIndex
-let selected: PointId | null = null
+let selected: SceneTarget | null = null
 let scene: ReturnType<typeof import('./scene').mountScene> | undefined
 
 function formatPoint(id: PointId, reading: Reading) {
@@ -127,8 +129,8 @@ function selectSample(index: number) {
 }
 
 function updateViewReading() {
-  viewReading.hidden = !selected
-  if (!selected) return
+  viewReading.hidden = !selected || selected === 'exchanger'
+  if (!selected || selected === 'exchanger') return
   const sample = samples[activeIndex]
   const reading = sample.readings[selected]
   viewReading.dataset.quality = reading.quality
@@ -144,16 +146,20 @@ function updateView() {
   sceneHost.setAttribute('aria-busy', String(state === 'loading'))
   sceneStatus.hidden = ready
   sceneStatus.textContent = state === 'failed' ? '三维画面暂不可用，仍可核对读数和接管位置。' : '正在加载板换与接管…'
-  reset.disabled = zoomIn.disabled = zoomOut.disabled = !ready
-  viewTitle.textContent = selected ? selected + ' · ' + points[selected].name : '板式换热器'
-  viewNote.textContent = selected ? points[selected].detail
-    : ready ? '箭头标示流向。点读数或模型上的测点编号查看接管。'
+  reset.disabled = zoomIn.disabled = zoomOut.disabled = focusExchanger.disabled = !ready
+  const instrument = selected === 'exchanger' ? null : selected
+  viewTitle.textContent = selected === 'exchanger' ? '板换近景'
+    : instrument ? instrument + ' · ' + points[instrument].name : '板式换热器'
+  viewNote.textContent = selected === 'exchanger' ? '旋转查看压紧板片、承载梁和后立柱。'
+    : instrument ? points[instrument].detail
+    : ready ? '箭头标示流向。点仪表或板换本体查看近景。'
       : '设施侧下进上出，柜侧上进下出。'
-  backReadings.hidden = !selected
+  focusExchanger.setAttribute('aria-pressed', String(selected === 'exchanger'))
+  backReadings.hidden = !instrument
   updateViewReading()
 }
 
-function selectPoint(id: PointId | null) {
+function selectPoint(id: SceneTarget | null) {
   selected = id
   scene?.focus(id)
   for (const [key, row] of rows) {
@@ -168,10 +174,11 @@ previous.addEventListener('click', () => selectSample(activeIndex - 1))
 next.addEventListener('click', () => selectSample(activeIndex + 1))
 eventJump.addEventListener('click', () => selectSample(defaultSampleIndex))
 reset.addEventListener('click', () => selectPoint(null))
+focusExchanger.addEventListener('click', () => selectPoint('exchanger'))
 zoomIn.addEventListener('click', () => scene?.zoom(1.25))
 zoomOut.addEventListener('click', () => scene?.zoom(1 / 1.25))
 backReadings.addEventListener('click', () => {
-  const button = selected ? rows.get(selected)?.button : undefined
+  const button = selected && selected !== 'exchanger' ? rows.get(selected)?.button : undefined
   button?.focus({ preventScroll: true })
   button?.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
 })

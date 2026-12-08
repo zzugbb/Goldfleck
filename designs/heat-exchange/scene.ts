@@ -7,6 +7,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createModel } from './model'
 import type { PointId } from './data'
 
+export type SceneTarget = PointId | 'exchanger'
+
 type Frame = { center: Vector3; size: Vector3; direction: Vector3 }
 type ScreenPoint = { x: number; y: number }
 type ScreenRect = { left: number; right: number; top: number; bottom: number }
@@ -65,6 +67,7 @@ const rowDirection = new Vector3(.56, .34, 1.60).normalize()
 const compactDirection = new Vector3(.47, .36, 1.50).normalize()
 const cabinetDetail = new Vector3(.50, .34, 1.2).normalize()
 const facilityDetail = new Vector3(-.50, .34, 1.2).normalize()
+const exchangerDetail = new Vector3(1.10, .32, 1.03).normalize()
 const markerOffsets = {
   'TT-21': [20, 25], 'TT-22': [27, -22],
   'TT-31': [-22, 26], 'TT-32': [-22, -25],
@@ -124,7 +127,7 @@ function fitOverview(root: Object3D, frame: Frame) {
   return { frame: { ...frame, center }, width: rightmost - left, height: top - bottom }
 }
 
-export function mountScene(container: HTMLElement, onPick: (target: PointId) => void) {
+export function mountScene(container: HTMLElement, onPick: (target: SceneTarget) => void) {
   container.dataset.focus = 'overview'
   container.dataset.renderState = 'loading'
   let renderer: WebGLRenderer | undefined
@@ -153,7 +156,7 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
     scene.add(daylight, edge, new HemisphereLight('#fbf8ef', '#9d9d90', 1.36))
     groundShadow(scene)
 
-    const { root, components } = createModel()
+    const { root, components, exchanger } = createModel()
     scene.add(root)
     const bounds = new Box3().setFromObject(root, true)
     const frameBounds = { center: bounds.getCenter(new Vector3()), size: bounds.getSize(new Vector3()) }
@@ -176,6 +179,7 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
     markers.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;'
     container.append(markers)
     const overlay = markers
+    exchanger.part.userData.focusTarget = 'exchanger'
     const labels = (Object.keys(components) as PointId[]).map(target => {
       const leader = document.createElement('span')
       leader.className = 'heat-marker-leader'
@@ -202,7 +206,9 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
     const point = new Vector3(), destination = new Vector3()
     const ray = new Raycaster(), pointer = new Vector2()
     const hits: Intersection[] = []
-    let selected: PointId | null = null
+    const visibleTargets = new Set<PointId>()
+    const instrumentCorners = new Map(labels.map(({ target, corners }) => [target, corners]))
+    let selected: SceneTarget | null = null
     let width = 1, height = 1, pending = 0, failed = false, zoomRatio = 1
     let transition: { time: number; eye: Vector3; center: Vector3; zoom: number } | undefined
     let interrupted = false
@@ -210,17 +216,41 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
 
     function frame(): Frame {
       if (!selected) return (width < 620 ? compactOverview : overview).frame
+      if (selected === 'exchanger') return { center: exchanger.center, size: exchanger.size, direction: exchangerDetail }
       const part = components[selected]
       return { center: part.center, size: part.size, direction: part.side === 'cabinet' ? cabinetDetail : facilityDetail }
     }
 
-    function zoomFor(target: Frame) {
+    function zoomRange(target: Frame) {
       const aspect = width / height
-      if (selected) return zoomRatio / (frameHeight(target, aspect) * 1.26)
+      if (selected) {
+        const fit = 1 / (frameHeight(target, aspect) * 1.26)
+        const corners = selected === 'exchanger' ? undefined : instrumentCorners.get(selected)
+        if (!corners) return { base: fit, maxRatio: 2.8 }
+        const { right, up } = viewAxes(target.direction)
+        let halfWidth = 0, halfHeight = 0
+        for (const corner of corners) {
+          point.copy(corner).sub(target.center)
+          halfWidth = Math.max(halfWidth, Math.abs(point.dot(right)))
+          halfHeight = Math.max(halfHeight, Math.abs(point.dot(up)))
+        }
+        const horizontalMargin = Math.min(width * .12, 34)
+        const verticalMargin = Math.min(height * .13, 42)
+        const maximum = Math.min((width / 2 - horizontalMargin) / (height * halfWidth),
+          (height / 2 - verticalMargin) / (height * halfHeight))
+        const base = Math.min(fit, maximum)
+        return { base, maxRatio: Math.min(2.8, maximum / base) }
+      }
       const compact = width < 620
       const bounds = compact ? compactOverview : overview
       const availableHeight = Math.max(height - 55, height * .74) / height
-      return zoomRatio * Math.min((compact ? .905 : .892) * aspect / bounds.width, availableHeight / bounds.height)
+      const base = Math.min((compact ? .905 : .892) * aspect / bounds.width, availableHeight / bounds.height)
+      return { base, maxRatio: 2.8 }
+    }
+
+    function zoomFor(target: Frame) {
+      const { base, maxRatio } = zoomRange(target)
+      return base * Math.min(zoomRatio, maxRatio)
     }
 
     // A label and a click share the same hit test, including pipes in front of the part.
@@ -229,7 +259,7 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
       hits.length = 0
       ray.intersectObject(root, true, hits)
       for (let node: Object3D | null = hits[0]?.object ?? null; node; node = node.parent) {
-        if (node.userData.focusTarget) return node.userData.focusTarget as PointId
+        if (node.userData.focusTarget) return node.userData.focusTarget as SceneTarget
       }
     }
 
@@ -266,13 +296,15 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
           top: rect.top - viewport.top, bottom: rect.bottom - viewport.top,
         }
       })
+      visibleTargets.clear()
       const visible = labels.map(label => {
         const anchor = !selected || selected === label.target ? visiblePoint(label.target, label.anchors, occupied) : undefined
-        return { ...label, anchor }
+        if (anchor) visibleTargets.add(label.target)
+        return { ...label, anchor, bounds: projectedPart(label.corners) }
       })
       const anchors = visible.flatMap(({ anchor }) => anchor ? [markerRect(anchor.x, anchor.y, 2, 2)] : [])
 
-      for (const { target, leader, button, anchor, corners } of visible) {
+      for (const { target, leader, button, anchor, bounds } of visible) {
         button.hidden = leader.hidden = !anchor
         if (!anchor) continue
         const { x, y } = anchor
@@ -280,19 +312,25 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
         const rise = button.offsetHeight / 2
         const dx = half + 12, dy = rise + 14
         const preferred = markerOffsets[target]
-        const part = selected === target ? projectedPart(corners) : undefined
         const offsets = [preferred, [0, -dy], [0, dy], [dx, 0], [-dx, 0],
           [dx, -dy], [-dx, -dy], [dx, dy], [-dx, dy]]
-        if (part) offsets.unshift(
-          [preferred[0], part.top - y - dy], [preferred[0], part.bottom - y + dy],
-          [part.left - x - dx, preferred[1]], [part.right - x + dx, preferred[1]],
-        )
-        const positions = offsets.map(([offsetX, offsetY]) => {
+        if (selected === target) {
+          offsets.unshift(
+            [preferred[0], bounds.top - y - dy], [preferred[0], bounds.bottom - y + dy],
+            [bounds.left - x - dx, preferred[1]], [bounds.right - x + dx, preferred[1]],
+          )
+          offsets.push(
+            [half + 6 - x, 0], [width - half - 6 - x, 0],
+            [preferred[0], height - rise - 6 - y],
+          )
+        }
+        const position = offsets.map(([offsetX, offsetY]) => {
           const tx = clamped(x + offsetX, half + 5, width - half - 5)
           const ty = clamped(y + offsetY, rise + 5, height - rise - 5)
           return { tx, ty, rect: markerRect(tx, ty, half, rise) }
-        }).filter(({ rect }) => !occupied.some(box => overlaps(box, rect, 6)) && !anchors.some(box => overlaps(box, rect, 3)))
-        const position = positions.find(({ rect }) => !part || !overlaps(rect, part, 6)) ?? positions[0]
+        }).find(({ rect }) => !occupied.some(box => overlaps(box, rect, 6))
+          && !anchors.some(box => overlaps(box, rect, 3))
+          && !visible.some(label => (selected || label.target !== target) && overlaps(label.bounds, rect, 4)))
         if (!position || width < button.offsetWidth + 10) {
           button.hidden = leader.hidden = true
           continue
@@ -339,7 +377,7 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
       if (!failed && !pending) pending = requestAnimationFrame(draw)
     }
 
-    function move(target: PointId | null, animate: boolean) {
+    function move(target: SceneTarget | null, animate: boolean) {
       selected = target
       interrupted = false
       zoomRatio = 1
@@ -362,8 +400,9 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
     function zoom(factor: number) {
       if (failed || !Number.isFinite(factor) || factor <= 0) return
       if (transition) move(selected, false)
-      zoomRatio = clamped(zoomRatio * factor, .72, 2.8)
-      camera.zoom = zoomFor(frame())
+      const { base, maxRatio } = zoomRange(frame())
+      zoomRatio = clamped(Math.min(zoomRatio, maxRatio) * factor, .72, maxRatio)
+      camera.zoom = base * zoomRatio
       camera.updateProjectionMatrix()
       redraw()
     }
@@ -437,8 +476,9 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
     resize()
     move(null, false)
     return {
-      focus(target: PointId | null) {
-        if (target === null || target !== selected || interrupted) move(target, true)
+      focus(target: SceneTarget | null) {
+        const hiddenInstrument = target && target !== 'exchanger' && !failed && !transition && !visibleTargets.has(target)
+        if (target === null || target !== selected || interrupted || hiddenInstrument) move(target, true)
       },
       zoom,
     }
@@ -447,6 +487,6 @@ export function mountScene(container: HTMLElement, onPick: (target: PointId) => 
     renderer?.dispose()
     markers?.remove()
     container.dataset.renderState = 'failed'
-    return { focus: (_target: PointId | null) => {}, zoom: (_factor: number) => {} }
+    return { focus: (_target: SceneTarget | null) => {}, zoom: (_factor: number) => {} }
   }
 }

@@ -1,9 +1,10 @@
 import {
-  BoxGeometry, BufferGeometry, CubicBezierCurve3, CurvePath, CylinderGeometry, ExtrudeGeometry,
-  Float32BufferAttribute, Group, LatheGeometry, LineCurve3, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
+  BackSide, BoxGeometry, BufferGeometry, CubicBezierCurve3, CurvePath, CylinderGeometry, ExtrudeGeometry,
+  Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, LineCurve3, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   Path, Shape, TubeGeometry, Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PointId } from './data'
 
 type Side = 'cabinet' | 'facility'
@@ -20,6 +21,7 @@ const endX = 1.185
 const deckTop = .063
 
 const steel = new MeshStandardMaterial({ color: '#9ba6a9', metalness: .89, roughness: .30 })
+const pipeLining = new MeshStandardMaterial({ color: '#68726f', metalness: .56, roughness: .53, side: BackSide })
 const machined = new MeshStandardMaterial({ color: '#bcc4c6', metalness: .85, roughness: .23 })
 const brushed = new MeshStandardMaterial({ color: '#8d9a9b', metalness: .78, roughness: .36 })
 const fastener = new MeshStandardMaterial({ color: '#767f7f', metalness: .76, roughness: .36 })
@@ -71,10 +73,29 @@ function fasten(parent: Group, center: Vector3, axis: Vector3, radius: number, h
   return bolt
 }
 
-function outline(width: number, height: number, radius: number, pressEdges = false) {
+const faceCenterY = .750
+const portX = .163
+const portTop = 1.070
+const portBottom = .430
+const carrySeatY = 1.232
+const carryFlangeBottom = 1.220
+const carryFlangeHalf = .0405
+const carryWebHalf = .027
+const guideHalf = .029
+const guideY = .256
+const guideHeight = .041
+
+function outline(width: number, height: number, radius: number, pressEdges = false, railSlots = false) {
   const x = width / 2, y = height / 2
   const s = new Shape()
   s.moveTo(-x + radius, -y)
+  if (railSlots) {
+    const side = guideHalf + .0025, top = guideY + guideHeight / 2 + .003 - faceCenterY
+    s.lineTo(-side, -y)
+    s.lineTo(-side, top)
+    s.lineTo(side, top)
+    s.lineTo(side, -y)
+  }
   s.lineTo(x - radius, -y)
   s.quadraticCurveTo(x, -y, x, -y + radius)
   if (pressEdges) {
@@ -82,6 +103,18 @@ function outline(width: number, height: number, radius: number, pressEdges = fal
   }
   s.lineTo(x, y - radius)
   s.quadraticCurveTo(x, y, x - radius, y)
+  if (railSlots) {
+    const throat = carryWebHalf + .0025, underFlange = carryFlangeHalf + .0023
+    const seat = carrySeatY - faceCenterY, bottom = carryFlangeBottom - .002 - faceCenterY
+    s.lineTo(throat, y)
+    s.lineTo(throat, seat)
+    s.lineTo(underFlange, seat)
+    s.lineTo(underFlange, bottom)
+    s.lineTo(-underFlange, bottom)
+    s.lineTo(-underFlange, seat)
+    s.lineTo(-throat, seat)
+    s.lineTo(-throat, y)
+  }
   s.lineTo(-x + radius, y)
   s.quadraticCurveTo(-x, y, -x, y - radius)
   if (pressEdges) {
@@ -99,69 +132,146 @@ function hole(shape: Shape, x: number, y: number, r: number) {
   shape.holes.push(opening)
 }
 
-const faceCenterY = .750
-const portX = .163
-const portTop = 1.070
-const portBottom = .430
+function plateGeometry(shape: Shape, width: number, bevel = 0) {
+  return new ExtrudeGeometry(shape, {
+    depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 12,
+  })
+}
+
+function drilledFlange(parent: Group, material: MeshStandardMaterial, center: Vector3, axis: Vector3,
+  outer: number, width: number, boltOffset: number, boltHole: number, bevel = .0012) {
+  const shape = new Shape()
+  shape.absarc(0, 0, outer - bevel, 0, Math.PI * 2)
+  hole(shape, 0, 0, bore + bevel)
+  for (const x of [-boltOffset, boltOffset]) {
+    for (const y of [-boltOffset, boltOffset]) hole(shape, x, y, boltHole + bevel)
+  }
+  const mesh = new Mesh(toCreasedNormals(plateGeometry(shape, width, bevel), Math.PI / 7), material)
+  mesh.position.copy(center).addScaledVector(axis, -width / 2 + bevel)
+  mesh.quaternion.setFromUnitVectors(forward, axis)
+  mesh.name = 'Flange with four fastener bores'
+  parent.add(mesh)
+  return mesh
+}
+
+function leafGeometry(shape: Shape, depth: number) {
+  const geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 })
+  const vertices = geometry.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), y = vertices.getY(i)
+    // The gasket land remains flat where the rolled outer lip changes depth.
+    const rim = Math.min(1, Math.max(0, (Math.abs(x) - .231) / .008))
+    vertices.setZ(i, vertices.getZ(i) + rim * .00135 * Math.sin((y * 27 + Math.abs(x) * 12) * Math.PI))
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function carryingBar(root: Group, start: number, end: number) {
+  const s = new Shape()
+  s.moveTo(-carryFlangeHalf, carryFlangeBottom)
+  s.lineTo(carryFlangeHalf, carryFlangeBottom)
+  s.lineTo(carryFlangeHalf, carrySeatY)
+  s.lineTo(carryWebHalf, carrySeatY)
+  s.lineTo(carryWebHalf, 1.265)
+  s.lineTo(-carryWebHalf, 1.265)
+  s.lineTo(-carryWebHalf, carrySeatY)
+  s.lineTo(-carryFlangeHalf, carrySeatY)
+  s.closePath()
+  const beam = new Mesh(plateGeometry(s, end - start), rail)
+  beam.position.z = start
+  beam.name = 'Upper carrying bar'
+  root.add(beam)
+}
 
 function plateFrame(root: Group) {
-  // An open, four-bore frame plate sits in front of the compressed plate pack.
+  const frameBack = frontZ - .042, frameBevel = .004
+  const pressureBack = -.2615, pressureFront = pressureBack + .043
+  const rearColumnDepth = .064, rearColumnZ = -.447, rearColumnFront = rearColumnZ + rearColumnDepth / 2
+  const rodRows = [.329, .572, .929, 1.168]
+  const leafDepth = .0029, endSealDepth = .002, count = 38
   const front = outline(.570, 1.060, .044)
-  const pack = outline(.479, .980, .041, true)
+  const pressure = outline(.552, 1.033, .030, false, true)
+  const pack = outline(.479, .980, .041, true, true)
+  const lastLeaf = leafGeometry(outline(.479, .980, .041, true, true), leafDepth)
   for (const x of [-portX, portX]) {
     for (const y of [portBottom, portTop]) {
-      hole(front, x, y - faceCenterY, bore)
+      hole(front, x, y - faceCenterY, bore + frameBevel)
       hole(pack, x, y - faceCenterY, bore + .004)
       for (const dx of [-.043, .043]) for (const dy of [-.043, .043]) {
-        hole(front, x + dx, y + dy - faceCenterY, .008)
+        hole(front, x + dx, y + dy - faceCenterY, .0083 + frameBevel)
       }
     }
   }
-  const frame = new Mesh(new ExtrudeGeometry(front, {
-    depth: .034, bevelSize: .004, bevelThickness: .004, bevelSegments: 2, curveSegments: 16,
-  }), enamel)
-  frame.name = 'Fixed frame plate with four open bores'
-  frame.position.set(0, faceCenterY, frontZ - .038)
-  root.add(frame)
-
-  const pitch = .00805, count = 38, rearZ = -.2615
-  const pressed = new ExtrudeGeometry(pack, {
-    depth: .0029, bevelSize: .0008, bevelThickness: .0007, bevelSegments: 1, curveSegments: 8,
-  })
-  const vertices = pressed.attributes.position
-  for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i), y = vertices.getY(i)
-    const lateral = Math.min(1, Math.max(0, (Math.abs(x) - .20) / .025))
-    vertices.setZ(i, vertices.getZ(i) + lateral * .0015 * Math.sin((y * 27 + Math.abs(x) * 12) * Math.PI))
-  }
-  pressed.computeVertexNormals()
-  const gasketOutline = outline(.471, .972, .038)
-  gasketOutline.holes.push(new Path(outline(.451, .952, .035).getPoints(12).reverse()))
-  const gasket = new ExtrudeGeometry(gasketOutline, { depth: pitch - .0018, bevelEnabled: false, curveSegments: 12 })
-  for (let i = 0; i < count; i++) {
-    const leaf = new Mesh(pressed, i % 4 === 3 ? plateAlternate : plateMetal)
-    leaf.position.set(0, faceCenterY, .088 - (i + 1) * pitch)
-    if (i % 2) leaf.scale.x = -1
-    leaf.name = 'Pressed stainless plate'
-    root.add(leaf)
-    if (i > 0) {
-      const edge = new Mesh(gasket, seal)
-      edge.position.copy(leaf.position).z += .002
-      root.add(edge)
+  for (const x of [-.260, .260]) {
+    for (const y of rodRows) {
+      hole(front, x, y - faceCenterY, .008 + frameBevel)
+      hole(pressure, x, y - faceCenterY, .008)
     }
   }
-  box(root, enamel, 0, .75, -.240, .552, 1.033, .043, .018).name = 'Movable pressure plate'
-  box(root, rail, 0, 1.247, -.178, .081, .044, .575, .004).name = 'Upper carrying bar'
-  box(root, rail, 0, .256, -.182, .058, .041, .570, .004).name = 'Lower guide bar'
-  box(root, enamel, 0, .697, -.447, .105, 1.115, .064, .009).name = 'Rear supporting column'
-  box(root, enamel, 0, deckTop + .013, -.447, .240, .026, .238, .008).name = 'Rear column foot'
-  box(root, rail, 0, .121, -.447, .140, .130, .091, .008)
+  const frame = new Mesh(plateGeometry(front, frontZ - frameBack, frameBevel), enamel)
+  frame.name = 'Fixed frame plate with four open bores'
+  frame.position.set(0, faceCenterY, frameBack + frameBevel)
+  root.add(frame)
+
+  const first = frameBack - endSealDepth - leafDepth, last = pressureFront + endSealDepth
+  const pitch = (first - last) / (count - 1), channelDepth = pitch - leafDepth
+  const pressed = leafGeometry(pack, leafDepth)
+  const gasketOutline = outline(.458, .928, .039)
+  gasketOutline.holes.push(new Path(outline(.430, .900, .034).getPoints(12).reverse()))
+  const channelGasket = plateGeometry(gasketOutline, channelDepth)
+  const endGasket = plateGeometry(gasketOutline, endSealDepth)
+  const portGasketShape = new Shape()
+  portGasketShape.absarc(0, 0, .036, 0, Math.PI * 2)
+  hole(portGasketShape, 0, 0, .0289)
+  const channelPortGasket = plateGeometry(portGasketShape, channelDepth)
+  const alternatingPorts = new InstancedMesh(channelPortGasket, seal, (count - 1) * 2)
+  alternatingPorts.name = 'Alternating port gaskets separate the two circuits'
+  const portPlacement = new Matrix4()
+  for (let i = 0; i < count; i++) {
+    const closed = i === count - 1
+    const leaf = new Mesh(closed ? lastLeaf : pressed, i % 4 === 3 ? plateAlternate : plateMetal)
+    leaf.position.set(0, faceCenterY, first - i * pitch)
+    if (i % 2) leaf.scale.x = -1
+    leaf.name = closed ? 'Solid end plate that closes the four manifolds' : 'Pressed stainless plate'
+    root.add(leaf)
+    if (i > 0) {
+      const edge = new Mesh(channelGasket, seal)
+      edge.position.copy(leaf.position).z += leafDepth
+      edge.name = 'Compressed perimeter gasket'
+      root.add(edge)
+      const blockedX = i % 2 ? portX : -portX
+      alternatingPorts.setMatrixAt(2 * (i - 1), portPlacement.makeTranslation(blockedX, portBottom, edge.position.z))
+      alternatingPorts.setMatrixAt(2 * (i - 1) + 1, portPlacement.makeTranslation(blockedX, portTop, edge.position.z))
+    }
+  }
+  root.add(alternatingPorts)
+  for (const z of [pressureFront, first + leafDepth]) {
+    const edge = new Mesh(endGasket, seal)
+    edge.position.set(0, faceCenterY, z)
+    edge.name = 'End gasket against the frame'
+    root.add(edge)
+  }
+  for (const x of [-portX, portX]) for (const y of [portBottom, portTop]) {
+    ring(root, seal, point(x, y, frameBack - endSealDepth / 2), forward, .036, bore, endSealDepth)
+  }
+  const follower = new Mesh(plateGeometry(pressure, pressureFront - pressureBack), enamel)
+  follower.name = 'Movable pressure plate with rail seats'
+  follower.position.set(0, faceCenterY, pressureBack)
+  root.add(follower)
+
+  carryingBar(root, rearColumnFront, frameBack)
+  box(root, rail, 0, guideY, (rearColumnFront + frameBack) / 2, guideHalf * 2, guideHeight,
+    frameBack - rearColumnFront, 0).name = 'Lower guide bar'
+  box(root, enamel, 0, .702, rearColumnZ, .105, 1.135, rearColumnDepth, .006).name = 'Rear supporting column'
+  box(root, enamel, 0, deckTop + .013, rearColumnZ, .240, .026, .238, .008).name = 'Rear column foot'
+  box(root, rail, 0, .121, rearColumnZ, .140, .130, .091, .008)
   for (const x of [-.075, .075]) fasten(root, point(x, deckTop + .030, -.493), up, .010, .009)
 
   for (const x of [-.260, .260]) {
-    for (const y of [.329, .572, .929, 1.168]) {
+    for (const y of rodRows) {
       fasten(root, point(x, y, -.073), forward, .007, .424, brushed, 16).name = 'Tie rod'
-      for (const z of [frontZ, rearZ]) {
+      for (const z of [frontZ, pressureBack]) {
         const sign = z > 0 ? 1 : -1
         ring(root, brushed, point(x, y, z + sign * .003), forward, .017, .007, .006)
         fasten(root, point(x, y, z + sign * .013), forward, .015, .014)
@@ -176,11 +286,12 @@ function plateFrame(root: Group) {
 }
 
 function portConnection(root: Group, x: number, y: number, side: Side) {
-  ring(root, color[side], point(x, y, frontZ + .002), forward, .071, bore, .004)
-  ring(root, brushed, point(x, y, frontZ + .013), forward, .074, bore, .018)
+  const offset = .043, clearance = .0083
+  drilledFlange(root, color[side], point(x, y, frontZ + .002), forward, .071, .004, offset, clearance, .0003)
+  drilledFlange(root, brushed, point(x, y, frontZ + .013), forward, .074, .018, offset, clearance)
   for (const dx of [-.043, .043]) for (const dy of [-.043, .043]) {
     const bolt = point(x + dx, y + dy, frontZ + .018)
-    fasten(root, bolt, forward, .0075, .039, fastener, 16)
+    fasten(root, bolt.clone().addScaledVector(forward, -.00975), forward, .0075, .0585, fastener, 16).name = 'Frame port stud'
     ring(root, machined, bolt.clone().addScaledVector(forward, .006), forward, .0135, .0075, .004)
     fasten(root, bolt.clone().addScaledVector(forward, .013), forward, .0105, .010)
   }
@@ -191,9 +302,12 @@ function portConnection(root: Group, x: number, y: number, side: Side) {
 }
 
 function pipe(root: Group, path: CurvePath<Vector3> | LineCurve3) {
-  const mesh = new Mesh(new TubeGeometry(path, Math.ceil(path.getLength() / .010) + 8, pipeRadius, 32, false), steel)
+  const divisions = Math.ceil(path.getLength() / .010) + 8
+  const mesh = new Mesh(new TubeGeometry(path, divisions, pipeRadius, 32, false), steel)
   mesh.name = 'Stainless pipe'
-  root.add(mesh)
+  const lining = new Mesh(new TubeGeometry(path, divisions, bore, 24, false), pipeLining)
+  lining.name = 'Visible wall inside pipe bore'
+  root.add(mesh, lining)
 }
 
 function bentPipe(root: Group, start: Vector3, finish: Vector3, sign: number) {
@@ -297,13 +411,15 @@ function flowSensor(root: Group, origin: Vector3, side: Side): Target {
     [.089, pipeRadius], [.089, bore], [-.089, bore],
   ])
   for (const sign of [-1, 1]) {
-    ring(part, brushed, point(sign * .083, 0, 0), across, .052, bore, .016)
-    ring(part, seal, point(sign * .092, 0, 0), across, .046, bore, .002)
-    ring(part, machined, point(sign * .100, 0, 0), across, .053, bore, .014)
+    drilledFlange(part, brushed, point(sign * .083, 0, 0), across, .052, .016, .027, .0055)
+    ring(part, seal, point(sign * .092, 0, 0), across, .032, bore, .002)
+    drilledFlange(part, machined, point(sign * .100, 0, 0), across, .053, .014, .027, .0055)
     for (const y of [-.027, .027]) for (const z of [-.027, .027]) {
       fasten(part, point(sign * .092, y, z), across, .005, .042, fastener, 16)
-      fasten(part, point(sign * .067, y, z), across, .0077, .010)
-      fasten(part, point(sign * .114, y, z), across, .0077, .010)
+      for (const [washer, head] of [[.07375, .0675], [.10825, .1145]]) {
+        ring(part, brushed, point(sign * washer, y, z), across, .0078, .005, .0025).name = 'Flowmeter flange washer'
+        fasten(part, point(sign * head, y, z), across, .0077, .010).name = 'Seated flowmeter flange nut'
+      }
     }
   }
   fasten(part, point(0, .058, 0), up, .026, .027, brushed, 20)
@@ -323,7 +439,11 @@ export function createModel() {
   root.name = 'Four-port example counterflow plate heat exchanger'
   box(root, casting, 0, .024, .079, 2.453, .048, 1.264, .018)
   box(root, deck, 0, .052, .079, 2.436, .022, 1.245, .012)
-  plateFrame(root)
+  const exchangerPart = new Group()
+  exchangerPart.name = 'Plate heat exchanger frame and plate pack'
+  root.add(exchangerPart)
+  plateFrame(exchangerPart)
+  const exchanger = { part: exchangerPart, center: point(0, .69, -.09), size: point(.75, 1.22, .61) }
 
   const components = {} as Record<PointId, Target>
   const routes = [
@@ -353,5 +473,5 @@ export function createModel() {
   }
   for (const sign of [-1, 1]) pipeStandard(root, sign)
   for (const [id, { part }] of Object.entries(components)) part.userData.focusTarget = id
-  return { root, components }
+  return { root, components, exchanger }
 }

@@ -27,5 +27,7 @@
 
 采用板框式换热器示范布置。正面左侧设施水从下口进入、上口流出，右侧柜侧液从上口进入、下口流出。箭头标示两侧的逆流方向。四支温套装在各接管，流量计分别落在设施回水和柜侧供液的直管段。
 
+点板换本体或「板换近景」可转看板片挂槽、承载梁与后立柱。仪表近景留出接头和机头的观察空间。转到背面导致测点被挡时，再点同一行读数可回到能看见测点的角度。
+
 - 板片、垫片、承载梁与两侧逆流，见 [Alfa Laval 板框式换热器工作原理](https://www.alfalaval.com/microsites/gphe/tools/how-gphes-work/)及 [四口接管样图](https://assets.alfalaval.com/documents/p245774af/alfa-laval-8240120948-t6pfg-20m-plates-alloy-316.pdf#page=1)。
-- 法兰装配与测量直管段，见 [Siemens 电磁流量计安装说明](https://cache.industry.siemens.com/dl/files/684/109810684/att_1103287/v1/A5E03063678en_SITRANS_FM_MAG5100W_OI_en-US.pdf?download=true#page=23)。
+- 测量直管段与法兰装配，见 [Siemens 直管段说明](https://cache.industry.siemens.com/dl/files/684/109810684/att_1103287/v1/A5E03063678en_SITRANS_FM_MAG5100W_OI_en-US.pdf?download=true#page=23)及[密封垫装配图](https://cache.industry.siemens.com/dl/files/684/109810684/att_1103287/v1/A5E03063678en_SITRANS_FM_MAG5100W_OI_en-US.pdf?download=true#page=27)。

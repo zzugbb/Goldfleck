@@ -91,11 +91,14 @@
             </div>
           </div>
           <div class="view-caption">
-            <div>
+            <div class="view-description">
               <p id="view-reading" class="view-reading" hidden><time></time><strong></strong><small hidden></small></p>
               <p id="view-note">箭头标示流向。点读数或模型上的测点编号查看接管。</p>
             </div>
-            <button type="button" id="back-readings" hidden>返回读数 ↑</button>
+            <div class="view-actions">
+              <button type="button" id="focus-exchanger" aria-controls="scene" aria-pressed="false" disabled>板换近景</button>
+              <button type="button" id="back-readings" hidden>返回读数 ↑</button>
+            </div>
           </div>
         </section>
       </div>

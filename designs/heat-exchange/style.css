@@ -166,7 +166,7 @@ button:disabled { cursor: default; opacity: .48; }
 }
 .viewer-bar h2 { max-width: 68%; padding: .15em .3em; background: #f2f1e9e8; overflow-wrap: anywhere; }
 .camera-actions { display: flex; gap: .25rem; pointer-events: auto; }
-.camera-actions button, .time-controls button, #back-readings {
+.camera-actions button, .time-controls button, .view-actions button {
   min-width: 2.15rem;
   min-height: 2.15rem;
   padding: .2rem .42rem;
@@ -176,7 +176,11 @@ button:disabled { cursor: default; opacity: .48; }
   font-size: .82rem;
   font-weight: 650;
 }
-.camera-actions button:enabled:hover, .time-controls button:enabled:hover, #back-readings:hover { border-color: var(--facility); background: var(--facility-wash); }
+.camera-actions button:enabled:hover, .time-controls button:enabled:hover,
+.view-actions button:enabled:hover, .view-actions button[aria-pressed="true"] {
+  border-color: var(--facility);
+  background: var(--facility-wash);
+}
 .heat-marker {
   min-height: 1.65rem;
   padding: .12rem .4rem;
@@ -209,7 +213,8 @@ button:disabled { cursor: default; opacity: .48; }
   font-size: .8rem;
   line-height: 1.48;
 }
-.view-caption > div { flex: 1 1 14rem; min-width: 0; }
+.view-description { flex: 1 1 11rem; min-width: 0; }
+.view-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
 .view-reading { display: flex; flex-wrap: wrap; gap: .1rem .46rem; align-items: baseline; margin-bottom: .1rem; color: var(--ink); }
 .view-reading time { font: 600 .84rem/1 var(--mono); }
 .view-reading small { font-size: .8rem; color: var(--muted); }
@@ -294,7 +299,7 @@ button:disabled { cursor: default; opacity: .48; }
   .trend { border-top: 0; padding-top: 0; }
   .trend-header { flex-wrap: wrap; }
   .chart { --plot-height: clamp(6.5rem, 28vw, 8rem); margin-top: .35rem; }
-  .time-controls button, .camera-actions button, #back-readings { min-width: 2.5rem; min-height: 2.5rem; }
+  .time-controls button, .camera-actions button, .view-actions button { min-width: 2.5rem; min-height: 2.5rem; }
   .side-panel[data-side="facility"] { padding-inline-end: .65rem; }
   .side-panel[data-side="cabinet"] { border-inline-start: 0; padding-inline-start: 0; }
   .side-panel h2 { padding-bottom: .38rem; font-size: 1.47rem; }
