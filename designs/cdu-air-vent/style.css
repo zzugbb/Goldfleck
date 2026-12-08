@@ -124,3 +124,17 @@ nav a { color: var(--ink); }
   .layout { gap: 18px; }
   .inspection { padding-left: 16px; }
 }
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 960px) {
+  .model-panel { min-height: 0; height: max(120px, calc(100dvh - 104px)); }
+  .zooms button, .modes button { min-height: 44px; }
+  .zooms button { min-width: 44px; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 650px) and (max-width: 960px) {
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(225px, 36%); gap: 16px; }
+  .inspection { padding: 0 0 0 14px; border-left: 1px solid var(--hair); }
+  .inspection header h2 { font-size: 29px; }
+  .inspection header p { margin: 5px 0 8px; font-size: 12px; }
+  .point-group { margin-bottom: 8px; }
+  .point { min-height: 44px; }
+  .reading { margin-top: 12px; }
+}

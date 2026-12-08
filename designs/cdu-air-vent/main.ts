@@ -17,7 +17,9 @@ const reset = document.querySelector<HTMLButtonElement>('#reset')!
 const zoomOut = document.querySelector<HTMLButtonElement>('#zoom-out')!
 const zoomIn = document.querySelector<HTMLButtonElement>('#zoom-in')!
 const back = document.querySelector<HTMLButtonElement>('#back')!
+const layout = document.querySelector<HTMLElement>('.layout')!
 const mobile = matchMedia('(max-width: 800px)')
+const shortLandscape = matchMedia('(orientation: landscape) and (max-height: 520px) and (max-width: 960px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pointButtons = new Map<Spot, HTMLButtonElement>()
 const faceNames = { front: '柜前', rear: '柜后', side: '柜侧' } as const
@@ -45,8 +47,10 @@ for (const side of ['柜前', '柜后']) {
     button.innerHTML = `<span class="point-number">${spot.number}</span><span class="point-text"><b>${spot.name}</b><small>${spot.height}</small></span><span class="point-arrow" aria-hidden="true">↗</span>`
     button.addEventListener('click', event => {
       select(id, view, true)
-      if (mobile.matches && host.dataset.state === 'ready') {
-        if (event.detail === 0) viewTitle.focus({ preventScroll: true })
+      if ((mobile.matches || shortLandscape.matches) && host.dataset.state === 'ready') {
+        if (event.detail === 0 && getComputedStyle(layout).display === 'block') {
+          viewTitle.focus({ preventScroll: true })
+        }
         scrollTo(viewport, 'start')
       }
     })
