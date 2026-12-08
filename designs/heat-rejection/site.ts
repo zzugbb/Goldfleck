@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CurvePath, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, LineCurve3, Matrix4, Mesh,
+  BackSide, BoxGeometry, Curve, CurvePath, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, LineCurve3, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Path, QuadraticBezierCurve3, Shape, ShapeGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -90,6 +90,21 @@ function arrowShape() {
   return new ShapeGeometry(outline)
 }
 
+// Keep all concentric layers and surface markings on the same rounded centerline.
+class PipeSpan extends Curve<Vector3> {
+  constructor(private readonly path: CurvePath<Vector3>, private readonly start: number, private readonly end: number) {
+    super()
+  }
+
+  override getPoint(t: number, target = new Vector3()) {
+    return target.copy(this.path.getPoint(this.start + (this.end - this.start) * t))
+  }
+
+  override getTangent(t: number, target = new Vector3()) {
+    return this.path.getTangent(this.start + (this.end - this.start) * t, target)
+  }
+}
+
 function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStandardMaterial) {
   const root = new Group()
   root.name = id
@@ -98,9 +113,8 @@ function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStand
   const material = casing.clone()
   const insulated = casing === insulation
   const end = points.at(-1)!
-  const insulationStart = points[0].clone().add(v(0, 0, -.081))
-  const insulationEnd = end.clone().add(v(0, 0, .014))
-  const jacket = insulated ? roundedPath([insulationStart, ...points.slice(1, -1), insulationEnd], .115) : path
+  const length = path.getLength()
+  const jacket = insulated ? new PipeSpan(path, .081 / length, 1 - .014 / length) : path
   const tube = new Mesh(new TubeGeometry(jacket, 130, radius, 24, false), material)
   tube.castShadow = true
   tube.receiveShadow = true
@@ -110,8 +124,8 @@ function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStand
     core.name = 'Continuous copper pipe beneath insulation'
     core.castShadow = core.receiveShadow = true
     root.add(core)
-    ring(root, 'Closed-cell insulation termination at coupling', insulationStart, radius, dryCopperRadius - .0003, .003, insulation)
-    ring(root, 'Closed-cell insulation termination at wall end', insulationEnd, radius, dryCopperRadius - .0003, .003, insulation)
+    ring(root, 'Closed-cell insulation termination at coupling', jacket.getPoint(0), radius, dryCopperRadius - .0003, .003, insulation)
+    ring(root, 'Closed-cell insulation termination at wall end', jacket.getPoint(1), radius, dryCopperRadius - .0003, .003, insulation)
   }
   const sleeveOuter = radius + sleeveClearance - .0005
   const sleeveInner = radius + .004
@@ -122,7 +136,19 @@ function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStand
     ring(root, 'Flexible gasket between sleeve and pipe', v(end.x, end.y, z + .0005), sleeveInner + .002, radius - .0002, .006, seal)
   }
   const pipeRadius = insulated ? dryCopperRadius : radius
-  ring(root, 'Open pipe end', end, pipeRadius, pipeRadius - .0015, .004, casing === insulation ? exposedCopper : casing)
+  const linerRadius = pipeRadius - .0015
+  const copperFinish = insulated ? exposedCopper : casing
+  ring(root, 'Open pipe end', end, pipeRadius, linerRadius, .004, copperFinish)
+  // Carry the visible inside wall past the first elbow so the pipe reads as hollow from the sleeve.
+  const boreLength = path.curves.slice(-2).reduce((total, section) => total + section.getLength(), .025)
+  const bore = new PipeSpan(path, Math.max(0, 1 - boreLength / length), 1)
+  const lining = copperFinish.clone()
+  lining.side = BackSide
+  lining.color.multiplyScalar(.69)
+  const innerWall = new Mesh(new TubeGeometry(bore, Math.ceil(boreLength / .026) + 12, linerRadius, 24, false), lining)
+  innerWall.name = 'Visible copper bore at the wall end'
+  innerWall.receiveShadow = true
+  root.add(innerWall)
 
   const arrowGeometry = arrowShape()
   const color = new MeshBasicMaterial({ color: routes[id].color, side: DoubleSide, toneMapped: false })
@@ -142,7 +168,12 @@ function trace(id: RouteId, points: Vector3[], radius: number, casing: MeshStand
     return arrow
   })
   const band = new MeshStandardMaterial({ color: routes[id].color, roughness: .53 })
-  for (const t of [.18, .81]) cylinder(root, 'Trace identification band', path.getPointAt(t), path.getTangentAt(t).normalize(), radius + .003, .053, band)
+  for (const t of [.18, .81]) {
+    const halfWidth = .0265 / length
+    const tape = new Mesh(new TubeGeometry(new PipeSpan(path, t - halfWidth, t + halfWidth), 12, radius + .0008, 24, false), band)
+    tape.name = 'Trace identification band'
+    root.add(tape)
+  }
   return { root, path, arrows, band, material, end, radius }
 }
 

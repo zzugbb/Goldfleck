@@ -313,8 +313,8 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
       for (const arrow of line.arrows) arrow.visible = active
       line.band.emissive.set(active ? route.color : '#000000')
       line.band.emissiveIntensity = active ? .22 : 0
-      line.material.emissive.set(active && selection.route === id ? route.color : '#000000')
-      line.material.emissiveIntensity = active && selection.route === id ? .63 : 0
+      line.material.emissive.set(route.color)
+      line.material.emissiveIntensity = active && selection.route === id ? (view === 'connection' ? .15 : .63) : 0
     }
     renderer.shadowMap.needsUpdate = true
   }
