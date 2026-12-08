@@ -19,6 +19,7 @@ const brass = new MeshStandardMaterial({ color: '#a99565', metalness: .66, rough
 const rubber = new MeshStandardMaterial({ color: '#333b40', roughness: .80 })
 const molded = new MeshStandardMaterial({ color: '#7e9297', roughness: .49, metalness: .12 })
 const moldedEdge = new MeshStandardMaterial({ color: '#bdc7bb', roughness: .57 })
+const barbFinish = new MeshStandardMaterial({ color: '#565e5d', roughness: .54, metalness: .08 })
 const hoseCut = new MeshStandardMaterial({ color: '#b9b8a8', roughness: .73 })
 const water = new MeshStandardMaterial({ color: '#318ea6', emissive: '#0d4956', emissiveIntensity: .43, roughness: .42, side: DoubleSide })
 const trapped = new MeshStandardMaterial({ color: '#bd8051', emissive: '#5b3019', emissiveIntensity: .27, roughness: .54, side: DoubleSide })
@@ -108,7 +109,7 @@ function bend(path: CurvePath<Vector3>, a: Vector3, b: Vector3, inDirection: Vec
 export function trapPath() {
   const path = new CurvePath<Vector3>()
   const down = v(0, -1), right = v(1, 0)
-  line(path, v(inletX, cabinetBase + .042), v(inletX, .204))
+  line(path, v(inletX, cabinetBase + .018), v(inletX, .204))
   bend(path, v(inletX, .204), v(-.603, .141), down, right, .063)
   bend(path, v(-.603, .141), v(-.540, .204), right, up, .063)
   line(path, v(-.540, .204), v(-.540, .280))
@@ -180,8 +181,8 @@ function cabinet(parent: Group, pan: Group) {
   for (const x of [-.813, -.510]) {
     solid(parent, 'Bottom chassis beam', v(x, .415, -.078), v(.035, .050, .258), folded)
     for (const z of [-.169, -.054]) {
-      round(parent, 'Leveling foot pad', v(x, .382, z), up, .024, .010, graphite)
-      round(parent, 'Leveling foot stem', v(x, .396, z), up, .008, .021, steel)
+      round(parent, 'Leveling foot pad', v(x, .3775, z), up, .024, .010, graphite)
+      round(parent, 'Leveling foot stem', v(x, .395, z), up, .008, .026, steel)
       round(parent, 'Leveling foot locknut', v(x, .403, z), up, .013, .008, zinc, 6)
     }
     for (const y of [.468, .638, .789]) round(parent, 'Frame fastener', v(x, y, -.121), v(0, 0, 1), .0055, .003, zinc)
@@ -204,15 +205,32 @@ function cabinet(parent: Group, pan: Group) {
   pan.add(tray)
   for (const x of [-.796, -.536]) solid(pan, 'Folded collection pan side', v(x, panY + .020, -.044), v(.010, .038, .172), steel)
   for (const z of [-.127, .042]) solid(pan, 'Folded pan lip', v(-.666, panY + .020, z), v(.260, .040, .010), steel)
-  const path = new CurvePath<Vector3>()
-  line(path, v(-.758,panY-.003), v(-.758,panY-.035))
-  bend(path, v(-.758,panY-.035), v(-.735,panY-.058), v(0,-1), v(1,0), .023)
-  line(path, v(-.735,panY-.058), v(-.713,panY-.058))
-  bend(path, v(-.713,panY-.058), v(inletX,panY-.105), v(1,0), v(0,-1), .047)
-  line(path, v(inletX,panY-.105), v(inletX,cabinetBase+.042))
-  pipe(pan, 'Factory drain hose and barb bend', path, .0168, .0112, false, rubber, hoseCut)
-  ring(pan, 'Pan outlet collar', v(-.758,panY-.009), up, .0195, .0119, .014, steel)
-  ring(pan, 'Drain hose clip', v(inletX, .487), up, .020, .017, .012, steel)
+  const trayOutlet = -.758, hoseJointY = .604
+  ring(pan, 'Drain strainer flange on the pan floor', v(trayOutlet, panY + .008, 0), up, .0163, .0118, .0035, steel)
+  ring(pan, 'Pan spigot below the tray', v(trayOutlet, panY - .008), up, .0178, .0112, .018, steel)
+
+  const hoseFromPan = new CurvePath<Vector3>()
+  line(hoseFromPan, v(trayOutlet, panY - .008), v(trayOutlet, hoseJointY + .023))
+  bend(hoseFromPan, v(trayOutlet, hoseJointY + .023), v(-.735, hoseJointY), v(0, -1), v(1, 0), .023)
+  line(hoseFromPan, v(-.735, hoseJointY), v(-.719, hoseJointY))
+  pipe(pan, 'Drain hose from the pan', hoseFromPan, .0168, .0116, false, rubber, hoseCut)
+
+  const elbow = new CurvePath<Vector3>()
+  line(elbow, v(-.734, hoseJointY), v(-.710, hoseJointY))
+  bend(elbow, v(-.710, hoseJointY), v(inletX, hoseJointY - .044), v(1, 0), v(0, -1), .044)
+  line(elbow, v(inletX, hoseJointY - .044), v(inletX, .535))
+  pipe(pan, 'Molded 90 degree hose-barb elbow', elbow, .0127, .0104, false, barbFinish, hoseCut)
+  ring(pan, 'Horizontal barb insertion stop', v(-.718, hoseJointY), v(1, 0), .0155, .0122, .004, barbFinish)
+  ring(pan, 'Vertical barb insertion stop', v(inletX, .553), up, .0155, .0122, .004, barbFinish)
+
+  const drop = new LineCurve3(v(inletX, .553), v(inletX, cabinetBase + .027))
+  pipe(pan, 'Hose between elbow and water seal inlet', drop, .0168, .0121, false, rubber, hoseCut)
+  for (const y of [.544, .457]) {
+    ring(pan, 'Stainless hose clamp band', v(inletX, y), up, .0176, .0167, .008, steel)
+    solid(pan, 'Formed crimp ear', v(inletX + .001, y, .0177), v(.006, .008, .0044), steel, .0011)
+  }
+  ring(pan, 'Horizontal hose clamp band', v(-.726, hoseJointY), v(1, 0), .0176, .0167, .007, steel)
+  solid(pan, 'Formed crimp ear', v(-.726, hoseJointY + .0177), v(.007, .0044, .006), steel, .0011)
 }
 
 function inletJunction(parent: Group, trap: Group) {
@@ -286,11 +304,14 @@ export function createModel() {
   pipe(section, 'Cutaway of the U water seal', path, .017, .012, true, molded, moldedEdge, 106)
   retainedWater(section, 'Water retained in the U bend', path, .0118, .261, .073, .722, water)
   parts.trap.add(outer, section)
+  // Separate the full-size molded outlet from the smaller tail inside the soft hose.
+  ring(parts.pan, 'Molded inlet socket shoulder', v(inletX, cabinetBase+.018), up, .0183, .0111, .013, barbFinish)
+  ring(parts.pan, 'Water seal tail inside the hose', v(inletX, cabinetBase+.033), up, .0124, .0109, .023, barbFinish)
   inletJunction(parts.run, parts.trap)
   const steady = new Group(), sagging = new Group()
   const runs = { grade: { group: steady, ...externalPipe(steady,'grade') }, sag: { group: sagging, ...externalPipe(sagging,'sag') } }
   parts.run.add(steady,sagging)
   drain(parts.drain)
-  const anchors: Record<Point, Vector3> = { pan: v(-.66,.676,.042), trap: v(-.59,.154,-.007), run: v(.08,.215), drain: v(outletX,grateY+.002,.025) }
+  const anchors: Record<Point, Vector3> = { pan: v(-.758,.671,0), trap: v(-.59,.154,-.007), run: v(.08,.215), drain: v(outletX,grateY+.002,.025) }
   return { root, parts, trap: { outer, section }, runs, anchors, clearance: { mouth: outletMouth, grate: v(outletX,grateY) } }
 }

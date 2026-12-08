@@ -4,7 +4,7 @@
 
 ## 实物及样板依据
 
-- 选用 Vertiv Liebert CRV **300 mm 冷冻水型重力排水**配置。图 6.10 对应底板护套、机内 90° 软管倒钩和机组底部的单一水封，水封的出水口朝下。作品重建这些能从原厂图识别的外部部件，柜体只展示底部局部。[Vertiv 原厂底部接管图](https://www.vertiv.com/4a5490/globalassets/shared/liebert-crv-row-based-cooling-system-user-manual-sl-11975.pdf#page=47)
+- 选用 Vertiv Liebert CRV **300 mm 冷冻水型重力排水**配置。图 6.10 对应底板护套、机内 90° 软管倒钩和机组底部的单一水封，水封的出水口朝下。接水盘出口、短软管、独立倒钩弯头及底板过孔在近景中用不同部件呈现，卡箍按同类压接件重建。柜体只展示底部局部。[Vertiv 原厂底部接管图](https://www.vertiv.com/4a5490/globalassets/shared/liebert-crv-row-based-cooling-system-user-manual-sl-11975.pdf#page=47)
 - 原厂重力排水要求强调外接管连续朝地漏下降，并避免支座之间下垂形成额外水兜。样板的连续段水平长 860 mm，两端落差 17.2 mm，坡度为 2%。下垂状态沿用两端标高，另设柔性跨接段作为核对示意。[Vertiv 重力排水要求](https://www.vertiv.com/4a5490/globalassets/shared/liebert-crv-row-based-cooling-system-user-manual-sl-11975.pdf#page=42)
 - 接水盘外形、底板以下的支撑与现场外接件为样板。管口敞开在格栅上方，79 mm 对应样板两者的垂直距离。剖面的水平留水线用于读图，水位为示意。地漏展示到内部集水腔。
 

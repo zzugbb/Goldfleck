@@ -8,9 +8,10 @@ import { elevation, gapMM, points, type Point, type State } from './data'
 import { createModel } from './model'
 
 const normal = new Vector3(.13,.32,1).normalize()
+const panAngle = new Vector3(.22,.67,1).normalize()
 const overview = { target: new Vector3(-.115,.36,-.02), width: 1.87, height: .99 }
 const views: Record<Point, typeof overview> = {
-  pan: { target: new Vector3(-.664,.581,-.01), width: .47, height: .44 },
+  pan: { target: new Vector3(-.666,.577,-.01), width: .47, height: .45 },
   trap: { target: new Vector3(-.559,.275,0), width: .52, height: .40 },
   run: { target: new Vector3(.08,.191,0), width: 1.05, height: .35 },
   drain: { target: new Vector3(.566,.115,-.003), width: .41, height: .31 },
@@ -83,7 +84,7 @@ export function mountScene(host: HTMLElement, onPick: (point: Point, close: bool
   function frame(reset: boolean) {
     const fit = current.close ? views[current.point] : overview
     const ratio = width/height
-    if (reset) eye.copy(normal).multiplyScalar(3)
+    if (reset) eye.copy(current.close && current.point === 'pan' ? panAngle : normal).multiplyScalar(3)
     else eye.copy(camera.position).sub(controls.target)
     camera.left = -ratio/2; camera.right = ratio/2
     camera.top = .5; camera.bottom = -.5
