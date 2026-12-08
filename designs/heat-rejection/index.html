@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f2e8" />
+    <meta name="description" content="从两台相邻的室外排热设备沿制冷剂和设施水管线，核对它们各自服务的机房。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>排热 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      </nav>
+      <header class="masthead">
+        <h1>排热 <i lang="en">Heat Rejection</i></h1>
+        <p>沿室外管线核对所属机房</p>
+      </header>
+
+      <div class="workbench">
+        <section class="instrument" aria-labelledby="view-title">
+          <div class="viewport">
+            <div id="scene" class="scene" data-render-state="loading" aria-busy="true">
+              <button type="button" class="model-tag" data-model-system="condenser" aria-label="定位 01 风冷冷凝器" hidden>01</button>
+              <button type="button" class="model-tag" data-model-system="dry-cooler" aria-label="定位 02 干式冷却器" hidden>02</button>
+              <button type="button" class="model-tag model-tag-wall" data-model-system="condenser" data-endpoint aria-label="定位 01 号机房穿墙管线" hidden>01 穿墙</button>
+              <button type="button" class="model-tag model-tag-wall" data-model-system="dry-cooler" data-endpoint aria-label="定位 02 号机房穿墙管线" hidden>02 穿墙</button>
+            </div>
+            <p id="scene-status" class="scene-status" role="status">正在加载排热区…</p>
+            <h2 id="view-title" tabindex="-1">设备总览</h2>
+            <div class="view-controls" role="group" aria-label="模型视角">
+              <button type="button" id="overview" aria-pressed="true" disabled>总览</button>
+              <button type="button" id="connection" aria-pressed="false" disabled>接管近景</button>
+            </div>
+          </div>
+          <div class="caption">
+            <p id="view-note" aria-live="polite">01 号机房 · 风冷冷凝器</p>
+            <button type="button" id="back-list" hidden>返回清单 ↓</button>
+          </div>
+        </section>
+
+        <section class="inspection" aria-labelledby="inspection-title">
+          <h2 id="inspection-title">查设备去向</h2>
+          <div id="systems" class="system-list" role="group" aria-label="室外排热设备"></div>
+          <div class="trace-panel" aria-labelledby="trace-title">
+            <h3 id="trace-title">穿墙后接到</h3>
+            <p id="destination" class="destination"></p>
+            <div id="routes" class="route-list" role="group" aria-label="查看单条管线"></div>
+            <p id="route-note" class="route-note"></p>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sources">
+        <p>场地和穿墙路径为示例，箭头表示介质流向。</p>
+        <div>
+          <a href="https://www.vertiv.com/49a406/globalassets/shared/liebert-mc-60hz-user-manual_0.pdf#page=134">冷凝器原厂接管图 ↗</a>
+          <a href="../dry-cooler/">干冷器单机 ↗</a>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
