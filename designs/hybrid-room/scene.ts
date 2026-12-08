@@ -9,7 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
-  deviceIds, devices, room, showsTrace, traces, type Device, type Layer, type Line, type View,
+  cabinetPort, coilPort, deviceIds, devices, liquidRacks, roofPort, room, showsTrace, traces,
+  type Device, type Layer, type Line, type View,
 } from './data.ts'
 import { routeGeometry } from './routes.ts'
 
@@ -192,6 +193,7 @@ export async function createRoomScene(
   const pointer=new Vector2()
   const projected=new Vector3()
   let view:View='iso'
+  let activeLayer:Layer='room'
   let selection:Device|null=null
   let zoom=1
   let frame=0
@@ -334,7 +336,22 @@ export async function createRoomScene(
     const target=views[view].target.clone()
     if(selection&&zoom>1){
       const d=devices[selection]
-      target.lerp(new Vector3(d.x,d.height*.62,d.z),Math.min(1,(zoom-1)*2.4))
+      const equipmentCenter=new Vector3(d.x,d.height*.62,d.z)
+      if(view==='iso'&&activeLayer==='liquid'&&zoom>2){
+        const rack=liquidRacks.find(id=>id===selection)
+        const ports=selection==='cdu'
+          ? [roofPort('cabinet',0),roofPort('cabinet',1),roofPort('facility',0),roofPort('facility',1)]
+          : selection==='acu' ? [coilPort(0),coilPort(1)]
+          : rack ? [cabinetPort(rack,0),cabinetPort(rack,1)] : []
+        if(ports.length){
+          const connectionCenter=new Vector3()
+          for(const port of ports)connectionCenter.add(new Vector3(...port))
+          connectionCenter.divideScalar(ports.length)
+          connectionCenter.y+=.12
+          equipmentCenter.lerp(connectionCenter,Math.min(1,(zoom-2)/2.4))
+        }
+      }
+      target.lerp(equipmentCenter,Math.min(1,(zoom-1)*2.4))
     }
     camera.position.add(target.clone().sub(controls.target))
     controls.target.copy(target)
@@ -342,8 +359,9 @@ export async function createRoomScene(
   }
 
   function update(layer:Layer,id:Device|null) {
-    const changed=selection!==id
+    const changed=selection!==id||activeLayer!==layer
     selection=id
+    activeLayer=layer
     if(changed&&zoom>1){
       zoom=Math.min(zoom,maxZoom())
       centerView()
