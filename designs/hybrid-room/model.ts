@@ -1,13 +1,16 @@
 import {
-  BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, RingGeometry, Vector3, type BufferGeometry,
+  BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Path,
+  RingGeometry, Shape, Vector2, Vector3, type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hoseRadius, mountCduFlange, mountHoseEnd, pipeRadius, rubberHose } from '../cdu-loop/pipe-fittings.ts'
+import { faceWidth, pitch, rackBase, rackSize, railCenter } from '../rack-headroom/data.ts'
 import {
   cableLines, cablePort, cabinetPort, coilJacket, coilJacketPath, coilPort, coilWater, deviceIds, devices, door, duct, facilityWater, room, roofPort, supplyPort,
   liquidRacks, rackIds, rackWater, trays, waterLines, type Point,
 } from './data.ts'
+import { xduPower } from './equipment.ts'
 import { makeCoilTube, makeTube } from './routes.ts'
 
 const coating = (name:string, color:string, metalness=.12, roughness=.68) =>
@@ -26,7 +29,10 @@ const materials = {
   dark:coating('Rack / graphite powder coat','#2e4049',.36,.59),
   side:coating('Rack / blue graphite side sheet','#4e6166',.30),
   rail:coating('Rack mounting rails / zinc','#839092',.58,.46),
-  silver:coating('Compute node / formed aluminum','#a0a7a4',.58,.46),
+  cage:coating('Switch cages / nickel-plated steel','#8c9999',.69,.37),
+  switchCase:coating('Switch cover / graphite steel','#374144',.40,.53),
+  release:coating('Power module release / red-orange','#a24f36',.16,.58),
+  fiber:coating('Optical fibre / aqua jacket','#438c8e',.04,.67),
   handle:coating('Recess and handles / black nylon','#202b2e',.06),
   recess:coating('Openings / dark shadow','#111d23',.10),
   gear:coating('Equipment doors / cool gray steel','#819395',.32),
@@ -202,11 +208,102 @@ function architecture(root:Group) {
   mergeParts(walls)
 }
 
-function rackBody(group:Group, id:'net-a3'|'net-b3') {
-  const d=devices[id]
+const networkFront = .495
+const networkRailBack = -.247
+const unitCenter = (u:number) => rackBase+(u-.5)*pitch
+
+function rectangle<T extends Shape|Path>(shape:T,x:number,y:number,w:number,h:number) {
+  shape.moveTo(x-w/2,y-h/2).lineTo(x+w/2,y-h/2).lineTo(x+w/2,y+h/2).lineTo(x-w/2,y+h/2).closePath()
+  return shape
+}
+
+function networkMountingRails(group:Group) {
+  const height=rackSize*pitch+.032
+  const middle=rackBase+rackSize*pitch/2
+  const profile=rectangle(new Shape(),0,middle,.029,height)
+  for(let u=1;u<=rackSize;u++) for(const spacing of [-.015875,0,.015875])
+    profile.holes.push(rectangle(new Path(),0,unitCenter(u)+spacing,.0092,.0092))
+  const holes=new ExtrudeGeometry(profile,{depth:.002,bevelEnabled:false})
+  for(const x of [-railCenter,railCenter]) for(const z of [networkFront-.005,networkRailBack]){
+    part(group,holes.clone(),materials.rail,[x,0,z])
+    box(group,[.002,height,.026],[x+Math.sign(x)*.0135,middle,z-.011],materials.rail)
+    for(const y of [.15,1.948])
+      box(group,[.115,.035,.037],[Math.sign(x)*.294,y,z],materials.dark)
+  }
+  holes.dispose()
+}
+
+function networkSwitch(group:Group,unit:number) {
+  const sw=named(`SN4700_U${unit}`,group)
+  const y=unitCenter(unit)
+  const rear=networkFront-.566
+  sw.position.y=y
+  // Chassis lips and cage walls leave clear sight through the front apertures.
+  box(sw,[.428,.0437,.509],[0,0,(networkFront+rear)/2-.016],materials.switchCase,.0018)
+  const fascia=rectangle(new Shape(),0,0,faceWidth,.0437)
+  const ports=Array.from({length:32},(_,i)=>({x:-.194+Math.floor(i/2)*.0222,y:i%2===0?.0102:-.0102}))
+  const controls=[{x:.164,y:.010,w:.008,h:.006},{x:.189,y:.011,w:.014,h:.010},{x:.189,y:-.009,w:.014,h:.010}]
+  for(const port of ports)fascia.holes.push(rectangle(new Path(),port.x,port.y,.0196,.0101))
+  for(const port of controls)fascia.holes.push(rectangle(new Path(),port.x,port.y,port.w,port.h))
+  part(sw,new ExtrudeGeometry(fascia,{depth:.0023,bevelEnabled:false}),materials.switchCase,[0,0,networkFront-.0008])
+  const patched=[28,30]
+  for(const [index,port] of ports.entries()){
+    const {x,y:slotY}=port
+    box(sw,[.019,.0096,.004],[x,slotY,networkFront-.027],materials.recess)
+    for(const side of [-1,1]){
+      box(sw,[.0201,.0010,.027],[x,slotY+side*.0053,networkFront-.011],materials.cage)
+      box(sw,[.0009,.010,.027],[x+side*.0100,slotY,networkFront-.011],materials.cage)
+    }
+    if(!patched.includes(index))continue
+    box(sw,[.0184,.0087,.041],[x,slotY,networkFront+.006],materials.cage,.0006)
+    box(sw,[.012,.0082,.018],[x,slotY,networkFront+.032],materials.handle,.0007)
+    cylinder(sw,.0038,.018,[x,slotY,networkFront+.047],materials.handle,[0,0,1],10)
+    box(sw,[.0028,.0011,.002],[x,slotY+.007,networkFront+.002],materials.led)
+    const lane=(index===28?-.005:.005)+(unit===39?-.003:.003)
+    const cableY=y+slotY, guideX=.289+lane
+    tube(group,[[x,cableY,networkFront+.054],[x,cableY,networkFront+.099+lane],
+      [guideX,cableY,networkFront+.099+lane],[guideX,cableY,.342+lane],[guideX,2.016,.342+lane],
+      [.23+lane,2.039,.108],[.23+lane,2.152,.060]],.00235,materials.fiber,.032)
+  }
+  for(const port of controls){
+    box(sw,[port.w,port.h,.009],[port.x,port.y,networkFront-.008],materials.recess)
+    box(sw,[port.w+.001,.0011,.004],[port.x,port.y-port.h/2,networkFront+.001],materials.cage)
+  }
+  for(const x of [-railCenter,railCenter])
+    cylinder(sw,.0038,.0035,[x,0,networkFront+.0027],materials.cage,[0,0,1],10)
+
+  box(sw,[.427,.041,.021],[0,0,rear+.009],materials.switchCase,.001)
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*.043
+    box(sw,[.040,.039,.012],[x,0,rear-.004],materials.dark,.001)
+    cylinder(sw,.016,.003,[x,0,rear-.011],materials.recess,[0,0,1],18)
+    for(const h of [-.011,-.0055,0,.0055,.011])
+      box(sw,[2*Math.sqrt(.016**2-h**2),.0014,.002],[x,h,rear-.013],materials.cage)
+  }
+  for(const side of [-1,1]){
+    const x=side*.172
+    box(sw,[.077,.039,.016],[x,0,rear-.006],materials.rail,.0016)
+    box(sw,[.024,.017,.0025],[x+side*.013,0,rear-.015],materials.recess,.0009)
+    box(sw,[.006,.025,.009],[x-side*.027,0,rear-.017],materials.release,.001)
+    if(side<0)box(sw,[.022,.015,.024],[x-.013,0,rear-.027],materials.handle,.002)
+  }
+  tube(group,[[-.185,y,rear-.038],[-.185,y,rear-.128],[-.288,y,rear-.162],[-.31,y-.049,-.305]],.0053,materials.cable,.034)
+  box(group,[.023,.015,.023],[-.31,y-.049,-.303],materials.handle,.0015)
+  mergeParts(sw)
+}
+
+function rackBody(group:Group, height:number) {
   box(group,[.78,.073,1.14],[0,.064,0],materials.dark,.016)
-  box(group,[.78,.057,1.14],[0,d.height-.028,0],materials.dark,.012)
-  box(group,[.727,1.90,.99],[0,1.086,-.017],materials.recess)
+  const roof=rectangle(new Shape(),0,0,.78,1.14)
+  for(const x of [-.23,.23]){
+    const hole=new Path()
+    hole.absarc(x,-.060,.025,0,Math.PI*2,true)
+    roof.holes.push(hole)
+  }
+  const roofSheet=part(group,new ExtrudeGeometry(roof,{depth:.002,bevelEnabled:false,curveSegments:10}),materials.dark,[0,height-.002,0])
+  roofSheet.rotation.x=-Math.PI/2
+  for(const z of [-.547,.547])box(group,[.78,.052,.043],[0,height-.028,z],materials.dark,.004)
+  networkMountingRails(group)
   for(const x of [-.373,.373]){
     box(group,[.045,2.025,1.11],[x,1.105,0],materials.side,.009)
     for(const y of [.57,1.56]){
@@ -214,37 +311,44 @@ function rackBody(group:Group, id:'net-a3'|'net-b3') {
       box(group,[.021,.917,1.002],[x*1.061,y,0],materials.side,.009)
       box(group,[.014,.035,.123],[x*1.10,y+.389,-.37],materials.handle,.005)
     }
-    for(const z of [-.545,.545]){
-      box(group,[.050,2.048,.067],[x,1.088,z],materials.dark,.008)
-      box(group,[.021,1.935,.015],[x*.847,1.098,z+Math.sign(z)*.034],materials.rail)
-      for(let y=.15;y<2.04;y+=.046)
-        box(group,[.009,.011,.003],[x*.847,y,z+Math.sign(z)*.043],materials.recess)
+    for(const z of [-.545,.545])box(group,[.050,2.048,.067],[x,1.088,z],materials.dark,.008)
+    const channelX=Math.sign(x)*.294
+    box(group,[.064,1.874,.026],[channelX,1.073,.318],materials.dark,.004)
+    for(let u=4;u<42;u+=2){
+      const y=unitCenter(u)
+      box(group,[.011,.010,.068],[channelX+.030,y,.361],materials.handle,.002)
+      box(group,[.069,.010,.009],[channelX,y,.390],materials.handle,.002)
     }
   }
   for(const x of [-.321,.321]) for(const z of [-.48,.48])
     cylinder(group,.047,.041,[x,.022,z],materials.rubber)
-  for(const y of [.17,2.02])box(group,[.684,.065,.052],[0,y,.545],materials.dark,.007)
+  for(const z of [-.545,.545]) for(const y of [.118,2.027])
+    box(group,[.684,.055,.052],[0,y,z],materials.dark,.007)
   box(group,[.58,.035,.22],[0,2.100,-.125],materials.rail,.006)
   for(let i=0;i<11;i++)box(group,[.033,.004,.158],[-.237+i*.047,2.119,-.125],materials.recess)
 
-  for(const [index,y] of [1.88,1.76,1.57,1.41,1.23,1.03,.82,.63,.42,.255].entries()){
-    box(group,[.637,.10,.060],[0,y,.526],materials.dark,.006)
-    if(index%3===1){
-      box(group,[.54,.042,.018],[0,y,.565],materials.handle)
-      continue
-    }
-    for(let col=0;col<14;col++){
-      const x=-.271+col*.032
-      box(group,[.024,.029,.013],[x,y,.565],materials.rail)
-      box(group,[.017,.017,.005],[x,y,.574],materials.recess)
-    }
-    box(group,[.027,.007,.008],[.253,y,.563],materials.ledBlue)
+  networkSwitch(group,39)
+  networkSwitch(group,34)
+  for(const u of [38,33]){
+    const y=unitCenter(u)
+    box(group,[faceWidth,.042,.024],[0,y,networkFront],materials.handle,.002)
+    for(const x of [-.209,.209])box(group,[.040,.018,.066],[x,y,networkFront+.027],materials.dark,.003)
   }
-  box(group,[.644,1.871,.045],[0,1.105,-.537],materials.dark,.013)
-  box(group,[.554,1.726,.020],[0,1.106,-.563],materials.recess,.007)
-  for(let y=.28;y<1.97;y+=.038)
-    box(group,[.549,.016,.014],[0,y,-.578],materials.side)
-  box(group,[.033,.119,.021],[.281,1.17,-.576],materials.handle,.005)
+  for(const [low,high] of [[1,11],[12,22],[23,32],[35,37],[40,42]]){
+    const span=(high-low+1)*pitch
+    const y=(unitCenter(low)+unitCenter(high))/2
+    box(group,[faceWidth,span-.003,.014],[0,y,networkFront-.003],materials.dark,.002)
+    for(const x of [-railCenter,railCenter]) for(const u of [low,high])
+      cylinder(group,.0035,.003,[x,unitCenter(u),networkFront+.005],materials.cage,[0,0,1],8)
+  }
+  box(group,[.050,1.64,.048],[-.31,1.074,-.280],materials.switchCase,.003)
+  box(group,[.036,.041,.004],[-.31,1.834,-.306],materials.ledBlue,.002)
+  for(let i=0;i<18;i++){
+    const y=unitCenter(39)-.049-i*pitch
+    box(group,[.026,.021,.005],[-.31,y,-.306],materials.rail,.0013)
+    box(group,[.017,.012,.002],[-.31,y,-.309],materials.recess,.0009)
+  }
+  tube(group,[[-.23,2.152,.060],[-.23,2.060,.060],[-.310,2.025,-.13],[-.310,1.897,-.280]],.009,materials.cable,.047)
 }
 
 function equipmentPanels(group:Group) {
@@ -294,13 +398,26 @@ function buildDevices(root:Group) {
     const group=named('Device_'+id,root)
     group.userData={code:d.code,name:d.name,type:d.kind}
     if(id==='acu')equipmentPanels(group)
-    else if(id==='net-a3'||id==='net-b3')rackBody(group,id)
+    else if(id==='net-a3'||id==='net-b3')rackBody(group,d.height)
+    else if(id==='cdu'){
+      const [x,y,z]=xduPower.entry
+      const r=xduPower.radius
+      const profile=[[r,-.003],[.020,-.003],[.022,.001],[.022,.004],[.020,.007],[r,.007],[r,-.003]]
+      part(group,new LatheGeometry(profile.map(([radius,height])=>new Vector2(radius,height)),32),materials.rubber,[x,y,z])
+    }
     const rotation=d.front===1?1:-1
     const inputs=id==='cdu'?[]:id==='acu'?[false]:[false,true]
     for(const network of inputs){
       const [x,y,z]=cablePort(id,network)
-      box(group,[.10,.026,.079],[(x-d.x)*rotation,y-.021,(z-d.z)*rotation],materials.dark,.006)
-      cylinder(group,.024,.037,[(x-d.x)*rotation,y-.010,(z-d.z)*rotation],materials.rubber)
+      const localX=(x-d.x)*rotation, localZ=(z-d.z)*rotation
+      if(d.kind==='network'){
+        const inner=network?.016:.023
+        const collar=[[inner,-.003],[.025,-.003],[.027,.002],[.027,.013],[.024,.018],[inner,.018],[inner,-.003]]
+        part(group,new LatheGeometry(collar.map(([r,h])=>new Vector2(r,h)),24),materials.rubber,[localX,d.height,localZ])
+      } else {
+        box(group,[.10,.026,.079],[localX,y-.021,localZ],materials.dark,.006)
+        cylinder(group,.024,.037,[localX,y-.010,localZ],materials.rubber)
+      }
     }
     mergeParts(group)
     group.position.set(d.x,0,d.z)
@@ -473,6 +590,22 @@ function buildCables(root:Group) {
       }
     }
   }
+  // The CDU feed leaves the main ladder on a supported spur before the final bend.
+  const [cduX,,cduZ]=cablePort('cdu',false)
+  const spurTop=trays[0].y-.022
+  const spurStart=trays[0].z-.14, spurEnd=cduZ+.35
+  for(const side of [-1,1])
+    box(group,[.014,.046,spurStart-spurEnd],[cduX+side*.070,spurTop,(spurStart+spurEnd)/2],materials.flange)
+  for(let z=spurEnd+.060;z<spurStart;z+=.193)
+    box(group,[.144,.014,.026],[cduX,spurTop,z],materials.flange)
+  for(const z of [spurStart-.24,(spurStart+spurEnd)/2,spurEnd+.25]){
+    box(group,[.208,.023,.039],[cduX,spurTop-.030,z],materials.flange)
+    for(const x of [cduX-.092,cduX+.092]){
+      const ceiling=3.95
+      cylinder(group,.006,ceiling-spurTop,[x,(ceiling+spurTop)/2,z],materials.joint,[0,1,0],8)
+      cylinder(group,.021,.017,[x,ceiling,z],materials.flange)
+    }
+  }
   for(const line of cableLines()){
     const isNetwork=line.name==='网络桥架'
     const material=isNetwork?materials.data:materials.cable
@@ -482,7 +615,8 @@ function buildCables(root:Group) {
         tube(group,[[a[0],a[1],a[2]+offset],[b[0]+offset,b[1],b[2]+offset],[c[0]+offset,c[1],c[2]]],.021,material,.135)
       }
     } else {
-      tube(group,line.points,isNetwork?.015:.022,material,.19)
+      const radius=line.owners[0]==='cdu'?xduPower.radius:isNetwork?.015:.022
+      tube(group,line.points,radius,material,.19)
     }
   }
   mergeParts(group)

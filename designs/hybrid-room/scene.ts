@@ -10,7 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
   cabinetPort, coilPort, deviceIds, devices, liquidRacks, roofPort, room, showsTrace, traces,
-  type Device, type Layer, type Line, type View,
+  type Device, type Layer, type Line, type NetworkSide, type View,
 } from './data.ts'
 import { routeGeometry } from './routes.ts'
 
@@ -73,15 +73,15 @@ function lighting(scene:Scene) {
 
 function routes() {
   const result=new Group()
-  const liquidMaterials:MeshStandardMaterial[]=[]
+  const closeupMaterials:MeshStandardMaterial[]=[]
   for(const line of traces){
     const air=line.system==='air'
     const arrowMaterial=new MeshBasicMaterial({color:line.color})
     const material=air?arrowMaterial:new MeshStandardMaterial({color:line.color,metalness:.47,roughness:.43})
-    if(line.system==='liquid' && material instanceof MeshStandardMaterial){
+    if(material instanceof MeshStandardMaterial && (line.system==='liquid'||line.owners.length===1)){
       material.transparent=true
       material.depthWrite=false
-      liquidMaterials.push(material)
+      closeupMaterials.push(material)
     }
     const node=new Group()
     node.userData={line}
@@ -104,7 +104,7 @@ function routes() {
     node.visible=false
     result.add(node)
   }
-  return { overlay:result,liquidMaterials }
+  return { overlay:result,closeupMaterials }
 }
 
 export async function createRoomScene(
@@ -152,7 +152,7 @@ export async function createRoomScene(
   controls.maxAzimuthAngle=Math.PI*.47
   controls.rotateSpeed=.67
   const highlight=deviceOutline()
-  const { overlay,liquidMaterials }=routes()
+  const { overlay,closeupMaterials }=routes()
   scene.add(highlight,overlay)
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   let asset:Object3D
@@ -195,6 +195,7 @@ export async function createRoomScene(
   let view:View='iso'
   let activeLayer:Layer='room'
   let selection:Device|null=null
+  let networkSide:NetworkSide|null=null
   let zoom=1
   let frame=0
   let graphicsReady=true
@@ -253,6 +254,10 @@ export async function createRoomScene(
     for(const {id} of hits){
       const marker=markers.get(id)
       if(!marker)continue
+      if(networkSide){
+        marker.hidden=true
+        continue
+      }
       const device=devices[id]
       const markerY=view==='plan' ? device.height+.21 : device.height+(id==='acu'?.09:.23)
       projected.set(device.x,markerY,device.z+.14*device.front).project(camera)
@@ -297,6 +302,16 @@ export async function createRoomScene(
 
   function fit() {
     const aspect=width/height
+    if(networkSide){
+      const height=Math.max(.43,.45/aspect)
+      camera.left=-height*aspect
+      camera.right=height*aspect
+      camera.bottom=-height
+      camera.top=height
+      camera.zoom=zoom
+      camera.updateProjectionMatrix()
+      return
+    }
     const pose=views[view]
     referenceCamera.position.copy(pose.position)
     referenceCamera.lookAt(pose.target)
@@ -311,12 +326,13 @@ export async function createRoomScene(
     camera.top=extent
     camera.zoom=zoom
     const opacity=1-.68*Math.min(1,Math.max(0,(zoom-2.2)/1.45))
-    for(const material of liquidMaterials)material.opacity=opacity
+    for(const material of closeupMaterials)material.opacity=opacity
     host.classList.toggle('is-zoomed',zoom>1)
     camera.updateProjectionMatrix()
   }
 
   function setView(next:View) {
+    networkSide=null
     view=next
     zoom=1
     const pose=views[next]
@@ -325,8 +341,29 @@ export async function createRoomScene(
     if(next==='iso')camera.position.sub(pose.target).multiplyScalar(3.15).add(pose.target)
     controls.target.copy(pose.target)
     controls.enableRotate=next==='iso'
+    controls.enabled=true
     controls.minPolarAngle=next==='iso'?.55:0
     controls.update()
+    fit()
+    syncInspection()
+    invalidate()
+  }
+
+  function setNetworkSide(side:NetworkSide|null) {
+    if(!side){
+      setView(view)
+      return
+    }
+    if(!selection||devices[selection].kind!=='network')return
+    networkSide=side
+    zoom=1
+    const d=devices[selection]
+    const direction=d.front*(side==='front'?1:-1)
+    controls.enabled=false
+    controls.target.set(d.x,1.68,d.z+direction*.24)
+    camera.position.copy(controls.target).add(new Vector3(.085,.105,direction*.92))
+    camera.lookAt(controls.target)
+    host.classList.remove('is-zoomed')
     fit()
     syncInspection()
     invalidate()
@@ -359,10 +396,13 @@ export async function createRoomScene(
   }
 
   function update(layer:Layer,id:Device|null) {
+    const moved=selection!==id
     const changed=selection!==id||activeLayer!==layer
     selection=id
     activeLayer=layer
-    if(changed&&zoom>1){
+    if(networkSide&&moved){
+      setNetworkSide(id&&devices[id].kind==='network'?networkSide:null)
+    }else if(!networkSide&&changed&&zoom>1){
       zoom=Math.min(zoom,maxZoom())
       centerView()
     }
@@ -448,8 +488,15 @@ export async function createRoomScene(
   bufferReady()
   return {
     setView,
+    setNetworkSide,
     update,
     zoomBy(amount:number){
+      if(networkSide){
+        zoom=Math.max(.8,Math.min(2.5,zoom*amount))
+        fit()
+        invalidate()
+        return
+      }
       zoom=Math.max(1,Math.min(maxZoom(),zoom*amount))
       centerView()
       fit()

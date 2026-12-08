@@ -17,6 +17,8 @@ const dragHint=document.querySelector<HTMLElement>('#drag-hint')!
 const viewButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-view]')]
 const zoomButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-zoom]')]
 const reset=document.querySelector<HTMLButtonElement>('#reset-view')!
+const networkViews=document.querySelector<HTMLElement>('#network-views')!
+const networkButtons=[...networkViews.querySelectorAll<HTMLButtonElement>('button')]
 document.querySelector<HTMLAnchorElement>('.download')!.href=assetUrl
 
 const markers=new Map<Device,HTMLButtonElement>()
@@ -26,6 +28,17 @@ let viewer:Awaited<ReturnType<typeof createRoomScene>>|null=null
 let selection:Device|null=null
 let layer:Layer='room'
 let view:View='iso'
+let networkSide:'front'|'rear'|null=null
+
+function updateViewLabel() {
+  networkViews.hidden=view!=='iso'||!selection||devices[selection].kind!=='network'
+  if(networkViews.hidden)networkSide=null
+  for(const button of networkButtons)button.setAttribute('aria-pressed',String(button.dataset.networkSide===networkSide))
+  sceneView.textContent=networkSide==='front'?'柜前近景':networkSide==='rear'?'柜后近景':view==='iso'?'三维剖视':'俯视平面'
+  stage.classList.toggle('is-inspecting-network',!!networkSide)
+  const rotateHint=matchMedia('(pointer: coarse)').matches?'横向拖动旋转':'拖动旋转'
+  dragHint.textContent=networkSide?'放大查看端口和接线':view==='iso'?rotateHint+' · 点选定位':'上方为机房后墙'
+}
 
 function update() {
   stage.dataset.layer=layer
@@ -55,6 +68,7 @@ function update() {
     selectionDetail.replaceChildren(title,document.createTextNode(deviceSummary(selection,layer)))
   }
   viewer?.update(layer,selection)
+  updateViewLabel()
 }
 
 function revealStage() {
@@ -72,9 +86,8 @@ function setSelection(id:Device) {
 function setView(next:View) {
   view=next
   stage.dataset.view=next
-  sceneView.textContent=view==='iso'?'三维剖视':'俯视平面'
-  const rotateHint=matchMedia('(pointer: coarse)').matches?'横向拖动旋转':'拖动旋转'
-  dragHint.textContent=view==='iso'?rotateHint+' · 点选定位':'上方为机房后墙'
+  networkSide=null
+  updateViewLabel()
   for(const button of viewButtons)button.setAttribute('aria-pressed',String(button.dataset.view===view))
   viewer?.setView(next)
 }
@@ -145,6 +158,12 @@ for(const button of viewButtons)
   })
 for(const button of zoomButtons)
   button.addEventListener('click',()=>viewer?.zoomBy(button.dataset.zoom==='1'?1.22:1/1.22))
+for(const button of networkButtons)button.addEventListener('click',()=>{
+  const side=button.dataset.networkSide==='front'?'front':'rear'
+  networkSide=side===networkSide?null:side
+  viewer?.setNetworkSide(networkSide)
+  updateViewLabel()
+})
 reset.addEventListener('click',()=>setView('iso'))
 
 function setGraphicsStatus(status:'recovering'|'ready'|'unavailable') {
@@ -152,7 +171,7 @@ function setGraphicsStatus(status:'recovering'|'ready'|'unavailable') {
   notice.hidden=status==='ready'
   if(status==='recovering')notice.textContent='正在恢复三维画面…'
   if(status==='unavailable')notice.textContent='当前无法显示三维视图。可下载 GLB 查看模型。'
-  for(const button of [...viewButtons,...zoomButtons,reset])button.disabled=status==='unavailable'
+  for(const button of [...viewButtons,...zoomButtons,...networkButtons,reset])button.disabled=status==='unavailable'
   dragHint.hidden=status==='unavailable'
 }
 

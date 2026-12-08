@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Vector3 } from 'three'
-import { gb300Coolant,xduCoolant } from './equipment.ts'
+import { gb300Coolant,xduCoolant,xduPower } from './equipment.ts'
 
 const EXT = 'EXT_meshopt_compression'
 const pad = size => (4-size%4)%4
@@ -34,11 +34,12 @@ export async function composeEquipment(base) {
   const assets = [
     {file:'rack-overview.glb',refs:['lc-a1','lc-a2','lc-b1','lc-b2'],
       anchors:[['spt_liq_supply',gb300Coolant[0]],['spt_liq_return',gb300Coolant[1]]]},
-    {file:'cdu.glb',refs:['cdu'],
-      anchors:[['tcs_supply',xduCoolant.cabinet[0]],['tcs_return',xduCoolant.cabinet[1]],['fws_supply',xduCoolant.facility[0]],['fws_return',xduCoolant.facility[1]]]},
+    {file:'cdu.glb',refs:['cdu'],omitMesh:xduPower.cover,
+      anchors:[['tcs_supply',xduCoolant.cabinet[0]],['tcs_return',xduCoolant.cabinet[1]],['fws_supply',xduCoolant.facility[0]],
+        ['fws_return',xduCoolant.facility[1]],[xduPower.cover,xduPower.entry]]},
   ]
 
-  for (const {file,refs,anchors} of assets) {
+  for (const {file,refs,anchors,omitMesh} of assets) {
     const bytes = await readFile(fileURLToPath(new URL('../cdu-loop/'+file,import.meta.url)))
     await verifyAnchors(bytes,anchors)
     const {json:asset,bin:segment} = parse(bytes)
@@ -71,10 +72,10 @@ export async function composeEquipment(base) {
       const device = room.nodes.find(node=>node.name==='Device_'+id)
       if (!device) throw Error('房间缺少设备节点：'+id)
       const first = room.nodes.length
-      room.nodes.push(...asset.nodes.map(node=>({
+      room.nodes.push(...asset.nodes.map(({mesh,...node})=>({
         ...node,
         ...(node.children ? {children:node.children.map(child=>child+first)} : {}),
-        ...(node.mesh!==undefined ? {mesh:node.mesh+baseMesh} : {}),
+        ...(mesh!==undefined&&node.name!==omitMesh ? {mesh:mesh+baseMesh} : {}),
       })))
       const equipment = room.nodes.length
       room.nodes.push({name:'CAD_'+id,children:asset.scenes[asset.scene??0].nodes.map(index=>index+first)})

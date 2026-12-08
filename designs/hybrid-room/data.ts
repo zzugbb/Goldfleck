@@ -1,8 +1,9 @@
-import { gb300Envelope,gb300Coolant,xduEnvelope,xduCoolant } from './equipment.ts'
+import { gb300Envelope,gb300Coolant,xduEnvelope,xduCoolant,xduPower } from './equipment.ts'
 
 export type Point = readonly [number, number, number]
 export type Layer = 'room' | 'liquid' | 'air' | 'cables'
 export type View = 'iso' | 'plan'
+export type NetworkSide = 'front' | 'rear'
 
 export const room = { width:12.6, depth:9.6, height:4.0 } as const
 export const devices = {
@@ -131,10 +132,13 @@ export const trays = [
 
 export function cablePort(id: Device, network: boolean): Point {
   const d=devices[id]
-  if(id==='cdu')return [d.x+.33,2.341,d.z-.46]
+  if(id==='cdu'){
+    const [x,y,z]=xduPower.entry
+    return [d.x+x,y,d.z+z]
+  }
   if(id==='acu')return [d.x+.51,d.height+.04,d.z+.27]
   if(d.kind==='rack')return [d.x+(network?.24:-.24)*d.front,2.303,d.z+.10*d.front]
-  return [d.x+(network?.23:-.23),d.height+.032,d.z+.06*d.front]
+  return [d.x+(network?.23:-.23)*d.front,d.height+.032,d.z+.06*d.front]
 }
 
 function trayTakeoff(port: Point, end: number) {
@@ -166,7 +170,7 @@ export function supplyPort(id: Rack): Point {
 }
 export function cableHighlightLines(): Line[] {
   return cableLines().flatMap((line):Line[]=>{
-    if(line.owners.length===1)return [line]
+    if(line.owners.length===1)return [line.owners[0]==='cdu'?{...line,radius:xduPower.radius+.003}:line]
     const tray=trays.find(t=>t.name===line.name)!
     const [,corner,exit]=line.points
     return [
@@ -237,11 +241,13 @@ export function deviceSummary(id: Device, layer: Layer) {
     return 'CDU 服务液冷回路，可切到「液冷管路」查看它的供回液接口。'
   }
   if(layer==='cables') {
-    if(id==='cdu'||id==='acu')return '示例电源进线沿独立配电桥架接出机房。'
+    if(id==='cdu')return '主电源从原厂后顶板入柜，沿配电桥架接出机房。'
+    if(id==='acu')return '示例电源进线沿配电桥架接出机房。'
+    if(d.kind==='network')return '柜顶两路分别接配电和网络桥架。柜内光纤向前接交换机，电源沿后侧 PDU 分配。'
     return '从柜顶走线位置追踪供电和网络，两路分别通过各自桥架穿墙。'
   }
   if (d.kind==='rack') return `${d.nodes} 个 GB300 计算托盘。柜前朝中央冷通道，柜后留作接管与维护。`
-  if(d.kind==='network')return '柜前朝中央冷通道，以空气侧制冷。'
+  if(d.kind==='network')return '柜前朝中央冷通道。两个 1U 交换机前侧插光模块，后侧接电源和排风。'
   if(id==='cdu')return '连接两排液冷柜与穿墙设施水管，检修面朝室内。'
   return '顶部接高位送风管，正面下部回风，机身右下方接冷冻水。'
 }
