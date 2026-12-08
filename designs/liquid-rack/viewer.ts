@@ -15,7 +15,7 @@ export type { RackComponent } from './component-map'
 const angles = {
   front: [Math.PI * .075, Math.PI * .488],
   rear: [Math.PI * .957, Math.PI * .485],
-  cooling: [Math.PI * .98, Math.PI * .425],
+  cooling: [Math.PI * .98, Math.PI * .394],
 } as const
 const coolantPoints = [
   ['spt_liq_supply', '供液'],
@@ -146,7 +146,7 @@ export async function createRackViewer(host: HTMLElement, url: string) {
   if (markers.length === coolantPoints.length) {
     coolingCenter.copy(markers[0].position).lerp(markers[1].position, .5)
   }
-  coolingCenter.y -= .10
+  coolingCenter.y -= .07
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, .05, 25)
   camera.position.set(0, center.y, 6)

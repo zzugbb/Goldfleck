@@ -27,7 +27,7 @@ GLB 采用米制，Y 轴向上，机柜正面朝 +Z，原点在完整模型包�
 
 预览中的 A–F 锚定于 SimReady 的设备装配体。点击部件行定位对应区段，再打开近景查看面板。GTC 实拍的左柜是 DGX GB300，右柜是 DGX GB200。两柜的金属面板在不同入射角下呈现冷暖反光。SimReady 的 D 段右侧为连续面板，计算托盘则包含密集孔阵。网页通过侧向补光表现现有几何的凹凸与金属反光。[NVIDIA 正面配置图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-configuration-gb300.png) · [GTC 展示机照片](https://www.glennklockwood.com/garden/processors/b300)
 
-背面显示后罩总成时可核对后护罩和电源线理线架。隐藏总成后可辨认中段线缆盒、两侧液冷歧管和中央供电母排。[NVIDIA 背面分解图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-rear-gb300.png)
+背面显示后罩总成时可核对后护罩和电源线理线架。液冷近景默认移开后罩，供液与回液接头都能直接查看，后罩可单独恢复。隐藏总成后可辨认中段线缆盒、两侧液冷歧管和中央供电母排。[NVIDIA 背面分解图](https://docs.nvidia.com/dgx/dgxgb200-user-guide/_images/hardware-rack-rear-gb300.png)
 
 | 标记 | 机位 | 设备 |
 | --- | --- | --- |
