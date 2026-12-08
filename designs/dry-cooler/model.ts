@@ -180,6 +180,25 @@ function skin(root: Group) {
   handle.rotation.x = .38
 }
 
+function electricalPanel(root: Group, installed: boolean) {
+  const plateY = underside - .003
+  const centerX = connectionEnd + .085
+  const entries = { power: vec(centerX, plateY, .359), control: vec(centerX, plateY, -.335) }
+  const base = ovalPlate(.167, 1.005, .008)
+  for (const point of Object.values(entries)) hole(base, point.x - centerX, -point.z, .011)
+  const panel = sheet(root, base, .003, foldedEdge, vec(centerX, plateY, 0))
+  panel.rotation.x = -Math.PI / 2
+  panel.name = 'Electrical box bottom plate with two factory entries'
+  for (const point of Object.values(entries)) {
+    cylinder(root, coilShade, point.clone().add(vec(0, .022, 0)), up, .016, .007)
+    if (!installed) {
+      const plug = cylinder(root, galvanized, point.clone().add(vec(0, -.0008, 0)), up, .013, .004)
+      plug.name = 'Closed electrical knockout'
+    }
+  }
+  return entries
+}
+
 function fanDeck(root: Group, x: number) {
   const mid = Math.sign(x) * length / 4
   const shape = ovalPlate(length / 2 - .005, width - .002, .011)
@@ -196,6 +215,7 @@ function supportLegs(root: Group) {
   const wing = .108, flange = .048, skin = .004
   const heelX = 2.083 / 2 + .044, heelZ = .957 / 2 + .044
   const bottom = .005, top = .544, midY = (bottom + top) / 2
+  const anchors: Vector3[] = []
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = sx * heelX, z = sz * heelZ
     const base = new Shape()
@@ -204,8 +224,10 @@ function supportLegs(root: Group) {
       base.lineTo(-sx * u, sz * v)
     }
     base.closePath()
-    hole(base, -.044 * sx, .015 * sz, .007)
-    hole(base, -.015 * sx, .044 * sz, .007)
+    for (const [u, v] of [[-.044 * sx, .015 * sz], [-.015 * sx, .044 * sz]]) {
+      hole(base, u, v, .007)
+      anchors.push(vec(x + u, bottom, z - v))
+    }
     const foot = sheet(root, base, bottom, aluminium, vec(x, 0, z))
     foot.rotation.x = -Math.PI / 2
     foot.name = 'Equal-arm L-shaped foot with two 14 mm anchor holes'
@@ -223,6 +245,7 @@ function supportLegs(root: Group) {
       cylinder(root, steel, vec(x + .0023 * sx, h, z - .073 * sz), along, .0067, .005, 6)
     }
   }
+  return anchors
 }
 
 function coil(root: Group) {
@@ -433,11 +456,12 @@ function connection(root: Group, y: number): Target {
   }
 }
 
-export function createModel() {
+export function createModel({ installed = false } = {}) {
   const root = new Group()
   root.name = 'Vertiv Liebert DSO225A drycooler inspection reference'
   skin(root)
-  supportLegs(root)
+  const electrical = electricalPanel(root, installed)
+  const anchors = supportLegs(root)
   coil(root)
   const guard = guardGeometry(), blade = fanBlade()
   const components = {
@@ -447,5 +471,5 @@ export function createModel() {
     outlet: connection(root, outletY),
   } satisfies Record<PartId, Target>
   for (const [id, item] of Object.entries(components)) item.part.userData.focusTarget = id
-  return { root, components }
+  return { root, components, electrical, anchors }
 }
