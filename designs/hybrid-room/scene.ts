@@ -1,0 +1,318 @@
+import {
+  ACESFilmicToneMapping, AmbientLight, BoxGeometry, Color, ConeGeometry, DirectionalLight, Group,
+  HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
+  PCFShadowMap, PlaneGeometry, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
+  type Object3D,
+} from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import {
+  airLines, cableLines, deviceIds, devices, room, waterLines, type Device, type Layer, type View,
+} from './data.ts'
+import { routeGeometry } from './routes.ts'
+
+export const assetUrl=new URL('./room.glb',import.meta.url).href
+
+const layerModels:Partial<Record<Layer,string>>={
+  liquid:'Liquid_piping', air:'Supply_duct', cables:'Cable_trays_and_drops',
+}
+const views={
+  iso:{position:new Vector3(8.3,9.6,12.8), target:new Vector3(0,1.0,-.14)},
+  plan:{position:new Vector3(0,21,.001), target:new Vector3(0,.8,0)},
+}
+
+function deviceOutline() {
+  const mark=new Group()
+  const material=new MeshBasicMaterial({color:'#e8b968'})
+  for(const x of [-1,1])for(const z of [-1,1]){
+    const a=new Mesh(new BoxGeometry(.25,.009,.031),material)
+    const b=new Mesh(new BoxGeometry(.031,.009,.25),material)
+    a.position.set(x*.375,.013,z*.5)
+    b.position.set(x*.485,.013,z*.39)
+    mark.add(a,b)
+  }
+  mark.visible=false
+  return mark
+}
+
+function lighting(scene:Scene, renderer:WebGLRenderer) {
+  const pmrem=new PMREMGenerator(renderer)
+  const environment=new RoomEnvironment()
+  scene.environment=pmrem.fromScene(environment,.05).texture
+  scene.environmentIntensity=.61
+  environment.dispose()
+  pmrem.dispose()
+  scene.add(new HemisphereLight('#e6f1ff','#7d7864',1.36),new AmbientLight('#aab7b7',.24))
+  const key=new DirectionalLight('#fff3d9',2.65)
+  key.position.set(-4.4,15.3,6.2)
+  key.castShadow=true
+  key.shadow.camera.left=-10
+  key.shadow.camera.right=10
+  key.shadow.camera.top=10
+  key.shadow.camera.bottom=-10
+  key.shadow.mapSize.set(2048,2048)
+  key.shadow.normalBias=.024
+  key.shadow.bias=-.00011
+  key.shadow.radius=3
+  const fill=new DirectionalLight('#d5eafa',1.48)
+  fill.position.set(6,5,-8)
+  scene.add(key,fill)
+}
+
+function routes() {
+  const result=new Group()
+  for(const line of [...waterLines(),...airLines(),...cableLines()]){
+    const air=line.system==='air'
+    const material=new MeshBasicMaterial({color:line.color, transparent:true, opacity:air?.85:.94, depthWrite:false})
+    const node=new Group()
+    node.userData={...line}
+    const {curve,geometry}=routeGeometry(line)
+    const mesh=new Mesh(geometry,material)
+    mesh.renderOrder=2
+    node.add(mesh)
+    const length=curve.getLength()
+    if(line.system!=='cables' && length>.70){
+      const steps=air && length>3 ? Math.max(2,Math.round(length/2.3)) : 1
+      for(let index=0;index<steps;index++){
+        const t=(index+1)/(steps+1)
+        const arrow=new Mesh(new ConeGeometry(air?.075:.057,air?.22:.18,12),material)
+        arrow.position.copy(curve.getPointAt(t))
+        arrow.quaternion.setFromUnitVectors(new Vector3(0,1,0),curve.getTangentAt(t))
+        arrow.renderOrder=3
+        node.add(arrow)
+      }
+    }
+    node.visible=false
+    result.add(node)
+  }
+  return result
+}
+
+export async function createRoomScene(
+  host:HTMLElement,
+  markers:ReadonlyMap<Device,HTMLButtonElement>,
+  select:(id:Device)=>void,
+) {
+  const scene=new Scene()
+  const renderer=new WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
+  renderer.setClearColor(new Color('#a5b7b8'))
+  renderer.toneMapping=ACESFilmicToneMapping
+  renderer.toneMappingExposure=.92
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=PCFShadowMap
+  renderer.shadowMap.autoUpdate=false
+  renderer.domElement.setAttribute('aria-hidden','true')
+  host.prepend(renderer.domElement)
+  try {
+    lighting(scene,renderer)
+  } catch(error) {
+    renderer.domElement.remove()
+    renderer.dispose()
+    throw error
+  }
+
+  const floor=new Mesh(new PlaneGeometry(190,190),new MeshStandardMaterial({color:'#7e9c9d',roughness:1}))
+  floor.rotation.x=-Math.PI/2
+  floor.position.y=-.309
+  floor.receiveShadow=true
+  scene.add(floor)
+
+  const camera=new OrthographicCamera(-1,1,1,-1,.05,130)
+  const controls=new OrbitControls(camera,renderer.domElement)
+  controls.enablePan=false
+  controls.enableZoom=false
+  controls.maxPolarAngle=Math.PI*.45
+  controls.minPolarAngle=.55
+  controls.minAzimuthAngle=-Math.PI*.12
+  controls.maxAzimuthAngle=Math.PI*.47
+  controls.rotateSpeed=.67
+  const highlight=deviceOutline()
+  const overlay=routes()
+  scene.add(highlight,overlay)
+  let asset:Object3D
+  try {
+    asset=(await new GLTFLoader().loadAsync(assetUrl)).scene
+  } catch(error) {
+    controls.dispose()
+    renderer.domElement.remove()
+    renderer.dispose()
+    throw error
+  }
+  scene.add(asset)
+  const models=new Map(deviceIds.map(id=>[id,asset.getObjectByName('Device_'+id)] as const))
+  if([...models.values()].some(model=>!model))throw new Error('缺少机房设备节点')
+  const objects=[...models.entries()].flatMap(([id,model])=>model?[{id,model}]:[])
+  asset.traverse(object=>{
+    if(object instanceof Mesh){
+      object.castShadow=!['Floor_and_aisles'].includes(object.parent?.name??'')
+      object.receiveShadow=true
+    }
+  })
+
+  const ray=new Raycaster()
+  const pointer=new Vector2()
+  const projected=new Vector3()
+  let view:View='iso'
+  let selection:Device|null=null
+  let zoom=1
+  let frame=0
+  let dragStart:Vector2|null=null
+  let width=1,height=1
+
+  function paint() {
+    frame=0
+    camera.updateMatrixWorld()
+    const known: {x:number;y:number}[]=[]
+    const hits=[...objects].sort((a,b)=> {
+      if (selection===a.id) return -1
+      if (selection===b.id) return 1
+      return 0
+    })
+    for(const {id} of hits){
+      const marker=markers.get(id)
+      if(!marker)continue
+      const device=devices[id]
+      const markerY=view==='plan' ? device.height+.21 : device.height+(id==='acu'?.09:.23)
+      projected.set(device.x,markerY,device.z+.14*device.front).project(camera)
+      const x=(projected.x*.5+.5)*width
+      const y=(-projected.y*.5+.5)*height
+      const collides=known.some(point=>Math.abs(point.x-x)<(width<=550?26:34)&&Math.abs(point.y-y)<23)
+      const safe=x>25&&x<width-25&&y>17&&y<height-17
+      marker.hidden=!safe||(collides&&selection!==id)
+      if (!marker.hidden) {
+        marker.style.left=Math.max(24,Math.min(width-24,x))+'px'
+        marker.style.top=Math.max(17,Math.min(height-17,y))+'px'
+        known.push({x,y})
+      }
+    }
+    renderer.render(scene,camera)
+  }
+
+  function invalidate() {
+    if(!frame)frame=requestAnimationFrame(paint)
+  }
+
+  function fit() {
+    const aspect=width/height
+    const rotation=views[view]
+    const base=new OrthographicCamera()
+    base.position.copy(rotation.position)
+    base.lookAt(rotation.target)
+    base.updateMatrixWorld()
+    let extentX=0,extentY=0
+    for(const x of [-room.width/2,room.width/2])for(const y of [-.30,view==='plan'?0:3.67])for(const z of [-room.depth/2,5.18]){
+      const point=new Vector3(x,y,z).applyMatrix4(base.matrixWorldInverse)
+      extentX=Math.max(extentX,Math.abs(point.x))
+      extentY=Math.max(extentY,Math.abs(point.y))
+    }
+    const margin=width<=550?1.069:1.085
+    const extent=Math.max(extentY,extentX/aspect)*margin
+    camera.left=-extent*aspect
+    camera.right=extent*aspect
+    camera.bottom=-extent
+    camera.top=extent
+    camera.zoom=zoom
+    camera.updateProjectionMatrix()
+  }
+
+  function setView(next:View) {
+    view=next
+    zoom=1
+    const pose=views[next]
+    camera.position.copy(pose.position)
+    controls.target.copy(pose.target)
+    controls.enableRotate=next==='iso'
+    controls.minPolarAngle=next==='iso'?.55:0
+    controls.update()
+    fit()
+    invalidate()
+  }
+
+  function centerView() {
+    const target=views[view].target.clone()
+    if(selection&&zoom>1){
+      const d=devices[selection]
+      target.lerp(new Vector3(d.x,d.height*.62,d.z),Math.min(1,(zoom-1)*2.4))
+    }
+    camera.position.add(target.clone().sub(controls.target))
+    controls.target.copy(target)
+    controls.update()
+  }
+
+  function update(layer:Layer,id:Device|null) {
+    const changed=selection!==id
+    selection=id
+    if(changed&&zoom>1)centerView()
+    for(const [key,name] of Object.entries(layerModels)){
+      const object=asset.getObjectByName(name)
+      if(object)object.visible=layer==='room'||layer===key
+    }
+    for(const node of overlay.children){
+      const {system,owners,name}=node.userData
+      const returnOverview=name==='开放回风'&&(!id||id==='acu')
+      const representative=owners.includes('net-a3')||owners.includes('net-b3')
+      node.visible=layer===system && (!id||owners.includes(id)) && (!returnOverview||representative)
+    }
+    highlight.visible=!!id
+    if(id){
+      const d=devices[id]
+      highlight.scale.set((d.width+.15)/1.0,1,(d.depth+.15)/1.04)
+      highlight.position.set(d.x,0,d.z)
+    }
+    renderer.shadowMap.needsUpdate=true
+    invalidate()
+  }
+
+  function resize() {
+    width=Math.max(1,host.clientWidth)
+    height=Math.max(1,host.clientHeight)
+    renderer.setSize(width,height,false)
+    fit()
+    invalidate()
+  }
+
+  function bufferReady() {
+    renderer.shadowMap.needsUpdate=true
+    resize()
+    setView('iso')
+  }
+  controls.addEventListener('change',invalidate)
+  renderer.domElement.addEventListener('pointerdown',event=>{dragStart=new Vector2(event.clientX,event.clientY)})
+  renderer.domElement.addEventListener('pointercancel',()=>{dragStart=null})
+  renderer.domElement.addEventListener('pointerup',event=>{
+    const start=dragStart
+    dragStart=null
+    if(!start||start.distanceTo(new Vector2(event.clientX,event.clientY))>5)return
+    const area=renderer.domElement.getBoundingClientRect()
+    pointer.set((event.clientX-area.left)/area.width*2-1, -(event.clientY-area.top)/area.height*2+1)
+    ray.setFromCamera(pointer,camera)
+    const nearest=ray.intersectObject(asset,true).find(hit=>{
+      for(let object:Object3D|null=hit.object;object;object=object.parent)
+        if(!object.visible)return false
+      return true
+    })
+    if(!nearest)return
+    for(let object:Object3D|null=nearest.object;object;object=object.parent){
+      const entry=objects.find(device=>device.model===object)
+      if(entry){
+        select(entry.id)
+        return
+      }
+    }
+  })
+  const observer=new ResizeObserver(resize)
+  observer.observe(host)
+  bufferReady()
+  return {
+    setView,
+    update,
+    zoomBy(amount:number){
+      zoom=Math.max(1,Math.min(2.2,zoom*amount))
+      centerView()
+      fit()
+      invalidate()
+    },
+  }
+}

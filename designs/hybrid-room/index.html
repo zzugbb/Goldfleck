@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="一间风液混合机房的三维样板，在整房视角下核对柜列、供回液、送回风和桥架。" />
+  <title>风液机房 · 碎金 Goldfleck</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="room-page">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <span class="collection">碎金 Goldfleck <span aria-hidden="true">/</span> 拓扑与数字孪生</span>
+      <a class="download" href="./room.glb" download="风液机房.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+
+    <header class="masthead">
+      <div>
+        <p class="subtitle" lang="en">Hybrid Cooling Room</p>
+        <h1>风液机房</h1>
+      </div>
+      <p class="intro">在同一间机房里，<br class="desktop-break" />核对柜列、制冷和高位管线的位置。</p>
+    </header>
+
+    <div class="workspace">
+      <section class="viewer" aria-label="机房三维视图">
+        <div class="viewer-bar">
+          <div class="camera-tools" role="group" aria-label="视角">
+            <button type="button" data-view="iso" aria-pressed="true">斜视</button>
+            <button type="button" data-view="plan" aria-pressed="false">俯视</button>
+          </div>
+          <div class="zoom-tools" role="group" aria-label="画面缩放和复位">
+            <button type="button" data-zoom="-1" aria-label="缩小">−</button>
+            <button type="button" data-zoom="1" aria-label="放大">+</button>
+            <button type="button" id="reset-view">复位</button>
+          </div>
+          <span class="drag-hint" id="drag-hint">拖动旋转 · 点选定位</span>
+        </div>
+        <div class="stage" id="room-stage" data-status="loading" data-layer="room">
+          <div class="stage-heading">
+            <strong id="scene-name">设备布置</strong>
+            <span id="scene-selection" hidden></span>
+            <span>12.6 × 9.6 m <span class="dimensions-separator">/</span> <span id="scene-view">三维剖视</span></span>
+          </div>
+          <div class="markers" id="room-markers"></div>
+          <p class="stage-notice" id="room-notice" role="status">正在加载三维机房…</p>
+          <div class="scene-key" id="scene-key" hidden></div>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="机房巡检">
+        <section class="systems" aria-labelledby="systems-heading">
+          <h2 id="systems-heading">看管线</h2>
+          <div class="layer-controls" id="layer-controls" role="group" aria-label="机房图层"></div>
+          <p class="layer-summary" id="layer-summary"></p>
+        </section>
+
+        <section class="inventory" aria-labelledby="inventory-heading">
+          <div class="inventory-heading">
+            <h2 id="inventory-heading">找设备</h2>
+            <button type="button" id="clear-selection" hidden>清除定位</button>
+          </div>
+          <p class="selection-detail" id="selection-detail" role="status" hidden></p>
+          <div class="unit-list" id="unit-list"></div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="footnote">
+      <span>风液混合样板 · 机柜前对前 · 中央冷通道净宽 2.48 m</span>
+      <span>气流为路径示意 · GLB 采用米制</span>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
