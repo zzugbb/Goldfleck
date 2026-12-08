@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4ec" />
+    <meta name="description" content="在干式冷却器模型上定位两台轴流风机，核对 CDU 设施水的进出口。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>干冷 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="topline" aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      </nav>
+      <header class="masthead">
+        <h1>干冷 <span lang="en">Dry Cooler</span></h1>
+        <div class="equipment">
+          <p>液冷机房 · 室外排热</p>
+          <strong lang="en">Liebert DSO225A</strong>
+        </div>
+      </header>
+
+      <div class="workbench">
+        <section class="instrument" aria-labelledby="view-title">
+          <div class="viewport">
+            <div id="scene" class="scene" data-render-state="loading" data-focus="overview" aria-busy="true"></div>
+            <p class="scene-status" id="scene-status" role="status">正在加载干冷器…</p>
+            <h2 id="view-title" tabindex="-1">整机视图</h2>
+            <div class="camera-actions" role="group" aria-label="镜头控制">
+              <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+              <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+              <button type="button" id="reset-camera" disabled>整机</button>
+            </div>
+          </div>
+          <div class="view-caption">
+            <p id="view-note" aria-live="polite">点部件编号定位，拖动查看设备各面。</p>
+            <button type="button" id="back-parts" hidden>返回清单 ↓</button>
+          </div>
+        </section>
+
+        <section class="inspection" aria-labelledby="inspection-title" data-model-available="false">
+          <h2 id="inspection-title">巡检定位</h2>
+          <div class="part-group" role="group" aria-labelledby="fan-title">
+            <h3 id="fan-title">风机</h3>
+            <div id="fan-parts" class="part-list"></div>
+          </div>
+          <div class="part-group" role="group" aria-labelledby="water-title">
+            <h3 id="water-title">设施水</h3>
+            <div id="water-parts" class="part-list"></div>
+          </div>
+          <div class="flow">
+            <h3>设施侧流向</h3>
+            <p><b>CDU</b> <span aria-hidden="true">→</span><span class="sr-only">流向</span> 回水入口 <span aria-hidden="true">→</span><span class="sr-only">流向</span> 盘管</p>
+            <p>盘管 <span aria-hidden="true">→</span><span class="sr-only">流向</span> 供水出口 <span aria-hidden="true">→</span><span class="sr-only">流向</span> <b>CDU</b></p>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sources">
+        <p>风机按距接管端的远近编号。水路以 CDU 设施侧为参照。</p>
+        <a href="https://www.vertiv.com/48ea08/globalassets/shared/liebert-air-cooled-direct-drive-drycoolers-technical-design-manual_00.pdf#page=65">Vertiv 原厂接管图 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
