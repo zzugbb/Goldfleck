@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, DirectionalLight, EdgesGeometry, Group,
-  HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, OrthographicCamera,
+  HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
   PCFShadowMap, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -19,7 +19,7 @@ export type Target = MarkId | LinkId
 export type RenderState = { section: Section|null; selected: LinkId|null; filter: Cabinet|null; missing: boolean; end: End|null }
 export type Graphics = 'ready' | 'recovering' | 'unavailable'
 export const modelUrl = new URL('./room.glb',import.meta.url).href
-const displayColors = { active:'#fff0bb', faded:'#579b96', work:'#ffc092' }
+const workColor = '#ffc092'
 const overview = new Vector3(0,1.52,-.14)
 const markerPositions: Record<Cabinet|Section,Point> = {
   R01:[cabinets.R01.x,1.48,rackZ+.64], R02:[cabinets.R02.x,1.48,rackZ+.64],
@@ -94,13 +94,14 @@ export async function createScene(stage: HTMLElement, markers: Map<MarkId,HTMLBu
   })
 
   const lineSurface = (color:string) => new MeshBasicMaterial({color,toneMapped:false})
+  const subduedJacket = new MeshStandardMaterial({color:'#435962',metalness:.1,roughness:.61})
   const traces = links.map(link => {
     const jacket = sample.getObjectByName(link.id)?.getObjectByName('OM4_jacket_'+link.id)
-    if (!jacket) throw Error('GLB 缺少光纤护套 '+link.id)
+    if (!(jacket instanceof Mesh)) throw Error('GLB 缺少光纤护套 '+link.id)
     const trace = new Mesh(fiberGeometry(link,.0087),lineSurface(stateColors.survives))
     trace.name = link.id
     room.add(trace)
-    return {link,jacket,trace}
+    return {link,jacket,trace,finish:jacket.material}
   })
   const bands = sectionIds.map(id => {
     const {from,to,y,z} = sections[id]
@@ -112,7 +113,7 @@ export async function createScene(stage: HTMLElement, markers: Map<MarkId,HTMLBu
       stripe.position.set((to+from)/2,y+.056,z+sign*(trayWidth/2+.005))
       band.add(stripe)
       for (const x of [from,to]) {
-        const boundary = new Mesh(new BoxGeometry(.028,.104,.031),lineSurface(displayColors.work))
+        const boundary = new Mesh(new BoxGeometry(.028,.104,.031),lineSurface(workColor))
         boundary.position.set(x,y+.013,z+sign*(trayWidth/2+.009))
         band.add(boundary)
       }
@@ -282,16 +283,13 @@ export async function createScene(stage: HTMLElement, markers: Map<MarkId,HTMLBu
     const link = currentLink()
     for (const item of traces) {
       const missing = state.missing && item.link.id===unknownLink
-      const linkIsSelected = item.link.id===state.selected
+      const matches = link ? item.link.id===link.id
+        : !state.filter || item.link.source.cabinet===state.filter || item.link.target.cabinet===state.filter
       item.jacket.visible = !missing
-      const matches = !state.filter || item.link.source.cabinet===state.filter || item.link.target.cabinet===state.filter
+      item.jacket.material = matches ? item.finish : subduedJacket
       item.trace.visible = !missing && !state.end && matches
       const status = linkState(item.link,state.section,state.missing)
-      item.trace.material.color.set(link && !linkIsSelected ? displayColors.faded
-        : state.section || !linkIsSelected ? stateColors[status] : displayColors.active)
-      item.trace.material.opacity = link && !linkIsSelected ? .34 : 1
-      item.trace.material.transparent = item.trace.material.opacity<1
-      item.trace.material.depthWrite = !item.trace.material.transparent
+      item.trace.material.color.set(stateColors[status])
     }
     for (const item of bands) item.band.visible = item.id===state.section&&!state.end
     for (const [i,end] of (['source','target'] as const).entries()) {
@@ -323,7 +321,14 @@ export async function createScene(stage: HTMLElement, markers: Map<MarkId,HTMLBu
     const hit = ray.intersectObjects(pickTargets(),true).find(item=>item.object.visible && item.object.parent?.visible!==false)
     for (let node:Object3D|null = hit?.object??null; node; node=node.parent) {
       const target = namedGroups.get(node.name) ?? (sectionIds.includes(node.name as Section) ? node.name as Section : undefined)
-      if (target) { select(target); break }
+      if (!target) continue
+      if (sectionIds.includes(target as Section) && hit) {
+        const range = sections[target as Section]
+        // The rigid ladder extends past the service window.
+        if (hit.point.x<range.from-.018 || hit.point.x>range.to+.018) break
+      }
+      select(target)
+      break
     }
   })
   controls.addEventListener('change',()=>{fit();invalidate()})

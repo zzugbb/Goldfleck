@@ -1,9 +1,9 @@
-import { BoxGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D } from 'three'
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeTube } from '../hybrid-room/routes.ts'
 import { fiberGeometry } from './optics.ts'
 import {
-  bridgeEnd, bridgeStart, cabinetIds, cabinets, fiberRadius, frontClearance, links, managerX, padPort,
+  bend, bridgeEnd, bridgeEntry, bridgeStart, cabinetIds, cabinets, fiberRadius, links, padPort,
   pitch, portPoint, rackBase, rackHeight, rackZ, railFace, sectionIds, sections, supportY, switchY, trayWidth,
   type Cabinet, type Endpoint, type Point, type Section,
 } from './data.ts'
@@ -19,6 +19,7 @@ const m = {
   slab:finish('Raised floor edge','#435059',.1,.83),
   tile:[finish('Access tile 1','#555c5b',.12,.74),finish('Access tile 2','#596360',.12,.74),finish('Access tile 3','#5d6461',.12,.74)],
   lining:finish('Molded cable guide','#252f34',.11,.68),
+  saddle:finish('Fiber spillover saddle','#9e7650',.19,.46),
   switch:finish('Switch folded face','#70808b',.61,.43),
   plug:finish('MPO body','#397871',.23,.5),
   aqua:finish('Aqua multimode jacket','#318e88',.12,.52),
@@ -125,17 +126,19 @@ function switchFace(root: Group,id: Cabinet) {
 function installedConnector(root: Group,end: Endpoint,id: string,name: string) {
   const connector = group(root,`Connector_${id}_${name}`,portPoint(end))
   box(connector,[.0162,.0115,.026],[0,0,.005],m.edge,'QSFP28_shell',.001)
+  box(connector,[.0149,.0102,.005],[0,0,.018],m.steel,'QSFP_retainer_lip',.0007)
   box(connector,[.0138,.0094,.007],[0,0,.020],m.cavity,'Optical_receptacle',.0008)
   box(connector,[.0126,.0090,.019],[0,0,.029],m.plug,'MPO12_push_pull_body',.001)
   box(connector,[.0078,.0017,.013],[0,.0051,.033],m.plug,'MPO_latch',.0006)
   box(connector,[.0141,.0094,.004],[0,0,.038],m.lining,'Boot_collar',.001)
-  const boot = new Mesh(new CylinderGeometry(.0043,.0062,.025,12),m.aqua)
+  const boot = new Mesh(new CylinderGeometry(.00185,.0046,.025,12),m.aqua)
   boot.rotation.x = Math.PI/2
   boot.position.z = .0508
   connector.add(boot)
   for (const z of [.043,.049,.055,.061])
-    screw(connector,.006-(z-.043)*.087,.0021,[0,0,z],true,m.plug)
-  screw(connector,.0047,.024,[0,0,.064],true,m.aqua)
+    screw(connector,.0049-(z-.043)*.148,.0021,[0,0,z],true,m.plug)
+  box(connector,[.0021,.0024,.028],[-.0077,-.0040,.031],m.edge,'QSFP_extract_tab',.0006)
+  screw(connector,fiberRadius,.016,[0,0,.064],true,m.aqua)
 }
 
 function cabinet(root: Group,id: Cabinet) {
@@ -215,6 +218,38 @@ function ladder(parent: Group,id: Section) {
   }
 }
 
+// Sweep the molded support under the branch curve. Its upper face follows
+// the same elbow as the optical cable and leaves the front of the guide open.
+function spillover(parent: Group,centerline: Point[]) {
+  const {curve,geometry} = makeTube(centerline,.002,bend)
+  geometry.dispose()
+  const vertices: number[] = [], faces: number[] = []
+  const ring = [[-.022,.0023],[.022,.0023],[.022,.010],[-.022,.010]]
+  const steps = 42
+  for (let step=0;step<=steps;step++) {
+    const t = step/steps
+    const point = curve.getPointAt(t)
+    const tangent = curve.getTangentAt(t)
+    const ny = -tangent.z, nz = tangent.y
+    for (const [x,offset] of ring)
+      vertices.push(point.x+x,point.y-ny*offset,point.z-nz*offset)
+    if (!step) continue
+    for (let edge=0;edge<4;edge++) {
+      const a = 4*(step-1)+edge, b = 4*(step-1)+(edge+1)%4
+      faces.push(a,b,a+4,b,b+4,a+4)
+    }
+  }
+  const end = steps*ring.length
+  faces.push(0,2,1,0,3,2,end,end+1,end+2,end,end+2,end+3)
+  const shape = new BufferGeometry()
+  shape.setAttribute('position',new Float32BufferAttribute(vertices,3))
+  shape.setIndex(faces)
+  shape.computeVertexNormals()
+  const surface = new Mesh(shape,m.saddle)
+  surface.name = 'Radiused_spillover_bed'
+  parent.add(surface)
+}
+
 export function buildRoom() {
   const root = new Group()
   root.name = 'Uplink_Maintenance_Sample'
@@ -244,25 +279,28 @@ export function buildRoom() {
     installedConnector(fiber,link.target,link.id,'target')
     const section = sections[link.section]
     for (const end of [link.source,link.target]) {
-      const x = managerX(end)
-      const [,y,z] = portPoint(end)
-      const zFront = z+frontClearance+link.lane*.033
+      const {x,front,lane,level,crest} = bridgeEntry(end,link)
+      const [,y] = portPoint(end)
       for (const height of [y+.11,rackHeight-.022]) {
         const brace = group(root,`Retention_${link.id}_${end.cabinet}`)
-        box(brace,[.050,.017,.119],[x,height,(zFront+1.273)/2],m.lining,'Finger_loop',.003)
-        box(brace,[.020,.016,.009],[x,height,zFront+.011],m.edge,'Loop_lip')
+        box(brace,[.050,.017,.119],[x,height,(front+1.273)/2],m.lining,'Finger_loop',.003)
+        box(brace,[.020,.016,.009],[x,height,front+.011],m.edge,'Loop_lip')
       }
-      const level = section.y+.018+link.lane*.021
       const guide = group(root,`Dropout_${link.id}_${end.cabinet}`)
-      const laneZ = section.z+link.lane*.048
-      const behind = zFront-.028
-      pipe(guide,[[x-.025,rackHeight-.12,behind],[x-.025,level-.019,behind],
-        [x-.025,level-.019,laneZ+.049],[x-.025,section.y-.030,laneZ+.016]],.012,m.edge,.105).name = 'Radius_guide'
-      box(guide,[.057,.020,.113],[x-.021,section.y-.033,section.z+.087],m.edge,'Dropout_mount',.003)
+      const railZ = section.z+trayWidth/2
+      const behind = front-.028
+      const mountY = section.y+.061
+      pipe(guide,[[x-.025,rackHeight-.12,behind],[x-.025,crest-.022,behind],
+        [x-.025,crest-.022,railZ+.064]],.012,m.edge,.105).name = 'Radius_guide_arm'
+      spillover(guide,[[x,crest,railZ+.19],[x,crest,lane],[x,level,lane]])
+      box(guide,[.061,.024,.048],[x,mountY,railZ+.006],m.edge,'Dropout_flange_clamp',.003)
+      box(guide,[.036,crest-mountY-.011,.019],[x,(crest+mountY-.011)/2,railZ+.008],m.edge,'Saddle_pedestal',.003)
+      for (const dx of [-.022,.022])
+        screw(guide,.006,.008,[x+dx,mountY+.015,railZ+.011],false,m.steel)
       box(guide,[.055,.034,behind-1.229],[x-.021,rackHeight-.031,(behind+1.229)/2],m.panel,'Cabinet_support_arm',.003)
-      for (const h of [rackHeight+.23,level-.21]) {
-        box(guide,[.058,.012,.039],[x-.009,h,zFront-.012],m.lining,'Cable_retainer')
-        box(guide,[.012,.012,.015],[x+.014,h,zFront+.009],m.edge,'Retaining_lip')
+      for (const h of [rackHeight+.23,crest-.21]) {
+        box(guide,[.058,.012,.039],[x-.009,h,front-.012],m.lining,'Cable_retainer')
+        box(guide,[.012,.012,.015],[x+.014,h,front+.009],m.edge,'Retaining_lip')
       }
     }
   }

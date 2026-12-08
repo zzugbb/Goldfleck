@@ -26,7 +26,7 @@ export const bridgeStart = -3.78
 export const bridgeEnd = 3.78
 export const trayWidth = .24
 export const supportY = 3.78
-export const fiberRadius = .0046
+export const fiberRadius = .0015
 export const plugExit = .068
 export const frontClearance = .172
 export const bend = .105
@@ -51,19 +51,28 @@ export function managerX({cabinet,port}: Endpoint) {
   return cabinets[cabinet].x+offset
 }
 
+export function bridgeEntry(endpoint: Endpoint,link: Link) {
+  const section = sections[link.section]
+  return {
+    x:managerX(endpoint),
+    level:section.y-.0095+link.lane*.0004,
+    crest:section.y+.145+link.lane*.014,
+    lane:section.z+link.lane*.047,
+    front:railFace+frontClearance+link.lane*.033,
+  }
+}
+
 function leg(endpoint: Endpoint, link: Link): Point[] {
   const [x,y,z] = portPoint(endpoint)
-  const manager = managerX(endpoint)
-  const section = sections[link.section]
-  const level = section.y+.018+link.lane*.021
-  const lane = section.z+link.lane*.048
-  const front = z+frontClearance+link.lane*.033
+  const entry = bridgeEntry(endpoint,link)
+  // Cross above the continuous side rail, then turn down inside the tray.
   return [
     [x,y,z+plugExit],
-    [x,y,front],
-    [manager,y,front],
-    [manager,level,front],
-    [manager,level,lane],
+    [x,y,entry.front],
+    [entry.x,y,entry.front],
+    [entry.x,entry.crest,entry.front],
+    [entry.x,entry.crest,entry.lane],
+    [entry.x,entry.level,entry.lane],
   ]
 }
 

@@ -12,8 +12,8 @@
 - 检修 T-01 时，R01 的两条路都经过检修段，R02 保留 F04。检修 T-02 时，R01 保留两条，R02 保留 F03。
 - 可模拟 F04 未登记走线。两端身份仍可核对，三维只画这条线已知的端头。若其余线路都经过检修段，该柜显示「走线待核实」。若已有一条确认避开检修段，则同时列明已保留条数与待核实条数。
 - 结果依据登记的物理路径和所选区段计算。业务连通性、光功率、端口运行状态和现场施工条件需要各自核对。
-- 四台机柜、两条梯式桥架、桥架横档与接板、护弯出线件、光纤、交换机端口及接头均在米制 GLB 内。GLB 保存完整样板。浏览时的检修标记和资料缺失状态由页面生成。交换机使用通用 1U、双排 QSFP28 布局，端口编号以及桥架区段为样板记录。
+- 四台机柜、两条梯式桥架、桥架横档与接板、护弯出线件、光纤、交换机端口及接头均在米制 GLB 内。支路经护弯槽越过连续侧板，在桥架内回落到对应走线槽。GLB 保存完整样板。浏览时的检修标记和资料缺失状态由页面生成。光纤护套按 3 mm 外径建模，检修总览加宽显示状态线。交换机使用通用 1U、双排 QSFP28 布局，端口编号以及桥架区段为样板记录。
 
-设备形态参考 [NVIDIA Spectrum SN2000 硬件手册](https://docs.nvidia.com/nvidia-spectrum-sn2000-1u-switch-systems-hardware-user-manual.pdf)；介质与连接型式参考 [Cisco 100GBASE-SR4 规格](https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/transceiver-modules/datasheet-c78-736282.html)；梯式桥架和护弯件参考 [Eaton 梯式桥架设计指南](https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/b-line-cable-tray-design-considerations.pdf#page=4)及 [护弯出线件](https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/flextray-wire-basket-section-cable-tray-catalog.pdf#page=36)。室内拓扑参考 [Juniper 叶脊组网示例](https://www.juniper.net/documentation/en_US/day-one-books/DO_Apstra.pdf#page=11)。
+设备形态参考 [NVIDIA Spectrum SN2000 硬件手册](https://docs.nvidia.com/nvidia-spectrum-sn2000-1u-switch-systems-hardware-user-manual.pdf)；介质与连接型式参考 [Cisco 100GBASE-SR4 规格](https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/transceiver-modules/datasheet-c78-736282.html)和 [Corning 3 mm MPO 跳线规格](https://ecatalog.corning.com/optical-communications/IN/en/Fiber-Optic-Cable-Assemblies/Indoor-Cable-Assemblies/Multifiber-Indoor-Cable-Assemblies/12-Fiber-MTP%C2%AE-PRO-Jumper/p/J757512QEZ-NB003MI)；梯式桥架和护弯件参考 [Eaton 梯式桥架设计指南](https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/b-line-cable-tray-design-considerations.pdf#page=4)及 [KwikSplice 侧壁护弯出线件](https://www.eaton.com/my/en-us/catalog/support-systems/kwiksplice-cable-tray.html)。室内拓扑参考 [Juniper 叶脊组网示例](https://www.juniper.net/documentation/en_US/day-one-books/DO_Apstra.pdf#page=11)。
 
 在仓库根目录运行 `node designs/uplink/build-model.mjs` 可重新生成 GLB。

@@ -38,7 +38,10 @@ for (const id of computeIds) {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'impact-row'
-  button.addEventListener('click',() => setFilter(state.filter===id ? null : id))
+  button.addEventListener('click',event => {
+    setFilter(state.filter===id ? null : id)
+    revealScene(event)
+  })
   impacts.set(id,button)
   byId('impact').append(button)
 }
