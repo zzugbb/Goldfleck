@@ -215,7 +215,7 @@ function obstructions() {
   const overhead=new Group(), cart=new Group()
   const pipe=cases.overhead.obstacle
   const x=(pipe.min[0]+pipe.max[0])/2, y=(pipe.min[1]+pipe.max[1])/2, z=(pipe.min[2]+pipe.max[2])/2
-  cylinder(overhead,'Overhead pipe crossing the lift envelope',v(x,y,z),sideways,.042,pipe.max[0]-pipe.min[0],obstacle)
+  const pipeBody=cylinder(overhead,'Overhead pipe crossing the lift envelope',v(x,y,z),sideways,.042,pipe.max[0]-pipe.min[0],obstacle)
   for(const end of [pipe.min[0]+.027,pipe.max[0]-.027]){
     cylinder(overhead,'Overhead grooved coupling',v(end,y,z),sideways,.047,.025,steel)
     box(overhead,'Drop-rod hanger',v(end,y+.176,z),v(.014,.265,.014),dark,.002)
@@ -224,7 +224,7 @@ function obstructions() {
   const caseWidth=b.max[0]-b.min[0],caseDepth=b.max[2]-b.min[2]
   const join=1.617
   box(cart,'Tool case body',v(p.x,(b.min[1]+join)/2,p.z),v(caseWidth-.009,join-b.min[1],caseDepth-.009),obstacle,.010)
-  box(cart,'Tool case lid',v(p.x,(join+b.max[1])/2+.003,p.z),v(caseWidth,b.max[1]-join-.006,caseDepth),obstacle,.010)
+  const caseLid=box(cart,'Tool case lid',v(p.x,(join+b.max[1])/2+.003,p.z),v(caseWidth,b.max[1]-join-.006,caseDepth),obstacle,.010)
   box(cart,'Recessed tool case gasket',v(p.x,join+.003,p.z),v(caseWidth-.020,.009,caseDepth-.021),rubber,.003)
   for(const dx of [-.174,.174])box(cart,'Over-centre lid latch',v(p.x+dx,join,b.max[2]+.001),v(.047,.054,.012),edge)
   box(cart,'Recessed carry grip base',v(p.x,1.568,b.max[2]),v(.168,.051,.009),rubber)
@@ -236,7 +236,11 @@ function obstructions() {
     cylinder(cart,'Rubber cart caster',v(p.x+dx,.066,p.z+dz),sideways,.060,.042,rubber,28)
     box(cart,'Caster fork',v(p.x+dx,.137,p.z+dz),v(.064,.075,.068),steel,.006)
   }
-  return {overhead,cart}
+  const obstacleTags={
+    overhead:{part:pipeBody,name:'上方横管',points:[v(axis[0],y-.013,z+.040),v(axis[0],y+.025,z-.034)]},
+    cart:{part:caseLid,name:'推车工具箱',points:[v(p.x,b.max[1],p.z),v(p.x+.10,b.max[1]-.027,b.max[2])]},
+  }
+  return {overhead,cart,obstacleTags}
 }
 
 function outline() {

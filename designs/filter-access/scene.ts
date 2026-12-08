@@ -9,7 +9,7 @@ import { pointsAt, type Case } from './data'
 import { createModel, parkedClamp, seatedClamp } from './model'
 
 export type View = 'overview' | 'near' | 'clamp'
-export type SceneState = { condition: Case; progress:number; view:View; envelope:boolean }
+export type SceneState = { condition: Case; progress:number; view:View; envelope:boolean; stopped:boolean }
 const overview = new Vector3(-.76,.42,1).normalize()
 const closeup = new Vector3(-.72,.27,1).normalize()
 const installedView = new Vector3(-.62,.23,1).normalize()
@@ -59,13 +59,16 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
   const markerNames=['Clamp latch marker','Upper clamp marker','Lower clamp marker']
   const clampMarkers=[model.workingClamp,model.restingClamp].map(clamp=>markerNames.map(name=>clamp.getObjectByName(name)!))
   let width=1,height=1,pending=0,failed=false
-  let state:SceneState={condition:'clear',progress:0,view:'overview',envelope:true}
+  let state:SceneState={condition:'clear',progress:0,view:'overview',envelope:true,stopped:false}
 
   function redraw(){if(!pending&&!failed)pending=requestAnimationFrame(draw)}
   function frame(reset:boolean){
     const ratio=width/height
     camera.left=-ratio/2;camera.right=ratio/2;camera.top=.5;camera.bottom=-.5
-    if(!reset)eye.copy(camera.position).sub(controls.target)
+    if(reset){
+      controls.enableDamping=false
+      controls.update()
+    }else eye.copy(camera.position).sub(controls.target)
     if(state.view==='clamp'){
       const removed=state.progress>0
       camera.zoom=Math.min(.90*ratio/.60,.82/.53)
@@ -83,15 +86,21 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
     }
     camera.updateProjectionMatrix()
     camera.position.copy(controls.target).add(eye);controls.update()
+    controls.enableDamping=true
+  }
+  function obstruction(){
+    if(state.stopped&&state.view!=='clamp'&&state.condition!=='clear')return model.blocks.obstacleTags[state.condition]
   }
   function visibleAnchor(){
     const clamp=state.view==='clamp'
-    const selected=clamp?(state.progress>0?model.restingClamp:model.workingClamp):model.moving
+    const blocker=obstruction()
+    const selected=blocker?.part??(clamp?(state.progress>0?model.restingClamp:model.workingClamp):model.moving)
     const anchors=state.condition==='cart'&&state.progress>2
       ? [...basketAnchors,...faceAnchors]:[...faceAnchors,...basketAnchors]
     const markers=clampMarkers[state.progress>0?1:0]
-    for(let i=0;i<(clamp?markers.length:anchors.length);i++){
-      if(clamp)point.setFromMatrixPosition(markers[i].matrixWorld)
+    for(let i=0;i<(blocker?.points.length??(clamp?markers.length:anchors.length));i++){
+      if(blocker)point.copy(blocker.points[i])
+      else if(clamp)point.setFromMatrixPosition(markers[i].matrixWorld)
       else {const [x,y,z]=anchors[i];point.set(x,y,z).applyMatrix4(selected.matrixWorld)}
       point.project(camera)
       if(Math.max(Math.abs(point.x),Math.abs(point.y))>.94)continue
@@ -108,9 +117,13 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
     }
   }
   function placeBadge(){
+    const blocker=obstruction()
     const anchor=visibleAnchor()
     badge.hidden=leader.hidden=!anchor
     if(!anchor)return
+    const label=blocker?.name??(state.view==='clamp'?(state.progress===0?'筒口卡箍':'已拆下的卡箍'):'所查滤网')
+    if(badge.textContent!==label)badge.textContent=label
+    host.toggleAttribute('data-obstruction',Boolean(blocker))
     const x=(anchor.x+1)*width/2, y=(1-anchor.y)*height/2
     const left=Math.min(width-badge.offsetWidth-8,Math.max(8,x+21))
     const top=Math.min(height-badge.offsetHeight-52,Math.max(52,y-31-badge.offsetHeight))
@@ -136,7 +149,6 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
     model.moving.position.set(...pointsAt(state.progress));model.envelope.position.copy(model.moving.position)
     model.envelope.visible=state.envelope&&state.view!=='clamp'
     model.workingClamp.visible=state.progress===0;model.restingClamp.visible=!model.workingClamp.visible
-    badge.textContent=state.view==='clamp'?(state.progress===0?'筒口卡箍':'已拆下的卡箍'):'所查滤网'
     model.blocks.overhead.visible=state.condition==='overhead';model.blocks.cart.visible=state.condition==='cart'
     const refit=changedView||(changedClamp&&state.view==='clamp')
     if(refit||(changedModel&&state.view==='near'))frame(refit)
