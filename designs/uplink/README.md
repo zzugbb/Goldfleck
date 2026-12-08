@@ -16,4 +16,6 @@
 
 设备形态参考 [NVIDIA Spectrum SN2000 硬件手册](https://docs.nvidia.com/nvidia-spectrum-sn2000-1u-switch-systems-hardware-user-manual.pdf)；介质与连接型式参考 [Cisco 100GBASE-SR4 规格](https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/transceiver-modules/datasheet-c78-736282.html)和 [Corning 3 mm MPO 跳线规格](https://ecatalog.corning.com/optical-communications/IN/en/Fiber-Optic-Cable-Assemblies/Indoor-Cable-Assemblies/Multifiber-Indoor-Cable-Assemblies/12-Fiber-MTP%C2%AE-PRO-Jumper/p/J757512QEZ-NB003MI)；梯式桥架和护弯件参考 [Eaton 梯式桥架设计指南](https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/b-line-cable-tray-design-considerations.pdf#page=4)及 [KwikSplice 侧壁护弯出线件](https://www.eaton.com/my/en-us/catalog/support-systems/kwiksplice-cable-tray.html)。室内拓扑参考 [Juniper 叶脊组网示例](https://www.juniper.net/documentation/en_US/day-one-books/DO_Apstra.pdf#page=11)。
 
+端口近景可分辨冲压金属笼、口沿弹片、光模块壳和 MPO 插头。光模块主体截面按 18.35 × 8.5 mm 建模。双排端口笼的冲压构造和弹片参考 TE 的堆叠式连接座，端口编号沿用样板台账。[SFF-8661 模块图纸](https://members.snia.org/document/dl/25959#page=13) · [TE 2227666-2 连接座](https://www.te.com/en/product-2227666-2.html)
+
 在仓库根目录运行 `node designs/uplink/build-model.mjs` 可重新生成 GLB。

@@ -20,7 +20,11 @@ const m = {
   tile:[finish('Access tile 1','#555c5b',.12,.74),finish('Access tile 2','#596360',.12,.74),finish('Access tile 3','#5d6461',.12,.74)],
   lining:finish('Molded cable guide','#252f34',.11,.68),
   saddle:finish('Fiber spillover saddle','#9e7650',.19,.46),
-  switch:finish('Switch folded face','#70808b',.61,.43),
+  switch:finish('Switch folded face','#55626a',.65,.43),
+  cage:finish('Nickel silver port cage','#919697',.88,.35),
+  cageRecess:finish('Shadowed nickel silver inside the cage','#353e42',.52,.56),
+  spring:finish('Nickel plated spring fingers','#afb0aa',.86,.29),
+  transceiver:finish('Die-cast transceiver shell','#afb5b5',.83,.32),
   plug:finish('MPO body','#397871',.23,.5),
   aqua:finish('Aqua multimode jacket','#318e88',.12,.52),
   ink:finish('Port legend stock','#d4dfd9',.07,.58),
@@ -96,7 +100,7 @@ function portNumbers(parent: Group,cabinet: Cabinet) {
 function switchFace(root: Group,id: Cabinet) {
   const x = cabinets[id].x, y = switchY(id)
   const unit = group(root,'Switch_'+cabinets[id].name)
-  box(unit,[.427,.043,.381],[x,y,railFace-.205],m.graphite,'Switch_chassis',.002)
+  box(unit,[.427,.043,.332],[x,y,railFace-.2295],m.graphite,'Switch_chassis',.002)
   const housing = group(unit,'Port_side')
   for (const lineY of [-.020,.020])
     box(housing,[.448,.0048,.022],[x,y+lineY,railFace-.008],m.switch)
@@ -105,28 +109,36 @@ function switchFace(root: Group,id: Cabinet) {
     box(housing,[.036,.042,.020],[x+offset,y,railFace-.008],m.switch,'Rack_ear',.0015)
     screw(housing,.0038,.004,[x+offset,y,railFace+.004],true,m.steel)
   }
-  const led: Point[] = []
+  const led: Point[] = [], springs: Point[] = []
   for (let p=1;p<=32;p++) {
     const [px,py,pz] = portPoint({cabinet:id,port:p})
     const port = group(unit,`QSFP_${id}_${padPort(p)}`,[px,py,pz])
-    box(port,[.0158,.0108,.0043],[0,0,-.0112],m.cavity,'Cage_interior')
+    box(port,[.019,.0095,.006],[0,0,-.0585],m.cavity,'Cage_connector_depth')
     for (const side of [-1,1]) {
-      box(port,[.0181,.0018,.012],[0,side*.00641,-.0038],m.steel)
-      box(port,[.00125,.0127,.012],[side*.0084,0,-.0038],m.steel)
+      box(port,[.0193,.0006,.050],[0,side*.00495,-.0335],m.cageRecess,'Stamped_cage_wall')
+      box(port,[.00055,.0105,.050],[side*.0098,0,-.0335],m.cageRecess,'Stamped_cage_wall')
+      box(port,[.0193,.0006,.0075],[0,side*.00495,-.00475],m.cage,'Cage_lead_in')
+      box(port,[.00055,.0105,.0075],[side*.0098,0,-.00475],m.cage,'Cage_lead_in')
+      box(port,[.020,.00125,.0024],[0,side*.00525,.0004],m.cage,'Bezel_flange',.00025)
+      box(port,[.0010,.0103,.0024],[side*.00998,0,.0004],m.cage,'Bezel_flange',.0002)
+      for(const offset of [-.0072,-.0036,0,.0036,.0072])
+        springs.push([px+offset,py+side*.00518,pz+.0011])
     }
     if (links.some(link=>[link.source,link.target].some(end=>end.cabinet===id&&end.port===p)))
-      led.push([px+.0097,py,railFace+.0022])
+      led.push([px+.01092,py,railFace+.0014])
   }
+  repeat(unit,[.00225,.00055,.00185],springs,m.spring)
   portNumbers(unit,id)
-  repeat(unit,[.0017,.0022,.0017],led,m.green)
+  repeat(unit,[.00084,.0019,.0015],led,m.green)
   box(unit,[.016,.006,.002],[x+.199,y+.012,railFace+.002],m.ink,'Status_legend')
   box(unit,[.0025,.0025,.002],[x+.192,y-.008,railFace+.003],m.amber,'Status_indicator')
 }
 
 function installedConnector(root: Group,end: Endpoint,id: string,name: string) {
   const connector = group(root,`Connector_${id}_${name}`,portPoint(end))
-  box(connector,[.0162,.0115,.026],[0,0,.005],m.edge,'QSFP28_shell',.001)
-  box(connector,[.0149,.0102,.005],[0,0,.018],m.steel,'QSFP_retainer_lip',.0007)
+  // SFF-8661 keeps the module body below the lip and inside the host cage.
+  box(connector,[.01835,.0085,.069],[0,0,-.019],m.transceiver,'QSFP28_shell',.00045)
+  box(connector,[.0191,.0096,.0039],[0,0,.0168],m.cage,'QSFP_retainer_lip',.00045)
   box(connector,[.0138,.0094,.007],[0,0,.020],m.cavity,'Optical_receptacle',.0008)
   box(connector,[.0126,.0090,.019],[0,0,.029],m.plug,'MPO12_push_pull_body',.001)
   box(connector,[.0078,.0017,.013],[0,.0051,.033],m.plug,'MPO_latch',.0006)
@@ -137,7 +149,7 @@ function installedConnector(root: Group,end: Endpoint,id: string,name: string) {
   connector.add(boot)
   for (const z of [.043,.049,.055,.061])
     screw(connector,.0049-(z-.043)*.148,.0021,[0,0,z],true,m.plug)
-  box(connector,[.0021,.0024,.028],[-.0077,-.0040,.031],m.edge,'QSFP_extract_tab',.0006)
+  box(connector,[.0018,.0022,.028],[-.0089,-.00365,.031],m.edge,'QSFP_extract_tab',.00055)
   screw(connector,fiberRadius,.016,[0,0,.064],true,m.aqua)
 }
 
