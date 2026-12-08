@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DataTexture, ExtrudeGeometry, Float32BufferAttribute,
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DataTexture, ExtrudeGeometry, Float32BufferAttribute,
   Group, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial,
   Path, RepeatWrapping, Shape, TorusGeometry,
   TubeGeometry, Vector2, Vector3,
@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PartId } from './data'
 
-type Target = { part: Group; anchors: Vector3[]; center: Vector3; size: Vector3 }
+type Target = { part: Group; anchors: Vector3[]; center: Vector3; size: Vector3; inspectionBounds: Box3 }
 type Profile = ReadonlyArray<readonly [height: number, radius: number]>
 
 const vec = (x: number, y: number, z: number) => new Vector3(x, y, z)
@@ -21,11 +21,13 @@ const roof = .962
 const underside = .457
 const guardHeight = 1.095
 const connectionEnd = -length / 2
-const pipeTip = connectionEnd - .121
+const pipeSide = width / 2
+const pipeTip = pipeSide + .121
 const pipeRadius = .0269875
-const pipeZ = -.438
+const pipeX = connectionEnd + .100
 const inletY = .663
 const outletY = .561
+const inward = vec(0, 0, -1)
 
 function rollingGrain() {
   const w = 128, h = 256, pixels = new Uint8Array(w * h * 4)
@@ -64,7 +66,6 @@ const guardPaint = new MeshStandardMaterial({ color: '#263337', metalness: .25, 
 const motorPaint = new MeshStandardMaterial({ color: '#435558', metalness: .30, roughness: .54 })
 const rubber = new MeshStandardMaterial({ color: '#272e2f', roughness: .82 })
 const copper = new MeshStandardMaterial({ color: '#ab6b4d', metalness: .73, roughness: .36 })
-const machinedCopper = new MeshStandardMaterial({ color: '#bc7c5c', metalness: .74, roughness: .32 })
 
 function box(parent: Group, material: MeshStandardMaterial, x: number, y: number, z: number,
   sx: number, sy: number, sz: number, bevel = .002) {
@@ -126,26 +127,36 @@ function skin(root: Group) {
   const endH = roof - underside - .007
   const midY = underside + endH / 2
   for (const sign of [-1, 1]) {
-    const shape = ovalPlate(width - .006, endH, .009)
-    if (sign === -1) {
-      hole(shape, pipeZ, inletY - midY, .0314)
-      hole(shape, pipeZ, outletY - midY, .0314)
+    const x = sign * (length / 2 - .0032)
+    if (sign < 0) {
+      const seamY = .575
+      const access = sheet(root, ovalPlate(width - .006, roof - .007 - seamY - .002, .008),
+        .0032, aluminium, vec(x, (roof - .007 + seamY + .002) / 2, 0))
+      access.rotation.y = -Math.PI / 2
+      access.name = 'Solid short-end electrical access cover'
+      const apron = sheet(root, ovalPlate(width - .006, seamY - underside, .006),
+        .0032, foldedEdge, vec(x + .001, (seamY + underside) / 2, 0))
+      apron.rotation.y = -Math.PI / 2
+    } else {
+      const end = sheet(root, ovalPlate(width - .006, endH, .009), .0032, aluminium, vec(x, midY, 0))
+      end.rotation.y = Math.PI / 2
+      end.name = 'Closed rear end panel'
     }
-    const end = sheet(root, shape, .0032, aluminium, vec(sign * (length / 2 - .0032), midY, 0))
-    end.rotation.y = sign * Math.PI / 2
-    end.name = sign < 0 ? 'Connection-end skin with two relieved tube holes' : 'Closed rear end panel'
     for (const h of [.475, .927]) for (const z of [-.490, .490]) {
       cylinder(root, fastener, vec(sign * (length / 2 + .0016), h, z), along, .0045, .004, 12)
     }
   }
 
   for (const sign of [-1, 1]) {
-    const apronTop = .575
     for (const x of [-length / 4, length / 4]) {
-      box(root, aluminium, x, (roof - .007 + apronTop) / 2, sign * (width / 2 - .0021),
-        length / 2 - .004, roof - .007 - apronTop, .0042, .002)
-      box(root, foldedEdge, x, (underside + apronTop) / 2, sign * (width / 2 - .0008),
-        length / 2 - .004, apronTop - underside, .004, .002)
+      if (sign > 0 && x < 0) {
+        const panel = ovalPlate(length / 2 - .004, endH, .006)
+        hole(panel, pipeX - x, inletY - midY, .0314)
+        hole(panel, pipeX - x, outletY - midY, .0314)
+        sheet(root, panel, .0042, aluminium, vec(x, midY, pipeSide - .0042)).name = 'Long-side tube sheet with two relieved openings'
+      } else {
+        box(root, aluminium, x, midY, sign * (width / 2 - .0021), length / 2 - .004, endH, .0042, .002)
+      }
       box(root, foldedEdge, x, underside + .018, sign * (width / 2 - .013), length / 2 - .003, .027, .025, .003)
       box(root, foldedEdge, x, roof - .013, sign * (width / 2 - .007), length / 2 - .003, .024, .019, .003)
     }
@@ -158,9 +169,10 @@ function skin(root: Group) {
   box(root, galvanized, 0, .746, 0, .010, .398, 1.061, .002).name = 'Full-width division between the fan chambers'
   // The disconnect is on the connection-end door shown in DPN000274.
   const controlX = connectionEnd - .001
-  cylinder(root, fastener, vec(controlX, .768, .431), along, .032, .010)
-  cylinder(root, rubber, vec(controlX - .006, .768, .431), along, .024, .015)
-  const handle = box(root, guardPaint, controlX - .016, .768, .431, .014, .018, .038, .004)
+  cylinder(root, fastener, vec(controlX, .768, -.431), along, .032, .010)
+  cylinder(root, rubber, vec(controlX - .006, .768, -.431), along, .024, .015)
+  const handle = box(root, guardPaint, controlX - .016, .768, -.431, .014, .018, .038, .004)
+  handle.name = 'Short-end electrical disconnect handle'
   handle.rotation.x = -.38
 }
 
@@ -177,26 +189,34 @@ function fanDeck(root: Group, x: number) {
 }
 
 function supportLegs(root: Group) {
-  const anchorX = 2.083 / 2
-  const anchorZ = .957 / 2
+  const wing = .108, flange = .048, skin = .004
+  const heelX = 2.083 / 2 + .044, heelZ = .957 / 2 + .044
+  const bottom = .005, top = .544, midY = (bottom + top) / 2
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * anchorX, z = sz * anchorZ
-    const base = ovalPlate(.108, .092, .008)
-    hole(base, -.028 * sx, 0, .007)
-    hole(base, .027 * sx, .025 * sz, .007)
-    const foot = sheet(root, base, .005, aluminium, vec(x, 0, z))
+    const x = sx * heelX, z = sz * heelZ
+    const base = new Shape()
+    base.moveTo(0, 0)
+    for (const [u, v] of [[wing, 0], [wing, flange], [flange, flange], [flange, wing], [0, wing]]) {
+      base.lineTo(-sx * u, sz * v)
+    }
+    base.closePath()
+    hole(base, -.044 * sx, .015 * sz, .007)
+    hole(base, -.015 * sx, .044 * sz, .007)
+    const foot = sheet(root, base, bottom, aluminium, vec(x, 0, z))
     foot.rotation.x = -Math.PI / 2
-    foot.name = 'DPN000274-style anchor foot with real bolt holes'
+    foot.name = 'Equal-arm L-shaped foot with two 14 mm anchor holes'
 
-    const column = ovalPlate(.094, .535, .008)
-    hole(column, 0, .200, .011)
-    const web = sheet(root, column, .005, galvanized, vec(x, .2725, z + .036 * sz))
-    if (sz > 0) web.rotateY(Math.PI)
-    box(root, foldedEdge, x + .042 * sx, .2725, z + .016 * sz, .006, .535, .048, .003)
-    box(root, foldedEdge, x, .499, z, .098, .111, .030, .003)
+    const column = ovalPlate(wing, top - bottom, .005)
+    hole(column, 0, .393 - midY, .013)
+    const xWing = sheet(root, column, skin, foldedEdge, vec(x - wing / 2 * sx, midY, z - (sz > 0 ? skin : 0)))
+    xWing.name = 'Long wing of folded leg with lifting hole'
+    const zWing = sheet(root, column, skin, foldedEdge, vec(x - (sx > 0 ? skin : 0), midY, z - wing / 2 * sz))
+    zWing.rotation.y = Math.PI / 2
+    zWing.name = 'Short wing of folded leg with lifting hole'
+    box(root, galvanized, x - .046 * sx, .504, .521 * sz, .116, .083, .063, .003).name = 'Leg seat at the base rail'
     for (const h of [.476, .524]) {
-      cylinder(root, fastener, vec(x + .023 * sx, h, z + .046 * sz), front, .0081, .007, 6)
-      cylinder(root, steel, vec(x - .025 * sx, h, z + .046 * sz), front, .007, .005, 6)
+      cylinder(root, fastener, vec(x - .073 * sx, h, z + .0023 * sz), front, .0067, .005, 6)
+      cylinder(root, steel, vec(x + .0023 * sx, h, z - .073 * sz), along, .0067, .005, 6)
     }
   }
 }
@@ -214,7 +234,8 @@ function coil(root: Group) {
       const s = (i - 1) * 4
       finIndices.push(s, s + 4, s + 1, s + 1, s + 4, s + 5,
         s + 2, s + 3, s + 6, s + 3, s + 7, s + 6,
-        s, s + 2, s + 4, s + 2, s + 6, s + 4)
+        s, s + 2, s + 4, s + 2, s + 6, s + 4,
+        s + 1, s + 5, s + 3, s + 3, s + 5, s + 7)
     }
   }
   finIndices.push(0, 1, 2, 1, 3, 2, segments * 4, segments * 4 + 2, segments * 4 + 1,
@@ -223,14 +244,17 @@ function coil(root: Group) {
   finShape.setAttribute('position', new Float32BufferAttribute(finPositions, 3))
   finShape.setIndex(finIndices)
   finShape.computeVertexNormals()
-  const count = 245
-  const fins = new InstancedMesh(finShape, finAluminium, count)
+  const count = 256, bridgeHalf = .034
   const place = new Matrix4()
-  for (let index = 0; index < count; index++) {
-    fins.setMatrixAt(index, place.makeTranslation((index / (count - 1) * 2 - 1) * finX, 0, 0))
+  for (const side of [-1, 1]) {
+    const fins = new InstancedMesh(finShape, finAluminium, count)
+    for (let index = 0; index < count; index++) {
+      const x = bridgeHalf + index / (count - 1) * (finX - bridgeHalf)
+      fins.setMatrixAt(index, place.makeTranslation(side * x, 0, 0))
+    }
+    fins.name = 'Corrugated aluminium fins in one of the two intake openings'
+    root.add(fins)
   }
-  fins.name = 'Corrugated aluminium fin bank at bottom air intake'
-  root.add(fins)
 
   const span = 2 * finX + .016
   for (let row = 0; row < 3; row++) for (let i = 0; i < 18; i++) {
@@ -239,6 +263,7 @@ function coil(root: Group) {
   }
   for (const x of [-1.072, 1.072]) box(root, galvanized, x, .530, 0, .024, .135, .960, .003)
   for (const z of [-.462, .462]) box(root, galvanized, 0, .477, z, 2.157, .035, .024, .003)
+  box(root, galvanized, 0, .492, 0, .072, .069, .947, .004).name = 'Centre member dividing the two bottom air-intake openings'
 }
 
 function fanBlade() {
@@ -266,7 +291,7 @@ function fanBlade() {
     indices.push(c, c + 1, d, d, c + 1, d + 1)
   }
   function join(a: number, b: number) {
-    indices.push(a, a + layerSize, b, b, a + layerSize, b + layerSize)
+    indices.push(a, b, a + layerSize, b, b + layerSize, a + layerSize)
   }
   for (let i = 0; i < radialSegments; i++) {
     const a = i * row
@@ -301,8 +326,9 @@ function guardGeometry() {
   }
   for (let i = 0; i < 8; i++) {
     const theta = i * Math.PI / 4 + Math.PI / 8
-    const ridge = new CatmullRomCurve3([.025, .129, .250, .314, .340, .371, .389, .405].map(r =>
-      vec(r * Math.cos(theta), r > .389 ? .006 : Math.min(.130, wireHeight(r) + .0011), r * Math.sin(theta))))
+    const tip = i % 2 ? .392 : .405
+    const ridge = new CatmullRomCurve3([.025, .129, .250, .314, .340, .371, .389, tip].map(r =>
+      vec(r * Math.cos(theta), r > .389 ? .0052 : Math.min(.130, wireHeight(r) + .0011), r * Math.sin(theta))))
     wires.push(new TubeGeometry(ridge, 26, .00275, 8, false))
   }
   const welded = mergeGeometries(wires)!
@@ -364,36 +390,42 @@ function fan(root: Group, x: number, guard: BufferGeometry, blade: BufferGeometr
     part,
     anchors: [vec(x, 1.093, 0), vec(x, .970, .374), vec(x, .918, .145)],
     center: vec(near, .965, .008), size: vec(1.345, .51, .96),
+    inspectionBounds: new Box3(vec(x - .416, roof - .072, -.416), vec(x + .416, guardHeight, .416)),
   }
 }
 
 function connection(root: Group, y: number): Target {
   const part = new Group()
-  part.position.set(pipeTip, y, pipeZ)
+  part.position.set(pipeX, y, pipeTip)
   part.name = y === inletY ? 'Upper header copper inlet, OD 2⅛ inches' : 'Lower header copper outlet, OD 2⅛ inches'
   root.add(part)
-  const wall = .0028, lengthAtPanel = connectionEnd - pipeTip
-  turn(part, copper, vec(0, 0, 0), along, [
-    [0, pipeRadius - wall], [0, pipeRadius - .00065], [.0011, pipeRadius], [lengthAtPanel + .029, pipeRadius],
-    [lengthAtPanel + .029, pipeRadius - wall], [0, pipeRadius - wall],
+  const wall = .0028, lengthAtPanel = pipeTip - pipeSide
+  const stem = turn(part, copper, vec(0, 0, 0), inward, [
+    [0, 0], [0, .004], [.004, .0105], [.010, .0194], [.018, .0245], [.030, pipeRadius],
+    [lengthAtPanel + .029, pipeRadius], [lengthAtPanel + .029, pipeRadius - wall],
+    [.030, pipeRadius - wall], [.018, .0212], [.009, .013], [.005, 0], [0, 0],
   ])
-  turn(part, machinedCopper, vec(0, 0, 0), along, [
-    [.008, pipeRadius - .0002], [.008, pipeRadius + .00028], [.033, pipeRadius + .00028],
-    [.035, pipeRadius - .0002], [.008, pipeRadius - .0002],
-  ])
+  stem.name = 'Factory spun-shut copper connection'
+  const points = stem.geometry.attributes.position
+  for (let i = 0; i < points.count; i++) {
+    const h = points.getY(i)
+    if (h < .031) points.setZ(i, points.getZ(i) * (.59 + .41 * h / .031))
+  }
+  stem.geometry.computeVertexNormals()
   if (y === inletY) {
-    const chargeTap = vec(.083, pipeRadius + .0045, 0)
+    const chargeTap = vec(0, pipeRadius + .0045, -.083)
     cylinder(part, copper, chargeTap, up, .0082, .014)
     cylinder(part, steel, chargeTap.clone().addScaledVector(up, .0115), up, .0058, .010, 6).name = 'Capped factory charge valve'
   }
-  turn(root, galvanized, vec(connectionEnd - .004, y, pipeZ), along, [
-    [0, .0298], [0, .0354], [.004, .0354], [.008, .0306], [.008, .0298], [0, .0298],
+  turn(root, foldedEdge, vec(pipeX, y, pipeSide + .0014), inward, [
+    [0, .0298], [0, .0317], [.0022, .033], [.005, .0314], [.005, .0298], [0, .0298],
   ]).name = 'Formed relief edge in the tube sheet'
   return {
     part,
-    anchors: [vec(pipeTip + .049, y + .014, pipeZ), vec(pipeTip + .003, y, pipeZ + .026), vec(pipeTip + .087, y - .012, pipeZ - .022)],
-    center: vec(connectionEnd - .003, (inletY + outletY) / 2, pipeZ + .026),
-    size: vec(.45, .31, .40),
+    anchors: [vec(pipeX, y + .014, pipeTip - .049), vec(pipeX - .005, y, pipeTip - .003), vec(pipeX + .022, y - .012, pipeTip - .087)],
+    center: vec(pipeX + .026, (inletY + outletY) / 2, pipeSide + .041), size: vec(.32, .31, .38),
+    inspectionBounds: new Box3(vec(pipeX - pipeRadius, y - pipeRadius, pipeSide),
+      vec(pipeX + pipeRadius, y + (y === inletY ? .048 : pipeRadius), pipeTip)),
   }
 }
 

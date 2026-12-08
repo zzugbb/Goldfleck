@@ -66,11 +66,15 @@ function groundShadow(scene: Scene) {
 const clamped = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max))
 const rowDirection = new Vector3(-1.08, .94, 1.75).normalize()
 const compactDirection = new Vector3(-.97, .88, 1.54).normalize()
+const undersideDirection = new Vector3(-.47, -.49, 1.78).normalize()
 const fanDetail = new Vector3(-.77, 1.53, 1.42).normalize()
-const portDetail = new Vector3(-1.84, .57, 1.03).normalize()
+const portDetail = new Vector3(-.91, .53, 1.85).normalize()
+const minimumZoom = .72
+const maximumZoom = 2.8
+const centeredFanZoom = 1.45
 const markerOffsets = {
   'fan-1': [-35, -38], 'fan-2': [25, -34],
-  inlet: [-43, -12], outlet: [-36, 37],
+  inlet: [-48, -30], outlet: [-40, 32],
 } satisfies Record<PartId, [number, number]>
 const keyboardRotation = {
   ArrowLeft: [-.16, 0], ArrowRight: [.16, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12],
@@ -84,8 +88,7 @@ function overlaps(a: ScreenRect, b: ScreenRect, gap: number) {
   return a.left < b.right + gap && a.right + gap > b.left && a.top < b.bottom + gap && a.bottom + gap > b.top
 }
 
-function partCorners(part: Object3D) {
-  const { min, max } = new Box3().setFromObject(part, true)
+function boxCorners({ min, max }: Box3) {
   const corners: Vector3[] = []
   for (const x of [min.x, max.x]) {
     for (const y of [min.y, max.y]) {
@@ -129,7 +132,7 @@ function fitOverview(root: Object3D, frame: Frame) {
   return { frame: { ...frame, center }, width: rightmost - left, height: top - bottom }
 }
 
-export function mountScene(container: HTMLElement, onPick: (target: PartId) => void) {
+export function mountScene(container: HTMLElement, onPick: (target: PartId) => void, onViewUnavailable: () => void) {
   container.dataset.focus = 'overview'
   container.dataset.renderState = 'loading'
   let renderer: WebGLRenderer | undefined
@@ -167,6 +170,7 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
     root.updateMatrixWorld(true)
     const overview = fitOverview(root, { ...frameBounds, direction: rowDirection })
     const compactOverview = fitOverview(root, { ...frameBounds, direction: compactDirection })
+    const underside = fitOverview(root, { ...frameBounds, direction: undersideDirection })
     const camera = new OrthographicCamera(-.5, .5, .5, -.5, .015, 40)
     const controls = new OrbitControls(camera, canvas)
     controls.enablePan = false
@@ -175,7 +179,7 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
     controls.dampingFactor = .17
     controls.rotateSpeed = .55
     controls.minPolarAngle = .23
-    controls.maxPolarAngle = 1.61
+    controls.maxPolarAngle = 1.86
     canvas.style.touchAction = 'pan-y'
 
     markers = document.createElement('div')
@@ -201,7 +205,8 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
         onPick(target)
       })
       overlay.append(leader, button)
-      return { target, leader, button, anchors: components[target].anchors, corners: partCorners(components[target].part) }
+      const part = components[target]
+      return { target, leader, button, anchors: part.anchors, corners: boxCorners(part.inspectionBounds) }
     })
 
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -210,49 +215,83 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
     const ray = new Raycaster(), pointer = new Vector2()
     const hits: Intersection[] = []
     const visibleMarkers = new Set<PartId>()
-    const instrumentCorners = new Map(labels.map(({ target, corners }) => [target, corners]))
+    const inspectionFrames = new Map(labels.map(({ target, corners }) => {
+      const { inspectionBounds, part } = components[target]
+      return [target, {
+        corners: boxCorners(new Box3().setFromObject(part, true)),
+        detailCorners: corners,
+        detailCenter: inspectionBounds.getCenter(new Vector3()),
+      }]
+    }))
     let selected: PartId | null = null
+    let showUnderside = false
     let width = 1, height = 1, pending = 0, failed = false, zoomRatio = 1
     let transition: { time: number; eye: Vector3; center: Vector3; zoom: number } | undefined
     let interrupted = false
     let down: { x: number; y: number; id: number } | undefined
 
+    function overviewFrame() {
+      return showUnderside ? underside : width < 620 ? compactOverview : overview
+    }
+
     function frame(): Frame {
-      if (!selected) return (width < 620 ? compactOverview : overview).frame
+      if (!selected) return overviewFrame().frame
       const part = components[selected]
       return { center: part.center, size: part.size, direction: parts[selected].kind === 'fan' ? fanDetail : portDetail }
+    }
+
+    function fitLimit(corners: Vector3[], center: Vector3, direction: Vector3) {
+      const { right, up } = viewAxes(direction)
+      let halfWidth = 0, halfHeight = 0
+      for (const corner of corners) {
+        point.copy(corner).sub(center)
+        halfWidth = Math.max(halfWidth, Math.abs(point.dot(right)))
+        halfHeight = Math.max(halfHeight, Math.abs(point.dot(up)))
+      }
+      const horizontalMargin = Math.min(width * .12, 34)
+      const verticalMargin = Math.min(height * .13, 42)
+      return Math.min((width / 2 - horizontalMargin) / (height * halfWidth),
+        (height / 2 - verticalMargin) / (height * halfHeight))
     }
 
     function zoomRange(target: Frame) {
       const aspect = width / height
       if (selected) {
         const fit = 1 / (frameHeight(target, aspect) * 1.26)
-        const corners = instrumentCorners.get(selected)
-        if (!corners) return { base: fit, maxRatio: 2.8 }
-        const { right, up } = viewAxes(target.direction)
-        let halfWidth = 0, halfHeight = 0
-        for (const corner of corners) {
-          point.copy(corner).sub(target.center)
-          halfWidth = Math.max(halfWidth, Math.abs(point.dot(right)))
-          halfHeight = Math.max(halfHeight, Math.abs(point.dot(up)))
-        }
-        const horizontalMargin = Math.min(width * .12, 34)
-        const verticalMargin = Math.min(height * .13, 42)
-        const maximum = Math.min((width / 2 - horizontalMargin) / (height * halfWidth),
-          (height / 2 - verticalMargin) / (height * halfHeight))
-        const base = Math.min(fit, maximum)
-        return { base, maxRatio: Math.min(2.8, maximum / base) }
+        const { corners, detailCorners, detailCenter } = inspectionFrames.get(selected)!
+        const fan = parts[selected].kind === 'fan'
+        const maximum = fitLimit(detailCorners, fan ? detailCenter : target.center, target.direction)
+        // The first frame keeps the neighboring fan in view. Manual zoom fits the visible guard.
+        const base = fan ? Math.min(fit, fitLimit(corners, target.center, target.direction), maximum / centeredFanZoom)
+          : Math.min(fit, maximum)
+        return { base, maxRatio: Math.min(maximumZoom, maximum / base) }
       }
       const compact = width < 620
-      const bounds = compact ? compactOverview : overview
+      const bounds = overviewFrame()
       const availableHeight = Math.max(height - 90, height * .74) / height
       const base = Math.min((compact ? .905 : .892) * aspect / bounds.width, availableHeight / bounds.height)
-      return { base, maxRatio: 2.8 }
+      return { base, maxRatio: maximumZoom }
     }
 
     function zoomFor(target: Frame) {
       const { base, maxRatio } = zoomRange(target)
       return base * Math.min(zoomRatio, maxRatio)
+    }
+
+    function updateZoomActions(maxRatio: number) {
+      container.dataset.canZoomIn = String(zoomRatio < maxRatio - .001)
+      container.dataset.canZoomOut = String(zoomRatio > minimumZoom + .001)
+    }
+
+    function setZoomRatio(ratio: number, target: Frame) {
+      if (selected && parts[selected].kind === 'fan') {
+        const amount = (value: number) => clamped((value - 1) / (centeredFanZoom - 1), 0, 1)
+        const shift = destination.subVectors(inspectionFrames.get(selected)!.detailCenter, target.center)
+          .multiplyScalar(amount(ratio) - amount(zoomRatio))
+        camera.position.add(shift)
+        controls.target.add(shift)
+      }
+      zoomRatio = ratio
     }
 
     // A label and a click share the same hit test, including pipes in front of the part.
@@ -378,13 +417,15 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
       if (!failed && !pending) pending = requestAnimationFrame(draw)
     }
 
-    function move(target: PartId | null, animate: boolean) {
+    function move(target: PartId | null, animate: boolean, fromBelow = false) {
       selected = target
+      showUnderside = fromBelow
       interrupted = false
       zoomRatio = 1
-      container.dataset.focus = target ?? 'overview'
+      container.dataset.focus = target ?? (showUnderside ? 'underside' : 'overview')
       for (const { button, target: key } of labels) button.setAttribute('aria-pressed', String(key === target))
       const f = frame()
+      updateZoomActions(zoomRange(f).maxRatio)
       if (animate && !motion.matches) {
         transition = { time: performance.now(), eye: camera.position.clone(), center: controls.target.clone(), zoom: camera.zoom }
       } else {
@@ -400,11 +441,15 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
 
     function zoom(factor: number) {
       if (failed || !Number.isFinite(factor) || factor <= 0) return
-      if (transition) move(selected, false)
-      const { base, maxRatio } = zoomRange(frame())
-      zoomRatio = clamped(Math.min(zoomRatio, maxRatio) * factor, .72, maxRatio)
+      const target = frame()
+      const { base, maxRatio } = zoomRange(target)
+      const ratio = clamped(zoomRatio * factor, minimumZoom, maxRatio)
+      if (ratio === zoomRatio) return
+      if (transition) move(selected, false, showUnderside)
+      setZoomRatio(ratio, target)
       camera.zoom = base * zoomRatio
       camera.updateProjectionMatrix()
+      updateZoomActions(maxRatio)
       redraw()
     }
 
@@ -414,10 +459,14 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
       const aspect = width / height
       camera.left = -aspect / 2
       camera.right = aspect / 2
-      camera.zoom = zoomFor(frame())
+      const target = frame()
+      const { base, maxRatio } = zoomRange(target)
+      setZoomRatio(Math.min(zoomRatio, maxRatio), target)
+      camera.zoom = base * zoomRatio
       camera.updateProjectionMatrix()
       view.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8, Math.sqrt(2_500_000 / (width * height))))
       view.setSize(width, height, false)
+      updateZoomActions(maxRatio)
       redraw()
     }
 
@@ -465,12 +514,14 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
       if (target && !failed) onPick(target)
     })
     function showFallback() {
+      const viewHadFocus = viewport.contains(document.activeElement)
       failed = overlay.hidden = true
       controls.enabled = false
       down = undefined
       if (pending) cancelAnimationFrame(pending)
       pending = 0
       container.dataset.renderState = 'failed'
+      if (viewHadFocus) onViewUnavailable()
     }
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault()
@@ -492,9 +543,9 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
     resize()
     move(null, false)
     return {
-      focus(target: PartId | null) {
+      focus(target: PartId | null, fromBelow = false) {
         const hiddenInstrument = target && !failed && !transition && !visibleMarkers.has(target)
-        if (target === null || target !== selected || interrupted || hiddenInstrument) move(target, true)
+        if (target === null || target !== selected || interrupted || hiddenInstrument) move(target, true, fromBelow)
       },
       zoom,
     }
@@ -503,6 +554,6 @@ export function mountScene(container: HTMLElement, onPick: (target: PartId) => v
     renderer?.dispose()
     markers?.remove()
     container.dataset.renderState = 'failed'
-    return { focus: (_target: PartId | null) => {}, zoom: (_factor: number) => {} }
+    return { focus: (_target: PartId | null, _fromBelow?: boolean) => {}, zoom: (_factor: number) => {} }
   }
 }

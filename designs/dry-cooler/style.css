@@ -153,9 +153,11 @@ button:not(:disabled) { cursor: pointer; }
 
 .camera-actions button + button { border-inline-start: 1px solid #a0ada5; }
 .camera-actions button[aria-label] { font-size: 21px; font-weight: 400; }
-.camera-actions button:disabled { opacity: .42; }
-.camera-actions button:hover:enabled, #back-parts:hover { background-color: #dceae2; }
+.camera-actions button:is(:disabled, [aria-disabled='true']) { opacity: .42; cursor: default; }
+.camera-actions button:hover:enabled:not([aria-disabled='true'], [aria-pressed='true']), #back-parts:hover { background-color: #dceae2; }
 .camera-actions button:focus-visible, #back-parts:focus-visible { outline-offset: -3px; }
+.camera-actions button[aria-pressed='true'] { background: var(--teal); color: white; }
+.camera-actions button[aria-pressed='true']:focus-visible { outline-color: white; }
 
 .part-leader { pointer-events: none; }
 .part-marker {

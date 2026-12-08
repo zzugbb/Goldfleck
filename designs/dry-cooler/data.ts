@@ -27,14 +27,14 @@ export const parts: Record<PartId, Part> = {
     label: '回水入口',
     code: 'IN',
     kind: 'water',
-    position: '接管端 · 上总管',
-    note: '设施回水从 CDU 流到干冷器，由此进入盘管。',
+    position: '长侧板 · 上总管',
+    note: '接管后，CDU 的设施回水经长侧板上方铜口进入盘管。',
   },
   outlet: {
     label: '供水出口',
     code: 'OUT',
     kind: 'water',
-    position: '接管端 · 下总管',
-    note: '设施水在盘管中冷却后，由此流出干冷器，返回 CDU。',
+    position: '长侧板 · 下总管',
+    note: '接管后，冷却的设施水从长侧板下方铜口流出，返回 CDU。',
   },
 }
