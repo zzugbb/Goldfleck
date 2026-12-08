@@ -7,6 +7,7 @@ const findingTitle=document.querySelector<HTMLElement>('#finding-title')!, findi
 const detailNote=document.querySelector<HTMLElement>('#detail-note')!, detailSource=document.querySelector<HTMLAnchorElement>('#detail-source')!
 const reset=document.querySelector<HTMLButtonElement>('#reset')!, arrows=document.querySelector<HTMLButtonElement>('#arrows')!
 const overview=document.querySelector<HTMLButtonElement>('#overview')!, bay=document.querySelector<HTMLButtonElement>('#bay')!
+const closeup=document.querySelector<HTMLButtonElement>('#closeup')!
 const back=document.querySelector<HTMLButtonElement>('#back-check')!
 const partList=document.querySelector<HTMLUListElement>('#parts')!, readingList=document.querySelector<HTMLElement>('#readings')!
 const routeButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-route]')]
@@ -14,6 +15,7 @@ const levelButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-level
 const partButtons=new Map<Component,HTMLButtonElement>(), readingButtons=new Map<Reading,HTMLButtonElement>()
 const mobile=matchMedia('(max-width: 800px)'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const state:State={...initialState}
+let lastDetail=state.selection
 let scene:ReturnType<typeof import('./scene').mountScene>
 let origin:HTMLElement|undefined
 let listedRoute:Route|undefined
@@ -25,11 +27,14 @@ function scrollToModel(event:MouseEvent){
 }
 
 function choose(selection:Selection, event?:MouseEvent){
-  if(selection.part==='level'&&!selection.reading)selection={part:'level',reading:levels[state.level].reading}
+  if(selection.part==='level'&&!selection.reading){
+    selection=lastDetail?.part==='level'?lastDetail:{part:'level',reading:levels[state.level].reading}
+  }
   const ids:readonly Component[]=routes[state.route].points
   if(!ids.includes(selection.part))state.route=state.route==='intake'?'makeup':'intake'
   state.scope='bay'
   state.selection=selection
+  lastDetail=selection
   origin=event?.currentTarget as HTMLElement|undefined
   update(true)
   if(event)scrollToModel(event)
@@ -64,9 +69,11 @@ function render(){
     frameFailed?(whole?'柜体载入失败，可打开「补液舱」查看部件。':'柜体载入失败，当前仍可核对补液组件。'):
     whole?'正在加载整柜模型…':'正在加载补液组件…'
   reset.disabled=bay.disabled=overview.disabled=!ready
+  closeup.disabled=!ready||!lastDetail
   arrows.disabled=!ready||whole
   overview.setAttribute('aria-pressed',String(whole))
   bay.setAttribute('aria-pressed',String(!whole&&!selected))
+  closeup.setAttribute('aria-pressed',String(Boolean(selected)))
   arrows.setAttribute('aria-pressed',String(!whole&&state.arrows))
   findingTitle.textContent=level.headline
   findingNote.textContent=level.note
@@ -125,11 +132,13 @@ for(const button of levelButtons)button.addEventListener('click',event=>{
 })
 overview.addEventListener('click',()=>{state.scope='overview';state.selection=null;update(true)})
 bay.addEventListener('click',()=>{state.scope='bay';state.selection=null;update(true)})
+closeup.addEventListener('click',()=>{if(lastDetail)choose(lastDetail)})
 arrows.addEventListener('click',()=>{state.arrows=!state.arrows;update()})
 reset.addEventListener('click',()=>scene?.reset())
 back.addEventListener('click',()=>{
-  const part=state.selection?.part?partButtons.get(state.selection.part):null
-  const target=origin?.getClientRects().length?origin:part??inspect
+  const selected=state.selection
+  const selectedButton=selected?.reading?readingButtons.get(selected.reading):selected&&partButtons.get(selected.part)
+  const target=origin?.getClientRects().length?origin:selectedButton??inspect
   target.focus({preventScroll:true})
   target.scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'})
 })

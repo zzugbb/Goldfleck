@@ -97,8 +97,8 @@ nav .gallery-return { color:var(--ink); }
   .scene-head { inset:0 0 auto; height:44px; align-items:center; padding-left:10px; background:#24373e; border-bottom:1px solid #53666a; }
   #view-title { padding:0; background:transparent; }
   .scene-head button { border-width:0 0 0 1px; }
-  .scene-controls { position:static; display:grid; grid-template-columns:repeat(3,1fr); background:#24373e; border:1px solid #53666a; border-top:0; }
-  .scene-controls button { border-width:0 0 0 1px; min-width:0; }
+  .scene-controls { position:static; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:#24373e; border:1px solid #53666a; border-top:0; }
+  .scene-controls button { border-width:0 0 0 1px; min-width:0; padding-inline:5px; }
   .scene-controls button:first-child { border-left:0; }
   .scene-controls button+button { margin-left:0; }
   button:enabled { min-height:44px; }
