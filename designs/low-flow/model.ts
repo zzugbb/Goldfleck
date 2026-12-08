@@ -1,6 +1,6 @@
 import {
   BoxGeometry, ConeGeometry, CubicBezierCurve3, CurvePath, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group,
-  LatheGeometry, LineCurve3, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Shape, TubeGeometry,
+  LatheGeometry, LineCurve3, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Path, Shape, TubeGeometry,
   Vector2, Vector3, type Curve,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -27,6 +27,7 @@ const rubber = new MeshStandardMaterial({ color: '#252d2a', roughness: .89 })
 const support = new MeshStandardMaterial({ color: '#77817d', metalness: .43, roughness: .67 })
 const base = new MeshStandardMaterial({ color: '#adb2a7', metalness: .29, roughness: .75 })
 const seam = new MeshStandardMaterial({ color: '#596560', metalness: .67, roughness: .58 })
+const signalJacket = new MeshStandardMaterial({ color: '#384f55', roughness: .73 })
 const screen = new MeshPhysicalMaterial({ color: '#183231', roughness: .37, clearcoat: .52, clearcoatRoughness: .38 })
 const bands = {
   supply: new MeshStandardMaterial({ color: '#287d84', metalness: .13, roughness: .62 }),
@@ -185,6 +186,56 @@ function exchanger(root: Group, low: Vector3, high: Vector3) {
   }
 }
 
+function motorFan(group: Group) {
+  turned(group, paint, at(0, 0, 0), forward, [
+    [-.642, .103], [-.641, .109], [-.633, .116], [-.604, .120], [-.548, .120],
+    [-.548, .116], [-.607, .116], [-.631, .111], [-.639, .103], [-.642, .103],
+  ]).name = 'Pressed steel motor fan shroud'
+  const plate = new Shape()
+  plate.absarc(0, 0, .104, 0, Math.PI * 2, false)
+  for (let row = -7; row <= 7; row++) for (let column = -7; column <= 7; column++) {
+    const x = (column + (row % 2) * .5) * .013, y = row * .012
+    if (Math.hypot(x, y) > .086) continue
+    const opening = new Path()
+    opening.absarc(x, y, .0044, 0, Math.PI * 2, true)
+    plate.holes.push(opening)
+  }
+  const grille = new Mesh(new ExtrudeGeometry(plate, { depth:.0024, bevelEnabled:false, curveSegments:8 }), paintEdge)
+  grille.name = 'Perforated rear fan guard'
+  grille.position.z = -.639
+  group.add(grille)
+  turned(group, rubber, at(0, 0, -.606), forward, [
+    [-.009, 0], [-.009, .025], [.010, .025], [.010, 0],
+  ]).name = 'Fan hub behind guard'
+  for (let i = 0; i < 7; i++) {
+    const blade = new Shape()
+    blade.moveTo(.022, -.004)
+    blade.quadraticCurveTo(.059, -.022, .100, -.012)
+    blade.lineTo(.102, .006)
+    blade.quadraticCurveTo(.067, .026, .022, .012)
+    blade.closePath()
+    const mesh = new Mesh(new ExtrudeGeometry(blade, { depth:.012, bevelEnabled:false, curveSegments:8 }), rubber)
+    mesh.rotation.z = i * Math.PI * 2 / 7
+    mesh.position.z = -.611
+    mesh.name = 'Cooling fan blade'
+    group.add(mesh)
+  }
+  for (const angle of [.5, 2.6, 4.7])
+    bolt(group, at(.097 * Math.cos(angle), .097 * Math.sin(angle), -.641), forward, .004, .006)
+}
+
+function gland(group: Group, face: Vector3, axis: Vector3, scale: number) {
+  const profile:Profile = [[0,.006],[0,.014],[.005,.014],[.010,.013],[.010,.006],[0,.006]]
+  turned(group, darkSteel, face, axis, profile.map(([a,r]) => [a*scale,r*scale]))
+  const nut = new Mesh(new CylinderGeometry(.012*scale,.012*scale,.012*scale,6), flangeSteel)
+  nut.quaternion.setFromUnitVectors(up,axis)
+  nut.position.copy(face).addScaledVector(axis,.015*scale)
+  group.add(nut)
+  turned(group, rubber, face, axis, [[.019*scale,.006*scale],[.019*scale,.010*scale],
+    [.027*scale,.009*scale],[.031*scale,.007*scale],[.031*scale,.006*scale]])
+  return face.clone().addScaledVector(axis,.031*scale)
+}
+
 function pump(group: Group) {
   const casing = new Shape()
   casing.moveTo(.115, .137)
@@ -223,8 +274,9 @@ function pump(group: Group) {
 
   turned(group, darkSteel, at(0, 0, 0), forward, [[-.242, .050], [-.242, .111], [-.215, .113],
     [-.177, .081], [-.154, .071], [-.124, .071], [-.061, .107], [-.008, .119], [.023, .119], [.023, .052], [-.242, .050]])
-  turned(group, paint, at(0, 0, 0), forward, [[-.640, 0], [-.640, .097], [-.628, .114], [-.605, .120],
-    [-.553, .120], [-.542, .107], [-.221, .107], [-.209, .111], [-.190, .108], [-.190, 0]])
+  turned(group, paint, at(0, 0, 0), forward, [[-.573, 0], [-.573, .098], [-.553, .110],
+    [-.542, .107], [-.221, .107], [-.209, .111], [-.190, .108], [-.190, 0]])
+  motorFan(group)
   for (let i = 0; i < 16; i++) {
     const a = 2 * Math.PI * i / 16
     const fin = box(group, paintEdge, -.108 * Math.sin(a), .108 * Math.cos(a), -.405, .008, .041, .258, .003)
@@ -240,6 +292,7 @@ function pump(group: Group) {
     box(group, darkSteel, x, -.237, z, .083, .008, .148, .003).name = 'Pump mounting plate'
     bolt(group, at(x, -.211, z + .059), up, .008)
   }
+  return gland(group, at(.071,.127,-.418), across, 1)
 }
 
 function meter(group: Group, halfWidth: number) {
@@ -252,6 +305,47 @@ function meter(group: Group, halfWidth: number) {
   box(group, flangeSteel, 0, .103, .042, .076, .064, .011, .005)
   box(group, screen, 0, .105, .049, .060, .048, .006, .004)
   for (const x of [-.030, .030]) bolt(group, at(x, .128, .052), forward, .0027, .0027)
+  const rear = forward.clone().negate()
+  const entry = at(0,.098,-.0355)
+  turned(group, flangeSteel, entry, rear, [[0,0],[0,.008],[.006,.008],[.010,.007],[.015,.007],[.015,0]])
+    .name = 'M12 coupling nut'
+  turned(group, rubber, entry, rear, [[.012,0],[.012,.0072],[.017,.0072],[.018,.006],[.026,.0038],[.028,.0035],[.028,0]])
+    .name = 'M12 overmoulded connector'
+  return entry.addScaledVector(rear,.028)
+}
+
+function instrumentWiring(root: Group, motor: Vector3, flow: Vector3) {
+  const group = new Group()
+  group.name = 'Power and measurement wiring'
+  root.add(group)
+  const runs = [
+    { start:motor, radius:.006, surface:rubber, name:'Motor power lead', height:.322,
+      points:[at(.435,motor.y,motor.z),at(.493,.263,motor.z),at(.493,.106,motor.z),
+        at(.493,.106,-.654),at(1.48,.106,-.654),at(1.48,.251,-.654)] },
+    { start:flow, radius:.0033, surface:signalJacket, name:'M12 flowmeter lead', height:.878,
+      points:[at(.651,flow.y,-.245),at(.651,1.144,-.422),at(.651,1.144,-.650),
+        at(1.48,1.144,-.650),at(1.48,.949,-.650)] },
+  ]
+  for (const run of runs) {
+    const curve = elbowPath([run.start,...run.points],.054)
+    const cable = new Mesh(new TubeGeometry(curve,96,run.radius,12,false),run.surface)
+    cable.name = run.name
+    group.add(cable)
+    box(group, support, 1.48, run.height, -.655, .139, .142, .066, .007).name = 'Local wiring enclosure'
+    box(group, iron, 1.48, run.height, -.618, .126, .126, .012, .005)
+    const input = run.points[run.points.length-1]
+    ring(group, seam, input, up, .010, run.radius - .00015, .015)
+    for (const x of [1.432,1.528]) for (const y of [-.048,.048])
+      bolt(group,at(x,run.height+y,-.610),forward,.003,.004)
+  }
+  for (const x of [.66,.94,1.22]) {
+    ring(group,darkSteel,at(x,.106,-.654),across,.009,.0059,.012)
+    box(group,support,x,.083,-.654,.020,.032,.028,.002)
+  }
+  for (const x of [.80,1.06,1.31]) {
+    ring(group,darkSteel,at(x,1.144,-.650),across,.006,.0032,.011)
+    box(group,support,x,1.149,-.664,.018,.013,.025,.002)
+  }
 }
 
 function pipeStand(root: Group, x: number, y: number, z: number, supportZ: number) {
@@ -284,7 +378,7 @@ export function createModel() {
   const pumpBase = at(.20, .31, -.020)
   pumpBody.position.copy(pumpBase)
   root.add(pumpBody)
-  pump(pumpBody)
+  const motorLead = pump(pumpBody).add(pumpBase)
   const suctionPort = pumpBase.clone().add(at(0, 0, .330))
   const dischargePort = pumpBase.clone().add(at(.075, .273, .067))
   const pumpFeed = elbowPath([hxUpper, at(hxUpper.x, hxUpper.y, .684), at(hxUpper.x, suctionPort.y, .684),
@@ -302,8 +396,9 @@ export function createModel() {
   const gauge = new Group()
   const gaugeCenter = at(.651, supplyY, supplyZ), gaugeHalf = .083
   gauge.position.copy(gaugeCenter)
-  meter(gauge, gaugeHalf)
+  const meterLead = meter(gauge, gaugeHalf).add(gaugeCenter)
   root.add(gauge)
+  instrumentWiring(root,motorLead,meterLead)
   const approach = elbowPath([dischargePort, at(dischargePort.x, supplyY, supplyZ), gaugeCenter.clone().addScaledVector(across, -gaugeHalf)], .112)
   tube(root, approach)
   const metered = new LineCurve3(gaugeCenter.clone().addScaledVector(across, gaugeHalf), supplyCenter.clone().addScaledVector(across, -port))
