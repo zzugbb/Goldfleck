@@ -1,7 +1,7 @@
 import {
   BackSide, BoxGeometry, BufferGeometry, CubicBezierCurve3, CurvePath, CylinderGeometry, ExtrudeGeometry,
   Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, LineCurve3, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
-  Path, Shape, TubeGeometry, Vector2, Vector3,
+  Path, Shape, TubeGeometry, Vector2, Vector3, type Curve,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -23,6 +23,10 @@ const endCollarWidth = .021
 const runZ = .435
 const endX = 1.185
 const deckTop = .063
+const wirewayZ = .104
+const wirewayEntry = .358
+const wirewayHeight = .089
+const junctionX = 1.07
 
 const steel = new MeshStandardMaterial({ color: '#9ba6a9', metalness: .89, roughness: .30 })
 const pipeLining = new MeshStandardMaterial({ color: '#68726f', metalness: .56, roughness: .53, side: BackSide })
@@ -37,6 +41,8 @@ const rail = new MeshStandardMaterial({ color: '#77847f', metalness: .49, roughn
 const deck = new MeshStandardMaterial({ color: '#b1b5aa', metalness: .25, roughness: .73 })
 const seal = new MeshStandardMaterial({ color: '#262d2b', roughness: .86 })
 const display = new MeshPhysicalMaterial({ color: '#20312f', roughness: .32, clearcoat: .58 })
+const jacket = new MeshStandardMaterial({ color: '#283134', roughness: .74 })
+const signalJacket = new MeshStandardMaterial({ color: '#45595d', roughness: .73 })
 const color = {
   cabinet: new MeshStandardMaterial({ color: '#b75730', metalness: .14, roughness: .57 }),
   facility: new MeshStandardMaterial({ color: '#287373', metalness: .16, roughness: .56 }),
@@ -391,7 +397,42 @@ function pipeStandard(root: Group, sign: number) {
   }
 }
 
-function tempSensor(root: Group, origin: Vector3, side: Side, sign: number): Target {
+function cableGland(parent: Group, base: Vector3, axis: Vector3) {
+  fasten(parent, base, axis, .012, .005, seal, 20)
+  fasten(parent, base.clone().addScaledVector(axis, .006), axis, .0123, .010)
+  fasten(parent, base.clone().addScaledVector(axis, .015), axis, .010, .010, machined)
+  ring(parent, seal, base.clone().addScaledVector(axis, .020), axis, .0075, .0044, .003)
+  return base.clone().addScaledVector(axis, .021)
+}
+
+function cable(parent: Group, route: Curve<Vector3>, radius: number, surface: MeshStandardMaterial, name: string) {
+  const lead = new Mesh(new TubeGeometry(route, 38, radius, 10, false), surface)
+  lead.name = name
+  parent.add(lead)
+}
+
+function instrumentSupports(parent: Group) {
+  for (const sign of [-1, 1]) {
+    const x = junctionX * sign
+    box(parent, rail, x, deckTop + .008, wirewayZ, .112, .016, .091, .004)
+    box(parent, enamel, x, .641, wirewayZ, .030, 1.14, .036, .003)
+    box(parent, casting, x, .725, wirewayZ + .023, .081, .110, .049, .006).name = 'Local terminal enclosure'
+    box(parent, rail, x, .725, wirewayZ + .050, .073, .102, .008, .003)
+    for (const dx of [-.026, .026]) for (const dy of [-.040, .040])
+      fasten(parent, point(x + dx, .725 + dy, wirewayZ + .055), forward, .003, .003, fastener, 8)
+    for (const y of [portBottom, portTop]) {
+      const lo = wirewayEntry
+      const width = junctionX - lo
+      const at = y + wirewayHeight
+      box(parent, rail, sign * (lo + width / 2), at, wirewayZ, width, .027, .026, .002).name = 'Enclosed instrument wireway'
+      box(parent, enamel, sign * (lo + width / 2), at, wirewayZ + .014, width, .025, .004, .001)
+      ring(parent, seal, point(sign * lo, at, wirewayZ), across, .009, .0046, .004)
+      box(parent, rail, x, at - .023, wirewayZ + .003, .067, .016, .047, .002)
+    }
+  }
+}
+
+function tempSensor(root: Group, wiring: Group, origin: Vector3, side: Side, sign: number): Target {
   const part = new Group()
   part.position.copy(origin)
   part.name = 'Temperature transmitter and thermowell'
@@ -412,9 +453,15 @@ function tempSensor(root: Group, origin: Vector3, side: Side, sign: number): Tar
   turned(part, enamel, point(0, 0, 0), up, [
     [.109, 0], [.109, .035], [.120, .035], [.126, .030], [.128, .023], [.128, 0],
   ])
-  const gland = point(sign * .033, .093, 0), glandAxis = point(sign, 0, 0)
-  fasten(part, gland.clone().addScaledVector(glandAxis, .007), glandAxis, .012, .017, fastener)
-  fasten(part, gland.clone().addScaledVector(glandAxis, .017), glandAxis, .009, .010, seal, 16)
+  const socket = cableGland(part, point(sign * .033, .093, 0), point(sign, 0, 0)).add(origin)
+  const entry = point(sign * wirewayEntry, origin.y + wirewayHeight, wirewayZ)
+  const bend = point(sign * .309, socket.y - .031, .191)
+  const drop = new CurvePath<Vector3>()
+  drop.add(new CubicBezierCurve3(socket, socket.clone().add(point(sign * .045, 0, 0)),
+    point(sign * .292, bend.y, .225), bend))
+  drop.add(new CubicBezierCurve3(bend, point(sign * .327, bend.y, .156),
+    entry.clone().add(point(-sign * .048, 0, 0)), entry.clone().add(point(sign * .002, 0, 0))))
+  cable(wiring, drop, .0043, signalJacket, 'Temperature transmitter signal lead')
   return {
     part, side,
     anchors: [point(0, .111, .004), point(0, .090, .018), point(0, .046, .002)].map(offset => origin.clone().add(offset)),
@@ -424,7 +471,7 @@ function tempSensor(root: Group, origin: Vector3, side: Side, sign: number): Tar
 
 const meterHalf = .107
 
-function flowSensor(root: Group, origin: Vector3, side: Side): Target {
+function flowSensor(root: Group, wiring: Group, origin: Vector3, side: Side): Target {
   const part = new Group()
   part.position.copy(origin)
   part.name = 'Flanged inline electromagnetic flow sensor and transmitter'
@@ -451,6 +498,16 @@ function flowSensor(root: Group, origin: Vector3, side: Side): Target {
   box(part, brushed, 0, .108, .043, .084, .056, .012, .009)
   box(part, display, 0, .109, .050, .066, .029, .004, .002)
   box(part, color[side], 0, .087, .050, .051, .006, .004, .002)
+  const rear = point(0, 0, -1)
+  for (const [offset, surface, name] of [
+    [-.022, jacket, 'Flowmeter supply lead'], [.022, signalJacket, 'Flowmeter signal lead'],
+  ] as const) {
+    const socket = cableGland(part, point(offset, .104, -.041), rear).add(origin)
+    const entry = point(socket.x, origin.y + wirewayHeight, wirewayZ + .016)
+    ring(wiring, seal, entry, forward, .009, .0046, .004)
+    cable(wiring, new CubicBezierCurve3(socket, socket.clone().add(point(0, 0, -.086)),
+      entry.clone().add(point(0, 0, .065)), entry.clone().add(point(0, 0, -.003))), .0043, surface, name)
+  }
   return {
     part, side,
     anchors: [point(0, .109, .049), point(0, .026, .033), point(0, .127, -.015)].map(offset => origin.clone().add(offset)),
@@ -470,6 +527,10 @@ export function createModel() {
   const exchanger = { part: exchangerPart, center: point(0, .69, -.09), size: point(.75, 1.22, .61) }
 
   const components = {} as Record<PointId, Target>
+  const wiring = new Group()
+  wiring.name = 'Local instrument wiring'
+  root.add(wiring)
+  instrumentSupports(wiring)
   const routes = [
     { sign: 1, y: portTop, side: 'cabinet', into: true, temp: 'TT-22' },
     { sign: 1, y: portBottom, side: 'cabinet', into: false, temp: 'TT-21', meter: 'FT-21' },
@@ -484,10 +545,10 @@ export function createModel() {
     const tail = point(endX * sign, y, runZ)
     portConnection(root, x, y, side)
     bentPipe(root, point(x, y, socketStart), hasMeter ? point(meterX - meterHalf * sign, y, runZ) : tail, sign, !hasMeter)
-    components[temp] = tempSensor(root, point(x, y, .249), side, sign)
+    components[temp] = tempSensor(root, wiring, point(x, y, .249), side, sign)
     if (hasMeter) {
       const center = point(meterX, y, runZ)
-      components[route.meter] = flowSensor(root, center, side)
+      components[route.meter] = flowSensor(root, wiring, center, side)
       pipe(root, new LineCurve3(point(meterX + meterHalf * sign, y, runZ), tail), 0, endCollarWidth / 2)
     }
     const stripe = point(sign * (hasMeter ? .493 : .635), y, runZ)

@@ -29,5 +29,6 @@
 
 点板换本体或「板换近景」可转看板片挂槽、承载梁与后立柱。仪表近景留出接头和机头的观察空间。转到背面导致测点被挡时，再点同一行读数可回到能看见测点的角度。
 
+- 四只温度变送器从机头侧面密封接头引出信号线，经带余弯的短引线进入接线槽。两只一体式电磁流量计从壳体背面分别引出电源线和信号线，各侧线槽汇到就地接线盒。仪表外壳、支架和线槽走向为样板布置。[Endress+Hauser 温度变送器进线](https://portal.endress.com/dla/5000842/3334/000/12/BA01028TEN_2522-00.pdf#page=19) · [Siemens 一体式流量计进线](https://cache.industry.siemens.com/dl/files/683/109810683/att_1103281/v1/A5E02338368en_MAG_5000-6000_OI_en-US.pdf?download=true#page=24)
 - 板片、垫片、承载梁与两侧逆流，见 [Alfa Laval 板框式换热器工作原理](https://www.alfalaval.com/microsites/gphe/tools/how-gphes-work/)及 [四口接管样图](https://assets.alfalaval.com/documents/p245774af/alfa-laval-8240120948-t6pfg-20m-plates-alloy-316.pdf#page=1)。
 - 测量直管段与法兰装配，见 [Siemens 直管段说明](https://cache.industry.siemens.com/dl/files/684/109810684/att_1103287/v1/A5E03063678en_SITRANS_FM_MAG5100W_OI_en-US.pdf?download=true#page=23)及[密封垫装配图](https://cache.industry.siemens.com/dl/files/684/109810684/att_1103287/v1/A5E03063678en_SITRANS_FM_MAG5100W_OI_en-US.pdf?download=true#page=27)。
