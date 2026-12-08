@@ -31,12 +31,15 @@
               <button type="button" class="model-tag model-tag-joint" data-model-system="condenser" data-model-route="liquid" aria-label="定位液管接头" hidden>液管</button>
               <button type="button" class="model-tag model-tag-joint" data-model-system="dry-cooler" data-model-route="return" aria-label="定位回水管接头" hidden>回水管</button>
               <button type="button" class="model-tag model-tag-joint" data-model-system="dry-cooler" data-model-route="supply" aria-label="定位供水管接头" hidden>供水管</button>
+              <span class="model-tag model-tag-service" data-service="power" hidden>电源进线</span>
+              <span class="model-tag model-tag-service" data-service="control" hidden>控制进线</span>
             </div>
             <p id="scene-status" class="scene-status" role="status">正在加载排热区…</p>
             <h2 id="view-title" tabindex="-1">设备总览</h2>
             <div class="view-controls" role="group" aria-label="模型视角">
               <button type="button" id="overview" aria-pressed="true" disabled>总览</button>
               <button type="button" id="connection" aria-pressed="false" disabled>接管近景</button>
+              <button type="button" id="wiring" aria-pressed="false" disabled>配线近景</button>
             </div>
           </div>
           <div class="caption">

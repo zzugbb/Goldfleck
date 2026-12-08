@@ -6,17 +6,20 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createSite } from './site'
-import { routes, type RouteId, type Selection, type SystemId } from './data'
+import { routes, type RouteId, type Selection, type SystemId, type View } from './data'
 
 type DeviceTag = { system: SystemId; endpoint: boolean; route?: RouteId; button: HTMLButtonElement; leader: HTMLSpanElement }
 type Rect = { x: number; y: number; width: number; height: number }
-type View = 'overview' | 'connection'
 
 const overviewDirection = new Vector3(2.1, 6.3, 8.9).normalize()
 const compactDirection = new Vector3(2.75, 7.75, 8.72).normalize()
 const connectionDirections = {
   condenser: new Vector3(6.5, 5.5, 4.6).normalize(),
   'dry-cooler': new Vector3(-7.6, 9, -1.9).normalize(),
+}
+const wiringDirections = {
+  condenser: new Vector3(9, 2.98, 3.2).normalize(),
+  'dry-cooler': new Vector3(-9, 2.98, 3.2).normalize(),
 }
 const directions = { ArrowLeft: [-.13, 0], ArrowRight: [.13, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }
 
@@ -43,6 +46,14 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     const route = button.dataset.modelRoute as RouteId | undefined
     if (route) button.style.setProperty('--route-color', routes[route].color)
     return { button, leader, route, system: button.dataset.modelSystem as SystemId, endpoint: button.dataset.endpoint !== undefined } satisfies DeviceTag
+  })
+  const serviceTags = [...host.querySelectorAll<HTMLElement>('[data-service]')].map(label => {
+    const leader = document.createElement('span')
+    leader.className = 'tag-leader'
+    leader.setAttribute('aria-hidden', 'true')
+    leader.hidden = true
+    label.before(leader)
+    return { label, leader, service: label.dataset.service === 'power' ? 'power' as const : 'control' as const }
   })
   let renderer: WebGLRenderer
   try {
@@ -110,6 +121,10 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     condenser: new Box3(new Vector3(-1.28, .08, .15), new Vector3(.08, .995, 1.335)),
     'dry-cooler': new Box3(new Vector3(.53, .28, -.87), new Vector3(1.85, 1.095, .52)),
   }
+  const wiringScopes = {
+    condenser: new Box3(new Vector3(-1.04, .055, .07), new Vector3(-.22, .582, .98)),
+    'dry-cooler': new Box3(new Vector3(.30, .055, .139), new Vector3(1.16, .564, 1.04)),
+  }
   const title = stage.querySelector<HTMLElement>('#view-title')!
   const chrome = [...stage.querySelectorAll<HTMLElement>('#view-title, .view-controls')]
   const dot = new Vector3(), radial = new Spherical(), raycaster = new Raycaster(), pointer = new Vector2()
@@ -129,8 +144,9 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
   function frame(next: View, animate: boolean) {
     view = next
     host.dataset.view = next
-    const direction = next === 'overview' ? (width < 480 ? compactDirection : overviewDirection) : connectionDirections[selection.system]
-    const bounds = next === 'overview' ? overview : scopes[selection.system]
+    const direction = next === 'overview' ? (width < 480 ? compactDirection : overviewDirection)
+      : next === 'wiring' ? wiringDirections[selection.system] : connectionDirections[selection.system]
+    const bounds = next === 'overview' ? overview : next === 'wiring' ? wiringScopes[selection.system] : scopes[selection.system]
     const center = bounds.getCenter(new Vector3())
     const right = new Vector3(direction.z, 0, -direction.x).normalize()
     const up = new Vector3().crossVectors(direction, right)
@@ -150,6 +166,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
       applyZoom(zoom)
       controls.update()
     }
+    refreshTraces()
     redraw()
   }
 
@@ -162,7 +179,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     const activeTags = [...tags].sort((a, b) => Number(b.endpoint) - Number(a.endpoint))
     const wallSide = camera.position.z < controls.target.z ? 'wallBack' : 'wallFront'
     for (const tag of activeTags) {
-      const show = view === 'overview' ? !tag.route : tag.system === selection.system && Boolean(tag.route)
+      const show = view === 'overview' ? !tag.route : view === 'connection' && tag.system === selection.system && Boolean(tag.route)
       if (!show) {
         tag.button.hidden = tag.leader.hidden = true
         continue
@@ -207,6 +224,31 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     }
   }
 
+  function placeServiceTags() {
+    const entries = site.serviceEntries[selection.system]
+    for (const { label, leader, service } of serviceTags) {
+      label.hidden = leader.hidden = view !== 'wiring' || Boolean(move)
+      if (label.hidden) continue
+      const entry = entries[service]
+      dot.copy(entry).add(new Vector3(0, -.049, 0)).project(camera)
+      const x = (dot.x + 1) * width / 2, y = (1 - dot.y) * height / 2
+      if (dot.z < -1 || dot.z > 1 || x < 8 || x > width - 8 || y < 8 || y > height - 8) {
+        label.hidden = leader.hidden = true
+        continue
+      }
+      const offset = x < width / 2 ? -label.offsetWidth - 12 : 12
+      const labelX = Math.max(7, Math.min(width - label.offsetWidth - 7, x + offset))
+      const labelY = Math.min(height - label.offsetHeight - 61, y + (service === 'power' ? 23 : 47))
+      label.style.left = `${labelX}px`
+      label.style.top = `${labelY}px`
+      const dx = Math.max(labelX, Math.min(labelX + label.offsetWidth, x)) - x, dy = labelY - y
+      leader.style.left = `${x}px`
+      leader.style.top = `${y}px`
+      leader.style.width = `${Math.hypot(dx, dy)}px`
+      leader.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
+    }
+  }
+
   function redraw() {
     if (!raf && !failed) raf = requestAnimationFrame(draw)
   }
@@ -218,6 +260,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     if (raf) cancelAnimationFrame(raf)
     raf = 0
     for (const { button, leader } of tags) button.hidden = leader.hidden = true
+    for (const { label, leader } of serviceTags) label.hidden = leader.hidden = true
     host.dataset.renderState = 'failed'
     if (hadFocus) onUnavailable()
   }
@@ -238,6 +281,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     try {
       renderer.render(scene, camera)
       placeTags()
+      placeServiceTags()
       if (host.dataset.renderState !== 'ready') host.dataset.renderState = 'ready'
     } catch {
       fail()
@@ -257,20 +301,30 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     frame(view, false)
   }
 
-  function select(next: Selection) {
-    const changedSystem = selection.system !== next.system
-    selection = next
+  function refreshTraces() {
+    for (const id of Object.keys(site.equipment) as SystemId[]) {
+      const visible = view !== 'wiring' || id === selection.system
+      site.equipment[id].visible = site.serviceGroups[id].visible = visible
+    }
     for (const [id, line] of Object.entries(site.lines)) {
       const route = routes[id as RouteId]
-      const active = next.route ? next.route === id : next.system === route.system
+      line.root.visible = view !== 'wiring' || route.system === selection.system
+      const active = view !== 'wiring' && (selection.route ? selection.route === id : selection.system === route.system)
       for (const arrow of line.arrows) arrow.visible = active
       line.band.emissive.set(active ? route.color : '#000000')
       line.band.emissiveIntensity = active ? .22 : 0
-      line.material.emissive.set(next.route === id ? route.color : '#000000')
-      line.material.emissiveIntensity = next.route === id ? .63 : 0
+      line.material.emissive.set(active && selection.route === id ? route.color : '#000000')
+      line.material.emissiveIntensity = active && selection.route === id ? .63 : 0
     }
+    renderer.shadowMap.needsUpdate = true
+  }
+
+  function select(next: Selection) {
+    const changedSystem = selection.system !== next.system
+    selection = next
+    refreshTraces()
     for (const { button, system, route } of tags) button.setAttribute('aria-pressed', String(route ? next.route === route : next.system === system))
-    if (view === 'connection' && changedSystem) frame(view, true)
+    if (view !== 'overview' && changedSystem) frame(view, true)
     redraw()
   }
 
@@ -278,7 +332,11 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
     raycaster.setFromCamera(pointer.set(x, y), camera)
     hits.length = 0
     raycaster.intersectObject(site.root, true, hits)
-    for (let item: Object3D | null = hits[0]?.object ?? null; item; item = item.parent) {
+    const nearest = hits.find(({ object }) => {
+      for (let item: Object3D | null = object; item; item = item.parent) if (!item.visible) return false
+      return true
+    })
+    for (let item: Object3D | null = nearest?.object ?? null; item; item = item.parent) {
       if (item.userData.selection) return item.userData.selection as Selection
     }
   }

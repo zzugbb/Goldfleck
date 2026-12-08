@@ -9,6 +9,8 @@ export type CondenserPort = 'hot-gas-in' | 'liquid-out'
 
 const left = -1.337, deckEnd = 1.163, enclosureEnd = 1.337
 const depth = 1.168, roof = .803, base = .457, guardTop = 1.006
+const panelX = (deckEnd + enclosureEnd) / 2 - .007
+const panelBottom = .4915
 const aluminium = new MeshStandardMaterial({ color: '#b2bdbe', metalness: .68, roughness: .47 })
 const bright = new MeshStandardMaterial({ color: '#c8ced0', metalness: .74, roughness: .37 })
 const zinc = new MeshStandardMaterial({ color: '#879798', metalness: .62, roughness: .49 })
@@ -95,16 +97,23 @@ function cabinet(root: Group) {
   }
   plate(root, 'Blind end panel', aluminium, pos(left + .004, (roof + base) / 2, 0), pos(.008, roof - base - .006, depth - .012))
   plate(root, 'Service end backing', zinc, pos(deckEnd - .004, .639, 0), pos(.009, .285, depth - .012))
-  plate(root, 'Weatherproof electrical cabinet', aluminium, pos((deckEnd + enclosureEnd) / 2 - .007, .635, -.130), pos(enclosureEnd - deckEnd - .014, .287, .874), .008)
+  const electrical = { power: pos(panelX, panelBottom, -.419), control: pos(panelX, panelBottom, .240) }
+  plate(root, 'Weatherproof electrical cabinet', aluminium, pos(panelX, .648, -.130), pos(enclosureEnd - deckEnd - .014, .261, .874), .008)
+  const panelBase = rectangle(enclosureEnd - deckEnd - .014, .874)
+  for (const entry of Object.values(electrical)) punch(panelBase, 0, -(entry.z + .130), .0111)
+  const bottom = sheet(root, 'Electrical enclosure bottom with separate power and control entries', panelBase, .003, zinc, pos(panelX, panelBottom, -.130))
+  bottom.rotation.x = -Math.PI / 2
   plate(root, 'Electrical box raised front cover', bright, pos(enclosureEnd - .004, .636, -.130), pos(.008, .273, .862), .003)
   plate(root, 'Disconnect handle', grille, pos(enclosureEnd + .006, .696, -.445), pos(.017, .028, .046), .004)
   for (const z of [-.547, .276]) {
     plate(root, 'Folded service edge', zinc, pos(deckEnd + .063, .641, z), pos(.133, .295, .012))
   }
   plate(root, 'End piping bay top fold', bright, pos(deckEnd + .060, .782, .439), pos(.130, .015, .291))
+  return electrical
 }
 
 function supports(root: Group) {
+  const anchors: Vector3[] = []
   for (const x of [-1.198, 1.199]) for (const z of [-.4995, .4995]) {
     const side = Math.sign(z)
     const vertical = rectangle(.093, .530)
@@ -115,8 +124,10 @@ function supports(root: Group) {
     slot(basePlate, 0, 0, 0)
     const foot = sheet(root, 'Obround anchor slot', basePlate, .004, zinc, pos(x, 0, z))
     foot.rotation.x = -Math.PI / 2
+    anchors.push(pos(x, .004, z))
     for (const t of [-.028, .028]) screw(root, pos(x + t, .503, z + side * .041), true)
   }
+  return anchors
 }
 
 function fanGeometry() {
@@ -197,8 +208,8 @@ function microchannel(root: Group) {
 export function createCondenser() {
   const root = new Group()
   root.name = 'Liebert MC MCM080 / single circuit / 18 in legs'
-  cabinet(root)
-  supports(root)
+  const electrical = cabinet(root)
+  const anchors = supports(root)
   fans(root)
   microchannel(root)
   const ports = {
@@ -213,5 +224,5 @@ export function createCondenser() {
     pipe.name = id
     root.add(pipe)
   }
-  return { root, ports }
+  return { root, ports, electrical, anchors }
 }

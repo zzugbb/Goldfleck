@@ -1,6 +1,7 @@
 export type SystemId = 'condenser' | 'dry-cooler'
 export type RouteId = 'hot-gas' | 'liquid' | 'return' | 'supply'
 export type Selection = { system: SystemId; route?: RouteId }
+export type View = 'overview' | 'connection' | 'wiring'
 
 export const systems = {
   condenser: { number: '01', name: '风冷冷凝器', model: 'Liebert MC MCM080', room: '01 号机房', endpoint: '精密空调', routes: ['hot-gas', 'liquid'] },
