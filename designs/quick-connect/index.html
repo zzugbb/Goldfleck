@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2efe7" />
+    <meta name="description" content="沿供回液软管核对液冷计算节点与柜后歧管，近看 UQD04 的插头、插座和锁扣。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>快接 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="topbar" aria-label="作品导航">
+        <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+        <a class="download" href="./uqd04.glb" download="CPC-Everis-UQD04.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+      </nav>
+      <header class="masthead">
+        <h1>快接 <i lang="en">Quick Disconnect</i></h1>
+        <p>柜后供回液接头核对 <span lang="en">CPC Everis UQD04</span></p>
+      </header>
+      <div class="workbench">
+        <section class="instrument" aria-labelledby="view-title">
+          <div class="viewport" id="viewport">
+            <div id="scene" data-render-state="loading" aria-busy="true">
+              <button type="button" class="model-tag" data-focus="node" aria-label="定位计算节点端" hidden>计算节点端</button>
+              <button type="button" class="model-tag" data-focus="manifold" aria-label="定位柜后歧管端" hidden>柜后歧管端</button>
+              <button type="button" class="model-tag" data-focus="plug" aria-label="定位 SAE-6 插头" hidden>插头</button>
+              <button type="button" class="model-tag" data-focus="socket" aria-label="定位软管插座" hidden>插座</button>
+            </div>
+            <p id="scene-status" class="scene-status" role="status">正在加载三维模型…</p>
+            <h2 id="view-title" tabindex="-1">柜后接管总览</h2>
+            <button id="reset" class="view-reset" type="button" disabled>复位</button>
+            <div class="view-modes" role="group" aria-label="模型视角">
+              <button type="button" data-view="overview" aria-pressed="true">总览</button>
+              <button type="button" data-view="detail" aria-pressed="false">接头近景</button>
+            </div>
+          </div>
+          <div class="model-footer">
+            <p id="view-note" aria-live="polite"></p>
+            <button type="button" id="back-list">返回台账 ↓</button>
+          </div>
+        </section>
+        <section class="inspection" aria-labelledby="inspection-title">
+          <h2 id="inspection-title" tabindex="-1">接管台账</h2>
+          <div class="circuit-group" role="group" aria-label="供液与回液">
+            <button type="button" data-circuit="supply" aria-pressed="true"><span></span>供液</button>
+            <button type="button" data-circuit="return" aria-pressed="false"><span></span>回液</button>
+          </div>
+          <section class="flow" aria-labelledby="flow-title">
+            <h3 id="flow-title">沿液路查两端</h3>
+            <div class="path" id="flow-ends">
+              <button type="button" data-end="manifold"><small></small><b></b><span aria-hidden="true">↗</span></button>
+              <button type="button" data-end="node"><small></small><b></b><span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
+          <section class="joint" aria-labelledby="joint-title">
+            <h3 id="joint-title">对照接头状态</h3>
+            <div class="joint-states" role="group" aria-label="接头状态示意">
+              <button type="button" data-separated="false">插合</button>
+              <button type="button" data-separated="true">分离</button>
+            </div>
+            <dl class="parts">
+              <div><dt><button type="button" data-part="plug">SAE-6 插头</button></dt><dd id="plug-part"></dd></div>
+              <div><dt><button type="button" data-part="socket">软管插座</button></dt><dd id="socket-part"></dd></div>
+            </dl>
+          </section>
+        </section>
+      </div>
+      <footer class="sources">
+        <p>柜后安装与接头状态为巡检示意。GLB 含红、蓝两组插头和插座。</p>
+        <a href="https://www.cpcworldwide.com/Portals/0/Downloadable-Content/TRM/Literature/Spec-Sheets/CPC-Everis-UQD04-UQDB04-Spec-Sheet.pdf#page=2">CPC 原厂尺寸图 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
