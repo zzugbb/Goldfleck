@@ -1,4 +1,7 @@
 import { firstSpot, manual, spotIds, spots, type Spot, type View } from './data'
+import type { CameraPose } from './scene'
+
+type InspectionState = { spot: Spot; view: View; pose?: CameraPose }
 
 const host = document.querySelector<HTMLElement>('#scene')!
 const viewport = document.querySelector<HTMLElement>('#viewport')!
@@ -23,9 +26,13 @@ const shortLandscape = matchMedia('(orientation: landscape) and (max-height: 520
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pointButtons = new Map<Spot, HTMLButtonElement>()
 const faceNames = { front: '柜前', rear: '柜后', side: '柜侧' } as const
+const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+const previousInspection = navigation?.type === 'back_forward' ?
+  history.state?.airVentInspection as InspectionState | undefined : undefined
 let scene: ReturnType<typeof import('./scene').mountScene>
-let active = firstSpot
-let view: View = 'detail'
+let active = previousInspection?.spot ?? firstSpot
+let view: View = previousInspection?.view ?? 'detail'
+let pendingPose = previousInspection?.pose
 let zoom = { min: false, max: false }
 let viewportWidth = innerWidth, viewportHeight = innerHeight
 let realignmentFrame = 0
@@ -143,8 +150,8 @@ function select(id: Spot, nextView: View, refocus = false) {
   if (refocus || active !== id || view !== nextView) {
     active = id
     view = nextView
-    zoom = { min: false, max: false }
-    scene?.setState(active, view)
+    pendingPose = undefined
+    if (scene) zoom = scene.setState(active, view)
   }
   render()
 }
@@ -168,9 +175,15 @@ back.addEventListener('click', () => {
   target.focus({ preventScroll: true })
   scrollTo(target, 'center')
 })
+for (const link of document.querySelectorAll<HTMLAnchorElement>('#point-source, .sources a')) {
+  link.addEventListener('click', () => {
+    const inspection: InspectionState = { spot: active, view, pose: scene?.getPose() ?? pendingPose }
+    history.replaceState({ ...history.state, airVentInspection: inspection }, '')
+  })
+}
 new MutationObserver(render).observe(host, { attributes: true, attributeFilter: ['data-state', 'data-frame', 'data-face', 'data-markers'] })
 render()
 void import('./scene').then(({ mountScene }) => {
   scene = mountScene(host, id => select(id, 'detail'), () => viewTitle.focus())
-  scene?.setState(active, view)
+  if (scene) zoom = scene.setState(active, view, pendingPose)
 }).catch(() => { host.dataset.state = 'failed' })

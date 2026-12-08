@@ -7,8 +7,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { cabinetSide, firstSpot, spotIds, spots, type Spot, type View } from './data'
+import { cabinetSide, firstSpot, spotIds, spots, type Point, type Spot, type View } from './data'
 import { createModel } from './model'
+
+export type CameraPose = { eye: Point; scale: number }
 
 const directions = {
   ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.11], ArrowDown: [0, .11],
@@ -98,7 +100,7 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     if (!pending && !failed) pending = requestAnimationFrame(draw)
   }
 
-  function fit(reset: boolean) {
+  function fit(reset: boolean, savedEye?: Point) {
     if (reset) {
       controls.enableDamping = false
       controls.update()
@@ -117,7 +119,8 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     if (full) controls.target.set(0, 1.15, 0)
     else controls.target.set(base[0], base[1] + .045, base[2])
     if (reset) {
-      if (full) eye.set(cabinetSide(active) * .36, .22, cabinetSide(active))
+      if (savedEye) eye.fromArray(savedEye)
+      else if (full) eye.set(cabinetSide(active) * .36, .22, cabinetSide(active))
       else eye.fromArray(direction)
       eye.normalize().multiplyScalar(4.2)
     }
@@ -200,15 +203,20 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     if (hadFocus) onLoss()
   }
 
-  function setState(id: Spot, nextView: View) {
+  const minScale = .73
+  const maxScale = () => view === 'overview' ? 1.42 : 1.64
+  const zoomLimits = () => ({ min: scale === minScale, max: scale === maxScale() })
+
+  function setState(id: Spot, nextView: View, pose?: CameraPose) {
     active = id
     view = nextView
-    scale = 1
+    scale = pose?.scale ?? 1
     host.dataset.spot = id
     host.dataset.view = view
     for (const [key, marker] of controlsBySpot) marker.setAttribute('aria-pressed', String(key === active))
-    fit(true)
+    fit(true, pose?.eye)
     queue()
+    return zoomLimits()
   }
 
   function resize() {
@@ -269,13 +277,16 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
 
   return {
     setState,
+    getPose: (): CameraPose => ({
+      eye: camera.position.clone().sub(controls.target).toArray(),
+      scale,
+    }),
     reset: () => { scale = 1; fit(true); queue() },
     zoom: (direction: number) => {
-      const max = view === 'overview' ? 1.42 : 1.64
-      scale = Math.max(.73, Math.min(max, scale * 1.18 ** direction))
+      scale = Math.max(minScale, Math.min(maxScale(), scale * 1.18 ** direction))
       fit(false)
       queue()
-      return { min: scale === .73, max: scale === max }
+      return zoomLimits()
     },
   }
 }

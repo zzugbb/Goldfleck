@@ -1,6 +1,6 @@
 # 排气 · Air Vent
 
-换滤芯或充液调试时，先认出要核对的阀，再确认该从哪一面开柜。默认近看左滤筒的排气阀。右栏切换三处点位，标记、镜头和原厂资料随点位变化。「整柜定位」保留点位，标题标出镜头朝向的柜面。点模型上的编号可进入近景，点「复位」回到所选点位的柜面。手机上的「返回点位」把焦点送回当前核对项。
+换滤芯或充液调试时，先认出要核对的阀，再确认该从哪一面开柜。默认近看左滤筒的排气阀。右栏切换三处点位，标记、镜头和原厂资料随点位变化。「整柜定位」保留点位，标题标出镜头朝向的柜面。点模型上的编号可进入近景，点「复位」回到所选点位的柜面。浏览器从资料页返回时恢复点位、视图、角度和缩放。手机上的「返回点位」把焦点送回当前核对项。
 
 这件作品选录滤筒顶部两处排气点和柜后低处泵入口集管上的一处排气点。点位编号为作品内的定位标记。柜前左右以面向柜门为准。[滤筒检修图 7.3](https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=62) · [柜后部件图 20000262](https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=69)
 
