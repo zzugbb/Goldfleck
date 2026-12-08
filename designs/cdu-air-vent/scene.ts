@@ -146,6 +146,7 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
   }
 
   function drawMarkers(face: ReturnType<typeof facing>) {
+    const visible: Spot[] = []
     for (const id of spotIds) {
       const marker = controlsBySpot.get(id)!
       const detail = view === 'detail'
@@ -171,7 +172,10 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
         marker.dataset.align = screen.x < neighbor.x ? 'left' : 'right'
       } else marker.dataset.align = x > width - (detail ? 151 : 55) ? 'left' : 'right'
       marker.hidden = false
+      visible.push(id)
     }
+    const markers = visible.join(' ')
+    if (host.dataset.markers !== markers) host.dataset.markers = markers
   }
 
   function draw() {

@@ -27,10 +27,42 @@ let scene: ReturnType<typeof import('./scene').mountScene>
 let active = firstSpot
 let view: View = 'detail'
 let zoom = { min: false, max: false }
+let viewportWidth = innerWidth, viewportHeight = innerHeight
+let realignmentFrame = 0
+let modelAligned = false
+let wasShortLandscape = shortLandscape.matches
 
 function scrollTo(element: HTMLElement, block: ScrollLogicalPosition) {
   element.scrollIntoView({ block, behavior: reduced.matches ? 'instant' : 'smooth' })
 }
+
+function rememberModelAlignment() {
+  const { top } = viewport.getBoundingClientRect()
+  modelAligned = top >= -8 && top <= 24
+}
+rememberModelAlignment()
+window.addEventListener('scroll', () => {
+  if (!realignmentFrame && innerWidth === viewportWidth && innerHeight === viewportHeight) {
+    rememberModelAlignment()
+  }
+}, { passive: true })
+
+window.addEventListener('resize', () => {
+  const keepModelInView = (wasShortLandscape || shortLandscape.matches) && modelAligned
+  viewportWidth = innerWidth
+  viewportHeight = innerHeight
+  wasShortLandscape = shortLandscape.matches
+  if (realignmentFrame) return
+  if (!keepModelInView) { rememberModelAlignment(); return }
+  realignmentFrame = requestAnimationFrame(() => {
+    const bounds = viewport.getBoundingClientRect()
+    if (bounds.height <= innerHeight && (bounds.top < 0 || bounds.bottom > innerHeight)) {
+      viewport.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
+    realignmentFrame = 0
+    rememberModelAlignment()
+  })
+})
 
 for (const side of ['柜前', '柜后']) {
   const group = document.createElement('fieldset')
@@ -90,13 +122,19 @@ function render() {
   overview.setAttribute('aria-pressed', String(whole))
   for (const [id, button] of pointButtons) button.setAttribute('aria-pressed', String(id === active))
   const face = faceNames[host.dataset.face as keyof typeof faceNames] ?? spot.side
-  const guidance = face === spot.side ? '点模型上的编号进入近景。' : '点「复位」回到所选点位所在柜面。'
-  viewTitle.textContent = whole ? `整柜定位 · ${face}` : `${spot.side} · ${spot.mount}`
-  viewNote.textContent = whole ? `已选 ${spot.number} · ${spot.side}${spot.height}。${guidance}` :
+  const visibleMarkers = host.dataset.markers?.split(' ').filter(Boolean) ?? []
+  const title = whole ? `整柜定位 · ${face}` : `${spot.side} · ${spot.mount}`
+  const guidance = failed ? '可在点位清单切换并查看原厂图。' :
+    visibleMarkers.includes(active) ? '点模型上的编号进入近景。' :
+    visibleMarkers.length ? '点可见编号查看近景，或复位回到所选点位。' :
+    '当前角度看不到编号，点「复位」回到所选点位。'
+  const note = whole ? `已选 ${spot.number} · ${spot.side}${spot.height}。${guidance}` :
     active === 'pump-header' ? '沿阀体向下可看到安装座与横向集管的连接。' : '沿阀体向下可看到六角接头与滤筒顶部的安装座。'
+  if (viewTitle.textContent !== title) viewTitle.textContent = title
+  if (viewNote.textContent !== note) viewNote.textContent = note
   selectedNumber.textContent = spot.number
   selectedName.textContent = spot.name
-  selectedNote.textContent = spot.note
+  if (selectedNote.textContent !== spot.note) selectedNote.textContent = spot.note
   source.href = `${manual}#page=${spot.page}`
   source.textContent = active === 'pump-header' ? '柜后部件位置图 ↗' : '滤筒检修原厂图 ↗'
 }
@@ -130,7 +168,7 @@ back.addEventListener('click', () => {
   target.focus({ preventScroll: true })
   scrollTo(target, 'center')
 })
-new MutationObserver(render).observe(host, { attributes: true, attributeFilter: ['data-state', 'data-frame', 'data-face'] })
+new MutationObserver(render).observe(host, { attributes: true, attributeFilter: ['data-state', 'data-frame', 'data-face', 'data-markers'] })
 render()
 void import('./scene').then(({ mountScene }) => {
   scene = mountScene(host, id => select(id, 'detail'), () => viewTitle.focus())
