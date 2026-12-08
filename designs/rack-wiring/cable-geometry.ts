@@ -3,7 +3,7 @@ import {
   QuadraticBezierCurve3, TubeGeometry, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { families, type Plug, type Position, type Wire } from './wiring'
+import { families, type Plug, type Position, type Wire } from './wiring.ts'
 
 const plugSize = {
   osfp: [.022, .011, .049],
@@ -49,7 +49,7 @@ export function roundedPath(points: Vector3[], bendRadius: number) {
   return result
 }
 
-export function createCable(wire: Wire, layer = 0) {
+export function createCable(wire: Wire, layer = 0, trayHandoff?: Position) {
   const color = families[wire.family].color
   const material = new MeshStandardMaterial({ color, roughness: .49, metalness: .03 })
   const ends = new Group()
@@ -81,10 +81,14 @@ export function createCable(wire: Wire, layer = 0) {
       end.tip,
     )
   } else {
-    const roof = 2.439 + wire.lane * .009 + (layer % 3) * .0062
-    terminal = new Vector3(wire.side * (.67 + .012 * wire.lane + Math.floor(layer / 3) * .005), roof, laneZ)
-    points.push(new Vector3(laneX, roof, laneZ), terminal)
-    if (!layer) {
+    const roof = trayHandoff ? 2.415 + wire.lane * .006 : 2.439 + wire.lane * .009 + (layer % 3) * .0062
+    terminal = trayHandoff
+      ? new Vector3(...trayHandoff)
+      : new Vector3(wire.side * (.67 + .012 * wire.lane + Math.floor(layer / 3) * .005), roof, laneZ)
+    points.push(new Vector3(laneX, roof, laneZ))
+    if (trayHandoff) points.push(new Vector3(laneX, roof, terminal.z), new Vector3(terminal.x, roof, terminal.z))
+    points.push(terminal)
+    if (!layer && !trayHandoff) {
       const edge = new Mesh(new CylinderGeometry(.006, .006, .013, 12), boot)
       edge.rotation.z = Math.PI / 2
       edge.position.copy(terminal)

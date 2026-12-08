@@ -45,12 +45,13 @@
             <span id="scene-selection" hidden></span>
             <span>12.6 × 9.6 m <span class="dimensions-separator">/</span> <span id="scene-view">三维剖视</span></span>
           </div>
-          <div class="network-views" id="network-views" role="group" aria-label="网络柜近景" hidden>
-            <button type="button" data-network-side="front" aria-pressed="false">柜前</button>
-            <button type="button" data-network-side="rear" aria-pressed="false">柜后</button>
+          <div class="cabinet-views" id="cabinet-views" role="group" aria-label="机柜近景" hidden>
+            <button type="button" data-cabinet-side="front" aria-pressed="false">柜前</button>
+            <button type="button" data-cabinet-side="rear" aria-pressed="false">柜后</button>
           </div>
           <div class="markers" id="room-markers"></div>
           <p class="stage-notice" id="room-notice" role="status">正在加载三维机房…</p>
+          <p class="cabinet-detail-status" id="cabinet-detail-status" role="status" hidden></p>
           <div class="scene-key" id="scene-key" hidden></div>
         </div>
       </section>

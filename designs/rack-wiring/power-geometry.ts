@@ -3,7 +3,7 @@ import {
   TubeGeometry, Vector3, type Object3D,
 } from 'three'
 import { roundedPath } from './cable-geometry'
-import { acFace, acInputs, powerLinks } from './power'
+import { acFace, acInputs, acLeadPoints, acLeadRadius, powerLinks } from './power'
 
 export function createPowerAssembly(cabinet: Object3D) {
   const group = new Group()
@@ -13,23 +13,9 @@ export function createPowerAssembly(cabinet: Object3D) {
   const cables = acInputs.map(({ y }, index) => {
     const bank = index < 4 ? 0 : 1
     const link = powerLinks[bank]
-    // The fixed plug is already in the CAD. Pack the eight leads in two
-    // rows through the 70 mm wide rear guide, then hand off above the rack.
-    const lane = index % 4
-    const x = .2645 + lane * .0163
-    const z = -.534 - bank * .026
-    const points = [
-      new Vector3(acFace.x, y, acFace.z + .0015),
-      new Vector3(acFace.x, y, -.417 - lane * .011),
-      new Vector3(x, y - .012, z),
-      new Vector3(x, y + .10, z),
-      new Vector3(x, 2.237, z),
-      new Vector3(x, 2.426 + bank * .018, -.643 + lane * .006),
-      new Vector3(x, 2.492 + lane * .006, -.739 - bank * .027),
-      new Vector3(x, 2.552 + lane * .006, -.851 - bank * .027),
-    ]
+    const points = acLeadPoints(index).map(point => new Vector3(...point))
     const path = roundedPath(points, .048)
-    const jacket = new Mesh(new TubeGeometry(path, 112, .0075, 10), cableMaterial[bank])
+    const jacket = new Mesh(new TubeGeometry(path, 112, acLeadRadius, 10), cableMaterial[bank])
     group.add(jacket)
     const band = new Mesh(new CylinderGeometry(.0086, .0086, .011, 14), new MeshStandardMaterial({
       color: link.color, roughness: .55,

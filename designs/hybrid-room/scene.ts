@@ -9,13 +9,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
-  cabinetPort, coilPort, deviceIds, devices, liquidRacks, roofPort, room, showsTrace, traces,
-  type Device, type Layer, type Line, type NetworkSide, type View,
+  cabinetPort, canInspectCabinet, coilPort, deviceIds, devices, liquidRacks, roofPort, room, showsTrace, traces,
+  type Device, type Layer, type Line, type CabinetSide, type View,
 } from './data.ts'
 import { routeGeometry } from './routes.ts'
 
 export const assetUrl=new URL('./room.glb',import.meta.url).href
-const inspectionUrl=new URL('../cdu-loop/rack-inspection.glb',import.meta.url).href
+const inspectionUrls={
+  fittings:new URL('../cdu-loop/rack-inspection.glb',import.meta.url).href,
+  front:new URL('./rack-wiring-inspection.glb',import.meta.url).href,
+}
+type Inspection=keyof typeof inspectionUrls
 
 const layerModels:Partial<Record<Layer,string>>={
   liquid:'Liquid_piping', air:'Supply_duct', cables:'Cable_trays_and_drops',
@@ -195,38 +199,55 @@ export async function createRoomScene(
   let view:View='iso'
   let activeLayer:Layer='room'
   let selection:Device|null=null
-  let networkSide:NetworkSide|null=null
+  let cabinetSide:CabinetSide|null=null
   let zoom=1
   let frame=0
   let graphicsReady=true
   let dragStart:Vector2|null=null
   let width=1,height=1
-  let inspection:Object3D|undefined
-  let inspectionRequest:Promise<void>|undefined
+  let activeInspection:Object3D|undefined
   let overview:Object3D|undefined
+  const detailNotice=host.querySelector<HTMLElement>('#cabinet-detail-status')!
+  const inspections=new Map<Inspection,Object3D>()
+  const inspectionRequests=new Map<Inspection,Promise<void>>()
+  const unavailableInspections=new Set<Inspection>()
+  const inspectionCovers:Object3D[]=[]
 
   function maxZoom() {
     return view==='iso'&&selection ? 5.5 : 2.2
   }
 
   function syncInspection() {
-    const rack=view==='iso'&&zoom>=2.2&&selection&&devices[selection].kind==='rack'
+    const rack=view==='iso'&&(zoom>=2.2||cabinetSide)&&selection&&devices[selection].kind==='rack'
       ? models.get(selection) : undefined
     const nextOverview=rack?.getObjectByName('CAD_'+selection)
-    if(rack&&nextOverview&&!inspection){
-      inspectionRequest??=loader.loadAsync(inspectionUrl).then(({scene})=>{
-        inspection=scene
+    const mode=cabinetSide==='front'?'front':'fittings'
+    const inspection=nextOverview?inspections.get(mode):undefined
+    if(nextOverview&&!inspection&&!inspectionRequests.has(mode)){
+      const request=loader.loadAsync(inspectionUrls[mode]).then(({scene})=>{
+        inspections.set(mode,scene)
         scene.traverse(object=>{
           if(object instanceof Mesh)object.castShadow=object.receiveShadow=true
+          if(mode==='fittings'&&/CASTREARSUPPORT|ICARTRIDGE_CVR/.test(object.name))inspectionCovers.push(object)
         })
         syncInspection()
-      }).catch(()=>{})
-      return
+      }).catch(()=>{
+        unavailableInspections.add(mode)
+        syncInspection()
+      })
+      inspectionRequests.set(mode,request)
     }
-    if(nextOverview===overview)return
+    const loading=!!(cabinetSide&&nextOverview&&!inspection)
+    const status=loading?(unavailableInspections.has(mode)?'fallback':'loading'):cabinetSide?'ready':''
+    host.dataset.cabinetDetail=status
+    detailNotice.hidden=!loading
+    if(loading)detailNotice.textContent=status==='fallback'?'当前显示概览精度':'正在载入端口细节…'
+    for(const cover of inspectionCovers)cover.visible=cabinetSide!=='rear'
+    if(nextOverview===overview&&inspection===activeInspection)return
     if(overview)overview.visible=true
     overview=nextOverview
-    inspection?.removeFromParent()
+    activeInspection?.removeFromParent()
+    activeInspection=inspection
     if(rack&&overview&&inspection){
       overview.visible=false
       rack.add(inspection)
@@ -254,7 +275,7 @@ export async function createRoomScene(
     for(const {id} of hits){
       const marker=markers.get(id)
       if(!marker)continue
-      if(networkSide){
+      if(cabinetSide){
         marker.hidden=true
         continue
       }
@@ -302,13 +323,16 @@ export async function createRoomScene(
 
   function fit() {
     const aspect=width/height
-    if(networkSide){
-      const height=Math.max(.43,.45/aspect)
+    if(cabinetSide){
+      const compute=selection&&devices[selection].kind==='rack'
+      const closeHeight=compute?(cabinetSide==='rear'?1.14:.485):.43
+      const height=Math.max(closeHeight,.45/aspect)
       camera.left=-height*aspect
       camera.right=height*aspect
       camera.bottom=-height
       camera.top=height
       camera.zoom=zoom
+      for(const material of closeupMaterials)material.opacity=.27
       camera.updateProjectionMatrix()
       return
     }
@@ -332,7 +356,7 @@ export async function createRoomScene(
   }
 
   function setView(next:View) {
-    networkSide=null
+    cabinetSide=null
     view=next
     zoom=1
     const pose=views[next]
@@ -349,18 +373,19 @@ export async function createRoomScene(
     invalidate()
   }
 
-  function setNetworkSide(side:NetworkSide|null) {
+  function setCabinetSide(side:CabinetSide|null) {
     if(!side){
       setView(view)
       return
     }
-    if(!selection||devices[selection].kind!=='network')return
-    networkSide=side
+    if(!selection||!canInspectCabinet(selection,activeLayer))return
+    cabinetSide=side
     zoom=1
     const d=devices[selection]
     const direction=d.front*(side==='front'?1:-1)
     controls.enabled=false
-    controls.target.set(d.x,1.68,d.z+direction*.24)
+    const focusY=d.kind==='rack'?(side==='rear'?1.43:2.052):1.68
+    controls.target.set(d.x,focusY,d.z+direction*.24)
     camera.position.copy(controls.target).add(new Vector3(.085,.105,direction*.92))
     camera.lookAt(controls.target)
     host.classList.remove('is-zoomed')
@@ -400,9 +425,9 @@ export async function createRoomScene(
     const changed=selection!==id||activeLayer!==layer
     selection=id
     activeLayer=layer
-    if(networkSide&&moved){
-      setNetworkSide(id&&devices[id].kind==='network'?networkSide:null)
-    }else if(!networkSide&&changed&&zoom>1){
+    if(cabinetSide&&(moved||!canInspectCabinet(id,layer))){
+      setCabinetSide(canInspectCabinet(id,layer)?cabinetSide:null)
+    }else if(!cabinetSide&&changed&&zoom>1){
       zoom=Math.min(zoom,maxZoom())
       centerView()
     }
@@ -488,10 +513,10 @@ export async function createRoomScene(
   bufferReady()
   return {
     setView,
-    setNetworkSide,
+    setCabinetSide,
     update,
     zoomBy(amount:number){
-      if(networkSide){
+      if(cabinetSide){
         zoom=Math.max(.8,Math.min(2.5,zoom*amount))
         fit()
         invalidate()

@@ -2,6 +2,7 @@
 // Pass --inspection to retain the detailed original geometry around the roof.
 // The source is the full NVIDIA SimReady rack derivative next to this work.
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import { Box3, Matrix3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -9,9 +10,10 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 const input = new URL('../liquid-rack/rack.glb', import.meta.url)
 const args = process.argv.slice(2)
-const inspection = args.includes('--inspection')
-const output = args.find(arg => arg !== '--inspection')
-  ?? new URL(inspection ? './rack-inspection.glb' : './rack-overview.glb', import.meta.url)
+const frontWiring = args.includes('--front-wiring')
+const inspection = frontWiring || args.includes('--inspection')
+const output = args.find(arg => !arg.startsWith('--'))
+  ?? new URL(frontWiring ? '../hybrid-room/rack-wiring-inspection.glb' : inspection ? './rack-inspection.glb' : './rack-overview.glb', import.meta.url)
 const bytes = fs.readFileSync(input)
 const original = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -27,6 +29,7 @@ const point = new Vector3()
 const normal = new Vector3()
 const normalMatrix = new Matrix3()
 const box = new Box3()
+const frontFocus = { minY:1.59, maxY:2.167, minZ:.507 }
 const buckets = new Map()
 const exactMeshes = new Map()
 let faces = 0
@@ -59,16 +62,22 @@ function inspectionZone(mesh, part) {
   if (/SEISMICKIT(?:ASSY|COVER)|HOSE1_2INID_LIQUIDEVAC/.test(mesh.parent.name)) return 'whole'
   // The cast rear supports remain visible below the guard at the widest overhead angle.
   if (box.max.y >= 1.28 && /CASTREARSUPPORT|SMASSYDGXCBLROUTEMIDMOUNT/.test(mesh.parent.name)) return 'whole'
+  const front = frontWiring && box.max.z > frontFocus.minZ && box.min.y <= frontFocus.maxY && box.max.y >= frontFocus.minY
+  if (front && box.min.z >= frontFocus.minZ && box.min.y >= frontFocus.minY && box.max.y <= frontFocus.maxY) return 'whole'
   // Retain original triangles through the upper rear guard and chassis rails.
   const rear = /CABINETASSY|REAR_BEZEL/.test(part) && box.max.y >= 1.74 && box.min.z < -.36
-  if (box.max.y >= 2.18 || rear) return rear ? 'rear' : 'roof'
+  if (box.max.y >= 2.18 || front || rear) return rear ? 'rear' : 'exterior'
   return null
 }
 
 function keepExact(mesh, indices, sourceCount) {
   if (!indices.length) return
   const full = indices.length === sourceCount
-  const key = full ? `${mesh.geometry.uuid}:${mesh.material.name}` : mesh.uuid
+  let key = full ? `${mesh.geometry.uuid}:${mesh.material.name}` : mesh.uuid
+  if (frontWiring && !full) {
+    const cut = Buffer.from(indices.buffer, indices.byteOffset, indices.byteLength)
+    key = `${mesh.geometry.uuid}:${mesh.material.name}:${createHash('sha256').update(cut).digest('hex')}`
+  }
   let group = exactMeshes.get(key)
   if (!group) {
     const material = materials.findIndex(candidate => candidate.name === mesh.material.name)
@@ -164,8 +173,10 @@ function record(mesh, part) {
     for (let i = 0; i < sourceIndices.length; i += 3) {
       const a = sourceIndices[i], b = sourceIndices[i + 1], c = sourceIndices[i + 2]
       const maxY = Math.max(positions[a * 3 + 1], positions[b * 3 + 1], positions[c * 3 + 1])
-      const minZ = Math.min(positions[a * 3 + 2], positions[b * 3 + 2], positions[c * 3 + 2])
-      const detailed = maxY >= 2.18 || (zone === 'rear' && maxY >= 1.74 && minZ < -.36)
+      const minY = Math.min(positions[a * 3 + 1], positions[b * 3 + 1], positions[c * 3 + 1])
+      const az = positions[a * 3 + 2], bz = positions[b * 3 + 2], cz = positions[c * 3 + 2]
+      const front = frontWiring && Math.max(az,bz,cz) > frontFocus.minZ && minY <= frontFocus.maxY && maxY >= frontFocus.minY
+      const detailed = maxY >= 2.18 || front || (zone === 'rear' && maxY >= 1.74 && Math.min(az,bz,cz) < -.36)
       if (detailed) {
         exact[detailCount++] = a
         exact[detailCount++] = b
@@ -249,7 +260,7 @@ const gltf = {
   asset: { version: '2.0', generator: inspection ? 'Goldfleck GB300 inspection conversion' : 'Goldfleck GB300 overview conversion', copyright: original.asset.copyright },
   extras: { source: 'https://huggingface.co/datasets/nvidia/simready-dsx/tree/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300',
     adaptation: inspection
-      ? 'Original precision around the roof and upper rear cabinet. Reduced detail elsewhere. Original PBR materials and coolant anchors.'
+      ? `Original precision around the roof and upper rear cabinet${frontWiring?', and on the wired front panel':''}. Reduced detail elsewhere. Original PBR materials and coolant anchors.`
       : 'Reduced exterior for overview. Original PBR materials, cabinet extent and coolant anchors.',
     license: 'https://creativecommons.org/licenses/by/4.0/' },
   extensionsUsed: [extension], extensionsRequired: [extension], scene: 0, scenes: [{ nodes: [] }],
@@ -322,11 +333,11 @@ for (const { geometry, indices, material, instances } of exactMeshes.values()) {
     point.fromBufferAttribute(geometry.attributes.position, i).toArray(positions, remap[i] * 3)
     normal.fromBufferAttribute(geometry.attributes.normal, i).toArray(normals, remap[i] * 3)
   }
-  // The detailed area keeps the original local positions, normals and transforms.
+  // Preserve the source topology and use the same packing as the overview on the wiring variant.
   const idx = count < 65536 ? new Uint16Array(indices) : indices
   const attributes = {
-    POSITION: accessor(positions, 12, 5126, 'VEC3', 'ATTRIBUTES', 0, true),
-    NORMAL: accessor(normals, 12, 5126, 'VEC3', 'ATTRIBUTES'),
+    POSITION: accessor(positions, 12, 5126, 'VEC3', 'ATTRIBUTES', frontWiring ? 18 : 0, true),
+    NORMAL: accessor(normals, 12, 5126, 'VEC3', 'ATTRIBUTES', frontWiring ? 13 : 0),
   }
   const primitive = { indices: accessor(idx, idx.BYTES_PER_ELEMENT, count < 65536 ? 5123 : 5125, 'SCALAR', 'TRIANGLES'),
     attributes, material }

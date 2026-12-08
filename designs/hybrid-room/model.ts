@@ -1,16 +1,18 @@
 import {
   BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Path,
-  RingGeometry, Shape, Vector2, Vector3, type BufferGeometry,
+  RingGeometry, Shape, TubeGeometry, Vector2, Vector3, type BufferGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hoseRadius, mountCduFlange, mountHoseEnd, pipeRadius, rubberHose } from '../cdu-loop/pipe-fittings.ts'
 import { faceWidth, pitch, rackBase, rackSize, railCenter } from '../rack-headroom/data.ts'
+import { cableSupports, createCable, roundedPath } from '../rack-wiring/cable-geometry.ts'
+import { acFace, acLeadRadius } from '../rack-wiring/power.ts'
 import {
-  cableLines, cablePort, cabinetPort, coilJacket, coilJacketPath, coilPort, coilWater, deviceIds, devices, door, duct, facilityWater, room, roofPort, supplyPort,
-  liquidRacks, rackIds, rackWater, trays, waterLines, type Point,
+  cableDropPath, cableLines, cablePort, cabinetPort, coilJacket, coilJacketPath, coilPort, coilWater, deviceIds, devices,
+  door, duct, facilityWater, room, roofPort, supplyPort, liquidRacks, rackIds, rackWater, rackWorldPoint, trays, waterLines, type LiquidRack, type Point,
 } from './data.ts'
-import { xduPower } from './equipment.ts'
+import { gb300NetworkHandoff, gb300NetworkWires, gb300PowerTails, xduPower } from './equipment.ts'
 import { makeCoilTube, makeTube } from './routes.ts'
 
 const coating = (name:string, color:string, metalness=.12, roughness=.68) =>
@@ -392,13 +394,44 @@ function equipmentPanels(group:Group) {
   }
 }
 
+function gb300FieldWiring() {
+  const assembly=named('GB300_field_wiring')
+  const optical=named('Front_network_handoff',assembly)
+  const support=cableSupports()
+  support.name='Top_ladder_and_vertical_guides'
+  optical.add(support)
+  for(const x of [-.253,.305]){
+    box(optical,[.040,.024,.298],[x,2.356,.600],materials.dark,.003)
+    box(optical,[.039,.040,.066],[x,2.332,.472],materials.rail,.003)
+  }
+  for(const {wire,handoff} of gb300NetworkWires){
+    const {group,material}=createCable(wire,0,handoff)
+    material.color.lerp(materials.data.color,.43)
+    group.name='Front_'+wire.id
+    optical.add(group)
+  }
+  const [x,y,z]=gb300NetworkHandoff
+  cylinder(optical,.030,.059,[x,y+.008,z],materials.rubber,[0,1,0],20).name='Optical_bundle_sleeve'
+
+  const ac=named('Rear_AC_power_shelves',assembly)
+  for(const {input,points} of gb300PowerTails){
+    const lead=named('AC_U'+input.slot,ac)
+    const path=roundedPath(points.map(point=>new Vector3(...point)),.048)
+    part(lead,new TubeGeometry(path,68,acLeadRadius,8,false),materials.cable,[0,0,0])
+    cylinder(lead,.0105,.027,[acFace.x,input.y,-.338],materials.rubber,[0,0,1],14)
+  }
+  return assembly
+}
+
 function buildDevices(root:Group) {
+  const harness=gb300FieldWiring()
   for(const id of deviceIds){
     const d=devices[id]
     const group=named('Device_'+id,root)
     group.userData={code:d.code,name:d.name,type:d.kind}
     if(id==='acu')equipmentPanels(group)
     else if(id==='net-a3'||id==='net-b3')rackBody(group,d.height)
+    else if(d.kind==='rack')group.add(harness.clone())
     else if(id==='cdu'){
       const [x,y,z]=xduPower.entry
       const r=xduPower.radius
@@ -406,7 +439,7 @@ function buildDevices(root:Group) {
       part(group,new LatheGeometry(profile.map(([radius,height])=>new Vector2(radius,height)),32),materials.rubber,[x,y,z])
     }
     const rotation=d.front===1?1:-1
-    const inputs=id==='cdu'?[]:id==='acu'?[false]:[false,true]
+    const inputs=d.kind==='network'?[false,true]:id==='acu'?[false]:[]
     for(const network of inputs){
       const [x,y,z]=cablePort(id,network)
       const localX=(x-d.x)*rotation, localZ=(z-d.z)*rotation
@@ -570,6 +603,26 @@ function buildAir(root:Group) {
   mergeParts(group)
 }
 
+function ladderSpur(parent:Group,x:number,top:number,start:number,end:number,halfWidth:number) {
+  const low=Math.min(start,end), high=Math.max(start,end)
+  if(high-low<.36)return
+  for(const side of [-1,1])
+    box(parent,[.014,.046,high-low],[x+side*halfWidth,top,(low+high)/2],materials.flange)
+  for(let z=low+.060;z<high;z+=.193)
+    box(parent,[halfWidth*2+.004,.014,.026],[x,top,z],materials.flange)
+  const count=Math.max(1,Math.ceil((high-low)/1.20))
+  for(let step=0;step<=count;step++){
+    const z=low+.13+(high-low-.26)*step/count
+    if(Math.abs(z)<.45&&x>duct.xMin-.2&&x<duct.xMax+.42)continue
+    box(parent,[halfWidth*2+.068,.023,.039],[x,top-.030,z],materials.flange)
+    for(const rodX of [x-halfWidth-.022,x+halfWidth+.022]){
+      const ceiling=3.95
+      cylinder(parent,.006,ceiling-top,[rodX,(ceiling+top)/2,z],materials.joint,[0,1,0],8)
+      cylinder(parent,.021,.017,[rodX,ceiling,z],materials.flange)
+    }
+  }
+}
+
 function buildCables(root:Group) {
   const group=named('Cable_trays_and_drops',root)
   for(const t of trays){
@@ -592,22 +645,17 @@ function buildCables(root:Group) {
   }
   // The CDU feed leaves the main ladder on a supported spur before the final bend.
   const [cduX,,cduZ]=cablePort('cdu',false)
-  const spurTop=trays[0].y-.022
-  const spurStart=trays[0].z-.14, spurEnd=cduZ+.35
-  for(const side of [-1,1])
-    box(group,[.014,.046,spurStart-spurEnd],[cduX+side*.070,spurTop,(spurStart+spurEnd)/2],materials.flange)
-  for(let z=spurEnd+.060;z<spurStart;z+=.193)
-    box(group,[.144,.014,.026],[cduX,spurTop,z],materials.flange)
-  for(const z of [spurStart-.24,(spurStart+spurEnd)/2,spurEnd+.25]){
-    box(group,[.208,.023,.039],[cduX,spurTop-.030,z],materials.flange)
-    for(const x of [cduX-.092,cduX+.092]){
-      const ceiling=3.95
-      cylinder(group,.006,ceiling-spurTop,[x,(ceiling+spurTop)/2,z],materials.joint,[0,1,0],8)
-      cylinder(group,.021,.017,[x,ceiling,z],materials.flange)
-    }
+  ladderSpur(group,cduX,trays[0].y-.022,trays[0].z-.14,cduZ+.35,.070)
+  for(const id of liquidRacks) for(const tray of trays){
+    const network=tray.id==='network'
+    const [x,,z]=cablePort(id,network)
+    const direction=Math.sign(z-tray.z)
+    const lip=tray.z+direction*.14
+    if(Math.abs(z-lip)>.70)
+      ladderSpur(group,x,tray.y-(network?.033:.015),lip,z-direction*.31,network?.064:.072)
   }
   for(const line of cableLines()){
-    const isNetwork=line.name==='网络桥架'
+    const isNetwork=line.name===trays[1].name
     const material=isNetwork?materials.data:materials.cable
     if(line.owners.length>1) {
       for(const offset of [-.054,0,.054]){
@@ -615,8 +663,16 @@ function buildCables(root:Group) {
         tube(group,[[a[0],a[1],a[2]+offset],[b[0]+offset,b[1],b[2]+offset],[c[0]+offset,c[1],c[2]]],.021,material,.135)
       }
     } else {
-      const radius=line.owners[0]==='cdu'?xduPower.radius:isNetwork?.015:.022
-      tube(group,line.points,radius,material,.19)
+      const id=line.owners[0]
+      if(!isNetwork&&devices[id].kind==='rack'){
+        for(const {handoff,index} of gb300PowerTails){
+          const path=cableDropPath(trays[0],rackWorldPoint(id as LiquidRack,handoff),(index-3.5)*.016)
+          part(group,makeTube(path,acLeadRadius,.19,.16,8).geometry,material,[0,0,0])
+        }
+      } else {
+        const radius=id==='cdu'?xduPower.radius:devices[id].kind==='rack'?.026:isNetwork?.015:.022
+        tube(group,line.points,radius,material,.19)
+      }
     }
   }
   mergeParts(group)

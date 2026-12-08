@@ -1,9 +1,9 @@
-import { gb300Envelope,gb300Coolant,xduEnvelope,xduCoolant,xduPower } from './equipment.ts'
+import { gb300Envelope,gb300Coolant,gb300NetworkHandoff,gb300PowerHandoff,xduEnvelope,xduCoolant,xduPower } from './equipment.ts'
 
 export type Point = readonly [number, number, number]
 export type Layer = 'room' | 'liquid' | 'air' | 'cables'
 export type View = 'iso' | 'plan'
-export type NetworkSide = 'front' | 'rear'
+export type CabinetSide = 'front' | 'rear'
 
 export const room = { width:12.6, depth:9.6, height:4.0 } as const
 export const devices = {
@@ -64,8 +64,12 @@ export type Line = {
 }
 
 export function cabinetPort(id: LiquidRack, index: number): Point {
+  return rackWorldPoint(id,gb300Coolant[index])
+}
+
+export function rackWorldPoint(id:LiquidRack,point:Point):Point {
   const d=devices[id]
-  const [x,y,z]=gb300Coolant[index]
+  const [x,y,z]=point
   return [d.x+x*d.front,y,d.z+z*d.front]
 }
 export function roofPort(side: 'cabinet'|'facility', index: number): Point {
@@ -137,12 +141,26 @@ export function cablePort(id: Device, network: boolean): Point {
     return [d.x+x,y,d.z+z]
   }
   if(id==='acu')return [d.x+.51,d.height+.04,d.z+.27]
-  if(d.kind==='rack')return [d.x+(network?.24:-.24)*d.front,2.303,d.z+.10*d.front]
+  if(d.kind==='rack')return rackWorldPoint(id as LiquidRack,network?gb300NetworkHandoff:gb300PowerHandoff)
   return [d.x+(network?.23:-.23)*d.front,d.height+.032,d.z+.06*d.front]
 }
 
-function trayTakeoff(port: Point, end: number) {
-  return port[0]>=end?end-.24:port[0]
+function trayTakeoff(port: Point, tray:typeof trays[number]) {
+  return Math.max(tray.start+.12,Math.min(port[0],tray.end-.24))
+}
+
+export function cableDropPath(tray:typeof trays[number],port:Point,slot=0):Point[] {
+  const takeoff=trayTakeoff(port,tray)
+  const direction=Math.sign(port[2]-tray.z)
+  const lip=tray.z+.14*direction
+  // Keep short drops rising on the inside of the ladder wall before the turn.
+  const crossesLip=Math.abs(port[2]-tray.z)>.21
+  const approach:Point=[port[0],tray.y,port[2]]
+  const start:Point=[takeoff,tray.y,tray.z+slot]
+  return crossesLip
+    ? [start,[takeoff,tray.y+.062,lip-.050*direction],[takeoff,tray.y+.062,lip+.050*direction],
+      [takeoff,tray.y,lip+.12*direction],approach,port]
+    : [start,[takeoff,tray.y+.062,tray.z],[port[0],tray.y+.062,port[2]],port]
 }
 
 export function cableLines(): Line[] {
@@ -152,13 +170,7 @@ export function cableLines(): Line[] {
     const lines: Line[]=[{...base, owners, points:[[t.start,t.y,t.z],[t.end,t.y,t.z],[t.end,t.y,-5.08]]}]
     for(const id of owners) {
       const port=cablePort(id,t.id==='network')
-      const takeoff=trayTakeoff(port,t.end)
-      const side=Math.sign(port[2]-t.z)
-      const lip=t.z+.14*side
-      lines.push({...base,owners:[id],
-        points:[[takeoff,t.y,t.z],[takeoff,t.y+.062,lip-.050*side],
-          [takeoff,t.y+.062,lip+.050*side],[takeoff,t.y,lip+.12*side],
-          [port[0],t.y,port[2]],port]})
+      lines.push({...base,owners:[id],points:cableDropPath(t,port)})
     }
     return lines
   })
@@ -170,13 +182,17 @@ export function supplyPort(id: Rack): Point {
 }
 export function cableHighlightLines(): Line[] {
   return cableLines().flatMap((line):Line[]=>{
-    if(line.owners.length===1)return [line.owners[0]==='cdu'?{...line,radius:xduPower.radius+.003}:line]
+    if(line.owners.length===1){
+      const id=line.owners[0]
+      const radius=id==='cdu'?xduPower.radius+.003:devices[id].kind==='rack'?(line.name===trays[0].name?.045:.032):undefined
+      return [{...line,radius}]
+    }
     const tray=trays.find(t=>t.name===line.name)!
     const [,corner,exit]=line.points
     return [
       {...line,visibility:'overview',radius:.068},
       ...line.owners.map((id):Line=>{
-        const takeoff=trayTakeoff(cablePort(id,tray.id==='network'),tray.end)
+        const takeoff=trayTakeoff(cablePort(id,tray.id==='network'),tray)
         return {...line,visibility:'selection',radius:.068,owners:[id],points:[[takeoff,tray.y,tray.z],corner,exit]}
       }),
     ]
@@ -244,12 +260,17 @@ export function deviceSummary(id: Device, layer: Layer) {
     if(id==='cdu')return '主电源从原厂后顶板入柜，沿配电桥架接出机房。'
     if(id==='acu')return '示例电源进线沿配电桥架接出机房。'
     if(d.kind==='network')return '柜顶两路分别接配电和网络桥架。柜内光纤向前接交换机，电源沿后侧 PDU 分配。'
+    if(d.kind==='rack')return '柜前示例光纤接入网络桥架，柜后两组共八根交流尾线接入配电桥架。'
     return '从柜顶走线位置追踪供电和网络，两路分别通过各自桥架穿墙。'
   }
   if (d.kind==='rack') return `${d.nodes} 个 GB300 计算托盘。柜前朝中央冷通道，柜后留作接管与维护。`
   if(d.kind==='network')return '柜前朝中央冷通道。两个 1U 交换机前侧插光模块，后侧接电源和排风。'
   if(id==='cdu')return '连接两排液冷柜与穿墙设施水管，检修面朝室内。'
   return '顶部接高位送风管，正面下部回风，机身右下方接冷冻水。'
+}
+
+export function canInspectCabinet(id:Device|null,layer:Layer) {
+  return id!==null&&(devices[id].kind==='network'||(devices[id].kind==='rack'&&layer==='cables'))
 }
 
 export const traces = [...waterLines(),...airLines(),...cableHighlightLines()]

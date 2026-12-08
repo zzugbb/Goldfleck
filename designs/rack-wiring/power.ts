@@ -27,3 +27,21 @@ export const acInputs = [
 ] as const
 
 export const acFace = { x: .137960, z: -.32435175 }
+export const acLeadRadius = .0075
+
+// Route both banks through the original side guide, then clear the rear roof edge.
+export function acLeadPoints(index: number) {
+  const bank = Math.floor(index / 4), lane = index % 4
+  const { y } = acInputs[index]
+  const x = .2645 + lane * .0163, z = -.534 - bank * .026
+  return [
+    [acFace.x, y, acFace.z + .0015],
+    [acFace.x, y, -.417 - lane * .011],
+    [x, y - .012, z],
+    [x, y + .10, z],
+    [x, 2.237, z],
+    [x, 2.426 + bank * .018, -.643 + lane * .006],
+    [x, 2.492 + lane * .006, -.739 - bank * .027],
+    [x, 2.552 + lane * .006, -.851 - bank * .027],
+  ] as const
+}
