@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { makeTube } from '../hybrid-room/routes.ts'
 import {
-  branchIds, branches, colors, rackIds, racks,
+  branchIds, branches, colors, rackIds, rackInputs, racks,
   type BranchId, type Focus, type Point, type RackId, type Trace, type View,
 } from './data.ts'
 
@@ -85,11 +85,18 @@ export async function createScene(
   renderer.shadowMap.autoUpdate=false
   let environment:ReturnType<typeof bakeEnvironment>|null=null
   let asset:Object3D
+  let feedDisplays:{branch:BranchId;group:Object3D}[]
   try {
     environment=bakeEnvironment(renderer)
     asset=(await new GLTFLoader().loadAsync(modelUrl)).scene
     for(const name of [...rackIds.map(id=>'Rack_'+racks[id].code),...branchIds.map(id=>'Circuit_'+branches[id].code)])
       if(!asset.getObjectByName(name))throw new Error('模型缺少节点 '+name)
+    feedDisplays=rackIds.flatMap(id=>rackInputs(id).map(branch=>{
+      const label='PDU_'+racks[id].code+'_'+branches[branch].board.toUpperCase()+'_Display'
+      const group=asset.getObjectByName(label)
+      if(!group?.children.length)throw new Error('模型缺少 PDU 显示件 '+label)
+      return {branch,group}
+    }))
   } catch(error) {
     environment?.dispose()
     renderer.dispose()
@@ -128,6 +135,8 @@ export async function createScene(
     b:new MeshBasicMaterial({color:colors.b,toneMapped:false}),
     failed:new MeshBasicMaterial({color:colors.outage,toneMapped:false}),
   }
+  const meterOn=new MeshStandardMaterial({color:'#84ab94',emissive:'#355849',emissiveIntensity:.30,roughness:.48})
+  const meterOff=new MeshStandardMaterial({color:'#273c41',roughness:.49})
   const camera=new OrthographicCamera(-1,1,1,-1,.05,280)
   const controls=new OrbitControls(camera,canvas)
   controls.enableZoom=false
@@ -156,15 +165,24 @@ export async function createScene(
   const labelAnchors={a01:-3.22,a02:-1.88,b01:-.43}
   const captions=[...stage.querySelectorAll('.stage-caption,.legend')]
 
+  function rearRack() {
+    return view==='rear'&&focus?.kind==='rack'?racks[focus.id]:null
+  }
+
   function fit() {
     const ratio=width/height
     const orientation=camera.quaternion.clone().invert()
-    let size=1
-    for(const corner of corners){
-      projected.copy(corner).sub(poses[view].target).applyQuaternion(orientation)
-      size=Math.max(size,Math.abs(projected.x)/ratio,Math.abs(projected.y))
+    const r=rearRack()
+    let field=0
+    if(r)field=Math.max((r.height+.32)/2,(r.width+.25)/(2*ratio))
+    else {
+      const target=poses[view==='plan'?'plan':'iso'].target
+      for(const corner of corners){
+        projected.copy(corner).sub(target).applyQuaternion(orientation)
+        field=Math.max(field,Math.abs(projected.x)/ratio,Math.abs(projected.y))
+      }
+      field*=width<550?1.11:1.12
     }
-    const field=size*(width<550?1.11:1.12)
     camera.left=-field*ratio
     camera.right=field*ratio
     camera.top=field
@@ -176,13 +194,17 @@ export async function createScene(
 
   function placeMarkers() {
     const items=[
-      ...rackIds.map(id=>({element:markers.rack.get(id)!,position:[racks[id].x,2.22,racks[id].z+.15] as Point,id})),
+      ...rackIds.map(id=>({element:markers.rack.get(id)!,position:[racks[id].x,racks[id].height+(view==='rear'?.05:.15),racks[id].z+.15] as Point,id})),
       ...branchIds.map(id=>({element:markers.branch.get(id)!,position:[labelAnchors[id],branches[id].y+.11,branches[id].z] as Point,id})),
     ].sort((a,b)=>Number(b.id===focus?.id)-Number(a.id===focus?.id))
     const visible:{x:number;y:number;halfWidth:number}[]=[]
     const stageBox=stage.getBoundingClientRect()
     const occupied=captions.map(node=>node.getBoundingClientRect())
     for(const {element,position,id} of items){
+      if(view==='rear'&&id!==focus?.id){
+        element.hidden=true
+        continue
+      }
       projected.fromArray(position).project(camera)
       const x=(projected.x*.5+.5)*width, y=(.5-projected.y*.5)*height
       const halfWidth=id.length>3?18:width<=550?15:17
@@ -216,10 +238,12 @@ export async function createScene(
   }
 
   function center() {
-    const next=poses[view].target.clone()
-    if(focus?.kind==='rack'&&zoom>1){
-      const r=racks[focus.id]
-      next.lerp(new Vector3(r.x,1.48,r.z),Math.min(1,(zoom-1)*2.0))
+    const r=rearRack()
+    const next=poses[view==='plan'?'plan':'iso'].target.clone()
+    if(r)next.set(r.x,r.height*.53,r.z)
+    else if(focus?.kind==='rack'&&zoom>1){
+      const selected=racks[focus.id]
+      next.lerp(new Vector3(selected.x,1.48,selected.z),Math.min(1,(zoom-1)*2.0))
     }
     camera.position.add(next.clone().sub(controls.target))
     controls.target.copy(next)
@@ -228,21 +252,42 @@ export async function createScene(
 
   function setView(next:View,reset=false) {
     if(next===view&&!reset)return
+    if(next==='rear'&&focus?.kind!=='rack')return
     view=next
     zoom=1
-    camera.position.copy(poses[view].camera)
-    if(view==='iso')camera.position.sub(poses[view].target).multiplyScalar(1.75).add(poses[view].target)
-    controls.target.copy(poses[view].target)
+    const r=rearRack()
+    if(r){
+      camera.position.set(r.x,r.height*.53+.22,r.z+12)
+      controls.target.set(r.x,r.height*.53,r.z)
+    }else{
+      const pose=poses[view==='plan'?'plan':'iso']
+      camera.position.copy(pose.camera)
+      if(view==='iso')camera.position.sub(pose.target).multiplyScalar(1.75).add(pose.target)
+      controls.target.copy(pose.target)
+    }
     controls.enableRotate=view==='iso'
     controls.minPolarAngle=view==='iso'?.56:0
+    controls.maxPolarAngle=view==='rear'?Math.PI*.499:Math.PI*.405
     controls.update()
     fit()
     invalidate()
   }
 
+  function maxZoom() {
+    return view==='rear'?2.10:focus?.kind==='rack'?4.2:2.3
+  }
+
   function update(failed:BranchId|null,selected:Focus|null,runs:Trace[]) {
+    if(zoom>2.3&&selected?.kind!=='rack')zoom=1
     focus=selected
-    if(zoom>1)center()
+    zoom=Math.min(zoom,maxZoom())
+    center()
+    fit()
+    for(const {branch,group} of feedDisplays){
+      group.traverse(object=>{
+        if(object instanceof Mesh)object.material=branch===failed?meterOff:meterOn
+      })
+    }
     outline.visible=selected?.kind==='rack'
     if(selected?.kind==='rack'){
       const r=racks[selected.id]
@@ -317,7 +362,7 @@ export async function createScene(
   return {
     setView,update,
     zoomBy(amount:number){
-      zoom=Math.min(2.3,Math.max(1,zoom*amount))
+      zoom=Math.min(maxZoom(),Math.max(1,zoom*amount))
       center()
       fit()
       invalidate()

@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeTube } from '../hybrid-room/routes.ts'
 import {
-  boardIds, boards, branchIds, branchRacks, branches, inlet, mainRun, rackIds, rackInputs,
+  boardIds, boards, branchIds, branchRacks, branches, inlet, mainRun, rackHardware, rackIds, rackInputs,
   rackPort, racks, room, tapRun, type BoardId, type BranchId, type Point, type RackId,
 } from './data.ts'
 
@@ -24,6 +24,7 @@ const m={
   side:finish('Side panels blue graphite','#4f6063',.30),
   rear:finish('Server rear panel galvanized steel','#788785',.54,.50),
   slot:finish('Deep recess','#17242a',.07),
+  fan:finish('Fan and socket inserts','#46585c',.19,.65),
   jacket:finish('Insulated cable graphite','#343e42',.06),
   a:finish('A-side identification','#ac7543',.23),
   b:finish('B-side identification','#387e7b',.23),
@@ -223,68 +224,146 @@ function boardModel(root:Group,id:BoardId) {
   node.position.set(d.x,0,d.z)
 }
 
+function powerBay(parent:Group,x:number,z:number,populated:boolean) {
+  box(parent,[.067,.066,.009],[x,-.001,z],m.dark,.004)
+  box(parent,[.057,.057,.006],[x,-.001,z+.006],populated?m.rail:m.rear,.003)
+  if(populated){
+    // Three contacts in an equipment inlet. The modeled plug covers the face in use.
+    box(parent,[.031,.023,.004],[x,-.011,z+.010],m.slot,.004)
+    for(const [dx,dy] of [[-.007,-.004],[.007,-.004],[0,.004]])
+      box(parent,[.002,.004,.003],[x+dx,-.011+dy,z+.012],m.steel)
+    box(parent,[.032,.009,.012],[x,.023,z+.009],m.dark,.003)
+  } else {
+    box(parent,[.033,.015,.008],[x,.008,z+.008],m.dark,.003)
+  }
+}
+
+const psuX={a:.108,b:.181} as const
+
+function loadModel(parent:Group,id:RackId,height:number,index:number) {
+  const {width,depth,height:bodyHeight,rear}=rackHardware(id)
+  const node=group('Load_'+racks[id].code+'_'+(index+1),parent)
+  node.position.y=height
+  const network=id==='r02', face=rear+.015
+  box(node,[width,bodyHeight,depth],[0,0,rear-depth/2],m.dark,.008)
+  box(node,[width-.004,bodyHeight-.012,.018],[0,0,rear+.005],m.rear,.005)
+  for(const s of [-1,1]){
+    box(node,[.032,bodyHeight-.017,.023],[s*.213,0,-.540],m.rail,.004)
+    cylinder(node,.007,.004,[s*.229,bodyHeight*.25,-.555],m.steel,[0,0,-1],8)
+  }
+  if(network){
+    for(const x of [-.174,-.108,-.042,.024]){
+      box(node,[.056,.062,.010],[x,.001,face],m.dark,.004)
+      cylinder(node,.018,.006,[x,.001,face+.007],m.slot,[0,0,1],16)
+      for(let row=-1;row<=1;row++)
+        box(node,[.033,.0025,.004],[x,.001+row*.008,face+.011],m.fan)
+      box(node,[.020,.007,.008],[x,-.027,face+.009],m.rail,.002)
+    }
+  }else{
+    box(node,[.275,.056,.006],[-.073,.043,face],m.side,.003)
+    for(let column=0;column<25;column++)for(let row=0;row<4;row++)
+      box(node,[.005,.005,.002],[-.192+column*.010,.027+row*.010,face+.004],m.slot)
+    for(const x of [-.175,-.131,-.087,-.043]) {
+      box(node,[.032,.026,.009],[x,-.024,face+.002],m.rail,.002)
+      box(node,[.023,.016,.005],[x,-.024,face+.009],m.slot,.002)
+    }
+    box(node,[.061,.007,.005],[.028,-.031,face+.007],m.white,.002)
+    box(node,[.275,.012,.016],[-.073,-.061,face+.006],m.dark,.003)
+  }
+  powerBay(node,psuX.a,face,true)
+  powerBay(node,psuX.b,face,!network)
+  batch(node)
+}
+
+function rackPdu(parent:Group,id:RackId,branch:BranchId) {
+  const r=racks[id], side=branches[branch].board
+  const [x,y,z]=rackPort(id,branch)
+  const localX=x-r.x, localZ=z-r.z
+  const {rear,positions}=rackHardware(id)
+  const band=m[side]
+  const name='PDU_'+r.code+'_'+side.toUpperCase()
+  const pdu=group(name,parent)
+  pdu.userData={branch:branches[branch].code,side, servedLoads:positions.length}
+
+  box(pdu,[.060,1.623,.051],[localX,1.100,localZ-.015],m.dark,.007)
+  for(const yy of [.302,1.894]){
+    box(pdu,[.074,.042,.059],[localX,yy,localZ-.020],m.rail,.003)
+    cylinder(pdu,.006,.006,[localX,yy,localZ+.013],m.steel,[0,0,1],8)
+  }
+  box(pdu,[.047,.036,.005],[localX,1.868,localZ+.012],band)
+  mesh(pdu,boardLetter(side),m.white,[localX-.010,1.855,localZ+.016]).scale.setScalar(.204)
+  box(pdu,[.048,.068,.010],[localX,1.800,localZ+.014],m.screen,.004)
+  const meter=group(name+'_Display',pdu)
+  box(meter,[.031,.022,.003],[localX,1.804,localZ+.021],m.display,.002)
+  cylinder(pdu,.004,.005,[localX,1.773,localZ+.022],m.rail,[0,0,1],8)
+
+  // The inlet tail is separate from the PDU housing and its load outputs.
+  const supply=group('Inlet_'+r.code+'_'+side.toUpperCase(),parent)
+  tube(supply,[[localX,y-.018,localZ],[localX,1.997,localZ],[localX,1.944,localZ-.015],[localX,1.906,localZ-.015]],.017,m.jacket,.022)
+  cylinder(supply,.035,.034,[localX,y-.016,localZ],m.rail)
+  cylinder(supply,.024,.036,[localX,1.922,localZ-.015],m.jacket)
+  batch(supply)
+
+  const sockets=[.408,...positions.map(level=>level-.049)]
+  for(const yy of sockets){
+    box(pdu,[.047,.035,.008],[localX,yy,localZ+.013],m.rail,.003)
+    box(pdu,[.034,.025,.004],[localX,yy,localZ+.019],m.slot,.003)
+    for(const [dx,dy] of [[-.007,-.004],[.007,-.004],[0,.005]])
+      box(pdu,[.003,.005,.002],[localX+dx,yy+dy,localZ+.022],m.jacket)
+  }
+  batch(pdu)
+
+  const cords=group('Cords_'+r.code+'_'+side.toUpperCase(),parent)
+  cords.userData={branch:branches[branch].code, connections:positions.length}
+  for(const level of positions){
+    const startY=level-.049, terminalY=level-.011, terminalZ=rear+.040
+    const terminalX=psuX[side]
+    const lead=side==='a'?.564:.548
+    const endZ=terminalZ+.012
+    const elbowZ=Math.max(endZ+.045,lead-.015)
+    box(cords,[.035,.027,.035],[localX,startY,localZ+.036],m.jacket,.004)
+    box(cords,[.039,.027,.028],[terminalX,terminalY,terminalZ],m.jacket,.004)
+    tube(cords,[[localX,startY,localZ+.052],[localX,startY,lead],
+      [terminalX,startY,lead],[terminalX,terminalY,elbowZ],[terminalX,terminalY,endZ]],.0063,m.jacket,.022)
+    if(side==='a'&&id!=='r02')
+      box(cords,[.030,.014,.015],[-.096,startY,lead+.002],m.dark,.004)
+  }
+  batch(cords)
+}
+
 function rackModel(root:Group,id:RackId) {
   const r=racks[id], node=group('Rack_'+r.code,root)
-  const network=id==='r02'
-  node.userData={rack:id, inputs:[...rackInputs(id)]}
+  const {positions}=rackHardware(id)
+  node.userData={rack:id, inputs:[...rackInputs(id)], installedLoads:positions.length}
   box(node,[.78,.067,1.14],[0,.082,0],m.dark,.011)
   box(node,[.79,.050,1.14],[0,r.height-.023,0],m.dark,.010)
-  for(const x of [-.378,.378]){
+  for(const side of [-1,1]){
+    const x=side*.378
     box(node,[.026,1.94,1.095],[x,1.071,0],m.dark,.009)
     box(node,[.019,.905,1.043],[x*1.036,.590,0],m.side,.009)
     box(node,[.019,.921,1.043],[x*1.036,1.530,0],m.side,.009)
     box(node,[.014,.036,.119],[x*1.064,1.899,-.34],m.dark,.005)
     for(const z of [-.54,.54]){
       box(node,[.057,2.015,.061],[x,1.053,z],m.dark,.007)
-      box(node,[.022,1.88,.020],[x*.852,1.11,z*1.047],m.rail)
-      for(let i=0;i<37;i++)box(node,[.010,.010,.003],[x*.852,.234+i*.046,z*1.07],m.slot)
       cylinder(node,.042,.050,[x*.85,.027,z*.86],m.jacket)
     }
+    for(const z of [-.528,.427]){
+      const railX=side*.233
+      box(node,[.024,1.87,.023],[railX,1.09,z],m.rail)
+      for(let i=0;i<39;i++)box(node,[.008,.009,.003],[railX,.222+i*.043,z+Math.sign(z)*.013],m.slot)
+    }
+    // Rear zero-U side channels support PDU buttons and keep the chassis opening available.
+    box(node,[.071,1.766,.017],[side*.327,1.087,.400],m.side,.003)
+    for(let i=0;i<14;i++)
+      box(node,[.011,.015,.003],[side*.350,.295+i*.115,.410],m.slot,.002)
   }
   box(node,[.67,.077,.046],[0,1.985,.530],m.dark,.007)
   box(node,[.67,.071,.046],[0,.187,.530],m.dark,.007)
   box(node,[.64,1.846,.028],[0,1.094,-.556],m.slot,.006)
   for(let y=.22;y<1.98;y+=.042)box(node,[.575,.012,.015],[0,y,-.577],m.dark)
   box(node,[.034,.142,.019],[.279,1.06,-.575],m.dark,.004)
-  for(const y of network?[1.61,1.33,1.04,.77]:[1.71,1.49,1.25,1.02,.79,.56]){
-    const depth=network?.69:.92
-    const back=network?.32:.442
-    box(node,[.527,network?.09:.16,depth],[0,y,back-depth/2],m.dark,.009)
-    box(node,[.519,network?.075:.145,.021],[0,y,back+.008],m.rear,.004)
-    for(let i=0;i<5;i++)
-      box(node,[.073,.012,.005],[-.179+(i%2)*.103,y-.031+Math.floor(i/2)*.026,back+.020],m.slot)
-    for(const side of [-1,1]){
-      box(node,[.05,.040,.008],[side*.222,y+.009,back+.021],m.slot,.002)
-      box(node,[.014,.011,.004],[side*.234,y-.043,back+.022],m.display)
-    }
-    box(node,[.085,.014,.026],[0,y-.065,back+.019],m.rail)
-  }
-  for(const branch of rackInputs(id)){
-    const side=branches[branch].board==='a'?-1:1
-    const [x,y,z]=rackPort(id,branch)
-    const localX=x-r.x, localZ=z-r.z
-    cylinder(node,.042,.032,[localX,y-.024,localZ],m.rail)
-    cylinder(node,.031,.045,[localX,y-.008,localZ],m.jacket)
-    const pdu=group('PDU_'+r.code+'_'+branches[branch].board.toUpperCase(),node)
-    const band=side===-1?m.a:m.b
-    box(pdu,[.070,1.497,.069],[localX,1.097,localZ-.004],m.dark,.008)
-    box(pdu,[.081,.038,.082],[localX,1.85,localZ-.004],m.rail,.004)
-    box(pdu,[.068,.013,.005],[localX,1.802,localZ+.034],band)
-    box(pdu,[.054,.067,.007],[localX,1.726,localZ+.035],m.screen,.004)
-    box(pdu,[.035,.024,.006],[localX,1.735,localZ+.039],m.display)
-    for(let j=0;j<9;j++){
-      const yy=.49+j*.126
-      box(pdu,[.047,.047,.011],[localX,yy,localZ+.034],m.rail,.004)
-      box(pdu,[.032,.032,.006],[localX,yy,localZ+.041],m.slot,.004)
-    }
-    const terminalY=network?1.33:1.25
-    const terminalZ=network?.340:.465
-    const plugY=side===-1?1.246:1.372
-    box(pdu,[.033,.033,.047],[localX,plugY,localZ+.053],m.jacket,.004)
-    tube(pdu,[[localX,plugY,localZ+.068],[localX,plugY,localZ+.108],
-      [side*.153,terminalY+.012,localZ+.117],[side*.222,terminalY+.008,terminalZ]],.010,m.jacket,.030)
-    batch(pdu)
-  }
+  positions.forEach((height,index)=>loadModel(node,id,height,index))
+  for(const branch of rackInputs(id))rackPdu(node,id,branch)
   batch(node)
   node.position.set(r.x,0,r.z)
 }
@@ -297,7 +376,7 @@ function circuitModel(root:Group,id:BranchId) {
   const whole=mainRun(id)
   if(d.kind==='conduit'){
     tube(node,whole,.031,m.jacket,.14)
-    for(const x of [-3.32,-1.30,.66,1.83]){
+    for(const x of [-3.32,-1.30,.66,1.72]){
       cylinder(node,.038,.045,[x,d.y,d.z],m.rail,[1,0,0])
       box(node,[.064,.023,.143],[x,d.y-.041,d.z],m.rail)
       cylinder(node,.009,room.height-d.y+.042,[x,(room.height+d.y-.042)/2,d.z+.059],m.steel,[0,1,0],8)

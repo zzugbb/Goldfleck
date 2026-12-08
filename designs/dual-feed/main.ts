@@ -20,6 +20,7 @@ const details=document.querySelector<HTMLParagraphElement>('#details')!
 const operation=document.querySelector<HTMLButtonElement>('#operation')!
 const clear=document.querySelector<HTMLButtonElement>('#clear-focus')!
 const viewButtons=[...document.querySelectorAll<HTMLButtonElement>('.viewer-bar [data-view]')]
+const rearButton=document.querySelector<HTMLButtonElement>('button[data-view=rear]')!
 const zoomButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-zoom]')]
 const reset=document.querySelector<HTMLButtonElement>('#reset-view')!
 const hint=document.querySelector<HTMLElement>('#view-hint')!
@@ -139,6 +140,8 @@ function describe() {
 }
 
 function render() {
+  if(view==='rear'&&focus?.kind!=='rack')viewTo('iso',true)
+  rearButton.disabled=focus?.kind!=='rack'||stage.dataset.status==='unavailable'
   stage.dataset.failure=failed??''
   stage.dataset.focus=focus?.id??''
   clear.hidden=!focus
@@ -193,11 +196,13 @@ function render() {
 
 function viewTo(next:View,force=false) {
   if(!force&&next===view)return
+  if(next==='rear'&&focus?.kind!=='rack')return
   view=next
   stage.dataset.view=next
-  subtitle.textContent=view==='iso'?'三维剖视':'俯视平面'
+  subtitle.textContent=view==='iso'?'三维剖视':view==='rear'?'柜后接线':'俯视平面'
   const coarse=matchMedia('(pointer:coarse)').matches
-  hint.textContent=view==='iso'?(coarse?'横拖旋转 · 点选追踪':'拖动旋转 · 点选追踪'):'上方为机房后墙'
+  hint.textContent=view==='iso'?(coarse?'横拖旋转 · 点选追踪':'拖动旋转 · 点选追踪')
+    :view==='rear'?'两侧 PDU · 设备电源接口':'上方为机房后墙'
   for(const node of viewButtons)node.setAttribute('aria-pressed',String(node.dataset.view===next))
   scene?.setView(next,force)
 }
@@ -208,6 +213,7 @@ function graphics(state:GraphicsState) {
   notice.textContent=state==='recovering'?'正在恢复三维画面…':state==='unavailable'
     ?'暂时无法显示三维画面，可查看右侧支路和机柜状态。':'正在加载模型…'
   for(const node of [...viewButtons,...zoomButtons,reset])node.disabled=state==='unavailable'
+  rearButton.disabled=state==='unavailable'||focus?.kind!=='rack'
 }
 
 operation.addEventListener('click',()=>{
@@ -229,8 +235,8 @@ render()
 viewTo(view,true)
 try {
   scene=await createScene(stage,markers,item=>select(item),graphics)
-  scene.setView(view,true)
   render()
+  scene.setView(view,true)
   graphics('ready')
 } catch {
   graphics('unavailable')
