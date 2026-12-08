@@ -73,9 +73,11 @@ nav .gallery-return { color:var(--ink); }
 .phases b,.phases small { display:block; }
 .phases b { font-size:13px; }
 .phases small { color:var(--muted); font-size:11px; }
-.phase-mark { display:inline-block; width:8px; height:8px; border:1px solid var(--line); border-radius:50%; }
-.phases [aria-pressed='true'] .phase-mark { background:var(--accent); border-color:var(--accent); }
-.phases [data-limited] .phase-mark { background:#9b503a; border-color:#9b503a; border-radius:1px; transform:rotate(45deg); }
+.phase-mark { color:var(--accent); font-size:11px; font-weight:670; }
+.phase-mark:empty { width:8px; height:8px; border:1px solid var(--line); border-radius:50%; }
+.phases [aria-pressed='true'] .phase-mark:empty { background:var(--accent); border-color:var(--accent); }
+.phases [data-unreachable] { border-style:dashed; color:var(--muted); }
+.phases [data-unreachable] .step-n,.phases [data-unreachable] .phase-mark { color:var(--muted); }
 .dimensions { display:grid; margin:12px 0 0; border-top:1px solid var(--line); }
 .dimensions div { display:flex; justify-content:space-between; align-items:baseline; gap:9px; min-height:34px; padding:7px 0; border-bottom:1px solid var(--line); }
 .dimensions dt { font-size:12px; color:var(--muted); }
@@ -98,7 +100,7 @@ nav .gallery-return { color:var(--ink); }
   #reset { top:8px; right:8px; }
   .view-controls { bottom:8px; right:8px; }
   .view-controls button,#reset,.transport button,.cases button,.phases button { min-height:44px; }
-  .view-controls button { padding-inline:8px; }
+  .view-controls button { padding-inline:7px; }
   .transport { gap:8px; padding:8px 0; }
   .transport button,#back-check { padding-inline:8px; }
   .caption p { font-size:12px; }

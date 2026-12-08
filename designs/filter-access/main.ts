@@ -1,5 +1,5 @@
-import { aisleDepth, cases, firstConflict, metrics, phases, type Case } from './data'
-import type { SceneState } from './scene'
+import { aisleDepth, cases, firstConflict, metrics, phases, pointsAt, type Case } from './data'
+import type { SceneState, View } from './scene'
 
 const host=document.querySelector<HTMLElement>('#scene')!, viewport=document.querySelector<HTMLElement>('#viewport')!
 const placeholder=document.querySelector<HTMLElement>('#scene-status')!, title=document.querySelector<HTMLElement>('#view-title')!
@@ -11,11 +11,12 @@ const envelope=document.querySelector<HTMLButtonElement>('#envelope')!, back=doc
 const controls=[...document.querySelectorAll<HTMLButtonElement>('[data-view]')], modes=[...document.querySelectorAll<HTMLButtonElement>('[data-case]')]
 const list=document.querySelector<HTMLOListElement>('#phases')!, stepButtons:HTMLButtonElement[]=[]
 const mobile=matchMedia('(max-width: 800px)'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let state:SceneState={condition:'clear',progress:0,near:false,envelope:true}
+let state:SceneState={condition:'clear',progress:0,view:'overview',envelope:true}
 let scene:ReturnType<typeof import('./scene').mountScene>
 let conflict=firstConflict(state.condition)
 let animation=0
 let reachedLimit=false
+const stepDetails=['滤网与滤筒同轴',`轴向 ${metrics.withdrawal} mm`,`计划抬升 ${metrics.lift} mm`,'核对前方障碍']
 
 function scrollToView(event:MouseEvent){
   if(!mobile.matches||host.dataset.renderState!=='ready')return
@@ -26,9 +27,12 @@ function scrollToView(event:MouseEvent){
 for(const [i,phase] of phases.entries()){
   const item=document.createElement('li'),button=document.createElement('button')
   button.type='button';button.dataset.step=String(i)
-  const values=['滤网与滤筒同轴',`轴向 ${metrics.withdrawal} mm`,`竖向 ${metrics.lift} mm`, '核对前方障碍']
-  button.innerHTML=`<span class="step-n" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><span><b>${phase.name}</b><small>${values[i]}</small></span><span class="phase-mark" aria-hidden="true"></span>`
-  button.addEventListener('click',event=>{stop();setProgress(i);scrollToView(event)})
+  button.innerHTML=`<span class="step-n" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><span><b>${phase.name}</b><small>${stepDetails[i]}</small></span><span class="phase-mark"></span>`
+  button.addEventListener('click',event=>{
+    stop()
+    if(i>0&&state.view==='clamp')state.view='near'
+    setProgress(i);render();scene?.locate();scrollToView(event)
+  })
   item.append(button);list.append(item);stepButtons.push(button)
 }
 
@@ -47,11 +51,16 @@ function renderProgress(){
   slider.value=String(state.progress)
   slider.style.setProperty('--travel',`${state.progress/3*100}%`)
   slider.setAttribute('aria-valuetext',reachedLimit?`${phases[step].name}受限`:phases[step].name)
-  for(const [index,button] of stepButtons.entries()){
-    button.setAttribute('aria-pressed',String(index===step))
-    button.toggleAttribute('data-limited',conflict?.step===index)
+  for(const [index,button] of stepButtons.entries())button.setAttribute('aria-pressed',String(index===step))
+  if(reachedLimit){
+    const direction=state.condition==='overhead'?1:2
+    const travel=Math.round((pointsAt(state.progress)[direction]-pointsAt(step-1)[direction])*1000)
+    stageNote.textContent=`已停在${cases[state.condition].name}前 · ${phases[step].name}受限，${direction===1?'已抬升':'向前已移'} ${travel} mm`
+  }else if(state.view==='clamp'){
+    stageNote.textContent=state.progress===0?'卡箍扣住筒口和端盖的接合处。':'卡箍已与筒口分离，托盘上的摆放位置为示意。'
+  }else{
+    stageNote.textContent=`${phases[step].name} · ${phases[step].detail}`
   }
-  stageNote.textContent=reachedLimit?`已停在${cases[state.condition].name}前 · ${phases[step].name}受限`:phases[step].detail
   play.textContent=animation?'暂停预览':'预览抽出'
 }
 function render(){
@@ -59,19 +68,29 @@ function render(){
   host.setAttribute('aria-busy',String(!ready&&!failed))
   placeholder.hidden=ready&&host.dataset.frame!=='failed'
   placeholder.textContent=failed?'三维画面暂不可用，可继续查看行程和空间核对结果。':host.dataset.frame==='failed'?'柜体框架载入失败，仍可核对滤网与障碍。':'正在加载检修模型…'
-  reset.disabled=!ready;envelope.disabled=!ready
-  for(const button of controls){button.disabled=!ready;button.setAttribute('aria-pressed',String((button.dataset.view==='near')===state.near))}
+  reset.disabled=!ready;envelope.disabled=!ready||state.view==='clamp'
+  for(const button of controls){button.disabled=!ready;button.setAttribute('aria-pressed',String(button.dataset.view===state.view))}
   for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.case===state.condition))
-  title.textContent=state.near?'二次侧滤网近景':'柜前检修总览'
-  envelope.setAttribute('aria-pressed',String(state.envelope))
+  title.textContent={overview:'柜前检修总览',near:'二次侧滤网近景',clamp:'滤筒卡箍近景'}[state.view]
+  envelope.setAttribute('aria-pressed',String(state.envelope&&state.view!=='clamp'))
   document.documentElement.dataset.condition=state.condition
   result.textContent=conflict?`${phases[conflict.step].name}受限`:'样板行程可通过'
   resultNote.textContent=conflict?.obstacle==='overhead'?'滤网已离开筒口，抬升时包络碰到横管下缘。':conflict?.obstacle==='cart'?'滤网可以离筒并抬升，向柜前移出时包络碰到推车上的工具箱。':'设定的 1100 mm 检修带内容得下这组滤网的抽出包络。'
+  for(const [index,button] of stepButtons.entries()){
+    const limited=conflict?.step===index
+    const unreachable=Boolean(conflict&&index>conflict.step)
+    button.toggleAttribute('data-limited',limited)
+    button.toggleAttribute('data-unreachable',unreachable)
+    button.querySelector('small')!.textContent=unreachable?'点击定位前一步受阻点':stepDetails[index]
+    button.querySelector('.phase-mark')!.textContent=limited?'受阻':unreachable?'不可达':''
+  }
   renderProgress()
 }
 function stop(){if(animation)cancelAnimationFrame(animation);animation=0;renderProgress()}
 function preview(){
   if(animation){stop();return}
+  if(state.view==='clamp'){state.view='near';scene?.setState(state);render()}
+  scene?.locate()
   if(state.progress>=limit()-.006)setProgress(0)
   if(reduced.matches){setProgress(3);return}
   const start=state.progress, started=performance.now()
@@ -88,9 +107,11 @@ home.addEventListener('click',()=>{stop();setProgress(0)})
 slider.addEventListener('input',()=>{const requested=slider.valueAsNumber;stop();setProgress(requested)})
 reset.addEventListener('click',()=>scene?.reset())
 envelope.addEventListener('click',()=>{state.envelope=!state.envelope;scene?.setState(state);render()})
-for(const button of controls)button.addEventListener('click',()=>{state.near=button.dataset.view==='near';scene?.setState(state);render()})
+for(const button of controls)button.addEventListener('click',()=>{state.view=button.dataset.view as View;scene?.setState(state);render();scene?.locate()})
 for(const button of modes)button.addEventListener('click',event=>{
-  stop();state.condition=button.dataset.case as Case;conflict=firstConflict(state.condition);setProgress(0);render();scrollToView(event)
+  stop();state.condition=button.dataset.case as Case;conflict=firstConflict(state.condition)
+  if(state.view==='clamp')state.view='near'
+  setProgress(0);render();scene?.locate();scrollToView(event)
 })
 back.addEventListener('click',()=>{
   const target=stepButtons[phaseIndex()]

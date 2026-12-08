@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, LineBasicMaterial,
-  LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector2, Vector3,
+  LineSegments, Mesh, MeshStandardMaterial, Object3D, ShapeUtils, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { aisleDepth, axis, basketEnvelope, cabinetFront, cases, screenLength, shellMouth } from './data'
@@ -17,7 +17,10 @@ const seam=new MeshStandardMaterial({color:'#4e6067',roughness:.89})
 const obstacle=new MeshStandardMaterial({color:'#9e5746',metalness:.45,roughness:.50})
 const tape=new MeshStandardMaterial({color:'#91c3c3',roughness:.63})
 const meshed=new MeshStandardMaterial({color:'#879495',metalness:.77,roughness:.40,side:DoubleSide})
+const liner=new MeshStandardMaterial({color:'#495457',roughness:.72,metalness:.55,side:DoubleSide})
 const up=v(0,1,0), front=v(0,0,1), sideways=v(1,0,0)
+export const seatedClamp=[axis[0],axis[1],shellMouth+.004] as const
+export const parkedClamp=[-.062,1.347,.671] as const
 
 function box(parent:Group,name:string,p:Vector3,size:Vector3,material:MeshStandardMaterial,bevel=.004) {
   const mesh=new Mesh(bevel?new RoundedBoxGeometry(size.x,size.y,size.z,2,bevel):new BoxGeometry(size.x,size.y,size.z),material)
@@ -62,15 +65,19 @@ function perforatedScreen(parent:Group) {
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(positions,3));geometry.setIndex(indices);geometry.computeVertexNormals()
   const mesh=new Mesh(geometry,meshed);mesh.name='Perforated outer support screen';parent.add(mesh)
+  const sleeve=new CylinderGeometry(.086,.086,end-start,72,1,true).rotateX(Math.PI/2)
+  const lining=new Mesh(sleeve,liner)
+  lining.name='Recessed filter liner';lining.position.z=(start+end)/2;parent.add(lining)
 }
 
 function basket() {
   const root=new Group();root.name='Moving filter basket and T handle'
   perforatedScreen(root)
-  cylinder(root,'Inner mesh liner',v(0,0,-.230),front,.089,.396,rubber)
   turn(root,'Rear reinforced screen rim',[[0,-screenLength],[.087,-screenLength],[.094,-.450],[.097,-.445],[.097,-.428],[.093,-.424],[.089,-.424],[.089,-.442],[0,-.442]],steel)
   turn(root,'Basket shoulder and machined cap',[[0,-.029],[.087,-.029],[.094,-.025],[.100,-.015],[.109,-.012],[.111,-.008],[.111,.009],[.108,.013],[.091,.015],[0,.015]],turnedSteel)
-  torus(root,'Dark face gasket',-.012,.100,.0038,rubber)
+  torus(root,'Screen to endplate weld',-.425,.092,.0013,edge)
+  torus(root,'Screen to cap weld',-.027,.092,.0013,edge)
+  torus(root,'Machined cap shoulder',.012,.104,.0014,steel)
   cylinder(root,'Handle base hex',v(0,0,.023),front,.022,.017,edge,6)
   cylinder(root,'Handle stem',v(0,0,.047),front,.0095,.046,turnedSteel)
   cylinder(root,'T grip',v(0,0,.074),sideways,.011,.140,turnedSteel)
@@ -84,7 +91,8 @@ function housing(parent:Group,x:number) {
     [0,-.092],[.091,-.092],[.103,-.079],[.108,-.058],[.108,mouth-.031],[.116,mouth-.024],
     [.126,mouth-.014],[.126,mouth-.005],[.122,mouth],[.104,mouth],[.101,mouth-.008],[.101,-.060],[0,-.060],
   ],steel)
-  torus(root,'Machined face bevel',mouth-.002,.112,.007,turnedSteel)
+  torus(root,'Machined face bevel',mouth-.005,.117,.0048,turnedSteel)
+  torus(root,'Recessed filter seat seal',mouth-.006,.104,.003,rubber)
   torus(root,'Rolled housing seam',.009,.108,.0019,edge)
   const feed=cylinder(root,'Filter inlet neck',v(0,.136,.19),up,.047,.096,steel)
   feed.castShadow=true
@@ -97,15 +105,51 @@ function housing(parent:Group,x:number) {
   box(root,'Rear isolation lever',v(.044,.108,-.174),v(.131,.014,.024),dark)
   cylinder(root,'Drain barb',v(0,-.132,.365),up,.013,.052,turnedSteel)
   box(root,'Drain valve handle',v(.022,-.137,.365),v(.052,.012,.018),dark,.003)
-  const clamp=new Group();clamp.position.z=mouth-.002;root.add(clamp)
-  for(const angle of [.05,Math.PI+.05]) {
-    torus(clamp,'V-band clamp half',0,.121,.009,turnedSteel,Math.PI-.10).rotation.z=angle
-    torus(clamp,'Clamp outer seam',.004,.126,.002,edge,Math.PI-.1).rotation.z=angle
+}
+
+function createClamp(open=false) {
+  const clamp=new Group();clamp.name='Split V-band filter clamp'
+  // The inner groove cups the housing and cap flanges. Both halves rotate around the hinge pin.
+  const profile=[[.116,-.024],[.129,-.024],[.135,-.018],[.136,-.014],[.136,.018],[.131,.023],
+    [.110,.023],[.110,.018],[.129,.002],[.129,-.004],[.116,-.019],[.116,-.024]]
+  for(const side of [1,-1]){
+    const half=new Group();half.position.x=.138;clamp.add(half)
+    const band=new Group();band.position.x=-.138;half.add(band)
+    const start=side===1?.055:Math.PI+.055
+    const span=Math.PI-.110
+    const section=profile.map(([r,z])=>new Vector2(r,z))
+    const geometry=new LatheGeometry(section,64,start,span)
+    geometry.rotateX(Math.PI/2).rotateZ(Math.PI/2)
+    const ring=new Mesh(geometry,turnedSteel);ring.name='Formed clamp band and inner seating groove';band.add(ring)
+    const triangles=ShapeUtils.triangulateShape(section,[])
+    for(const angle of [start,start+span]){
+      const face=new BufferGeometry()
+      const vertices=section.flatMap(({x,y})=>[x*Math.cos(angle),x*Math.sin(angle),y])
+      face.setAttribute('position',new Float32BufferAttribute(vertices,3))
+      face.setIndex(triangles.flatMap(([a,b,c])=>angle===start?[a,b,c]:[a,c,b]))
+      face.computeVertexNormals()
+      band.add(new Mesh(face,steel))
+    }
+    const bevel=new TorusGeometry(.132,.0013,8,64,span)
+    const rolledEdge=new Mesh(bevel,steel);rolledEdge.position.z=.021;rolledEdge.rotation.z=start;band.add(rolledEdge)
+    box(band,'Hinge leaf',v(.133,side*.011,side*.008),v(.039,.025,.014),steel)
+    cylinder(band,'Hinge knuckle',v(.144,0,side*.010),front,.009,.017,steel,28)
+    box(band,side===1?'Slotted clamp ear':'Swing bolt clevis',v(-.133,side*.013,0),v(.043,.017,.028),steel)
+    if(side===-1){
+      cylinder(band,'Swing bolt pivot',v(-.149,-.014,0),front,.008,.038,turnedSteel,24)
+      cylinder(band,'Swing bolt shank',v(-.149,.011,0),up,.0046,.066,edge,24)
+      for(let i=0;i<8;i++)cylinder(band,'Exposed thread ridge',v(-.149,.011+i*.0029,0),up,.0057,.0012,turnedSteel,18)
+      cylinder(band,'Clamp nut washer',v(-.149,.025,0),up,.012,.0035,turnedSteel,24)
+      cylinder(band,'Hexagonal clamp nut',v(-.149,.033,0),up,.0095,.013,steel,6)
+      const nutMarker=new Object3D();nutMarker.name='Clamp latch marker';nutMarker.position.set(-.149,.033,.005);band.add(nutMarker)
+    }
+    const bandMarker=new Object3D()
+    bandMarker.name=side===1?'Upper clamp marker':'Lower clamp marker'
+    bandMarker.position.set(-.086,side*.102,.021);band.add(bandMarker)
+    if(open)half.rotation.z=-side*.22
   }
-  box(clamp,'Clamp hinge ears',v(.123,.009,0),v(.032,.038,.024),steel,.004)
-  cylinder(clamp,'Clamp hinge pin',v(.126,.010,0),up,.005,.046,edge,16)
-  box(clamp,'Clamp release ears',v(-.120,.006,0),v(.027,.030,.023),steel,.004)
-  cylinder(clamp,'Clamp draw screw',v(-.137,.005,0),up,.007,.044,turnedSteel,20)
+  cylinder(clamp,'Clamp hinge pin',v(.144,0,0),front,.005,.050,edge,24)
+  for(const z of [-.026,.026])cylinder(clamp,'Hinge pin head',v(.144,0,z),front,.007,.003,turnedSteel,24)
   return clamp
 }
 
@@ -210,8 +254,12 @@ export function createModel() {
   const cabinet=new Group();root.add(cabinet)
   const moving=basket(), reference=basket(), envelope=outline()
   moving.position.set(...axis);reference.position.set(-axis[0],axis[1],axis[2]);root.add(moving,reference,envelope)
-  const workingClamp=housing(root,axis[0]);housing(root,-axis[0]);inletHeader(root);pumps(root);tray(root)
+  housing(root,axis[0]);housing(root,-axis[0]);inletHeader(root);pumps(root);tray(root)
+  const workingClamp=createClamp(), restingClamp=createClamp(true), referenceClamp=createClamp()
+  workingClamp.position.set(...seatedClamp);referenceClamp.position.set(-seatedClamp[0],seatedClamp[1],seatedClamp[2])
+  restingClamp.position.set(...parkedClamp);restingClamp.rotation.x=-Math.PI/2;restingClamp.visible=false
+  root.add(workingClamp,restingClamp,referenceClamp)
   chassisRails(root);serviceFloor(root)
   const blocks=obstructions();root.add(blocks.overhead,blocks.cart)
-  return {root,cabinet,moving,workingClamp,envelope,blocks}
+  return {root,cabinet,moving,workingClamp,restingClamp,envelope,blocks}
 }

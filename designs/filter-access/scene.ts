@@ -6,11 +6,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { pointsAt, type Case } from './data'
-import { createModel } from './model'
+import { createModel, parkedClamp, seatedClamp } from './model'
 
-export type SceneState = { condition: Case; progress:number; near:boolean; envelope:boolean }
+export type View = 'overview' | 'near' | 'clamp'
+export type SceneState = { condition: Case; progress:number; view:View; envelope:boolean }
 const overview = new Vector3(-.76,.42,1).normalize()
 const closeup = new Vector3(-.72,.27,1).normalize()
+const installedView = new Vector3(-.62,.23,1).normalize()
+const removedView = new Vector3(.19,.96,1).normalize()
 const directions = { ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,-.12],ArrowDown:[0,.12] }
 
 export function mountScene(host:HTMLElement,onLoss:()=>void){
@@ -53,35 +56,54 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
   const ray=new Raycaster(), pointer=new Vector2()
   const faceAnchors=[[.04,.005,.082],[0,.072,.015],[-.05,-.025,.015]] as const
   const basketAnchors=[[-.088,.027,-.22],[.088,.027,-.22]] as const
+  const markerNames=['Clamp latch marker','Upper clamp marker','Lower clamp marker']
+  const clampMarkers=[model.workingClamp,model.restingClamp].map(clamp=>markerNames.map(name=>clamp.getObjectByName(name)!))
   let width=1,height=1,pending=0,failed=false
-  let state:SceneState={condition:'clear',progress:0,near:false,envelope:true}
+  let state:SceneState={condition:'clear',progress:0,view:'overview',envelope:true}
 
   function redraw(){if(!pending&&!failed)pending=requestAnimationFrame(draw)}
   function frame(reset:boolean){
     const ratio=width/height
     camera.left=-ratio/2;camera.right=ratio/2;camera.top=.5;camera.bottom=-.5
-    camera.zoom=state.near ? Math.min(.94*ratio/1.27,.83/.86) : Math.min(.92*ratio/2.82,.92/2.82)
+    if(!reset)eye.copy(camera.position).sub(controls.target)
+    if(state.view==='clamp'){
+      const removed=state.progress>0
+      camera.zoom=Math.min(.90*ratio/.60,.82/.53)
+      const [x,y,z]=removed?parkedClamp:seatedClamp
+      controls.target.set(x,y,z)
+      if(reset)eye.copy(removed?removedView:installedView).multiplyScalar(4.8)
+    }else if(state.view==='near'){
+      camera.zoom=Math.min(.94*ratio/1.27,.83/.86)
+      controls.target.set(.206,1.50,.70+state.progress*.095)
+      if(reset)eye.copy(closeup).multiplyScalar(4.8)
+    }else{
+      camera.zoom=.92*Math.min(ratio,1)/2.82
+      controls.target.set(0,1.15,.49)
+      if(reset)eye.copy(overview).multiplyScalar(4.8)
+    }
     camera.updateProjectionMatrix()
-    if(reset)eye.copy(state.near?closeup:overview).multiplyScalar(4.8)
-    else eye.copy(camera.position).sub(controls.target)
-    controls.target.set(state.near?.206:0,state.near?1.50:1.15,state.near?.70+state.progress*.095:.49)
     camera.position.copy(controls.target).add(eye);controls.update()
   }
   function visibleAnchor(){
+    const clamp=state.view==='clamp'
+    const selected=clamp?(state.progress>0?model.restingClamp:model.workingClamp):model.moving
     const anchors=state.condition==='cart'&&state.progress>2
-      ? [...basketAnchors,...faceAnchors] : [...faceAnchors,...basketAnchors]
-    for(const [x,y,z] of anchors){
-      point.set(x,y,z).add(model.moving.position).project(camera)
+      ? [...basketAnchors,...faceAnchors]:[...faceAnchors,...basketAnchors]
+    const markers=clampMarkers[state.progress>0?1:0]
+    for(let i=0;i<(clamp?markers.length:anchors.length);i++){
+      if(clamp)point.setFromMatrixPosition(markers[i].matrixWorld)
+      else {const [x,y,z]=anchors[i];point.set(x,y,z).applyMatrix4(selected.matrixWorld)}
+      point.project(camera)
       if(Math.max(Math.abs(point.x),Math.abs(point.y))>.94)continue
       pointer.set(point.x,point.y);ray.setFromCamera(pointer,camera)
       for(const {object} of ray.intersectObject(model.root,true)){
         if(!(object instanceof Mesh))continue
-        let visible=true, belongsToFilter=false
+        let visible=true, belongsToSelection=false
         for(let node:Object3D|null=object;node;node=node.parent){
           if(!node.visible){visible=false;break}
-          if(node===model.moving)belongsToFilter=true
+          if(node===selected)belongsToSelection=true
         }
-        if(visible){if(belongsToFilter)return pointer;break}
+        if(visible){if(belongsToSelection)return pointer;break}
       }
     }
   }
@@ -107,15 +129,24 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
     badge.hidden=leader.hidden=true;host.dataset.renderState='failed';if(active)onLoss()
   }
   function setState(next:SceneState){
-    const changedView=next.near!==state.near
+    const changedView=next.view!==state.view
     const changedModel=next.progress!==state.progress||next.condition!==state.condition
+    const changedClamp=(state.progress===0)!==(next.progress===0)
     state={...next}
     model.moving.position.set(...pointsAt(state.progress));model.envelope.position.copy(model.moving.position)
-    model.envelope.visible=state.envelope
-    model.workingClamp.visible=state.progress<.004
+    model.envelope.visible=state.envelope&&state.view!=='clamp'
+    model.workingClamp.visible=state.progress===0;model.restingClamp.visible=!model.workingClamp.visible
+    badge.textContent=state.view==='clamp'?(state.progress===0?'筒口卡箍':'已拆下的卡箍'):'所查滤网'
     model.blocks.overhead.visible=state.condition==='overhead';model.blocks.cart.visible=state.condition==='cart'
-    if(changedView||(changedModel&&state.near))frame(changedView)
+    const refit=changedView||(changedClamp&&state.view==='clamp')
+    if(refit||(changedModel&&state.view==='near'))frame(refit)
     if(changedModel)renderer.shadowMap.needsUpdate=true
+    redraw()
+  }
+  function locate(){
+    if(failed)return
+    model.root.updateMatrixWorld(true);camera.updateMatrixWorld(true)
+    if(!visibleAnchor())frame(true)
     redraw()
   }
   function resize(){
@@ -139,5 +170,5 @@ export function mountScene(host:HTMLElement,onLoss:()=>void){
     gltf.scene.traverse(object=>{if(object instanceof Mesh){object.castShadow=true;object.receiveShadow=true}})
     model.cabinet.add(gltf.scene);host.dataset.frame='ready';renderer.shadowMap.needsUpdate=true;redraw()
   }).catch(()=>{host.dataset.frame='failed'})
-  return {setState,reset:()=>{frame(true);redraw()}}
+  return {setState,locate,reset:()=>{frame(true);redraw()}}
 }
