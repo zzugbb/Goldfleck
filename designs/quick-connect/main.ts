@@ -62,9 +62,9 @@ function render() {
   viewNote.textContent = description
 }
 
-function set(next: ViewState) {
+function set(next: ViewState, locate = false) {
   current = next
-  scene?.setState(next)
+  scene?.setState(next, locate)
   render()
 }
 
@@ -91,11 +91,11 @@ for (const button of stateButtons) button.addEventListener('click', event => {
   focusScene(event)
 })
 for (const [focus, button] of Object.entries(ends)) button.addEventListener('click', event => {
-  set({ ...current, view: 'overview', focus: focus as Focus })
+  set({ ...current, view: 'overview', focus: focus as Focus }, true)
   focusScene(event)
 })
 for (const button of partButtons) button.addEventListener('click', event => {
-  set({ ...current, view: 'detail', focus: button.dataset.part as Focus })
+  set({ ...current, view: 'detail', focus: button.dataset.part as Focus }, true)
   focusScene(event)
 })
 reset.addEventListener('click', () => scene?.reset())

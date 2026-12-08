@@ -79,6 +79,7 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let state: ViewState = { circuit: 'supply', view: 'overview', separated: false }
   let width = 1, height = 1, raf = 0, spread = 0, failed = false
+  let reveal: Focus | undefined
   let animation: { from: number; to: number; starts: number } | undefined
   let press: { id: number; x: number; y: number } | undefined
 
@@ -138,7 +139,8 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
 
   function placeTags() {
     const occupied: { x: number; y: number; w: number; h: number }[] = []
-    for (const { button, line, focus } of tags) {
+    const orderedTags = [...tags].sort((a, b) => Number(b.focus === state.focus) - Number(a.focus === state.focus))
+    for (const { button, line, focus } of orderedTags) {
       const overviewOnly = focus === 'node' || focus === 'manifold'
       if (overviewOnly !== (state.view === 'overview')) {
         button.hidden = line.hidden = true
@@ -190,6 +192,12 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
     details.supply.socket.position.x = details.return.socket.position.x = x
     if (controls.update()) redraw()
     try {
+      if (reveal && !animation) {
+        scene.updateMatrixWorld()
+        camera.updateMatrixWorld()
+        if (!visibleAnchor(reveal)) frame(true)
+        reveal = undefined
+      }
       renderer.render(scene, camera)
       placeTags()
       if (host.dataset.renderState !== 'ready') host.dataset.renderState = 'ready'
@@ -209,10 +217,11 @@ export function mountScene(host: HTMLElement, onPick: (selection: Pick) => void,
     if (hadFocus) onLost()
   }
 
-  function setState(next: ViewState) {
+  function setState(next: ViewState, locate = false) {
     const changedView = next.view !== state.view
     const changedFit = next.separated !== state.separated
     state = next
+    reveal = locate ? next.focus : undefined
     overview.root.visible = state.view === 'overview'
     for (const id of ['supply', 'return'] as const) {
       const current = state.circuit === id
