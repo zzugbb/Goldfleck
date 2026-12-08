@@ -197,10 +197,9 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     controls.enabled = false
     if (pending) cancelAnimationFrame(pending)
     pending = 0
-    const hadFocus = host.contains(document.activeElement)
+    onLoss()
     for (const marker of controlsBySpot.values()) marker.hidden = true
     host.dataset.state = 'failed'
-    if (hadFocus) onLoss()
   }
 
   const minScale = .73

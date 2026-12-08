@@ -38,8 +38,8 @@ nav a { color: var(--ink); }
 }
 .zooms button { min-width: 39px; padding: 0 9px; border-left: 1px solid #586265; }
 .zooms button[aria-label] { font: 600 17px/1 var(--mono); }
-.viewport button:disabled { color: #9da6a7; }
-.viewport button:enabled:hover { background: #455359; color: #fff; }
+.viewport button:disabled, .viewport button[aria-disabled=true] { color: #9da6a7; cursor: default; }
+.viewport button:enabled:not([aria-disabled=true]):hover { background: #455359; color: #fff; }
 .viewport button:focus-visible, .viewport h2:focus-visible { outline-color: var(--tag); outline-offset: -3px; }
 .model-panel { position: relative; min-height: 320px; height: clamp(370px, 55vh, 630px); isolation: isolate;
   background: radial-gradient(ellipse at 47% 37%, #5c686c 0%, #3b474c 55%, #273136 100%); }

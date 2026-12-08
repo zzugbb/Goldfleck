@@ -86,7 +86,7 @@ for (const side of ['柜前', '柜后']) {
     button.innerHTML = `<span class="point-number">${spot.number}</span><span class="point-text"><b>${spot.name}</b><small>${spot.height}</small></span><span class="point-arrow" aria-hidden="true">↗</span>`
     button.addEventListener('click', event => {
       select(id, view, true)
-      if ((mobile.matches || shortLandscape.matches) && host.dataset.state === 'ready') {
+      if ((mobile.matches || shortLandscape.matches) && host.dataset.state !== 'failed') {
         if (event.detail === 0 && getComputedStyle(layout).display === 'block') {
           viewTitle.focus({ preventScroll: true })
         }
@@ -123,8 +123,9 @@ function render() {
   frameNotice.hidden = !ready || !whole || host.dataset.frame === 'ready'
   frameNotice.textContent = frameFailed ? '柜架未能加载，已保留排气点和管件位置。' : '正在加载原厂柜架…'
   detail.disabled = overview.disabled = reset.disabled = !ready
-  zoomOut.disabled = !ready || zoom.min
-  zoomIn.disabled = !ready || zoom.max
+  zoomOut.disabled = zoomIn.disabled = !ready
+  zoomOut.setAttribute('aria-disabled', String(!ready || zoom.min))
+  zoomIn.setAttribute('aria-disabled', String(!ready || zoom.max))
   detail.setAttribute('aria-pressed', String(!whole))
   overview.setAttribute('aria-pressed', String(whole))
   for (const [id, button] of pointButtons) button.setAttribute('aria-pressed', String(id === active))
@@ -164,7 +165,7 @@ reset.addEventListener('click', () => {
   render()
 })
 function changeZoom(direction: number) {
-  if (!scene) return
+  if (!scene || host.dataset.state !== 'ready' || (direction < 0 ? zoom.min : zoom.max)) return
   zoom = scene.zoom(direction)
   render()
 }
@@ -184,6 +185,8 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('#point-source, 
 new MutationObserver(render).observe(host, { attributes: true, attributeFilter: ['data-state', 'data-frame', 'data-face', 'data-markers'] })
 render()
 void import('./scene').then(({ mountScene }) => {
-  scene = mountScene(host, id => select(id, 'detail'), () => viewTitle.focus())
+  scene = mountScene(host, id => select(id, 'detail'), () => {
+    if (viewport.contains(document.activeElement)) viewTitle.focus({ preventScroll: true })
+  })
   if (scene) zoom = scene.setState(active, view, pendingPose)
 }).catch(() => { host.dataset.state = 'failed' })
