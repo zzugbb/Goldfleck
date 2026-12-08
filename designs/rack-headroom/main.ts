@@ -259,33 +259,49 @@ function markPending() {
     ? `尚未试放。当前结果仍按 ${server.units} U、${kw(server.power)} kW 电力、${kw(server.liquid)} kW 液冷计算。`
     : ''
 }
-form.addEventListener('input',markPending)
+type InputIssue = readonly [HTMLInputElement,string]
+
+function inputIssue(): InputIssue | null {
+  if (!unitsInput.validity.valid) return [unitsInput,'设备高度需为 1–42 U 的整数。']
+  if (!powerInput.validity.valid) return [powerInput,'新增电力需为 0.1–100 kW，最多一位小数。']
+  if (!liquidInput.validity.valid || liquidInput.valueAsNumber>powerInput.valueAsNumber)
+    return [liquidInput,'液冷带走的热量需在 0 到新增电力之间，最多一位小数。']
+  return null
+}
+
+function showInputIssue(issue: InputIssue | null) {
+  for (const input of [unitsInput,powerInput,liquidInput]) {
+    if (input === issue?.[0]) {
+      input.setAttribute('aria-describedby','input-error')
+      input.setAttribute('aria-invalid','true')
+    } else {
+      input.removeAttribute('aria-describedby')
+      input.removeAttribute('aria-invalid')
+    }
+  }
+  error.hidden = !issue
+  const message = issue?.[1] ?? ''
+  if (error.textContent !== message) error.textContent = message
+}
+
+form.addEventListener('input',() => {
+  markPending()
+  if (!error.hidden) showInputIssue(inputIssue())
+})
 
 form.addEventListener('submit',event => {
   event.preventDefault()
-  const units = unitsInput.valueAsNumber
-  const power = powerInput.valueAsNumber
-  const liquid = liquidInput.valueAsNumber
-  const issue = !unitsInput.validity.valid ? [unitsInput,'设备高度需为 1–42 U 的整数。'] as const
-    : !powerInput.validity.valid ? [powerInput,'新增电力需为 0.1–100 kW，最多一位小数。'] as const
-    : !liquidInput.validity.valid || liquid>power ? [liquidInput,'液冷带走的热量需在 0 到新增电力之间，最多一位小数。'] as const
-    : null
-  for (const input of [unitsInput,powerInput,liquidInput]) {
-    input.removeAttribute('aria-describedby')
-    input.removeAttribute('aria-invalid')
-  }
+  const issue = inputIssue()
+  showInputIssue(issue)
   if (issue) {
-    const [input,message] = issue
-    error.hidden = false
-    error.textContent = message
-    input.setAttribute('aria-describedby','input-error')
-    input.setAttribute('aria-invalid','true')
-    input.focus()
+    issue[0].focus()
     return
   }
-  error.hidden = true
-  error.textContent = ''
-  server = {units,power:Math.round(power*10),liquid:Math.round(liquid*10)}
+  server = {
+    units:unitsInput.valueAsNumber,
+    power:Math.round(powerInput.valueAsNumber*10),
+    liquid:Math.round(liquidInput.valueAsNumber*10),
+  }
   markPending()
   const result = evaluation(selected)
   showMode(result.mode,result.focus,true,result.mode === 'space' && view !== 'front')
