@@ -4,6 +4,11 @@ type Bounds = { min: Position; max: Position }
 export const cabinetFront = .624
 export const aisleDepth = 1.10
 export const axis = [.245, 1.495, .500] as const
+export const filterShellRadius = .108
+export const rearIsolationFace = -.214
+export const pumpHeaderRadius = .090
+export const pumpHeaderVentBase = [.045, .458, -.436] as const satisfies Position
+export const filterVentBase = (side: -1 | 1): Position => [side*axis[0], axis[1]+filterShellRadius, .033]
 export const shellMouth = .477
 export const screenLength = .452
 export const basketEnvelope: Bounds = { min:[-.112,-.112,-screenLength], max:[.112,.112,.086] }

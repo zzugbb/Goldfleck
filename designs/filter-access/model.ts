@@ -3,7 +3,10 @@ import {
   LineSegments, Mesh, MeshStandardMaterial, Object3D, ShapeUtils, TorusGeometry, Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { aisleDepth, axis, basketEnvelope, cabinetFront, cases, screenLength, shellMouth } from './data'
+import { createAirVent } from '../cdu-air-vent/air-vent'
+import { aisleDepth, axis, basketEnvelope, cabinetFront, cases, filterShellRadius, filterVentBase, pumpHeaderRadius, pumpHeaderVentBase, rearIsolationFace, screenLength, shellMouth } from './data'
+
+import { mountSecondaryPumps } from './secondary-pumps'
 
 const v=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 const steel=new MeshStandardMaterial({color:'#8d9698',metalness:.84,roughness:.34})
@@ -70,13 +73,15 @@ function perforatedScreen(parent:Group) {
   lining.name='Recessed filter liner';lining.position.z=(start+end)/2;parent.add(lining)
 }
 
-function basket() {
+export function createBasket(includeScreen=true) {
   const root=new Group();root.name='Moving filter basket and T handle'
-  perforatedScreen(root)
-  turn(root,'Rear reinforced screen rim',[[0,-screenLength],[.087,-screenLength],[.094,-.450],[.097,-.445],[.097,-.428],[.093,-.424],[.089,-.424],[.089,-.442],[0,-.442]],steel)
+  if(includeScreen){
+    perforatedScreen(root)
+    turn(root,'Rear reinforced screen rim',[[0,-screenLength],[.087,-screenLength],[.094,-.450],[.097,-.445],[.097,-.428],[.093,-.424],[.089,-.424],[.089,-.442],[0,-.442]],steel)
+    torus(root,'Screen to endplate weld',-.425,.092,.0013,edge)
+    torus(root,'Screen to cap weld',-.027,.092,.0013,edge)
+  }
   turn(root,'Basket shoulder and machined cap',[[0,-.029],[.087,-.029],[.094,-.025],[.100,-.015],[.109,-.012],[.111,-.008],[.111,.009],[.108,.013],[.091,.015],[0,.015]],turnedSteel)
-  torus(root,'Screen to endplate weld',-.425,.092,.0013,edge)
-  torus(root,'Screen to cap weld',-.027,.092,.0013,edge)
   torus(root,'Machined cap shoulder',.012,.104,.0014,steel)
   cylinder(root,'Handle base hex',v(0,0,.023),front,.022,.017,edge,6)
   cylinder(root,'Handle stem',v(0,0,.047),front,.0095,.046,turnedSteel)
@@ -84,30 +89,30 @@ function basket() {
   return root
 }
 
-function housing(parent:Group,x:number) {
+export function mountFilterHousing(parent:Group,x:number) {
   const root=new Group();root.name='Horizontal secondary filter housing';root.position.set(x,axis[1],0);parent.add(root)
   const mouth=shellMouth
   turn(root,'Open welded stainless housing',[
-    [0,-.092],[.091,-.092],[.103,-.079],[.108,-.058],[.108,mouth-.031],[.116,mouth-.024],
+    [0,-.092],[.091,-.092],[.103,-.079],[filterShellRadius,-.058],[filterShellRadius,mouth-.031],[.116,mouth-.024],
     [.126,mouth-.014],[.126,mouth-.005],[.122,mouth],[.104,mouth],[.101,mouth-.008],[.101,-.060],[0,-.060],
   ],steel)
   torus(root,'Machined face bevel',mouth-.005,.117,.0048,turnedSteel)
   torus(root,'Recessed filter seat seal',mouth-.006,.104,.003,rubber)
-  torus(root,'Rolled housing seam',.009,.108,.0019,edge)
+  torus(root,'Rolled housing seam',.009,filterShellRadius,.0019,edge)
   const feed=cylinder(root,'Filter inlet neck',v(0,.136,.19),up,.047,.096,steel)
   feed.castShadow=true
   cylinder(root,'Inlet clamp flange',v(0,.168,.19),up,.063,.018,turnedSteel)
   cylinder(root,'Inlet isolation valve body',v(0,.205,.19),up,.062,.056,steel)
   box(root,'Inlet isolation lever',v(.078,.217,.232),v(.123,.012,.022),dark,.003)
   cylinder(root,'Rear connection shoulder',v(0,0,-.111),front,.066,.054,turnedSteel)
-  cylinder(root,'Rear isolation valve body',v(0,0,-.174),front,.082,.080,steel)
+  cylinder(root,'Rear isolation valve body',v(0,0,rearIsolationFace+.040),front,.082,.080,steel)
   cylinder(root,'Rear valve stem',v(0,.086,-.174),up,.019,.031,turnedSteel,32)
   box(root,'Rear isolation lever',v(.044,.108,-.174),v(.131,.014,.024),dark)
   cylinder(root,'Drain barb',v(0,-.132,.365),up,.013,.052,turnedSteel)
   box(root,'Drain valve handle',v(.022,-.137,.365),v(.052,.012,.018),dark,.003)
 }
 
-function createClamp(open=false) {
+export function createClamp(open=false) {
   const clamp=new Group();clamp.name='Split V-band filter clamp'
   // The inner groove cups the housing and cap flanges. Both halves rotate around the hinge pin.
   const profile=[[.116,-.024],[.129,-.024],[.135,-.018],[.136,-.014],[.136,.018],[.131,.023],
@@ -153,37 +158,18 @@ function createClamp(open=false) {
   return clamp
 }
 
-function inletHeader(parent:Group) {
-  const y=1.786,z=.095
+export function mountFilterHeader(parent:Group) {
+  const y=1.837,z=.190
   cylinder(parent,'Shared stainless inlet header',v(0,y,z),sideways,.057,.898,steel)
   for(const x of [-.448,.448])cylinder(parent,'Welded end cap',v(x,y,z),sideways,.058,.017,turnedSteel)
   for(const x of [-axis[0],axis[0]]) {
-    cylinder(parent,'Header takeoff',v(x,y-.048,.158),up,.046,.108,steel)
-    cylinder(parent,'Isolation valve upper flange',v(x,y-.052,.19),up,.059,.018,turnedSteel)
-  }
-  cylinder(parent,'Air vent base',v(-.36,y+.065,z),up,.018,.042,turnedSteel,32)
-  cylinder(parent,'Air vent cap',v(-.36,y+.088,z),up,.020,.011,dark,32)
-}
-
-function pumps(root:Group) {
-  for(const x of [-axis[0],axis[0]]) {
-    const motor=new Group();motor.position.set(x,.964,.242);root.add(motor)
-    cylinder(motor,'Secondary pump motor body',v(0,0,0),front,.146,.326,painted)
-    for(let i=0;i<28;i++){
-      const angle=i/28*2*Math.PI
-      const fin=box(motor,'Cast motor cooling rib',v(Math.cos(angle)*.145,Math.sin(angle)*.145,0),v(.026,.012,.254),dark,.002)
-      fin.rotation.z=angle
-    }
-    cylinder(motor,'Pump end cover',v(0,0,.171),front,.151,.026,painted)
-    cylinder(motor,'Pump end cover recessed plate',v(0,0,.188),front,.127,.012,dark)
-    cylinder(motor,'Rear pump flange',v(0,0,-.185),front,.158,.034,steel)
-    box(motor,'Motor terminal box',v(0,.148,-.031),v(.136,.064,.127),dark)
-    for(const offset of [-.087,.087])box(motor,'Motor foot',v(offset,-.151,-.009),v(.074,.026,.152),dark)
+    cylinder(parent,'Header takeoff',v(x,1.770,z),up,.046,.074,steel)
+    cylinder(parent,'Isolation valve upper flange',v(x,1.734,z),up,.059,.018,turnedSteel)
   }
 }
 
-function tray(parent:Group) {
-  const y=1.312,z=.564
+export function mountFilterTray(parent:Group,extended:boolean) {
+  const y=1.312,z=extended?.564:.278
   box(parent,'Stainless pull-out drip tray',v(0,y,z),v(1.048,.013,.594),steel,.004)
   for(const x of [-.516,.516])box(parent,'Folded tray guide edge',v(x,y+.020,z),v(.014,.033,.596),turnedSteel,.003)
   box(parent,'Folded forward drip edge',v(0,y+.011,z+.297),v(1.038,.023,.012),turnedSteel,.003)
@@ -194,7 +180,7 @@ function tray(parent:Group) {
   }
 }
 
-function chassisRails(parent:Group) {
+export function mountCabinetRails(parent:Group) {
   for(const z of [-.559,.549]){
     box(parent,'Upper chassis crossmember',v(0,2.223,z),v(1.102,.071,.054),dark)
     box(parent,'Crossmember return flange',v(0,2.192,z),v(1.102,.009,.075),painted,.002)
@@ -256,14 +242,20 @@ function outline() {
 export function createModel() {
   const root=new Group();root.name='Filter service access example'
   const cabinet=new Group();root.add(cabinet)
-  const moving=basket(), reference=basket(), envelope=outline()
+  const moving=createBasket(), reference=createBasket(), envelope=outline()
   moving.position.set(...axis);reference.position.set(-axis[0],axis[1],axis[2]);root.add(moving,reference,envelope)
-  housing(root,axis[0]);housing(root,-axis[0]);inletHeader(root);pumps(root);tray(root)
+  for(const side of [-1,1] as const){
+    mountFilterHousing(root,side*axis[0])
+    const id=side===-1?'filter-left':'filter-right'
+    root.add(createAirVent(id,filterVentBase(side),'x',filterShellRadius).root)
+  }
+  root.add(createAirVent('pump-header',pumpHeaderVentBase,'z',pumpHeaderRadius).root)
+  mountFilterHeader(root);mountSecondaryPumps(root);mountFilterTray(root,true)
   const workingClamp=createClamp(), restingClamp=createClamp(true), referenceClamp=createClamp()
   workingClamp.position.set(...seatedClamp);referenceClamp.position.set(-seatedClamp[0],seatedClamp[1],seatedClamp[2])
   restingClamp.position.set(...parkedClamp);restingClamp.rotation.x=-Math.PI/2;restingClamp.visible=false
   root.add(workingClamp,restingClamp,referenceClamp)
-  chassisRails(root);serviceFloor(root)
+  mountCabinetRails(root);serviceFloor(root)
   const blocks=obstructions();root.add(blocks.overhead,blocks.cart)
   return {root,cabinet,moving,workingClamp,restingClamp,envelope,blocks}
 }
