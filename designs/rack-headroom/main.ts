@@ -95,6 +95,7 @@ limitButton.addEventListener('click',() => {
 })
 
 function revealStage(event: MouseEvent) {
+  scene?.setView(view)
   if (event.detail && stage.dataset.status === 'ready' && matchMedia('(max-width: 860px)').matches)
     byId('room-title').parentElement?.scrollIntoView({block:'start'})
 }
@@ -152,13 +153,18 @@ type Result = ReturnType<typeof evaluate>
 function summary(id: RackId,result: Result) {
   if (!result.space) return `最长连续 ${result.longest} U · 需要 ${server.units} U`
   if (result.mode === 'power') {
-    if (result.a.limit !== null && result.a.next > result.a.limit) return `A 路${gap(result.a)}`
-    if (result.b.limit !== null && result.b.next > result.b.limit) return `B 路${gap(result.b)}`
+    const aBlocked = measureState(result.a) === 'blocked'
+    const bBlocked = measureState(result.b) === 'blocked'
+    if (aBlocked && bBlocked) return 'A / B 路均不足'
+    if (aBlocked) return `A 路${gap(result.a)}`
+    if (bBlocked) return `B 路${gap(result.b)}`
     return '缺 B 路承载上限'
   }
   if (result.mode === 'cooling') {
-    if (result.liquid.limit !== null && result.liquid.next>result.liquid.limit)
+    if (measureState(result.liquid) === 'blocked') {
+      if (measureState(result.airflow) === 'blocked') return '液冷和风冷均不足'
       return `${racks[id].cdu} ${gap(result.liquid)}`
+    }
     return `风冷${gap(result.airflow)}`
   }
   return `${unitRange(result.space)} · 可试放 ${server.units} U`
@@ -173,14 +179,18 @@ function render(announce = false) {
     if (test.status === 'pass') passed++
     card.setAttribute('aria-pressed',String(id === selected))
     card.dataset.state = test.status
+    const status = test.failures.length > 1 ? `${test.failures.length} 项未通过` : test.label
     card.innerHTML = `<span class="candidate-title"><strong>${id}</strong><span aria-hidden="true" class="status-dot"></span></span>
-      <span class="candidate-status">${test.label}</span><small>${summary(id,test)}</small>`
+      <span class="candidate-status">${status}</span><small>${summary(id,test)}</small>`
   }
   byId('candidate-count').textContent = `${passed} / ${rackIds.length} 台可安排`
   byId('detail-heading').textContent = selected
   const verdict = byId('verdict')
-  verdict.dataset.state = result.status
-  verdict.textContent = result.label
+  const verdicts = result.failures.length
+    ? result.failures.map(failure => ({label:failure.label,state:'blocked'}))
+    : [{label:result.label,state:result.status}]
+  if (result.failures.length && result.missingB) verdicts.push({label:'B 路待核实',state:'unknown'})
+  verdict.innerHTML = verdicts.map(({label,state}) => `<span class="verdict-tag" data-state="${state}">${label}</span>`).join('')
 
   const slots = Array.from({length:rackSize},(_,index) => {
     const unit = rackSize-index
@@ -190,7 +200,7 @@ function render(announce = false) {
   modeBodies.get('space')!.innerHTML = `
     <div class="space-result"><strong>${result.space ? unitRange(result.space) : '找不到连续机位'}</strong><span>最长空位 ${result.longest} U · 需要 ${server.units} U</span></div>
     <div class="rack-strip" aria-hidden="true">${slots}</div>
-    <div class="strip-key" aria-hidden="true"><span>U42</span><div><i class="dot" data-color="occupied"></i>已占 <i class="dot" data-color="reserved"></i>预留 <i class="dot" data-color="trial"></i>试放</div><span>U01</span></div>`
+    <div class="strip-key" aria-hidden="true"><span>U42</span><div><i class="dot" data-color="occupied"></i>已占 <i class="dot" data-color="reserved"></i>预留 <i class="dot" data-color="free"></i>空位 ${result.space ? '<i class="dot" data-color="trial"></i>试放' : ''}</div><span>U01</span></div>`
 
   const power = modeBodies.get('power')!
   power.innerHTML = metric('A','A 路承载',result.a) + metric('B','B 路承载',result.b)
@@ -220,12 +230,15 @@ function render(announce = false) {
     power: '每一路按整柜需求核对',
     cooling: focus === 'air' ? '本柜风冷预算' : peers.length ? `${result.peers.join('、')} 共用` : `仅服务 ${selected}`,
   }[activeMode]
-  const legend = focus === 'air' ? [['air','柜前进风']]
+  const legend = activeMode === 'space' && !result.space ? []
+    : focus === 'air' ? [['air','柜前进风']]
     : focus === 'A' || focus === 'B' ? [[focus.toLowerCase(),focus+' 路']]
     : modes[activeMode].legend
-  byId('legend').innerHTML = legend.map(([color,title]) =>
+  const legendElement = byId('legend')
+  legendElement.hidden = !legend.length
+  legendElement.innerHTML = legend.map(([color,title]) =>
     `<span><i class="dot" data-color="${color}"></i>${title}</span>`).join('')
-  if (announce) byId('announcement').textContent = `${selected}，${result.label}。 ${summary(selected,result)}。`
+  if (announce) byId('announcement').textContent = `${selected}，${verdicts.map(({label}) => label).join('、')}。 ${summary(selected,result)}。`
   scene?.update(selected,activeMode,result.space,focus)
 }
 
