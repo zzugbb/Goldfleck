@@ -6,14 +6,14 @@
 
 - 房间 12.6 × 9.6 × 4.0 m。四台 NVIDIA DGX GB300 NVL72 与两台风冷网络柜前对前，中央冷通道最窄约 2.04 m，两侧为开放回风区。右侧通道连接冷通道、两侧回风区和设备检修面。选中单台设备时可追踪该设备的分支，在斜视中可围绕设备继续放大。
 - Vertiv CoolChip XDU2300 顶出管版靠后墙布置。设施侧供回水就近穿墙，柜侧双管沿两列柜后并联分配。CDU 顶部的四个法兰与机柜顶进式供回接口沿用原厂坐标，外接法兰和软管端头沿用《供回》的几何。选中液冷柜可以追踪至 CDU 的共用段和该柜支管。放大时图层颜色减淡，可辨认金属、垫圈和软管。
-- 水冷盘管型精密空调从顶部接矩形风道，由六个风口朝中央冷通道送风。两排各柜从柜前进风，柜后汇入开放回风区，再回到空调正面下部进风面。空调盘管从机身右下方接独立冷冻水供回管，贴右侧低位铺设，至后墙套管为止。气流箭头用于追踪方向。
+- 水冷盘管型精密空调从顶部接矩形风道，由六个风口朝中央冷通道送风。两排各柜从柜前进风，柜后汇入开放回风区，再回到空调正面下部进风面。空调在右下侧接独立冷冻水管，样板采用上供下回、近高远低的布置。两侧都有螺纹活接和隔离阀，供水支路有 Y 型过滤器。外接管套保温，用各自的落地管夹支承，沿右侧走到后墙套管。
 - 配电与网络分别走两座高位梯式桥架，交叉处错标高，各有穿墙位置。电缆末端画至设备的示例进线位置，柜内端口与接线可继续参考《供回》和《接线簿》。
 
 ## 参考资料
 
 - 前对前的冷热通道布置，以及高位送风口对准冷通道的关系。 [ENERGY STAR 冷热通道说明](https://www.energystar.gov/products/data_center_equipment/16-more-ways-cut-energy-waste-data-center/move-hot-aislecold-aisle-layout) · [美国能源部数据中心设计指南](https://www.energy.gov/sites/default/files/2024-07/best-practice-guide-data-center-design.pdf#page=21)
 - 液对液 CDU 分为设施水侧和设备冷却液侧，两侧经换热器传热。 [Vertiv CDU 架构说明](https://www.vertiv.com/en-emea/about/news-and-insights/articles/educational-articles/evaluating-coolant-distribution-unit-cdu-architectures-advantages-considerations-and-best-use-cases/) · [CoolChip CDU 2300 产品资料](https://www.vertiv.com/en-us/products-catalog/thermal-management/high-density-solutions/vertiv-coolchip-cdu-2300/)
-- 上送风冷冻水机型的顶部风道和侧板接管。 [Vertiv Liebert PEX+ CW 技术手册](https://www.vertiv.com/globalassets/products/thermal-management/room-cooling/liebert-pex/liebert-pexcw-technical-manual.pdf#page=40) · [STULZ CyberAir 3PRO CW](https://www.stulz.com/en-uk/products/detail/cyberair-3pro-cw/)
+- 上送风冷冻水机型的顶部风道、侧板接管和冷冻水阀件。裸管外径取手册表 4-7 中的 42 mm，柜壳尺寸、接管标高与走管仍为机房样板。 [Vertiv 接管图 4-16](https://www.vertiv.com/globalassets/products/thermal-management/room-cooling/liebert-pex/liebert-pexcw-technical-manual.pdf#page=40) · [Vertiv 阀件系统图 4-2](https://www.vertiv.com/49218a/globalassets/products/thermal-management/room-cooling/liebert-pex/liebert-pexcw-technical-manual.pdf#page=28) · [STULZ CyberAir 3PRO CW](https://www.stulz.com/en-uk/products/detail/cyberair-3pro-cw/)
 
 ## 模型复用
 

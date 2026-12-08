@@ -22,14 +22,21 @@ function routeCurve(points:Point[], elbow=.16) {
   return curve
 }
 
-export function makeTube(points:Point[],radius:number,elbow=.16) {
+export function makeTube(points:Point[],radius:number,elbow=.16,spacing=.14,sides=10) {
   const curve=routeCurve(points,elbow)
-  const count=Math.ceil(curve.getLength()/.14)+(points.length-2)*5
-  return {curve,geometry:new TubeGeometry(curve,Math.max(10,count),radius,10,false)}
+  const count=Math.ceil(curve.getLength()/spacing)+(points.length-2)*5
+  return {curve,geometry:new TubeGeometry(curve,Math.max(10,count),radius,sides,false)}
+}
+
+export function makeCoilTube(points:Point[],radius:number) {
+  return makeTube(points,radius,.16,.027,20)
 }
 
 export function routeGeometry(line:Line) {
   if(line.system==='air')return makeTube(line.points,.029,.48)
-  if(line.system==='liquid')return makeTube(line.points,(line.radius??.042)+.008)
+  if(line.system==='liquid'){
+    const radius=(line.radius??.042)+.008
+    return line.owners[0]==='acu'?makeCoilTube(line.points,radius):makeTube(line.points,radius)
+  }
   return makeTube(line.points,line.radius??.031,line.radius ? .135 : .19)
 }

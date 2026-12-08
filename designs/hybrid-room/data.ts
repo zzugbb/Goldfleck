@@ -33,9 +33,10 @@ export const facilityWater = [
   { index:1, y:3.64, color:'#59558c' },
 ] as const
 export const coilWater = [
-  { index:0, x:5.77, y:.34, z:2.65, color:'#287671' },
-  { index:1, x:6.04, y:.59, z:2.96, color:'#287671' },
+  { index:0, x:5.77, y:.52, z:2.64, color:'#287671' },
+  { index:1, x:6.04, y:.27, z:2.95, color:'#287671' },
 ] as const
+export const coilJacket = { radius:.041, start:.128 }
 
 export const layers = {
   room: { name:'设备布置', summary:'两排柜面对中央冷通道。CDU 服务液冷柜，精密空调服务两排的空气侧。', legend:[] },
@@ -77,6 +78,11 @@ export function coilPort(index: number): Point {
   return [ac.x+ac.width/2+.031,y,z]
 }
 
+export function coilJacketPath(index:number): Point[] {
+  const {x,y,z}=coilWater[index]
+  return [[x,y,-5.08],[x,y,z],[coilPort(index)[0]+coilJacket.start,y,z]]
+}
+
 export function waterLines(): Line[] {
   const cabinet=rackWater.flatMap(({index,y,outer,riserX,rise,color})=>{
     const supply=index===0
@@ -109,9 +115,9 @@ export function waterLines(): Line[] {
     }
     return core
   })
-  const coil=coilWater.map(({index,x,y,z,color}):Line=>{
-    const points:Point[]=[[x,y,-5.08],[x,y,z],coilPort(index)]
-    return {system:'liquid',name:'空调冷冻水',color,radius:.044,owners:['acu'],
+  const coil=coilWater.map(({index,color}):Line=>{
+    const points=coilJacketPath(index)
+    return {system:'liquid',name:'空调冷冻水',color,radius:coilJacket.radius,owners:['acu'],
       points:index===0?points:points.reverse()}
   })
   return [...cabinet,...coil]
@@ -221,7 +227,7 @@ export function deviceSummary(id: Device, layer: Layer) {
   if (layer==='liquid') {
     if (d.kind==='rack') return '柜后双管接本列高位总管，与另外三台液冷柜并联。'
     if (id==='cdu') return '一对管口往机柜侧循环冷却液，另一对接设施水路。两侧经换热器传热。'
-    if (id==='acu') return '冷冻水从机身右下方接入盘管，供回水沿右侧出房。'
+    if (id==='acu') return '右下方两只活接分别通向盘管。外接管上供、下回，供水支路设过滤器，两路各设隔离阀。'
     return '此设备通过空气侧散热。'
   }
   if(layer==='air') {

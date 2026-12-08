@@ -5,10 +5,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hoseRadius, mountCduFlange, mountHoseEnd, pipeRadius, rubberHose } from '../cdu-loop/pipe-fittings.ts'
 import {
-  cableLines, cablePort, cabinetPort, coilPort, coilWater, deviceIds, devices, door, duct, facilityWater, room, roofPort, supplyPort,
+  cableLines, cablePort, cabinetPort, coilJacket, coilJacketPath, coilPort, coilWater, deviceIds, devices, door, duct, facilityWater, room, roofPort, supplyPort,
   liquidRacks, rackIds, rackWater, trays, waterLines, type Point,
 } from './data.ts'
-import { makeTube } from './routes.ts'
+import { makeCoilTube, makeTube } from './routes.ts'
 
 const coating = (name:string, color:string, metalness=.12, roughness=.68) =>
   new MeshStandardMaterial({name,color,metalness,roughness})
@@ -37,7 +37,10 @@ const materials = {
   ledBlue:coating('Equipment display / blue-gray','#75a7b2',.04),
   pipe:coating('Liquid pipes / brushed stainless steel','#a4aeab',.73,.36),
   joint:coating('Pipe unions and flanges / stainless steel','#727f80',.72,.33),
-  insulation:coating('Chilled water / aluminum insulation jacket','#82999b',.47,.47),
+  insulation:coating('Chilled water / elastomeric insulation','#3e4c51',.07,.76),
+  clampBand:coating('Insulation clamps / galvanized steel','#a2acac',.76,.37),
+  valveBrass:coating('Coil valves / forged brass','#957a50',.75,.37),
+  valveHandle:coating('Isolation lever / baked enamel','#385265',.20,.46),
   rubber:coating('Cable and gasket / graphite elastomer','#344248',.09),
   duct:coating('Duct / galvanized steel','#bec7bd',.49,.46),
   flange:coating('Duct seams and hangers / zinc steel','#829292',.63,.43),
@@ -268,8 +271,14 @@ function equipmentPanels(group:Group) {
   for(const {index} of coilWater){
     const [x,y,z]=coilPort(index)
     const side=x-d.x
-    cylinder(group,.065,.021,[side-.028,y,z-d.z],materials.joint,[1,0,0],20)
-    cylinder(group,.051,.040,[side-.014,y,z-d.z],materials.pipe,[1,0,0],12)
+    const gasketZ=z-d.z
+    cylinder(group,.057,.010,[side-.027,y,gasketZ],materials.joint,[1,0,0],28)
+    cylinder(group,.036,.020,[side-.019,y,gasketZ],materials.rubber,[1,0,0],24)
+    cylinder(group,.021,.064,[side,y,gasketZ],materials.pipe,[1,0,0],20)
+    for(const offset of [-.038,.038]){
+      cylinder(group,.0044,.005,[side-.020,y+offset,gasketZ],materials.clampBand,[1,0,0],8)
+      cylinder(group,.0044,.005,[side-.020,y,gasketZ+offset],materials.clampBand,[1,0,0],8)
+    }
   }
   for(const x of [-d.width/2,d.width/2]){
     for(const h of [.215,d.height-.145])
@@ -303,7 +312,7 @@ function buildLiquid(root:Group) {
   const group=named('Liquid_piping',root)
   const connections=named('Equipment_mating_fittings',group)
   for(const line of waterLines()){
-    const coating=line.name==='空调冷冻水'?materials.insulation:materials.pipe
+    if(line.owners[0]==='acu')continue
     const radius=line.radius??.042
     const points=[...line.points]
     const cduLine=line.name==='CDU 设施水'||line.name==='柜侧立管'
@@ -325,7 +334,7 @@ function buildLiquid(root:Group) {
       cylinder(connections,.039,.036,[outlet.x,union,outlet.z],materials.joint,[0,1,0],12)
       points[end]=[outlet.x,union,outlet.z]
     }
-    tube(group,points,radius,coating)
+    tube(group,points,radius,materials.pipe)
   }
 
   for(const id of liquidRacks)for(const {index,y:trunkY,outer} of rackWater){
@@ -362,22 +371,54 @@ function buildLiquid(root:Group) {
     }
   }
 
-  for(const z of [-4.07,-2.45,-.81,.83,2.19]){
+  buildCoilWater(group)
+  mergeParts(group)
+}
+
+function buildCoilWater(parent:Group) {
+  const group=named('ACU_chilled_water',parent)
+  for(const z of [-4.07,-2.45,-.81,.63,2.18]){
     box(group,[.49,.032,.16],[5.90,.017,z],materials.flange,.005)
     for(const {x,y} of coilWater){
       box(group,[.042,y-.039,.065],[x,(y-.019)/2,z],materials.flange)
-      cylinder(group,.054,.038,[x,y,z],materials.joint,[0,0,1],18)
+      cylinder(group,.047,.029,[x,y,z],materials.clampBand,[0,0,1],24)
+      for(const offset of [-.048,.048])
+        box(group,[.019,.009,.027],[x+offset,y,z],materials.clampBand,.002)
     }
   }
   for(const {x,y,z,index} of coilWater){
     const jointX=coilPort(index)[0]
-    cylinder(group,.055,.058,[jointX+.022,y,z],materials.pipe,[1,0,0],12)
-    const valveZ=index===0?1.84:1.60
-    cylinder(group,.062,.185,[x,y,valveZ],materials.joint,[0,0,1],12)
-    for(const end of [-1,1])
-      cylinder(group,.072,.024,[x,y,valveZ+end*.088],materials.pipe,[0,0,1],16)
-    cylinder(group,.029,.065,[x,y+.066,valveZ],materials.pipe)
-    box(group,[.036,.019,.19],[x,y+.106,valveZ-.044],materials.gearFront,.004)
+    const jacket=coilJacketPath(index)
+    const [tail]=jacket[jacket.length-1]
+    part(group,makeCoilTube(jacket,coilJacket.radius).geometry,materials.insulation,[0,0,0])
+    cylinder(group,.021,tail-jointX,[jointX+(tail-jointX)/2,y,z],materials.pipe,[1,0,0],20)
+    cylinder(group,.035,.029,[jointX+.036,y,z],materials.valveBrass,[1,0,0],6)
+    cylinder(group,.032,.024,[jointX+.064,y,z],materials.joint,[1,0,0],6)
+    cylinder(group,.042,.012,[tail+.004,y,z],materials.rubber,[1,0,0],24)
+
+    const valveZ=index===0?1.54:1.87
+    const valve=named(index===0?'Supply_isolation_valve':'Return_isolation_valve',group)
+    cylinder(valve,.044,.109,[x,y,valveZ],materials.valveBrass,[0,0,1],12)
+    for(const end of [-1,1]){
+      cylinder(valve,.049,.025,[x,y,valveZ+end*.066],materials.joint,[0,0,1],12)
+      cylinder(valve,.042,.016,[x,y,valveZ+end*.086],materials.rubber,[0,0,1],24)
+    }
+    cylinder(valve,.025,.034,[x,y+.050,valveZ],materials.valveBrass)
+    cylinder(valve,.015,.023,[x,y+.072,valveZ],materials.pipe,[0,1,0],8)
+    box(valve,[.022,.009,.128],[x,y+.082,valveZ-.041],materials.valveHandle,.004)
+    mergeParts(valve)
+
+    if(index===0){
+      const strainer=named('Supply_Y_strainer',group)
+      const strainerZ=1.14
+      cylinder(strainer,.046,.136,[x,y,strainerZ],materials.valveBrass,[0,0,1],12)
+      for(const end of [-1,1])
+        cylinder(strainer,.048,.020,[x,y,strainerZ+end*.069],materials.joint,[0,0,1],12)
+      const branch:Point=[0,-Math.SQRT1_2,-Math.SQRT1_2]
+      cylinder(strainer,.032,.092,[x,y-.049,strainerZ-.049],materials.valveBrass,branch,18)
+      cylinder(strainer,.039,.018,[x,y-.087,strainerZ-.087],materials.valveBrass,branch,6)
+      mergeParts(strainer)
+    }
   }
   mergeParts(group)
 }
