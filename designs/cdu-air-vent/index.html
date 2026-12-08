@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eeeae0">
+  <meta name="description" content="定位 Vertiv XDU2300 的滤筒顶部与泵入口集管排气阀，对照接管近景和整柜位置。">
+  <title>排气 · 碎金</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="sheet">
+  <nav aria-label="作品导航"><a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a></nav>
+  <header class="mast">
+    <h1>排气 <i lang="en">Air Vent</i></h1>
+    <div><b>CDU 换滤芯后的点位核对</b><small lang="en">Vertiv CoolChip XDU2300</small></div>
+  </header>
+  <div class="layout">
+    <section class="instrument" aria-labelledby="view-title">
+      <div id="viewport" class="viewport">
+        <header class="stage-head">
+          <h2 id="view-title" tabindex="-1">柜前 · 左滤筒顶部</h2>
+          <div class="zooms" role="group" aria-label="模型角度与缩放">
+            <button id="zoom-out" type="button" aria-label="缩小" disabled>−</button>
+            <button id="zoom-in" type="button" aria-label="放大" disabled>+</button>
+            <button id="reset" type="button" disabled>复位</button>
+          </div>
+        </header>
+        <div class="model-panel">
+          <div id="scene" aria-busy="true" data-state="loading" data-view="detail"></div>
+          <p id="scene-status" class="scene-note" role="status">正在加载排气组件…</p>
+          <p id="frame-status" class="scene-note" role="status" hidden>柜架暂未加载，仍可查看阀体近景。</p>
+        </div>
+        <div class="mode-strip">
+          <div class="modes" role="group" aria-label="模型视图">
+            <button id="detail" type="button" aria-pressed="true" disabled>阀体近景</button>
+            <button id="overview" type="button" aria-pressed="false" disabled>整柜定位</button>
+          </div>
+          <span class="orbit-hint">拖动旋转</span>
+        </div>
+      </div>
+      <div class="model-caption">
+        <p id="view-note" aria-live="polite">沿阀体向下看，可辨认六角接头与滤筒顶部的安装座。</p>
+        <button id="back" type="button">返回点位 ↓</button>
+      </div>
+    </section>
+    <aside class="inspection" aria-labelledby="inspect-title">
+      <header>
+        <h2 id="inspect-title" tabindex="-1">排气点位</h2>
+        <p>面向对应柜门辨认位置。点位编号用于本页核对。</p>
+      </header>
+      <div id="points"></div>
+      <div class="reading">
+        <div class="reading-title"><span id="selected-number" aria-hidden="true">01</span><h3 id="selected-name">左滤筒排气阀</h3></div>
+        <p id="selected-note" aria-live="polite">换滤芯后，重新充入滤筒的液体会把筒内空气推向顶部的自动排气阀。</p>
+        <a id="point-source" href="https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=62">滤筒检修原厂图 ↗</a>
+      </div>
+    </aside>
+  </div>
+  <footer class="sources">
+    <p>本页选录三处排气点。柜架来自 Vertiv，阀体与局部管件依公开资料重建。</p>
+    <div>
+      <a href="https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=50">充液与排气资料 ↗</a>
+      <a href="https://www.caleffi.com/en-int/automatic-air-vent-5022-caleffi-502221">阀体外观参考 ↗</a>
+    </div>
+  </footer>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
