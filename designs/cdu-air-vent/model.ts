@@ -31,8 +31,7 @@ function metalGrain(turned: boolean) {
 const grain = metalGrain(true)
 const castGrain = metalGrain(false)
 const shell = new MeshStandardMaterial({
-  name: 'Satin stainless steel', color: '#77858b', metalness: .92, roughness: .40,
-  roughnessMap: grain, bumpMap: grain, bumpScale: .000075,
+  name: 'Satin stainless steel', color: '#77858b', metalness: .92, roughness: .34,
 })
 const rim = new MeshStandardMaterial({ name: 'Machined stainless steel', color: '#b3bfc3', metalness: .89, roughness: .23 })
 const edge = new MeshStandardMaterial({ name: 'Untreated metal and welds', color: '#737c7d', metalness: .82, roughness: .43 })
