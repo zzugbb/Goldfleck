@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f3efe5" />
+  <meta name="description" content="在三维机房核对 A/B 供电支路失电影响，从配电柜追到机柜 PDU。" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+  <title>双路 · 碎金 Goldfleck</title>
+</head>
+<body>
+  <main class="page">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <span class="catalog-label">碎金 Goldfleck <span aria-hidden="true">/</span> 拓扑与数字孪生</span>
+      <a class="download" href="./room.glb" download="双路-机房配电样板.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+
+    <header class="masthead">
+      <div>
+        <p class="subtitle" lang="en">Dual-feed distribution</p>
+        <h1>双路</h1>
+      </div>
+      <div class="intro">
+        <p>机房供电影响核对</p>
+        <span>从配电支路追到机柜，核对失电范围和剩余供电。</span>
+      </div>
+    </header>
+
+    <section class="overview" aria-label="演练影响概况">
+      <div class="incident">
+        <span class="incident-label">供电演练</span>
+        <strong id="scenario-label">A-01 支路失电</strong>
+      </div>
+      <div class="status-grid">
+        <div class="status-stat"><strong id="count-normal">1</strong><span>供电如常</span></div>
+        <div class="status-stat" data-status="degraded"><strong id="count-degraded">1</strong><span>降为单路</span></div>
+        <div class="status-stat" data-status="offline"><strong id="count-offline">1</strong><span>失电</span></div>
+      </div>
+      <p class="sr-only" role="status" id="case-announcement"></p>
+    </section>
+
+    <div class="workspace">
+      <section class="viewer" aria-label="机房配电三维视图">
+        <div class="viewer-bar">
+          <div class="button-group" role="group" aria-label="视角">
+            <button type="button" data-view="iso" aria-pressed="true">斜视</button>
+            <button type="button" data-view="plan" aria-pressed="false">俯视</button>
+          </div>
+          <div class="button-group" role="group" aria-label="缩放">
+            <button type="button" data-zoom=".82" aria-label="缩小">−</button>
+            <button type="button" data-zoom="1.22" aria-label="放大">+</button>
+            <button type="button" id="reset-view">复位</button>
+          </div>
+          <span class="view-hint" id="view-hint">拖动旋转 · 点选追踪</span>
+        </div>
+        <div class="stage" id="distribution-stage" data-status="loading">
+          <div class="stage-caption">
+            <strong id="model-focus">整排供电</strong>
+            <span id="model-subtitle">三维剖视</span>
+          </div>
+          <div id="scene-markers" class="markers"></div>
+          <p id="stage-notice" class="stage-notice" role="status">正在加载模型…</p>
+          <div class="legend" aria-label="线路图例">
+            <span class="route-a">A 路带电</span>
+            <span class="route-b">B 路带电</span>
+            <span class="route-failed">失电线路</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="配电支路及机柜">
+        <section aria-labelledby="branch-heading">
+          <div class="section-heading">
+            <h2 id="branch-heading">配电支路</h2>
+            <button class="text-button" id="clear-focus" type="button" hidden>看全排</button>
+          </div>
+          <div class="branch-list" id="branch-list"></div>
+          <button class="operation" id="operation" type="button">恢复 A-01</button>
+        </section>
+        <section class="rack-section" aria-labelledby="rack-heading">
+          <h2 id="rack-heading">机柜状态</h2>
+          <div class="rack-list" id="rack-list"></div>
+          <p class="detail" id="details" role="status" hidden></p>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="footer">
+      <span>每次演练一条支路 · 状态按样板接线推导</span>
+      <span>三台机柜 · 米制 GLB</span>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
