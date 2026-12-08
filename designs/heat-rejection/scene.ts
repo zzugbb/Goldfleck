@@ -160,13 +160,14 @@ export function mountScene(host: HTMLElement, onPick: (selection: Selection) => 
       return { x: r.left - outer.left, y: r.top - outer.top, width: r.width, height: r.height }
     })
     const activeTags = [...tags].sort((a, b) => Number(b.endpoint) - Number(a.endpoint))
+    const wallSide = camera.position.z < controls.target.z ? 'wallBack' : 'wallFront'
     for (const tag of activeTags) {
       const show = view === 'overview' ? !tag.route : tag.system === selection.system && Boolean(tag.route)
       if (!show) {
         tag.button.hidden = tag.leader.hidden = true
         continue
       }
-      const marker = tag.route ? visibleJoint(tag.route) : site.markers[tag.system][tag.endpoint ? 'wall' : 'body']
+      const marker = tag.route ? visibleJoint(tag.route) : site.markers[tag.system][tag.endpoint ? wallSide : 'body']
       if (!marker) {
         tag.button.hidden = tag.leader.hidden = true
         continue

@@ -16,7 +16,7 @@
 | Liebert DSO225A | 双风机干式冷却器 | 长侧板上进下出，接 02 号机房的 CDU 设施侧 |
 
 - 冷凝器按手册 MCM080 的 DPN003756 总图、DPN002166 单回路接管图和图 2.1 的双风机照片重建。可辨部位包括凸起护网、双盖板、短端接管区和电气箱。支脚立面和底板各有一处 13 × 25 mm 长圆槽。叶片曲面、网丝间距、折边和接头之间的间距依据公开图近似。[双风机照片](https://www.vertiv.com/49a406/globalassets/shared/liebert-mc-60hz-user-manual_0.pdf#page=13) · [MCM080 外形尺寸](https://www.vertiv.com/49a406/globalassets/shared/liebert-mc-60hz-user-manual_0.pdf#page=101) · [单回路接管图](https://www.vertiv.com/49a406/globalassets/shared/liebert-mc-60hz-user-manual_0.pdf#page=134)
-- 干冷器复用《干冷》模型。这里显示现场接管状态，管线在长侧板与铜口相接。场地、现场接管套件和穿墙走线为示例。配色、标号和浮在管身上方的箭头用于巡检追踪。[《干冷》模型与依据](../dry-cooler/README.md)
+- 干冷器复用《干冷》模型。这里显示现场接管状态，管线在长侧板与铜口相接。场地、现场接管套件和穿墙走线为示例。可绕到墙后核对四根管穿过套管后露出的管端，机房内的去向见旁边清单。配色、标号和浮在管身上方的箭头用于巡检追踪。[《干冷》模型与依据](../dry-cooler/README.md)
 
 ## 在 Three.js 场景中复用
 
