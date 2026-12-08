@@ -1,6 +1,6 @@
 import {
-  evaluate, initial, rackIds, racks, rackSize, slotState,
-  type Measure, type Mode, type RackId, type Range,
+  evaluate, initial, measureState, rackIds, racks, rackSize, slotState,
+  type Focus, type Measure, type Mode, type RackId, type Range,
 } from './data.ts'
 import { createScene, modelUrl, type MarkerId, type View } from './scene.ts'
 
@@ -15,6 +15,7 @@ const unitsInput = byId<HTMLInputElement>('server-units')
 const powerInput = byId<HTMLInputElement>('server-power')
 const liquidInput = byId<HTMLInputElement>('server-liquid')
 const error = byId('input-error')
+const pending = byId('input-pending')
 
 const modes = {
   space: { title:'连续 U 位', legend:[['trial','预占机位']] },
@@ -24,6 +25,8 @@ const modes = {
 const markerNames: Record<MarkerId,string> = { R01:'R01',R02:'R02',R03:'R03',A:'A 路',B:'B 路','CDU-01':'CDU-01','CDU-02':'CDU-02' }
 const missing = new Set<RackId>()
 let selected: RackId = 'R01', activeMode: Mode = 'cooling', view: View = 'iso'
+let focus: Focus = 'liquid'
+const metricModes = { A:'power',B:'power',liquid:'cooling',air:'cooling' } as const
 let server = initial
 let scene: Awaited<ReturnType<typeof createScene>> | undefined
 const evaluation = (id: RackId) => evaluate(id,server,missing.has(id))
@@ -31,7 +34,7 @@ const kw = (value: number) => (value/10).toFixed(1)
 const unitRange = ([first,last]: Range) => first === last ? `U${first}` : `U${first}–U${last}`
 const gap = (metric: Measure) => metric.limit === null ? '待核实' : metric.limit < metric.next
   ? `缺 ${kw(metric.next-metric.limit)} kW`
-  : `余 ${kw(metric.limit-metric.next)} kW`
+  : metric.next === metric.limit ? '已达上限' : `余 ${kw(metric.limit-metric.next)} kW`
 
 const labelButtons = new Map<MarkerId,HTMLButtonElement>()
 for (const [key,title] of Object.entries(markerNames)) {
@@ -69,8 +72,8 @@ for (const [key,{title}] of Object.entries(modes)) {
   button.innerHTML = `<span>${title}</span><span class="locate" aria-hidden="true">⌖ 定位</span>`
   button.setAttribute('aria-label',`在模型中定位${title}`)
   button.addEventListener('click',event => {
-    showMode(id)
-    if (event.detail && matchMedia('(max-width: 860px)').matches) stage.scrollIntoView({block:'nearest'})
+    showMode(id,id === 'cooling' ? 'liquid' : null)
+    revealStage(event)
   })
   heading.append(button)
   const body = document.createElement('div')
@@ -87,44 +90,52 @@ limitButton.className = 'text-button'
 limitButton.addEventListener('click',() => {
   if (missing.has(selected)) missing.delete(selected)
   else missing.add(selected)
-  showMode('power',true)
+  showMode('power','B',true)
   limitButton.focus({preventScroll:true})
 })
+
+function revealStage(event: MouseEvent) {
+  if (event.detail && stage.dataset.status === 'ready' && matchMedia('(max-width: 860px)').matches)
+    byId('room-title').parentElement?.scrollIntoView({block:'start'})
+}
 
 function selectRack(id: RackId) {
   if (selected === id) return
   selected = id
-  activeMode = evaluation(id).mode
-  if (view === 'front' && activeMode !== 'space') setView('iso')
-  render(true)
+  const result = evaluation(id)
+  showMode(result.mode,result.focus,true,result.mode === 'space' && view !== 'front')
 }
 function selectMarker(id: MarkerId) {
   if (id === 'A' || id === 'B') {
-    showMode('power')
+    showMode('power',id)
     return
   }
   if (id === 'CDU-01' || id === 'CDU-02') {
     if (racks[selected].cdu !== id) selected = rackIds.find(rack => racks[rack].cdu === id)!
-    showMode('cooling',true)
+    showMode('cooling','liquid',true)
     return
   }
   if (id === selected) showMode('space')
   else selectRack(id)
 }
-function showMode(mode: Mode, announce = false) {
+function showMode(mode: Mode, target: Focus = null, announce = false, keepOverview = false) {
   activeMode = mode
-  if (mode === 'space' && view !== 'front') setView('front')
-  if (mode !== 'space' && view === 'front') setView('iso')
+  focus = target
+  if ((mode === 'space' && !keepOverview) || target === 'air') {
+    if (view !== 'front') setView('front')
+  } else if (view === 'front') setView('iso')
   render(announce)
 }
 
-function metric(label: string, measure: Measure) {
+function metric(key: NonNullable<Focus>, label: string, measure: Measure) {
   const { used,next,limit } = measure
   const max = Math.max(next,limit??0,1) / .94
   const pos = (value: number) => value/max*100
-  const state = limit === null ? 'unknown' : next>limit ? 'blocked' : 'pass'
+  const state = measureState(measure)
   return `<div class="metric" data-state="${state}">
-    <div class="metric-name"><strong>${label}</strong><span>${gap(measure)}</span></div>
+    <button class="metric-name" type="button" data-metric="${key}" aria-pressed="${focus === key}" aria-label="定位${label}，${gap(measure)}">
+      <strong>${label}</strong><span>${gap(measure)}</span>
+    </button>
     <div class="meter" aria-hidden="true">
       <i style="width:${pos(used)}%"></i><i style="left:${pos(used)}%;width:${pos(next-used)}%"></i>
       ${limit === null ? '' : `<b style="left:${pos(limit)}%"></b>`}
@@ -182,7 +193,7 @@ function render(announce = false) {
     <div class="strip-key" aria-hidden="true"><span>U42</span><div><i class="dot" data-color="occupied"></i>已占 <i class="dot" data-color="reserved"></i>预留 <i class="dot" data-color="trial"></i>试放</div><span>U01</span></div>`
 
   const power = modeBodies.get('power')!
-  power.innerHTML = metric('A 路承载',result.a) + metric('B 路承载',result.b)
+  power.innerHTML = metric('A','A 路承载',result.a) + metric('B','B 路承载',result.b)
   power.insertAdjacentHTML('beforeend','<div class="detail-note"><span>A / B 各自核对整柜负载。</span></div>')
   limitButton.textContent = result.missingB ? '恢复 B 路上限' : '模拟 B 路缺资料'
   power.lastElementChild!.append(limitButton)
@@ -190,30 +201,52 @@ function render(announce = false) {
   const peers = result.peers.filter(id => id !== selected)
   const shareText = peers.length ? `与 ${peers.join('、')} 共用 ${rack.cdu}，装上后只计入这一次试放。` : `${rack.cdu} 服务本柜，风冷核对剩余热量。`
   const breakdown = peers.length ? `<p class="shared-load">${result.peers.map(id => `${id} ${kw(racks[id].liquid)} kW`).join(' + ')}</p>` : ''
-  modeBodies.get('cooling')!.innerHTML = metric(`${rack.cdu} · 液冷`,result.liquid)
-    + metric('本柜 · 风冷',result.airflow) + `<p class="detail-note">${shareText}</p>` + breakdown
+  modeBodies.get('cooling')!.innerHTML = metric('liquid',`${rack.cdu} · 液冷`,result.liquid)
+    + metric('air','本柜 · 风冷',result.airflow) + `<p class="detail-note">${shareText}</p>` + breakdown
 
   for (const [mode,button] of modeButtons) button.setAttribute('aria-pressed',String(mode === activeMode))
   for (const button of layerButtons) button.setAttribute('aria-pressed',String(button.dataset.mode === activeMode))
   for (const [id,button] of labelButtons) {
-    button.dataset.active = String(id === selected || id === rack.cdu || (activeMode === 'power' && (id === 'A' || id === 'B')))
+    button.dataset.active = String(id === selected || (activeMode === 'cooling' && id === rack.cdu) || (activeMode === 'power' && (id === 'A' || id === 'B')))
     if (rackIds.includes(id as RackId)) button.setAttribute('aria-pressed',String(id === selected))
   }
   byId('stage-focus').textContent = {
     space: result.space ? `${selected} · ${unitRange(result.space)}` : `${selected} · 无连续机位`,
-    power: `A / B → ${selected}`,
-    cooling: `${selected} → ${rack.cdu}`,
+    power: `${focus === 'A' || focus === 'B' ? focus+' 路' : 'A / B'} → ${selected}`,
+    cooling: focus === 'air' ? `${selected} · 柜前进风` : `${selected} → ${rack.cdu}`,
   }[activeMode]
   byId('stage-description').textContent = {
     space: result.space ? `试放 ${server.units} U` : `最长空位 ${result.longest} U`,
     power: '每一路按整柜需求核对',
-    cooling: peers.length ? `${result.peers.join('、')} 共用` : `仅服务 ${selected}`,
+    cooling: focus === 'air' ? '本柜风冷预算' : peers.length ? `${result.peers.join('、')} 共用` : `仅服务 ${selected}`,
   }[activeMode]
-  byId('legend').innerHTML = modes[activeMode].legend.map(([color,title]) =>
+  const legend = focus === 'air' ? [['air','柜前进风']]
+    : focus === 'A' || focus === 'B' ? [[focus.toLowerCase(),focus+' 路']]
+    : modes[activeMode].legend
+  byId('legend').innerHTML = legend.map(([color,title]) =>
     `<span><i class="dot" data-color="${color}"></i>${title}</span>`).join('')
   if (announce) byId('announcement').textContent = `${selected}，${result.label}。 ${summary(selected,result)}。`
-  scene?.update(selected,activeMode,result.space)
+  scene?.update(selected,activeMode,result.space,focus)
 }
+
+detail.addEventListener('click',event => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-metric]')
+  if (!button) return
+  const key = button.dataset.metric as NonNullable<Focus>
+  showMode(metricModes[key],key)
+  detail.querySelector<HTMLButtonElement>(`[data-metric="${key}"]`)?.focus({preventScroll:true})
+  revealStage(event)
+})
+
+function markPending() {
+  const changed = unitsInput.valueAsNumber !== server.units || powerInput.valueAsNumber !== server.power/10 ||
+    liquidInput.valueAsNumber !== server.liquid/10
+  pending.hidden = !changed
+  pending.textContent = changed
+    ? `尚未试放。当前结果仍按 ${server.units} U、${kw(server.power)} kW 电力、${kw(server.liquid)} kW 液冷计算。`
+    : ''
+}
+form.addEventListener('input',markPending)
 
 form.addEventListener('submit',event => {
   event.preventDefault()
@@ -240,13 +273,16 @@ form.addEventListener('submit',event => {
   error.hidden = true
   error.textContent = ''
   server = {units,power:Math.round(power*10),liquid:Math.round(liquid*10)}
-  activeMode = evaluation(selected).mode
-  if (view === 'front' && activeMode !== 'space') setView('iso')
-  render(true)
+  markPending()
+  const result = evaluation(selected)
+  showMode(result.mode,result.focus,true,result.mode === 'space' && view !== 'front')
 })
 
 const layerButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')]
-for (const button of layerButtons) button.addEventListener('click',() => showMode(button.dataset.mode as Mode))
+for (const button of layerButtons) button.addEventListener('click',() => {
+  const mode = button.dataset.mode as Mode
+  showMode(mode,mode === 'cooling' ? 'liquid' : null)
+})
 const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')]
 function setView(next: View) {
   view = next

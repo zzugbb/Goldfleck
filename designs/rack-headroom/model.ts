@@ -1,10 +1,12 @@
 import {
-  BoxGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D,
+  BoxGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, TorusGeometry,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeTube } from '../hybrid-room/routes.ts'
 import {
-  cduHeight, cdus, cduZ, panelHeight, panels, panelZ, pitch, rackBase, rackDepth, rackHeight, rackIds, racks,
-  rackSize, rackZ, routes, slotState, type Point,
+  beamY, busY, cduHeight, cdus, cduZ, circuit, faceWidth, faceZ, liquidLine, panelHeight, panels, panelZ,
+  pitch, rackBase, rackDepth, rackHeight, rackIds, racks, rackSize, rackPipeZ, rackZ, railCenter,
+  sides, slotState, water, type CduId, type Point, type Side, type Water,
 } from './data.ts'
 
 const material = (color: string, metalness = 0, roughness = .66) =>
@@ -28,14 +30,19 @@ const floor = material('#526269',.06,.84)
 const seam = material('#44545c',0,.91)
 const concrete = material('#374950',.04,.89)
 const marking = material('#bcae86',.05,.78)
-const tubeSkin = material('#72868c',.67,.35)
+const tubeSkin = material('#8a9a9c',.78,.3)
+const jacket = material('#343d42',.12,.61)
+const supply = material('#30796f',.29,.4)
+const returning = material('#976454',.31,.42)
+const labelStock = material('#c0ccca',.1)
+const waterFinish = { supply, return:returning }
 
 const boxes = new Map<string, BoxGeometry>()
 function box(parent: Group, size: Point, position: Point, surface: MeshStandardMaterial, name = '') {
   const key = size.join(',')
   let geometry = boxes.get(key)
   if (!geometry) {
-    geometry = new BoxGeometry(...size)
+    geometry = Math.min(...size) >= .027 ? new RoundedBoxGeometry(...size,1,.0032) : new BoxGeometry(...size)
     boxes.set(key, geometry)
   }
   const item = new Mesh(geometry, surface)
@@ -68,53 +75,98 @@ function repeated(parent: Group, size: Point, positions: Point[], surface: MeshS
   parent.add(mesh)
 }
 
+function tube(parent: Group, path: Point[], radius: number, surface: MeshStandardMaterial, elbow = .12) {
+  const item = new Mesh(makeTube(path,radius,elbow).geometry,surface)
+  parent.add(item)
+  return item
+}
+
+function fitting(parent: Group, x: number, y: number, z: number, band: MeshStandardMaterial, size = 1) {
+  cylinder(parent,.061*size,.019,[x,y+.007,z],frame,12)
+  cylinder(parent,.054*size,.029,[x,y+.028,z],steel,12)
+  cylinder(parent,.045*size,.029,[x,y+.051,z],band)
+  cylinder(parent,.049*size,.016,[x,y+.071,z],steel,12)
+  cylinder(parent,.041*size,.025,[x,y+.087,z],seal)
+}
+
 function cabinet(parent: Group, id: typeof rackIds[number]) {
-  const rack = group(parent,'Rack_'+id,[racks[id].x,0,rackZ])
-  box(rack,[.73,2.03,1.12],[0,1.071,0],dark,'Chassis')
+  const rackX = racks[id].x
+  const rack = group(parent,'Rack_'+id,[rackX,0,rackZ])
+  box(rack,[.73,2.015,.033],[0,1.07,-.536],dark,'Rear_service_panel')
   for (const x of [-.38,.38]) {
     box(rack,[.037,2.045,1.105],[x,1.067,0],skin,'Side_panel')
     box(rack,[.046,1.96,.048],[x,1.078,rackDepth],frame,'Front_post')
-    box(rack,[.035,1.91,.026],[x*.855,1.075,rackDepth+.004],rail,'Mounting_rail')
+    box(rack,[.028,1.91,.028],[Math.sign(x)*railCenter,1.065,faceZ-.006],rail,'19in_mounting_angle')
+    box(rack,[.020,1.89,.024],[Math.sign(x)*railCenter,1.055,-.33],frame,'Rear_mounting_angle')
+    box(rack,[.098,1.91,.031],[x*.803,1.075,faceZ-.016],blank,'Cable_manager_cover')
+    box(rack,[.009,1.97,1.025],[x*1.052,1.081,0],frame,'Flanged_side_cover')
     for (const z of [-.47,.47]) {
-      cylinder(rack,.047,.047,[x*.857,.026,z],foot)
-      box(rack,[.015,.044,.043],[x*1.055,1.08,z*.78],frame)
+      cylinder(rack,.046,.051,[x*.857,.027,z],foot)
+      cylinder(rack,.022,.018,[x*.857,.048,z],rail,12)
+      for (const y of [.31,1.06,1.85]) {
+        const bolt = cylinder(rack,.009,.008,[x*1.056,y,z*.9],steel,8)
+        bolt.rotation.z = Math.PI/2
+      }
     }
   }
   box(rack,[.80,.066,1.147],[0,rackHeight-.036,.006],skin,'Roof')
   box(rack,[.78,.064,1.166],[0,.09,.003],frame,'Plinth')
   box(rack,[.72,.055,.052],[0,2.04,rackDepth],frame,'Upper_crossmember')
-  const railHoles: Point[] = [], vents: Point[] = [], slots: Point[] = [], handles: Point[] = [], lamps: Point[] = []
+  const apertures: Point[] = [], ventRibs: Point[] = [], ventBars: Point[] = []
+  const handles: Point[] = [], lamps: Point[] = []
   for (let u = 1; u <= rackSize; u++) {
-    const y = rackBase + (u-.5)*pitch
-    railHoles.push([-.323,y,.591],[.323,y,.591])
+    const y = rackBase+(u-.5)*pitch
+    for (const x of [-railCenter,railCenter]) for (const dy of [-.015875,0,.015875])
+      apertures.push([x,y+dy,faceZ+.009])
     const state = slotState(id,u)
     if (state === 'free') {
-      box(rack,[.59,.006,.042],[0,y-pitch*.39,.548],blank,`Guide_U${u}`)
+      for (const x of [-.215,.215]) box(rack,[.023,.005,.61],[x,y-pitch*.40,.20],rail,`Guide_U${u}`)
       continue
     }
-    box(rack,[.601,pitch*.88,.034],[0,y,.566],state === 'reserved' ? blank : tray,`${state}_U${u}`)
-    if (state === 'reserved') continue
-    for (let i=0; i<15; i++) vents.push([-.243+i*.019,y,.584])
-    for (const x of [.095,.146,.197]) slots.push([x,y,.584])
-    handles.push([-.277,y,.588],[.266,y,.588])
-    if (u%3===1) lamps.push([.233,y,.587])
+    if (state === 'reserved') {
+      box(rack,[faceWidth,pitch*.87,.016],[0,y,faceZ+.003],blank,`Blank_U${u}`)
+      continue
+    }
+    box(rack,[.428,pitch*.81,.73],[0,y,.16],dark,`Chassis_U${u}`)
+    box(rack,[faceWidth,.007,.017],[0,y+.016,faceZ+.003],tray)
+    box(rack,[faceWidth,.007,.017],[0,y-.016,faceZ+.003],tray)
+    box(rack,[.033,.031,.023],[-.221,y,faceZ+.004],tray)
+    box(rack,[.072,.032,.021],[.202,y,faceZ+.003],tray)
+    for (let i=0; i<27; i++) ventRibs.push([-.199+i*.0138,y,faceZ+.005])
+    ventBars.push([-.019,y,faceZ+.007])
+    handles.push([-.213,y,faceZ+.017],[.216,y,faceZ+.017])
+    lamps.push([.183,y+.006,faceZ+.015])
   }
-  repeated(rack,[.008,.008,.007],railHoles,dark)
-  repeated(rack,[.011,.014,.003],vents,port)
-  repeated(rack,[.037,.016,.004],slots,port)
-  repeated(rack,[.024,.016,.014],handles,frame)
-  repeated(rack,[.007,.006,.005],lamps,screen)
-  for (const [i,x] of [-.28,.28].entries()) {
-    const z = .45 + i*.25 - rackZ
-    cylinder(rack,.043,.041,[x,rackHeight+.009,z],i ? amber : violet,12)
+  repeated(rack,[.009,.009,.004],apertures,port)
+  repeated(rack,[.0034,.026,.014],ventRibs,tray)
+  repeated(rack,[.365,.0032,.008],ventBars,tray)
+  repeated(rack,[.013,.022,.013],handles,frame)
+  repeated(rack,[.004,.004,.004],lamps,screen)
+
+  for (const side of sides) {
+    const line = circuit(side), x = line.tapX(id)-rackX, z = line.z-rackZ
+    const band = side === 'A' ? violet : amber
+    const entry = group(rack,`Roof_${side}_gland`)
+    cylinder(entry,.039,.012,[x,rackHeight+.001,z],steel,12)
+    cylinder(entry,.034,.036,[x,rackHeight+.022,z],band,8)
+    cylinder(entry,.026,.017,[x,rackHeight+.047,z],jacket)
+    const pdu = group(rack,`Rear_${side}_PDU`)
+    box(pdu,[.055,1.65,.047],[x,1.08,-.40],frame,'Vertical_PDU_body')
+    box(pdu,[.035,.056,.006],[x,1.86,-.427],band,'Feed_identification')
+    tube(pdu,[[x,rackHeight,z],[x,2.025,z],[x,2.025,-.40],[x,1.903,-.40]],.012,jacket,.052)
+    cylinder(pdu,.021,.017,[x,1.915,-.40],steel,12)
   }
-  for (const x of [-.08,.08]) {
-    cylinder(rack,.051,.040,[x,rackHeight+.01,-.48],steel,12)
-    cylinder(rack,.043,.038,[x,rackHeight+.037,-.48],seal)
-    cylinder(rack,.049,.018,[x,rackHeight+.053,-.48],steel)
+  for (const kind of water) {
+    const line = liquidLine(racks[id].cdu,kind)
+    const x = line.tapX(id)-rackX, z = rackPipeZ-rackZ
+    fitting(group(rack,`Rack_${kind}_union`),x,rackHeight,z,waterFinish[kind],.88)
+    const manifold = group(rack,`Rear_${kind}_manifold`)
+    cylinder(manifold,.024,1.92,[x,1.17,z],tubeSkin)
+    for (const y of [.38,1.02,1.70]) cylinder(manifold,.032,.022,[x,y,z],rail,12)
+    cylinder(manifold,.030,.022,[x,.211,z],waterFinish[kind],12)
   }
-  for (const [x,z] of [[-.27,-.28],[.27,-.28],[-.27,.32],[.27,.32]])
-    cylinder(rack,.014,.008,[x,rackHeight+.002,z],rail,8)
+  for (const x of [-.29,.29]) for (const z of [-.29,.35])
+    cylinder(rack,.013,.008,[x,rackHeight+.002,z],rail,8)
 }
 
 function cdu(parent: Group,id: keyof typeof cdus) {
@@ -129,10 +181,11 @@ function cdu(parent: Group,id: keyof typeof cdus) {
   box(unit,[.03,.17,.027],[.253,1.24,.48],steel,'Latch')
   box(unit,[.55,.238,.012],[0,.413,.472],dark,'Service_grille')
   repeated(unit,[.49,.007,.017],Array.from({length:14},(_,i)=>[0,.313+i*.015,.480]),airMetal)
-  for (const x of [-.13,.13]) {
-    cylinder(unit,.071,.054,[x,cduHeight+.012,-.22],steel,12)
-    cylinder(unit,.066,.022,[x,cduHeight+.048,-.22],seal)
-    cylinder(unit,.063,.031,[x,cduHeight+.07,-.22],steel,12)
+  for (const kind of water) {
+    const x = liquidLine(id,kind).x-cdus[id].x
+    fitting(group(unit,'Secondary_'+kind),x,cduHeight,-.22,waterFinish[kind],1.2)
+    box(unit,[.068,.003,.031],[x,cduHeight+.002,-.122],labelStock)
+    box(unit,[.052,.003,.007],[x,cduHeight+.004,-.122],waterFinish[kind])
   }
   // The two facility-water stubs terminate at the rear equipment boundary.
   for (const x of [-.19,.19]) {
@@ -169,30 +222,83 @@ export function buildRoom() {
   for (const x of [-.38,.38]) {
     box(slab,[.021,.004,1.16],[x,-.0005,1.61],marking)
   }
-  const supports = group(root,'Overhead_supports')
-  for (const x of [-4.77,4.77]) {
-    box(supports,[.105,3.48,.105],[x,1.74,-.60],matt)
-    box(supports,[.22,.011,.22],[x,.009,-.60],rail)
-  }
-  box(supports,[9.64,.077,.08],[0,3.46,-.60],matt)
-  for (const x of [-4.17,-2.08,0,2.08,4.17]) {
-    box(supports,[.042,.073,1.44],[x,3.46,.095],skin)
-    box(supports,[.021,.255,.027],[x,3.351,.70],matt)
-  }
-  for (const x of [-1.52,1.50,3.40]) box(supports,[.027,.56,.025],[x,3.17,-.60],matt)
   for (const id of rackIds) cabinet(root,id)
-  for (const side of ['A','B'] as const) panel(root,side)
+  for (const side of sides) panel(root,side)
   for (const id of ['CDU-01','CDU-02'] as const) cdu(root,id)
-  const utilities = group(root,'Utilities')
-  for (const run of routes) {
-    const {geometry} = makeTube(run.points,run.radius,.12)
-    const conduit = new Mesh(geometry,run.mode === 'power' ? matt : tubeSkin)
-    utilities.add(conduit)
+
+  const supports = group(root,'Overhead_supports')
+  for (const x of [-4.76,4.76]) {
+    box(supports,[.1,beamY,.1],[x,beamY/2,-.36],matt)
+    box(supports,[.21,.012,.21],[x,.008,-.36],rail)
   }
-  // Retain clear separations between the visually parallel electrical and liquid runs.
-  const supportsCooling = group(root,'Pipe_hangers')
-  for (const [x,y,z] of [[-1.52,2.51,-1.18],[1.50,2.51,-1.18],[3.40,2.91,-.62]]) {
-    box(supportsCooling,[.023,3.45-y,.024],[x,(3.45+y)/2,z],matt)
-  }
+  box(supports,[9.61,.082,.092],[0,beamY,-.36],matt)
+  const crossbars = [-3.66,-1.72,-.49,1.41,2.68,3.70]
+  for (const x of crossbars) box(supports,[.048,.068,2.43],[x,beamY,-.11],skin)
+  const power = group(root,'Overhead_power')
+  const waterworks = group(root,'Secondary_coolant')
+  for (const side of sides) electrical(power,side,crossbars)
+  for (const id of ['CDU-01','CDU-02'] as const) for (const kind of water)
+    plumbing(waterworks,id,kind,crossbars)
   return root
+}
+
+function electrical(root: Group,side: Side,crossbars: number[]) {
+  const {x,z,end,tapX,feeder} = circuit(side)
+  const run = group(root,`Busway_${side}`)
+  const band = side === 'A' ? violet : amber
+  box(run,[end-x,.113,.151],[(x+end)/2,busY,z],skin,'Busbar_trunking')
+  box(run,[end-x,.025,.125],[(x+end)/2,busY-.060,z],frame,'Tap_off_channel')
+  for (const [at,length] of [[end,.026],[-1.1,.067],[.89,.067]])
+    box(run,[length,.132,.171],[at,busY,z],rail,'Joint_cover')
+  box(run,[.225,.145,.19],[x,busY,z],frame,'End_feed_unit')
+  box(run,[.073,.012,.111],[x-.031,busY+.076,z],band)
+  tube(run,feeder,.037,jacket,.15).name = 'Panel_feed'
+  cylinder(run,.050,.038,[x,busY+.087,z],steel,12)
+  for (const bar of crossbars.filter(value => value>x+.18 && value<end-.08)) {
+    for (const offset of [-.105,.105]) cylinder(run,.008,beamY-busY,[bar,(beamY+busY)/2,z+offset],steel,10)
+    box(run,[.045,.021,.235],[bar,busY-.082,z],rail,'Strut_hanger')
+  }
+  for (const id of rackIds) {
+    const at = tapX(id)
+    const tap = group(run,`Tap_off_${id}_${side}`)
+    box(tap,[.19,.159,.217],[at,busY-.10,z],frame,'Tap_off_box')
+    box(tap,[.144,.108,.015],[at,busY-.107,z+.113],skin,'Breaker_access')
+    box(tap,[.053,.020,.014],[at-.036,busY-.083,z+.124],band,'Circuit_marker')
+    box(tap,[.027,.036,.017],[at+.031,busY-.108,z+.124],jacket,'Breaker_handle')
+    cylinder(tap,.036,.036,[at,busY-.190,z],steel,10)
+    cylinder(tap,.025,.034,[at,busY-.220,z],seal,12)
+    tube(tap,[[at,busY-.196,z],[at,rackHeight,z]],.018,jacket).name = 'Rack_drop'
+  }
+}
+
+function plumbing(root: Group,cduId: CduId,kind: Water,crossbars: number[]) {
+  const {x,y,z,end,header,ids,tapX,hose} = liquidLine(cduId,kind)
+  const line = group(root,`${cduId}_${kind}`)
+  const band = waterFinish[kind]
+  tube(line,header,.042,tubeSkin,.14).name = 'Rigid_distribution_header'
+  for (const at of [end,-.82,.87,2.35].filter(at=>at>=end-.001 && at<x-.26)) {
+    const union = cylinder(line,.052,.038,[at,y,z],steel,12)
+    union.rotation.z = Math.PI/2
+    if (at!==end) cylinder(line,.047,.013,[at+.035,y,z],band).rotation.z = Math.PI/2
+  }
+  for (const bar of crossbars.filter(at=>at>=end+.20 && at<x-.19)) {
+    cylinder(line,.009,beamY-y-.046,[bar,(beamY+y+.046)/2,z],steel,12)
+    const clamp = new Mesh(new TorusGeometry(.045,.008,6,18),rail)
+    clamp.position.set(bar,y,z)
+    clamp.rotation.y = Math.PI/2
+    line.add(clamp)
+  }
+  for (const id of ids) {
+    const tap = group(line,`Branch_${id}_${kind}`)
+    const at = tapX(id)
+    tube(tap,hose(id),.023,jacket,.11).name = 'Flexible_hose'
+    const tee = cylinder(tap,.052,.092,[at,y,z],steel,14)
+    tee.rotation.z = Math.PI/2
+    for (const [depth,radius,length,finish] of [[.052,.036,.067,steel],[.102,.037,.039,band],[.151,.033,.035,steel]] as const) {
+      const union = cylinder(tap,radius,length,[at,y,z+depth],finish,12)
+      union.rotation.x = Math.PI/2
+    }
+    box(tap,[.027,.018,.093],[at+.031,y+.042,z+.096],band,'Isolation_valve_lever')
+    cylinder(tap,.015,.028,[at+.023,y+.021,z+.085],steel,10)
+  }
 }

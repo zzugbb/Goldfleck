@@ -8,8 +8,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { makeTube } from '../hybrid-room/routes.ts'
 import {
-  cdus, cduHeight, cduZ, panelHeight, panels, panelZ, pitch, rackBase, rackDepth, rackHeight, rackIds, racks, rackZ, routes,
-  type Mode, type Point, type RackId, type Range, type CduId,
+  busY, cdus, cduHeight, cduZ, circuit, colors, faceWidth, faceZ, liquidLine,
+  panelHeight, panels, panelZ, pitch, rackBase, rackHeight, rackIds, racks, rackZ, sides, water,
+  type CduId, type Focus, type Mode, type Point, type RackId, type Range, type Side,
 } from './data.ts'
 
 export type View = 'iso' | 'plan' | 'front'
@@ -81,19 +82,42 @@ export async function createScene(
     for (const x of [bounds.min.x,bounds.max.x]) for (const y of [bounds.min.y,bounds.max.y]) for (const z of [bounds.min.z,bounds.max.z])
       corners.push(new Vector3(x,y,z))
   }
-  const highlighted = routes.flatMap(route => {
-    const fullBus = route.mode === 'power' && route.ids.length === rackIds.length
-    const sets = fullBus ? rackIds.map(id => [id]) : [route.ids]
-    return sets.map(ids => {
-      const points = route.points.map((point,index): Point => fullBus && index === route.points.length-1
-        ? [racks[ids[0]].x+(route.name.startsWith('A') ? -.28 : .28),point[1],point[2]] : point)
-      const { geometry } = makeTube(points,route.radius+.004,.12)
-      const mesh = new Mesh(geometry,new MeshBasicMaterial({color:route.color,toneMapped:false}))
-      mesh.visible = false
-      scene.add(mesh)
-      return {mode:route.mode,ids,mesh}
-    })
-  })
+  const powerPaths = new Map<Side, { id: RackId; nodes: Group }[]>()
+  const coolantPaths = new Map<CduId, Group>()
+  const traceSurface = (color: string) => new MeshBasicMaterial({color,toneMapped:false})
+  function trace(group: Group, points: Point[], radius: number, material: MeshBasicMaterial, elbow = .12) {
+    group.add(new Mesh(makeTube(points,radius,elbow).geometry,material))
+  }
+  for (const side of sides) {
+    const {x,z,feeder,tapX} = circuit(side)
+    const material = traceSurface(colors[side])
+    powerPaths.set(side,rackIds.map(id => {
+      const nodes = new Group()
+      const branch = tapX(id)
+      const strip = new Mesh(new BoxGeometry(branch-x,.011,.020),material)
+      strip.position.set((branch+x)/2,busY+.063,z+.031)
+      nodes.add(strip)
+      trace(nodes,feeder.map(([x,y,z])=>[x+.027,y+.027,z+.018]),.011,material,.15)
+      trace(nodes,[[branch,busY-.231,z+.016],[branch,rackHeight+.056,z+.016]],.009,material)
+      const boxTag = new Mesh(new BoxGeometry(.059,.024,.008),material)
+      boxTag.position.set(branch-.036,busY-.083,z+.134)
+      nodes.add(boxTag)
+      scene.add(nodes)
+      return {id,nodes}
+    }))
+  }
+  for (const id of Object.keys(cdus) as CduId[]) {
+    const nodes = new Group()
+    for (const kind of water) {
+      const line = liquidLine(id,kind)
+      const material = traceSurface(colors[kind])
+      trace(nodes,line.header.map(([x,y,z])=>[x+.018,y+.032,z+.029]),.018,material,.14)
+      for (const rack of line.ids)
+        trace(nodes,line.hose(rack).map(([x,y,z])=>[x+.011,y+.018,z+.014]),.012,material,.11)
+    }
+    coolantPaths.set(id,nodes)
+    scene.add(nodes)
+  }
 
   const footprint = new Group()
   const accent = new MeshBasicMaterial({color:'#f0db9e',toneMapped:false})
@@ -105,11 +129,23 @@ export async function createScene(
     footprint.add(across,along)
   }
   const ghost = new Group()
-  const volume = new BoxGeometry(.593,pitch*.975,.066)
+  const volume = new BoxGeometry(faceWidth,pitch*.975,.044)
   const fill = new Mesh(volume,new MeshBasicMaterial({color:'#e8cd82',opacity:.38,transparent:true,toneMapped:false,depthWrite:false}))
   const edges = new LineSegments(new EdgesGeometry(volume),new LineBasicMaterial({color:'#ffe3a0',toneMapped:false}))
   ghost.add(fill,edges)
-  scene.add(footprint,ghost)
+  const intake = new Group()
+  const intakeMaterial = traceSurface(colors.air)
+  const intakeHeight = 42*pitch
+  for (const x of [-1,1]) for (const y of [-1,1]) {
+    const tick = new Mesh(new BoxGeometry(.052,.008,.014),intakeMaterial)
+    tick.position.set(x*(faceWidth/2+.013),y*intakeHeight/2,0)
+    const border = new Mesh(new BoxGeometry(.006,intakeHeight,.013),intakeMaterial)
+    border.position.x = x*(faceWidth/2+.04)
+    intake.add(tick)
+    if (y===1) intake.add(border)
+  }
+  intake.visible = false
+  scene.add(footprint,ghost,intake)
 
   const camera = new OrthographicCamera(-1,1,1,-1,.05,100)
   const controls = new OrbitControls(camera,canvas)
@@ -123,7 +159,7 @@ export async function createScene(
   const nearest = new Raycaster()
   const mouse = new Vector2()
   let width = 1, height = 1, frame = 0, zoom = 1, ready = true
-  let view: View = 'iso', selected: RackId = 'R01', mode: Mode = 'cooling'
+  let view: View = 'iso', selected: RackId = 'R01', mode: Mode = 'cooling', focus: Focus = null
   let pointer: {id:number; x:number; y:number} | null = null
 
   function fit() {
@@ -152,7 +188,9 @@ export async function createScene(
       const label = labels.get(id)!
       const isRack = rackIds.includes(id as RackId)
       const isCdu = id.startsWith('CDU')
-      const show = view === 'front' ? id === selected : isRack || (isCdu ? mode === 'cooling' && racks[selected].cdu === id : mode === 'power')
+      const show = view === 'front' ? id === selected
+        : isRack || (isCdu ? mode === 'cooling' && focus !== 'air' && racks[selected].cdu === id
+          : mode === 'power' && (!focus || focus === id))
       point.fromArray(markers[id])
       if (view === 'plan' && isRack) point.z -= .65
       point.project(camera)
@@ -189,9 +227,12 @@ export async function createScene(
   function recenter() {
     const next = overview.clone()
     if (view === 'front') next.set(racks[selected].x,1.06,rackZ)
-    else if (mode === 'space' && zoom>1) {
+    else if (zoom>1) {
       const rack = racks[selected]
-      next.lerp(new Vector3(rack.x,1.05,rackZ),Math.min(1,zoom-1))
+      const target = mode === 'cooling' && focus !== 'air'
+        ? new Vector3(cdus[rack.cdu].x,cduHeight+.41,cduZ)
+        : new Vector3(rack.x,mode === 'power' ? rackHeight+.30 : 1.05,rackZ)
+      next.lerp(target,Math.min(1,(zoom-1)*.68))
     }
     camera.position.add(next.clone().sub(controls.target))
     controls.target.copy(next)
@@ -216,17 +257,24 @@ export async function createScene(
     invalidate()
   }
 
-  function update(id: RackId, nextMode: Mode, placement: Range|null) {
-    if (mode !== nextMode) zoom = 1
+  function update(id: RackId, nextMode: Mode, placement: Range|null, nextFocus: Focus) {
+    if (selected !== id || mode !== nextMode || focus !== nextFocus) zoom = 1
     selected = id
     mode = nextMode
+    focus = nextFocus
+    stage.dataset.focus = focus ?? mode
     footprint.position.set(racks[id].x,0,rackZ)
     ghost.visible = mode === 'space' && !!placement
     if (placement) {
       ghost.scale.y = placement[1]-placement[0]+1
-      ghost.position.set(racks[id].x,rackBase+(placement[0]-1+ghost.scale.y*.5)*pitch,rackZ+rackDepth+.037)
+      ghost.position.set(racks[id].x,rackBase+(placement[0]-1+ghost.scale.y*.5)*pitch,rackZ+faceZ+.046)
     }
-    for (const route of highlighted) route.mesh.visible = route.mode === mode && route.ids.includes(id)
+    intake.visible = mode === 'cooling' && focus === 'air'
+    intake.position.set(racks[id].x,rackBase+intakeHeight/2,rackZ+faceZ+.049)
+    for (const [side,paths] of powerPaths)
+      for (const path of paths) path.nodes.visible = mode === 'power' && (!focus || focus === side) && path.id === id
+    for (const [cdu,path] of coolantPaths)
+      path.visible = mode === 'cooling' && focus !== 'air' && racks[id].cdu === cdu
     recenter()
   }
 
