@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2f0e8" />
+    <meta name="description" content="沿精密空调冷凝水排水管追到地漏，比较连续找坡和中段下垂产生的第二低点。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>水封 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav aria-label="作品导航"><a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a></nav>
+      <header class="head">
+        <h1>水封 <i lang="en">Water Seal</i></h1>
+        <div><b>精密空调冷凝水排水巡检</b><small lang="en">Liebert CRV · 300 mm CW</small></div>
+      </header>
+      <div class="workbench">
+        <section class="instrument" aria-labelledby="view-title">
+          <div class="viewport" id="viewport">
+            <div id="scene" data-render-state="loading" aria-busy="true">
+              <span id="part-leader" aria-hidden="true" hidden></span>
+              <button type="button" id="part-tag" hidden>机组水封</button>
+              <span id="air-gap" aria-hidden="true" hidden></span>
+              <span id="gap-label" aria-hidden="true" hidden></span>
+            </div>
+            <h2 id="view-title" tabindex="-1">排水总览</h2>
+            <p id="scene-status" role="status">正在加载排水剖面…</p>
+            <button id="reset" type="button" disabled>复位</button>
+            <div class="scene-controls">
+              <button id="overview" type="button" aria-pressed="true">总览</button>
+              <button id="section" type="button" aria-pressed="true">管内剖面</button>
+            </div>
+          </div>
+          <div class="caption"><p id="selection" aria-live="polite"></p><button type="button" id="back-list">返回检查表 ↓</button></div>
+        </section>
+        <aside class="inspection" aria-labelledby="inspect-title">
+          <h2 id="inspect-title" tabindex="-1">排水路径</h2>
+          <ol id="checkpoints"></ol>
+          <section class="compare" aria-labelledby="compare-title">
+            <h3 id="compare-title">外接管走向对照</h3>
+            <div class="conditions" role="group" aria-label="外接管状态">
+              <button type="button" data-condition="grade" aria-pressed="true">连续找坡</button>
+              <button type="button" data-condition="sag" aria-pressed="false">中段下垂</button>
+            </div>
+            <figure class="profile">
+              <canvas id="profile" role="img" aria-label="外接排水管纵向剖线"></canvas>
+              <figcaption><span id="grade-dims"></span><small>竖向放大 · 虚线为对照</small></figcaption>
+            </figure>
+            <div class="finding" role="status"><strong id="finding-title"></strong><p id="finding-detail"></p></div>
+          </section>
+        </aside>
+      </div>
+      <footer class="sources">
+        <p>机组接法采用冷冻水重力排水型。外接管、地漏位置及水位为巡检样板。</p>
+        <div><a href="https://www.vertiv.com/4a5490/globalassets/shared/liebert-crv-row-based-cooling-system-user-manual-sl-11975.pdf#page=47">原厂底部接管图 ↗</a>
+        <a href="https://www.vertiv.com/4a5490/globalassets/shared/liebert-crv-row-based-cooling-system-user-manual-sl-11975.pdf#page=42">重力排水要求 ↗</a></div>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
