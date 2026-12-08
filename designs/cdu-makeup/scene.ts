@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { components, initialState, levels, readings, type Component, type Point, type Reading, type Selection, type State } from './data'
+import { components, initialState, levels, readings, showFlowMarks, type Component, type Point, type Reading, type Selection, type State } from './data'
 import { createModel, focusPoints } from './model'
 
 const views = {
@@ -171,7 +171,7 @@ export function mountScene(host:HTMLElement, onPick:(value:Selection)=>void, onL
     const depth=levels[state.level].surface-model.tank.base
     model.tank.inside.scale.y=depth
     model.tank.inside.position.y=model.tank.base+depth/2
-    for(const route of ['intake','makeup'] as const)model.flow[route].visible=state.arrows&&state.route===route
+    for(const route of ['intake','makeup'] as const)model.flow[route].visible=state.route===route&&showFlowMarks(state)
     if(switched||focus)fit(true)
     host.dataset.focus=state.selection?.reading??state.selection?.part??state.scope
     renderer.shadowMap.needsUpdate=true

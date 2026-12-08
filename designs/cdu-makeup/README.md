@@ -1,6 +1,6 @@
 # 补液 · Coolant Makeup
 
-从储液罐低液位开始，先确定干露的是哪个测点，再看补液路线。P5 将外部容器中的液体经吸液枪和自封快接送入储液罐。P4 从罐底取液，经止回阀接到二次侧。高液位会令 P5 停止，极低液位会禁止 P4。两泵互锁，页面用路径标记表示流向。[Vertiv 补液原理与液位逻辑](https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=50)
+从储液罐低液位开始，先确定干露的是哪个测点，再看补液路线。P5 将外部容器中的液体经吸液枪和自封快接送入储液罐。P4 从罐底取液，经止回阀接到二次侧。高液位会令 P5 停止，极低液位会禁止 P4。受限路径保留管路和原因提示，并收起流向标记。两泵互锁。[Vertiv 补液原理与液位逻辑](https://www.vertiv.com/49c664/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=50)
 
 作品默认打开低液位剖看，指向干露的低位开关。点「整柜总览」可旋转观察柜体，点「补液舱」或 P5、P4 路径可查看柜右下部管路。「部件近景」返回上一次查看的部件或测点，右栏也可直接定位。三种液位只是巡检样板，剖面的液面和开关状态由同一份样板数据计算。手机上从模型下方的「返回核对」可回到刚查看的入口。
 

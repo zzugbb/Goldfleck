@@ -46,6 +46,7 @@ nav .gallery-return { color:var(--ink); }
 .connection { min-height:44px; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:5px 0; color:var(--route); border-bottom:1px solid var(--line); font-weight:690; font-size:13px; }
 .connection b { min-width:36px; text-align:center; padding:4px 8px; background:var(--route-tint); border:1px solid var(--route); font:750 12px/1.15 var(--mono); }
 .path-arrow { font-size:19px; }
+#path-stop { margin-inline-start:auto; color:var(--alert); border-left:2px solid var(--alert); padding-left:7px; font-size:12px; }
 .detail { display:flex; align-items:center; min-height:44px; gap:9px; border-bottom:1px solid var(--line); color:var(--muted); }
 .detail p { flex:1; margin:0; padding:7px 0; font-size:13px; font-weight:580; }
 .detail a { color:var(--route); white-space:nowrap; font-size:12px; }

@@ -28,10 +28,10 @@ export const readings = {
 } as const
 
 export const levels = {
-  high: { name:'高液位', surface:.59, headline:'储液罐已达高位', note:'P5 因高位停止。P4 仍受二次侧压力及两泵互锁约束。', p5:'高位停止', p4:'由系统压力决定', reading:'upper' },
-  low: { name:'低液位', surface:.343, headline:'储液罐液位偏低', note:'低位开关已干露，极低位开关仍浸没。点测点查看它在罐体上的位置。', p5:'储液罐需补液', p4:'未触发极低位禁止', reading:'middle' },
-  empty: { name:'极低液位', surface:.248, headline:'系统补液泵 P4 被禁止', note:'极低位开关干露，储液罐内液位不足。P5 对应外部容器至储液罐的路径。', p5:'储液罐需补液', p4:'极低位禁止', reading:'lower' },
-} as const satisfies Record<Level,{ name:string; surface:number; headline:string; note:string; p5:string; p4:string; reading:Reading }>
+  high: { name:'高液位', surface:.59, headline:'储液罐已达高位', note:'P5 因高位停止。P4 仍受二次侧压力及两泵互锁约束。', p5:'高位停止', p4:'由系统压力决定', reading:'upper', inhibited:'intake' },
+  low: { name:'低液位', surface:.343, headline:'储液罐液位偏低', note:'低位开关已干露，极低位开关仍浸没。点测点查看它在罐体上的位置。', p5:'储液罐需补液', p4:'未触发极低位禁止', reading:'middle', inhibited:null },
+  empty: { name:'极低液位', surface:.248, headline:'系统补液泵 P4 被禁止', note:'极低位开关干露，储液罐内液位不足。P5 对应外部容器至储液罐的路径。', p5:'储液罐需补液', p4:'极低位禁止', reading:'lower', inhibited:'makeup' },
+} as const satisfies Record<Level,{ name:string; surface:number; headline:string; note:string; p5:string; p4:string; reading:Reading; inhibited:Route|null }>
 
 export const initialState:State={
   route:'intake',level:'low',arrows:true,scope:'bay',selection:{part:'level',reading:levels.low.reading},
@@ -39,4 +39,8 @@ export const initialState:State={
 
 export function isWet(level:Level, reading:Reading) {
   return levels[level].surface >= readings[reading].height
+}
+
+export function showFlowMarks({scope, route, level, arrows}:State) {
+  return scope==='bay'&&arrows&&levels[level].inhibited!==route
 }

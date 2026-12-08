@@ -1,9 +1,10 @@
-import { components, initialState, isWet, levels, readings, routes, source, type Component, type Level, type Reading, type Route, type Selection, type State } from './data'
+import { components, initialState, isWet, levels, readings, routes, showFlowMarks, source, type Component, type Level, type Reading, type Route, type Selection, type State } from './data'
 
 const host=document.querySelector<HTMLElement>('#scene')!, viewport=document.querySelector<HTMLElement>('#viewport')!
 const viewTitle=document.querySelector<HTMLElement>('#view-title')!, inspect=document.querySelector<HTMLElement>('#inspect-title')!
 const notice=document.querySelector<HTMLElement>('#scene-status')!
 const findingTitle=document.querySelector<HTMLElement>('#finding-title')!, findingNote=document.querySelector<HTMLElement>('#finding-note')!
+const pathStop=document.querySelector<HTMLElement>('#path-stop')!
 const detailNote=document.querySelector<HTMLElement>('#detail-note')!, detailSource=document.querySelector<HTMLAnchorElement>('#detail-source')!
 const reset=document.querySelector<HTMLButtonElement>('#reset')!, arrows=document.querySelector<HTMLButtonElement>('#arrows')!
 const overview=document.querySelector<HTMLButtonElement>('#overview')!, bay=document.querySelector<HTMLButtonElement>('#bay')!
@@ -59,6 +60,7 @@ function render(){
   const route=routes[state.route], level=levels[state.level], selected=state.selection
   const ready=host.dataset.renderState==='ready', failed=host.dataset.renderState==='failed'
   const whole=state.scope==='overview'
+  const inhibited=level.inhibited===state.route
   document.documentElement.dataset.route=state.route
   document.documentElement.dataset.level=state.level
   host.setAttribute('aria-busy',String(!ready&&!failed))
@@ -70,11 +72,13 @@ function render(){
     whole?'正在加载整柜模型…':'正在加载补液组件…'
   reset.disabled=bay.disabled=overview.disabled=!ready
   closeup.disabled=!ready||!lastDetail
-  arrows.disabled=!ready||whole
+  arrows.disabled=!ready||whole||inhibited
+  if(inhibited)arrows.setAttribute('aria-describedby',pathStop.id)
+  else arrows.removeAttribute('aria-describedby')
   overview.setAttribute('aria-pressed',String(whole))
   bay.setAttribute('aria-pressed',String(!whole&&!selected))
   closeup.setAttribute('aria-pressed',String(Boolean(selected)))
-  arrows.setAttribute('aria-pressed',String(!whole&&state.arrows))
+  arrows.setAttribute('aria-pressed',String(showFlowMarks(state)))
   findingTitle.textContent=level.headline
   findingNote.textContent=level.note
   document.querySelector('#p5-status')!.textContent=level.p5
@@ -82,6 +86,8 @@ function render(){
   document.querySelector('#path-pump')!.textContent=route.id
   document.querySelector('#path-start')!.textContent=route.start
   document.querySelector('#path-end')!.textContent=route.end
+  pathStop.hidden=!inhibited
+  pathStop.textContent=inhibited?(state.route==='intake'?level.p5:level.p4):''
   for(const button of routeButtons)button.setAttribute('aria-pressed',String(button.dataset.route===state.route))
   for(const button of levelButtons)button.setAttribute('aria-pressed',String(button.dataset.level===state.level))
   const ids:readonly Component[]=route.points
