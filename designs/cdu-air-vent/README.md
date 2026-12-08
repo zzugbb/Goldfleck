@@ -6,6 +6,6 @@
 
 ## 模型依据与复用
 
-- 柜架沿用《抽芯》从 Vertiv XDU2300 Top 提取的模型，原厂版本为 `2026.10.14_02`，许可为 CC BY 4.0，按开柜观察方式展示。[固定版本原始资产](https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- 柜架沿用《抽芯》从 Vertiv XDU2300 Top 提取的模型。滤筒、卡箍、集管及泵组也与《抽芯》共用。柜架原厂版本为 `2026.10.14_02`，许可为 CC BY 4.0，按开柜观察方式展示。[固定版本原始资产](https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 阀与安装座的位置依据原厂部件图，集管、并联泵与滤筒对应关系依据原厂管路图。柜内局部弯管和接头按图重建，尺寸用于三维定位展示。平顶滚花盖、偏心金属气帽和镀镍阀身参考 Caleffi 同类产品照片。安装座焊缝贴合滤筒与集管的各自曲率。XDU2300 实机阀料号未获确认。[充液说明](https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=50) · [原厂管路图](https://www.vertiv.com/49bfb5/globalassets/shared/vertiv-coolchip-cdu2300_installation-commissioning-and-maintenance_gl-english_sl-80095_rev0625.pdf#page=72) · [Caleffi 阀体照片](https://www.caleffi.com/en-int/automatic-air-vent-5022-caleffi-502221)
 - `model.ts` 的 `createModel()` 返回模型及三组阀体和标注锚点。以米为单位，Y 轴向上，+Z 朝柜前。点位键与 `data.ts` 共用，可用于把检修清单联到三维场景中的位置。

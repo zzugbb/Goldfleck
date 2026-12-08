@@ -120,7 +120,9 @@ export function mountScene(host: HTMLElement, onPick: (id: Spot) => void, onLoss
     else controls.target.set(base[0], base[1] + .045, base[2])
     if (reset) {
       if (savedEye) eye.fromArray(savedEye)
-      else if (full) eye.set(cabinetSide(active) * .36, .22, cabinetSide(active))
+      // The inlet header hides both filter vents in a straight-on view.
+      else if (full && cabinetSide(active) === 1) eye.set(-.30, .20, 1)
+      else if (full) eye.set(-.36, .22, -1)
       else eye.fromArray(direction)
       eye.normalize().multiplyScalar(4.2)
     }
