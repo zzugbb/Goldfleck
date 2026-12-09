@@ -36,7 +36,7 @@ function frame(state:State):Frame {
     return {target:[w.x,w.kind==='fiber'?-.72:-1.12,w.z],
       eye:[w.x+(rightWell?1.62:-1.62),2.08,w.z+5.5],width:3.32,height:3.24}
   }
-  if(state.view==='plan')return {target:[0,0,-1.26],eye:[0,30,1.44],width:26.35,height:16.25}
+  if(state.view==='plan')return {target:[0,0,-1.26],eye:[0,30,-1.259],width:26.35,height:16.25}
   return {target:[0,.41,-1.55],eye:[16.7,25,32],width:27.9,height:17.6}
 }
 
@@ -126,7 +126,8 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   for(const id of routeIds){
     const route=routes[id]
     const line=new Group()
-    const material=new MeshBasicMaterial({toneMapped:false})
+    line.renderOrder=1
+    const material=new MeshBasicMaterial({toneMapped:false,depthTest:false,depthWrite:false})
     const {plan}=route
     for(const [i,p] of plan.entries()){
       if(i===0)continue
@@ -134,8 +135,8 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
       const from=new Vector3(q[0],.041,q[1]),to=new Vector3(p[0],.041,p[1])
       const span=from.distanceTo(to)
       if(route.pipes)guide(line,from.toArray(),to.toArray(),material,.110)
-      else for(let d=0;d<span-.019;d+=.34){
-        const end=Math.min(d+.202,span)
+      else for(let d=0;d<span-.019;d+=.38){
+        const end=Math.min(d+.25,span)
         guide(line,from.clone().lerp(to,d/span).toArray(),from.clone().lerp(to,end/span).toArray(),material,.132)
       }
     }
@@ -213,7 +214,10 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
     const occupied:{x:number;y:number;w:number;h:number}[]=[]
     const selected:Marker|null=state.focus?.type==='well'?state.focus.id
       :state.focus?.id==='entryA'?'a':state.focus?.id==='entryB'?'b':null
-    const ordered:readonly Marker[]=selected?[selected,...allMarkers.filter(id=>id!==selected)]:allMarkers
+    const planEnds=state.view==='plan'&&state.focus?.type==='route'?routes[state.focus.id].ends:[]
+    const endpointIds=new Set<Marker>(planEnds)
+    const preferred=new Set<Marker>(selected?[selected,...endpointIds]:endpointIds)
+    const ordered=[...preferred,...allMarkers.filter(id=>!preferred.has(id))]
     for(const id of ordered){
       const button=markers.get(id)!
       const leader=leaders.get(id)!
@@ -229,8 +233,9 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
       }
       button.hidden=false
       const w=button.offsetWidth,h=button.offsetHeight
+      const flank=endpointIds.has(id)?[[w*.65+9,0],[-w*.65-9,0]]:[]
       const options=state.close?[[-93,-65],[93,-65],[0,-70]]
-        :[[0,-24],[0,23],[0,-54],[0,55],[-w*.7,-30],[w*.7,-30],[-w-13,12],[w+13,12],[-w-24,41],[w+23,41],[0,-78],[0,81]]
+        :[...flank,[0,-24],[0,23],[0,-54],[0,55],[-w*.7,-30],[w*.7,-30],[-w-13,12],[w+13,12],[-w-24,41],[w+23,41],[0,-78],[0,81]]
       const pos=options.map(([dx,dy])=>({
         x:Math.max(w/2+5,Math.min(width-w/2-5,x+dx)),
         y:Math.max(36+h/2,Math.min(height-h/2-36,y+dy)),
@@ -269,6 +274,11 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
 
   function change(next:State,animate=true) {
     state=next
+    const plan=state.view==='plan'
+    controls.minPolarAngle=plan?0:.073
+    controls.enableRotate=!plan
+    canvas.style.cursor=plan?'default':''
+    canvas.setAttribute('aria-label',plan?'园区管线平面台账，可缩放':'园区三维模型，方向键旋转')
     const exposed=inspectionBays(state.focus,state.area)
     for(const id of Object.keys(bays) as (keyof typeof bays)[]){
       strata.get(id)!.visible=state.view!=='cut'||!exposed.includes(id)
@@ -282,8 +292,9 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
       const selected=state.focus?.type==='route'?state.focus.id===id:state.focus?.type==='well'?
         routes[id].ends.some(w=>w===state.focus?.id):hits.includes(id)
       const color=routes[id].pipes?colors[routes[id].kind]:colors.unknown
-      line.group.visible=state.view==='plan'
+      line.group.visible=plan
       line.material.color.set(selected?planColors[routes[id].pipes?routes[id].kind:'unknown']:'#95a09a')
+      for(const stroke of line.group.children)stroke.scale.x=selected?1.5:1
       const pipe=pipes.get(id)
       if(!pipe)continue
       pipe.asset.visible=!state.close||selected
@@ -318,6 +329,7 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   controls.addEventListener('start',stop)
   canvas.addEventListener('keydown',event=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return
+    if(state.view==='plan')return
     event.preventDefault()
     stop()
     offset.copy(camera.position).sub(controls.target)

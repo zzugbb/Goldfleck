@@ -8,6 +8,7 @@ const stage=document.querySelector<HTMLElement>('#stage')!
 const viewer=document.querySelector<HTMLElement>('#model')!
 const notice=document.querySelector<HTMLElement>('#notice')!
 const reading=document.querySelector<HTMLElement>('#reading')!
+const viewerHint=document.querySelector<HTMLElement>('#viewer-hint')!
 const detailTitle=document.querySelector<HTMLElement>('#detail-title')!
 const details=document.querySelector<HTMLElement>('#detail')!
 const total=document.querySelector<HTMLElement>('#total')!
@@ -130,6 +131,7 @@ function sync() {
     ?(focus?.type==='route'?'入楼套管近景':'井室剖切近景')
     :(view==='cut'&&focus?.type==='route'?'管段剖面':view==='cut'?'局部剖面':viewText[view])
   reading.textContent=viewLabel+' · '+(key||areas[area].label)
+  viewerHint.textContent=view==='plan'?'俯视台账 · 点标记定位':'拖动旋转 · 点标记定位'
   for(const element of areaButtons)element.setAttribute('aria-pressed',String(element.dataset.area===area))
   for(const element of viewButtons)element.setAttribute('aria-pressed',String(element.dataset.view===view))
   for(const [id,element] of routeButtons){
