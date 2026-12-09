@@ -22,10 +22,10 @@ export const rackRoof = 2.072
 export const rackInletZ = .451
 
 export const feeds = {
-  r1a: { rack:'r1', side:'A', source:'s1', startX:-2.27, level:2.72, lane:1.13, radius:.022 },
-  r1b: { rack:'r1', side:'B', source:'s2', startX:-1.24, level:3.07, lane:1.13, radius:.021 },
-  r2a: { rack:'r2', side:'A', source:'s1', startX:-2.65, level:2.72, lane:1.43, radius:.022 },
-  r2b: { rack:'r2', side:'B', source:'s1', startX:-2.46, level:3.07, lane:1.43, radius:.021 },
+  r1a: { rack:'r1', side:'A', source:'s1', startX:-2.27, level:2.72, lane:1.110, radius:.022 },
+  r1b: { rack:'r1', side:'B', source:'s2', startX:-1.24, level:3.07, lane:1.245, radius:.021 },
+  r2a: { rack:'r2', side:'A', source:'s1', startX:-2.65, level:2.72, lane:1.365, radius:.022 },
+  r2b: { rack:'r2', side:'B', source:'s1', startX:-2.46, level:3.07, lane:1.500, radius:.021 },
 } as const satisfies Record<string, { rack:Rack; side:Side; source:Source; startX:number; level:number; lane:number; radius:number }>
 export type Feed = keyof typeof feeds
 export const feedIds = ['r1a','r1b','r2a','r2b'] as const

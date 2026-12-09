@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Box3, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { evaluate, feedIds, feeds, label, racks, sources, terminals } from './data.ts'
+import { evaluate, feedIds, feeds, label, racks, sources, terminals, trails } from './data.ts'
 import { buildComparison, routeGeometry } from './model.ts'
 
 test('三种工况从上游端点推出每条馈线和每柜结果',()=>{
@@ -45,6 +45,21 @@ test('四条连续馈线避开其他线路、桥架边梁和支撑钢件',()=>{
     let distance=Infinity
     for(const p of a.points)for(const q of b.points)distance=Math.min(distance,p.distanceToSquared(q))
     assert.ok(Math.sqrt(distance)-feeds[a.id].radius-feeds[b.id].radius>.065,a.id+' / '+b.id)
+  }
+})
+
+test('俯视默认镜头下四条横向馈线有独立的投影间距',()=>{
+  const {center,eye}=trails.plan
+  const view=new Vector3(...eye).sub(new Vector3(...center)).normalize()
+  // The straight portions share the world X direction. Compare normal to that direction in the image plane.
+  const normal=new Vector3().crossVectors(view,new Vector3(1,0,0)).normalize()
+  const projected=feedIds.map(id=>{
+    const {level,lane,radius}=feeds[id]
+    return {id,center:new Vector3(0,level,lane).dot(normal),radius}
+  })
+  for(const [i,a] of projected.entries())for(const b of projected.slice(i+1)){
+    const gap=Math.abs(a.center-b.center)-a.radius-b.radius
+    assert.ok(gap>.038,a.id+' / '+b.id+' projection gap '+gap)
   }
 })
 
