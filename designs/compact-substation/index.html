@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eae6dd">
+  <meta name="description" content="核对 ABB Terra 6C 箱式变电站的外形、检修门和通风侧，下载可用于园区的米制单体模型。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>箱变 · 园区户外箱式变电站 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" href="./terra-6c.glb" download="箱变-Terra-6C.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>箱变 <span lang="en">Terra 6C</span></h1>
+      <p>户外钢壳箱式变电站</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="模型预览">
+        <div id="stage" class="stage" data-state="loading" data-focus="overview">
+          <div id="model" class="model"></div>
+          <p class="notice" id="notice" role="status">正在加载模型…</p>
+          <p class="view-name" id="view-name" tabindex="-1">整机</p>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <p id="view-note" class="view-note" aria-live="polite">拖动查看各面。园区布置时请确认检修门和通风侧的朝向。</p>
+      </section>
+      <aside class="specs">
+        <section aria-labelledby="view-heading">
+          <h2 id="view-heading">查看构造</h2>
+          <div class="view-list" role="group" aria-label="构造视角">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>整机<span>外形轮廓</span></button>
+            <button type="button" data-view="door" aria-pressed="false" disabled>端面门<span>铰链与锁座</span></button>
+            <button type="button" data-view="vent" aria-pressed="false" disabled>散热侧<span>并列百叶</span></button>
+            <button type="button" data-view="roof" aria-pressed="false" disabled>顶盖<span>坡面与滴水边</span></button>
+            <button type="button" data-view="base" aria-pressed="false" disabled>底座<span>底框与混凝土</span></button>
+          </div>
+        </section>
+        <section class="geometry" aria-labelledby="geometry-heading">
+          <h2 id="geometry-heading">布置尺寸</h2>
+          <dl>
+            <div><dt>长 × 宽 × 高</dt><dd>2734 × 1534 × 1997 mm</dd></div>
+            <div><dt>模型单位</dt><dd>米</dd></div>
+            <div><dt>放置原点</dt><dd>底座中心</dd></div>
+          </dl>
+        </section>
+      </aside>
+    </div>
+    <footer class="references">
+      <p>外壳与底座模型 · 外廓按原厂图册，五金细部按实物比例复原。</p>
+      <div>
+        <a href="https://library.e.abb.com/public/18da47cd9df9a4a3c1257b1300573565/Product%20Sheet%20Terra%206C%20GB.pdf#page=1" target="_blank" rel="noopener">原厂尺寸图 ↗</a>
+        <a href="https://webimages.imagebank.abb.com/public/default/product/9AAC30403436/presentation" target="_blank" rel="noopener">原厂实物图 ↗</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+:root{
+  color-scheme:light;
+  color:#292521;
+  background:#eae6dd;
+  --ink:#292521;
+  --dim:#5a5149;
+  --rule:#9d9387;
+  --accent:#8c482f;
+  --serif:"Songti SC",Georgia,serif;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+body,h1,h2,p,dl,dd{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+a{color:inherit}
+[hidden]{display:none!important}
+:where(a,button,canvas,[tabindex]):focus-visible{outline:2px solid #994d2e;outline-offset:3px}
+.sheet{width:min(100%,1480px);margin-inline:auto;padding:0 clamp(12px,2.6vw,38px)}
+.topbar{display:flex;align-items:center;justify-content:space-between;min-height:52px;gap:10px;border-bottom:1px solid var(--rule)}
+#download{display:inline-flex;align-items:center;gap:7px;min-height:44px;font:650 13px var(--mono);text-decoration:none;white-space:nowrap}
+#download:hover,.references a:hover{text-decoration:underline;text-underline-offset:4px}
+.masthead{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:clamp(11px,2.5vw,38px);row-gap:8px;padding:clamp(18px,3.1vw,44px) 0 23px;border-bottom:1px solid var(--ink)}
+.masthead h1{display:flex;align-items:baseline;gap:clamp(10px,1.6vw,24px);font:700 clamp(45px,6.2vw,92px)/1 var(--serif);letter-spacing:-.085em}
+.masthead h1 span{color:var(--accent);font:400 .58em/1 Georgia,serif;letter-spacing:-.058em;white-space:nowrap}
+.masthead p{color:var(--dim);font-size:clamp(12px,1.4vw,20px);letter-spacing:.08em}
+.workbench{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(275px,1fr);gap:clamp(16px,2.2vw,32px);padding-top:19px;align-items:start}
+.specimen{min-width:0}
+.stage{height:clamp(460px,43vw,660px);position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 46% 37%,#4d5252,#303739 71%,#2b3234);color:#fff5e6}
+.model{position:absolute;inset:0}
+.model canvas{display:block;width:100%;height:100%;cursor:grab}
+.model canvas:active{cursor:grabbing}
+.model canvas:focus-visible{outline-color:#edbf88;outline-offset:-3px}
+.view-name{position:absolute;left:16px;top:15px;font-weight:700;font-size:14px}
+.view-name:focus-visible{outline-color:#edbf88}
+.camera{position:absolute;right:12px;top:9px;display:flex;gap:4px}
+.camera button{background:#2a3134;border:1px solid #ffffff57;color:#fff5e6;min-width:40px;min-height:40px;padding:0 7px}
+.camera button:hover:not(:disabled){background:#4e5353}
+.camera button:focus-visible{outline-color:#edbf88}
+.notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:35px;pointer-events:none;font-size:14px}
+.view-note{min-height:42px;border-bottom:1px solid var(--rule);padding:9px 0;color:var(--dim);font-size:13px;line-height:1.55}
+.specs h2{font:700 clamp(23px,2.5vw,34px)/1.08 var(--serif);letter-spacing:-.055em;margin:3px 0 14px}
+.view-list{border-top:1px solid var(--rule)}
+.view-list button{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;min-height:46px;border:0;border-bottom:1px solid var(--rule);background:transparent;padding:10px 10px 10px 13px;text-align:left;font-weight:650}
+.view-list button span{font-size:12px;color:var(--dim);font-weight:400}
+.view-list button[aria-pressed='true']{background:#d9cec0}
+.view-list button[aria-pressed='true']::before{position:absolute;content:'';inset:0 auto 0 0;width:3px;background:var(--accent)}
+.view-list button:hover:not(:disabled){background:#ded4c8}
+.geometry{margin-top:26px}
+.geometry dl{border-top:1px solid var(--rule)}
+.geometry dl div{display:flex;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding:11px 0;font-size:13px}
+.geometry dt{color:var(--dim)}
+.geometry dd{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.references{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-top:21px;border-top:1px solid var(--rule);padding:12px 0 24px;color:var(--dim);font-size:12px}
+.references div{display:flex;gap:12px;flex-wrap:wrap}
+.references a{display:inline-flex;align-items:center;min-height:30px;text-underline-offset:3px}
+@media(max-width:800px){
+  .masthead{padding:20px 0 14px}
+  .workbench{grid-template-columns:minmax(0,1fr);gap:23px;padding-top:14px}
+  .stage{height:clamp(318px,80vw,484px);scroll-margin-top:8px}
+  .view-name{left:12px}
+  .camera button{min-height:44px;min-width:44px}
+  .references a{min-height:44px}
+}
