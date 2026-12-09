@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeWaterTube } from '../hybrid-room/routes.ts'
 import {
-  equipment, equipmentIds, front, leftWall, physical, rightWall, roomBounds, routeIds, terminals,
+  equipment, equipmentIds, front, ladders, leftWall, physical, rightWall, roomBounds, routeIds, terminals,
   type Equipment, type Point, type Route,
 } from './data.ts'
 
@@ -18,8 +18,8 @@ const metal = {
   margin: new MeshStandardMaterial({ name: 'Folded black frame and exhaust edge', color: '#485459', roughness: .49, metalness: .45 }),
   board: new MeshStandardMaterial({ name: 'Warm-gray switchgear paint', color: '#8b9491', roughness: .57, metalness: .24 }),
   panel: new MeshStandardMaterial({ name: 'Textured gray steel door', color: '#74817d', roughness: .62, metalness: .30 }),
-  zinc: new MeshStandardMaterial({ name: 'Brushed zinc and swaged connectors', color: '#829698', roughness: .34, metalness: .79 }),
-  steel: new MeshStandardMaterial({ name: 'Galvanized cable ladder', color: '#657275', roughness: .52, metalness: .69 }),
+  zinc: new MeshStandardMaterial({ name: 'Brushed zinc and swaged connectors', color: '#889597', roughness: .35, metalness: .84 }),
+  steel: new MeshStandardMaterial({ name: 'Galvanized cable ladder', color: '#636d6e', roughness: .63, metalness: .74 }),
   seal: new MeshStandardMaterial({ name: 'Rubber and black recess', color: '#101619', roughness: .89 }),
   filter: new MeshStandardMaterial({ name: 'Dark air filter behind grille', color: '#252b2c', roughness: 1 }),
   screen: new MeshStandardMaterial({ name: 'Instrument face glass', color: '#183937', roughness: .18, metalness: .23 }),
@@ -125,12 +125,20 @@ const topPorts: Record<Equipment, readonly Point[]> = {
 const bottomPorts: Partial<Record<Equipment, Point>> = { battery: terminals.batteryBottom, ups: terminals.upsBottom }
 
 function terminator(parent: Group, name: string, position: Point, radius: number, bottom = false) {
+  const [x,y,z] = position
+  const direction = bottom ? -1 : 1
   const outline = new Shape()
   outline.absarc(0, 0, radius + .010, 0, 2 * Math.PI, false)
   hole(outline, 0, 0, radius + .0025)
-  const collar = mesh(parent, name, new ExtrudeGeometry(outline, { depth: .018, bevelEnabled: false, curveSegments: 18 }),
+  const collar = mesh(parent, name, new ExtrudeGeometry(outline, { depth: .014, bevelEnabled: false, curveSegments: 24 }),
     metal.zinc, position)
   collar.rotation.x = bottom ? Math.PI / 2 : -Math.PI / 2
+  const seat = new Shape()
+  seat.absarc(0,0,radius+.014,0,Math.PI*2,false)
+  hole(seat,0,0,radius+.003)
+  mesh(parent, 'Gland seating washer on landing plate', new ExtrudeGeometry(seat, {
+    depth: .004, bevelEnabled: false, curveSegments: 24,
+  }), metal.seal, position).rotation.x = collar.rotation.x
   const nutShape = new Shape()
   for (let i = 0; i < 6; i++) {
     const a = i * Math.PI / 3, r = radius + .013
@@ -139,15 +147,16 @@ function terminator(parent: Group, name: string, position: Point, radius: number
   }
   nutShape.closePath()
   hole(nutShape, 0, 0, radius + .0025)
-  const nut = mesh(parent, 'Cable gland locknut', new ExtrudeGeometry(nutShape, { depth: .008, bevelEnabled: false, curveSegments: 16 }),
-    metal.steel, [position[0], position[1] + (bottom ? -.010 : .010), position[2]])
+  const nut = mesh(parent, 'Hexagonal compression cap on cable gland', new ExtrudeGeometry(nutShape, {
+    depth: .010, bevelEnabled: true, bevelSegments: 1, bevelThickness: .0012, bevelSize: .0012, curveSegments: 24,
+  }), metal.zinc, [x,y + direction*.014,z])
   nut.rotation.x = collar.rotation.x
   const insertShape = new Shape()
   insertShape.absarc(0,0,radius+.004,0,Math.PI*2,false)
   hole(insertShape,0,0,radius-.0005)
   const insert = mesh(parent, 'Elastomer compression insert fitted around cable jacket', new ExtrudeGeometry(insertShape, {
-    depth: .004, bevelEnabled: false, curveSegments: 18,
-  }), metal.seal, [position[0],position[1]+(bottom ? -.016 : .016),position[2]])
+    depth: .005, bevelEnabled: false, curveSegments: 24,
+  }), metal.seal, [x,y + direction*.021,z])
   insert.rotation.x = collar.rotation.x
 }
 
@@ -159,7 +168,7 @@ function portRadius(point: Point) {
 function plate(parent: Group, id: Equipment, h: number, d: number, w: number) {
   const outline = new Shape()
   rect(outline, 0, d * .5, w, d)
-  for (const p of topPorts[id]) hole(outline, p[0] - equipment[id].x, front - p[2], .028)
+  for (const p of topPorts[id]) hole(outline, p[0] - equipment[id].x, front - p[2], portRadius(p)+.0025)
   if (id === 'ups') {
     const vent = new Path()
     rect(vent, 0, d * .71, .372, .344)
@@ -172,7 +181,7 @@ function plate(parent: Group, id: Equipment, h: number, d: number, w: number) {
   // In this plane its local positive Y maps to the cabinet depth behind the front.
   if (id === 'ups') louveredRoof(parent, h, -.71 * d)
   for (const [i, p] of topPorts[id].entries()) {
-    terminator(parent, 'Top landing on AC entry plate', [p[0] - equipment[id].x, h - .002, p[2] - front], portRadius(p))
+    terminator(parent, 'Top landing on AC entry plate', [p[0] - equipment[id].x, h, p[2] - front], portRadius(p))
     const x = p[0] - equipment[id].x
     const z = p[2] - front
     box(parent, 'Landing identity strip', [x, h + .0005, z + .068], [.055, .001, .020], metal.id)
@@ -200,9 +209,10 @@ function skid(parent: Group, w: number, d: number, fittedBottom: Point | undefin
     depth: .007, bevelEnabled: false, curveSegments: 18,
   }), metal.steel, [0, .038, 0])
   land.rotation.x = -Math.PI / 2
-  terminator(parent, 'DC conduit gland on bottom plate', [x, .047, z], portRadius(fittedBottom), true)
-  for (const dx of [-.066,.066]) for (const dz of [-.087,.087]) {
-    fastener(parent, [x+dx,.037,z+dz], 'y')
+  terminator(parent, 'DC conduit gland on bottom plate', [x, .038, z], portRadius(fittedBottom), true)
+  for (const dz of [-.087,.087]) {
+    box(parent, 'DC landing plate cradle spanning cabinet base rails', [0,.028,z+dz], [w-.031,.022,.038], metal.margin, .002)
+    for (const dx of [-.066,.066]) fastener(parent, [x+dx,.047,z+dz], 'y')
   }
 }
 
@@ -215,12 +225,12 @@ function frame(parent: Group, id: Equipment) {
   body.position.set(x, 0, front)
   parent.add(body)
   for (const side of [-1, 1]) {
-    box(body, 'Folded cabinet side skin', [side * (w / 2 - .010), (.07 + h) / 2, -d / 2],
-      [.020, h - .07, d - .017], coat, .004)
+    box(body, 'Folded cabinet side skin', [side * (w / 2 - .010), (.063 + h) / 2, -d / 2],
+      [.020, h - .084, d - .017], coat, .004)
     box(body, 'Rigid front frame return', [side * (w / 2 - .023), (.07 + h) / 2, -.028],
       [.035, h - .07, .051], coat, .003)
   }
-  box(body, 'Rear cover', [0, (.055 + h) / 2, -d + .009], [w - .032, h - .055, .018], coat, .002)
+  box(body, 'Rear cover', [0, (.055 + h - .007) / 2, -d + .009], [w - .032, h - .062, .018], coat, .002)
   box(body, 'Lower face plinth', [0, .052, -.019], [w - .032, .056, .035], metal.seal, .002)
   box(body, 'Upper door frame header', [0, h - .022, -.022], [w - .021, .035, .039], coat, .003)
   skid(body, w, d, bottomPorts[id], x)
@@ -246,9 +256,24 @@ function screen(parent: Group, x: number, y: number, w: number, h: number) {
   }
 }
 
-function hingedPanel(parent: Group, x: number, y: number, w: number, h: number, z: number, gray = false) {
-  box(parent, 'Bonding gasket around service door', [x,y,z-.007], [w+.006,h+.006,.015], metal.seal, .005)
-  box(parent, 'Folded service door', [x,y,z], [w,h,.019], gray ? metal.panel : metal.door, .004)
+function hingedPanel(parent: Group, x: number, y: number, w: number, h: number, z: number, gray = false,
+  opening?: readonly [centerX: number, centerY: number, width: number, height: number]) {
+  for (const side of [-1,1]) {
+    box(parent, 'Bonding gasket around service door', [x+side*(w/2-.002),y,z-.007], [.010,h+.006,.015], metal.seal, .003)
+    box(parent, 'Bonding gasket around service door', [x,y+side*(h/2-.002),z-.007], [w-.010,.010,.015], metal.seal, .003)
+  }
+  if (opening) {
+    const door = new Shape()
+    rect(door,0,0,w,h)
+    const cut = new Path()
+    rect(cut,opening[0]-x,opening[1]-y,opening[2],opening[3])
+    door.holes.push(cut)
+    mesh(parent, 'Folded service door with intake cutout', new ExtrudeGeometry(door,{
+      depth:.019, bevelEnabled:false,
+    }), metal.door,[x,y,z-.0095])
+  } else {
+    box(parent, 'Folded service door', [x,y,z], [w,h,.019], gray ? metal.panel : metal.door, .004)
+  }
   for (const hy of [-.33,.33]) {
     box(parent, 'Door-side concealed hinge knuckle', [x + w / 2 -.003,y+h*hy,z-.006], [.014,.078,.029], metal.margin, .004)
   }
@@ -256,7 +281,7 @@ function hingedPanel(parent: Group, x: number, y: number, w: number, h: number, 
 
 function upsFace(body: Group) {
   const { w, h } = equipment.ups
-  hingedPanel(body, 0, .958, w - .055, h - .205, -.026)
+  hingedPanel(body, 0, .958, w - .055, h - .205, -.026, false, [0,.945,.438,1.558])
   for (const side of [-1, 1]) {
     box(body, 'Folded vertical perimeter of the intake grille', [side * .226,.946,-.011], [.014,1.604,.008], metal.margin, .002)
     box(body, 'Folded horizontal perimeter of the intake grille', [0,.946 + side * .792,-.011], [.438,.019,.008], metal.margin, .002)
@@ -288,11 +313,11 @@ function sidecarFace(body: Group) {
 }
 
 function batteryFace(body: Group) {
-  hingedPanel(body, 0, .95, .573, 1.657, -.025)
+  const ventWidth = .462, ventHeight = .136
+  hingedPanel(body, 0, .95, .573, 1.657, -.025, false, [.031,.267,ventWidth,ventHeight])
   pull(body, -.217, .993)
   box(body, 'Identification strip above isolation enclosure', [0,1.660,.003], [.273,.045,.009], metal.id, .002)
   box(body, 'Covered DC isolation compartment', [.118,1.474,-.005], [.185,.211,.024], metal.margin, .005)
-  const ventWidth = .462, ventHeight = .136
   box(body, 'Lower battery-cabinet vent backing', [.031,.267,-.012], [ventWidth+.016,ventHeight+.019,.005], metal.filter, .003)
   mesh(body, 'Small perforated cabinet inlet strip', punchedDoor(ventWidth,ventHeight), metal.margin, [.031,.267,.001])
   for (const x of [-.27,.27]) for (const y of [.136,1.751]) fastener(body, [x,y,.002], 'z', true)
@@ -337,10 +362,28 @@ function floor(parent: Group) {
     for (const xPos of [-.911,.235]) fastener(parent, [xPos,.003,zPos],'y')
   }
   box(parent, 'Exposed trench base', [-.335,-.304,-.94], [1.17,.032,.62], metal.slab, .005)
-  box(parent, 'DC conduit channel on trench base', [-.40,-.253,-1.081], [.66,.014,.076], metal.steel, .002)
+  box(parent, 'DC conduit channel on trench base', [-.40,-.255,-1.081], [.66,.014,.076], metal.steel, .002)
 }
 
-function cableLadder(parent: Group, z: number, y: number, width: number, x0: number, x1: number) {
+function cableCleat(parent: Group, id: Route, x: number, y: number, z: number, rungTop: number) {
+  const { radius } = physical[id]
+  const foot = y-radius-.009
+  const depth = .036
+  const width = (radius+.019)*2+.020
+  box(parent, 'Bolted cable-cleat pedestal', [x,(rungTop+foot)/2,z], [depth,foot-rungTop,width], metal.steel, .002)
+  box(parent, 'Formed cleat mounting flange', [x,foot+.004,z], [depth,.008,width], metal.zinc, .002)
+  const outer = new Shape()
+  outer.absarc(0,0,radius+.006,0,Math.PI*2,false)
+  hole(outer,0,0,radius-.0006)
+  const band = mesh(parent, 'Lined split cable cleat', new ExtrudeGeometry(outer, {
+    depth, bevelEnabled: false, curveSegments: 22,
+  }), metal.seal, [x-depth/2,y,z])
+  band.rotation.y = Math.PI/2
+  for (const side of [-1,1]) fastener(parent, [x,foot+.009,z+side*(radius+.019)], 'y', true)
+}
+
+function cableLadder(parent: Group, ladder: typeof ladders[keyof typeof ladders]) {
+  const { z,y,width,start:x0,end:x1,routes } = ladder
   for (const side of [-1,1]) {
     const zz = z + side * width / 2
     box(parent, 'Formed cable-ladder side rail', [(x0+x1)/2,y,zz], [x1-x0,.092,.028], metal.steel, .004)
@@ -352,8 +395,22 @@ function cableLadder(parent: Group, z: number, y: number, width: number, x0: num
       }
     }
   }
+  const steps: number[] = []
   for (let x = x0+.062; x < x1-.06; x+=.168) {
-    box(parent, 'Cable-ladder cross rung', [x,y-.026,z], [.050,.021,width], metal.steel, .003)
+    box(parent, 'Cable-ladder cross rung', [x,y+.012,z], [.050,.021,width], metal.steel, .003)
+    steps.push(x)
+  }
+  for (const id of routes) {
+    const { points } = physical[id]
+    for (let i=1;i<points.length;i++) {
+      const [ax,ay,az] = points[i-1], [bx,by,bz] = points[i]
+      if (ay !== by || az !== bz || Math.abs(ax-bx) < .3) continue
+      const stations = steps.filter(x => x > Math.min(ax,bx)+.15 && x < Math.max(ax,bx)-.15)
+      const firstCleat = Math.floor((stations.length-1)%4/2)
+      for (let j = Math.max(0,firstCleat); j < stations.length; j+=4) {
+        cableCleat(parent,id,stations[j],ay,az,y+.0225)
+      }
+    }
   }
 }
 
@@ -375,14 +432,21 @@ function wall(parent: Group, x: number, holes: readonly Point[]) {
       depth: .109, bevelEnabled: false, curveSegments: 20,
     }), metal.zinc, [x-.013,p[1],p[2]])
     collar.rotation.y = Math.PI / 2
+    const rim = new Shape()
+    rim.absarc(0,0,.046,0,2*Math.PI,false)
+    hole(rim,0,0,.027)
+    const rimGeometry = new ExtrudeGeometry(rim, { depth:.005, bevelEnabled:false, curveSegments:24 })
+    for (const offset of [-.012,.092]) {
+      mesh(parent, 'Sleeve retaining flange at wall face', rimGeometry, metal.zinc, [x+offset,p[1],p[2]]).rotation.y = Math.PI/2
+    }
     const pack = new Shape()
     pack.absarc(0,0,.030,0,2*Math.PI,false)
     const route = routeIds.find(id => physical[id].points.some(point => point === p))
     hole(pack, 0, 0, route ? physical[route].radius - .0005 : .017)
-    const seal = mesh(parent, 'Resilient cutaway seal between cable and wall sleeve', new ExtrudeGeometry(pack, {
-      depth: .006, bevelEnabled: false, curveSegments: 20,
-    }), metal.seal, [x+.094,p[1],p[2]])
-    seal.rotation.y = Math.PI / 2
+    const packGeometry = new ExtrudeGeometry(pack, { depth:.006, bevelEnabled:false, curveSegments:24 })
+    for (const offset of [-.015,.094]) {
+      mesh(parent, 'Resilient cutaway seal between cable and wall sleeve', packGeometry, metal.seal, [x+offset,p[1],p[2]]).rotation.y = Math.PI/2
+    }
   }
 }
 
@@ -391,28 +455,27 @@ function overhead(parent: Group) {
     box(parent, 'Galvanized floor-mounted cable-ladder post', [x,1.276,-1.93], [.062,2.552,.070], metal.steel, .004)
     box(parent, 'Ladder post anchor foot', [x,.006,-1.93], [.144,.012,.138], metal.zinc, .004)
     for (const dx of [-.052,.052]) fastener(parent, [x+dx,.014,-1.936],'y')
-    for (const y of [2.225,2.506]) {
+    for (const ladder of Object.values(ladders)) {
+      const y = ladder.y-.064
       box(parent, 'Cantilevered tray support arm', [x,y,-1.566], [.067,.039,.727], metal.steel, .003)
       box(parent, 'Vertical bolted arm mounting plate', [x,y-.017,-1.883], [.091,.116,.027], metal.steel, .003)
       for (const dy of [-.037,.037]) fastener(parent, [x,y-.017+dy,-1.866], 'z')
     }
   }
-  cableLadder(parent,-1.528,2.272,.566,leftWall+.061,rightWall-.019)
-  cableLadder(parent,-1.652,2.553,.459,-2.14,rightWall-.019)
-  for (const x of [-1.79,.00,.46]) {
-    box(parent, 'Elevated cable saddle seated on lower ladder', [x,2.278,-1.70], [.048,.042,.071], metal.steel, .002)
-    box(parent, 'Padded raised cross strap', [x,2.305,-1.70], [.040,.012,.069], metal.seal, .003)
-  }
+  for (const ladder of Object.values(ladders)) cableLadder(parent,ladder)
   wall(parent,leftWall,[terminals.source])
   wall(parent,rightWall,[terminals.compute,terminals.network,terminals.cdu,terminals.cooling])
 }
 
-const sheath = new MeshStandardMaterial({ name: 'Graphite field cable jacket', color: '#223236', roughness: .79, metalness: .19 })
+const sheath = new MeshStandardMaterial({ name: 'Graphite field cable jacket', color: '#23292b', roughness: .86, metalness: 0 })
 const boot = new MeshStandardMaterial({ name: 'Crimped cable entry liner', color: '#586668', roughness: .76 })
 
 export function routeGeometry(id: Route) {
   const route = physical[id]
   const points = route.points.map(point => [point[0], point[1], point[2]] as [number,number,number])
+  const first = points[0], last = points[points.length-1]
+  if (id !== 'supply') first[1] += id === 'battery' ? .035 : -.035
+  if (id === 'battery' || id === 'supply' || id === 'shared' || id === 'feed') last[1] += id === 'battery' ? .035 : -.035
   return makeWaterTube(points,route.radius,id === 'battery' ? .097 : .104)
 }
 

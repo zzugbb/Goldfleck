@@ -5,7 +5,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
-  colors, equipment, equipmentIds, front, loadIds, routeIds, routeOwners, routeSignal, terminals,
+  colors, equipment, equipmentIds, front, loadIds, rightWall, routeIds, routeOwners, routeSignal, terminals,
   type Focus, type Mark, type Point, type View, type evaluate, type Route,
 } from './data.ts'
 import { buildSwitchroom } from './model.ts'
@@ -26,7 +26,8 @@ const marks: Record<Mark, Point> = {
   ...Object.fromEntries(loadIds.map(id => [id, terminals[id]])) as Record<typeof loadIds[number], Point>,
 }
 const routeCodes = new Set<Mark>(loadIds)
-const softDark = new Color('#2d3941')
+const jacket = new Color('#23292b')
+const signalTint = new Color()
 const wireColor = new Color()
 const indicator = new Color()
 const up = new Vector3(0,1,0)
@@ -78,7 +79,7 @@ function isEquipment(id: Focus): id is typeof equipmentIds[number] {
 function frame(view: View, focus: Focus): Frame {
   if (view === 'ac' && isLoad(focus)) {
     const port = terminals[focus]
-    return { center: [port[0]-.58,2.18,-1.40], eye: [port[0]+1.63,5.6,.69], width: 3.10, height: 2.35 }
+    return { center: [port[0]-.72,2.24,-1.40], eye: [port[0]+1.48,5.35,.87], width: 3.38, height: 2.30 }
   }
   if (view === 'ac' && isEquipment(focus)) {
     const x = equipment[focus].x
@@ -197,7 +198,7 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
       const leader = leaders.get(id)!
       const relevant = focus ? id === focus || (view === 'dc' && (id === 'ups' || id === 'battery'))
         : view === 'room' ? !isLoad(id) : view === 'dc' ? id === 'ups' || id === 'battery' : isLoad(id)
-      if (transition || !relevant) {
+      if (transition || !relevant || (view === 'room' && camera.position.z <= front)) {
         marker.hidden = leader.hidden = true
         continue
       }
@@ -205,7 +206,10 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
       else if (view === 'ac' && isEquipment(id)) {
         const cabinet = equipment[id]
         projected.set(cabinet.x,cabinet.h+.08,front-cabinet.d/2)
-      } else projected.fromArray(marks[id])
+      } else {
+        projected.fromArray(marks[id])
+        if (view === 'ac' && isLoad(id) && camera.position.x <= rightWall) projected.x = rightWall-.015
+      }
       projected.project(camera)
       const x = (projected.x+1)*width/2
       const y = (1-projected.y)*height/2
@@ -315,9 +319,8 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
       const current = (!focus || owners.includes(focus)) && (view !== 'dc' || trenchCables.has(route))
       const vivid = current && signal !== 'off'
       wireColor.set(colors[signal])
-      cable.material.color.copy(softDark).lerp(wireColor,vivid ? (focus ? .58 : view !== 'room' ? .48 : .34) : .095)
-      cable.material.emissive.copy(wireColor)
-      cable.material.emissiveIntensity = vivid ? (signal === 'standby' ? .07 : .13) : 0
+      signalTint.copy(wireColor).multiplyScalar(focus ? .36 : .25)
+      cable.material.color.copy(jacket).lerp(signalTint,vivid ? .93 : .08)
     }
     const led = state.edges.inverter
     for (const part of lights.get('ups') ?? []) {

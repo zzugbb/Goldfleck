@@ -11,7 +11,7 @@ export const equipment = {
   ups: { code: 'UPS', label: 'UPS 主柜', x: -.72, w: .560, h: 1.88, d: 1.067,
     detail: '93PM Gen 2 顶排风样板。正常供电经逆变器输出，上游失电时由样板电池接续。' },
   battery: { code: 'BAT', label: '电池柜', x: -.08, w: .64, h: 1.88, d: 1.001,
-    detail: '在 UPS 另一侧布置。柜底直流管进 UPS 底部落线板，维护旁路工况下电池后备从负载侧断开。' },
+    detail: '柜底直流护套进 UPS 底部落线板。检修旁路工况下，电池后备从负载侧隔离。' },
   output: { code: 'DB', label: '负载配电柜', x: .93, w: .72, h: 1.99, d: .79,
     detail: '仅分配两条 IT 馈线。正常逆变供电、失电后电池逆变和检修旁路均从这组出线接到相同设备。' },
 } as const
@@ -43,7 +43,7 @@ export function evaluate(mode: Mode, mains: boolean) {
   const critical: Signal = online ? (mains ? 'protected' : 'battery') : utility
   const dc: Signal = online ? (mains ? 'standby' : 'battery') : 'off'
   const edges: Record<Edge, Signal> = {
-    supply: utility, normal: online && mains ? 'protected' : 'off', inverter: online ? critical : 'off',
+    supply: utility, normal: online ? utility : 'off', inverter: online ? critical : 'off',
     bypassIn: online ? 'off' : utility, bypassOut: online ? 'off' : utility,
     battery: dc, it: critical, mechanical: utility,
   }
@@ -129,6 +129,12 @@ export const physical = {
 
 export type Route = keyof typeof physical
 export const routeIds = Object.keys(physical) as Route[]
+export const ladders = {
+  lower: { z: -1.528, y: 2.203, width: .566, start: leftWall+.061, end: rightWall-.019,
+    routes: ['supply', 'feed', 'shared', 'compute', 'network'] },
+  upper: { z: -1.652, y: 2.485, width: .459, start: -2.14, end: rightWall-.019,
+    routes: ['cdu', 'cooling'] },
+} as const satisfies Record<string, { z: number; y: number; width: number; start: number; end: number; routes: readonly Route[] }>
 export const routeOwners = {
   supply: ['lv', 'bypass', 'ups', 'output', ...loadIds],
   feed: ['lv', 'bypass', 'ups', 'output', 'compute', 'network'],
@@ -143,7 +149,7 @@ export const routeOwners = {
 export function routeSignal(route: Route, state: ReturnType<typeof evaluate>): Signal {
   switch (route) {
     case 'supply': return state.edges.supply
-    case 'feed': return state.edges.bypassIn === 'utility' ? 'utility' : state.edges.normal
+    case 'feed': return state.edges.supply
     case 'shared': return state.edges.it
     case 'battery': return state.edges.battery
     default: return state.readings[route].signal

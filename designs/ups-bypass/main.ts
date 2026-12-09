@@ -52,7 +52,7 @@ function componentButton(code: string, label: string) {
 for (const id of equipmentIds) {
   const item = equipment[id]
   const button = componentButton(item.code,item.label)
-  button.addEventListener('click',() => locate(id))
+  button.addEventListener('click',event => locate(id,event))
   equipmentList.append(button)
   equipmentButtons.set(id,button)
 }
@@ -126,11 +126,14 @@ function refresh() {
 
 function locate(id: Mark, event?: MouseEvent) {
   focus = id
-  view = id in loads ? 'ac' : id === 'battery' ? 'dc' : 'room'
+  if (id in loads || (view === 'ac' && (id === 'lv' || id === 'bypass' || id === 'output'))) view = 'ac'
+  else if (id === 'battery' || (view === 'dc' && id === 'ups')) view = 'dc'
+  else view = 'room'
   viewer?.setFrame(view,focus)
   refresh()
-  if (event?.detail && stage.getBoundingClientRect().bottom < 170) {
+  if (event && stage.getBoundingClientRect().bottom < 170) {
     document.querySelector('.stage-tools')?.scrollIntoView({block:'start'})
+    if (event.detail === 0) model.querySelector('canvas')?.focus({preventScroll:true})
   }
 }
 
