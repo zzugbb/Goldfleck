@@ -58,7 +58,12 @@ function bolt(group: Group, point: Point, axis: 'x' | 'y' | 'z') {
 
 const doorWidth = aisleEdge
 const doorHeight = 2.37
-const leafY = doorHeight / 2 + .012
+const floorClearance = .012
+const leafY = doorHeight / 2 + floorClearance
+const leafX = -.04
+const leafDepth = .053
+const wheelRadius = .018
+const railTop = 2.407
 const doorHeader = 2.47
 const roofBeam = roofY - .017
 const roofSealBottom = roofBeam - .061
@@ -68,6 +73,8 @@ const equipmentRoof = 2.329
 const equipmentFrontSetback = .111
 const roofBay = bays[1]
 const railHalfWidth = 1.80
+const hangerWheel = new CylinderGeometry(wheelRadius, wheelRadius, .016, 24)
+const bottomRoller = new CylinderGeometry(.014, .014, .026, 20)
 
 function frameInDoorPlane(parent: Group, name: string, y: number, z: number, width: number, height: number, fixed = false) {
   const panel = new Group()
@@ -95,10 +102,15 @@ function endDoor(parent: Group, side: -1 | 1) {
   end.position.x = side * (endX + .058)
   if (side === 1) end.rotation.y = Math.PI
   parent.add(end)
-  box(end, 'Full-width extruded sliding-door header', [-.024, doorHeader, 0], [.156, .133, 2 * railHalfWidth], finish.frame, .007)
-  box(end, 'Aluminum track channel cover', [-.106, doorHeader - .023, 0], [.015, .039, 2 * railHalfWidth - .032], finish.edge, .002)
-  for (const y of [2.404, 2.429]) box(end, 'Lower track lip', [-.064, y, 0], [.072, .008, 2 * railHalfWidth - .076], finish.track, .001)
-  for (const z of [-1.64, -.82, -.41, 0, .41, .82, 1.64]) bolt(end, [-.117, doorHeader - .026, z], 'x')
+  box(end, 'Header top flange', [-.031, 2.524, 0], [.154, .026, 2 * railHalfWidth], finish.frame, .004)
+  box(end, 'Header back and mounting web', [.040, doorHeader, 0], [.023, .115, 2 * railHalfWidth], finish.frame, .004)
+  box(end, 'Removable aluminum track fascia', [-.104, doorHeader + .0045, 0],
+    [.012, .095, 2 * railHalfWidth - .032], finish.edge, .002)
+  box(end, 'Continuous runner under hanger wheels', [-.067, railTop - .005, 0],
+    [.057, .010, 2 * railHalfWidth - .076], finish.track, .001)
+  box(end, 'Continuous upper brush against the moving door leaves', [.008, 2.382, 0],
+    [.045, .017, 2 * aisleEdge + .015], finish.seal, .002)
+  for (const z of [-1.64, -.82, -.41, 0, .41, .82, 1.64]) bolt(end, [-.113, doorHeader - .026, z], 'x')
   const leaves = [-1, 1].map(direction => {
     const sideZ = direction * (railHalfWidth - .036)
     box(end, 'Floor-mounted door jamb', [.058, doorHeader / 2, sideZ], [.132, doorHeader, .071], finish.frame, .005)
@@ -107,11 +119,20 @@ function endDoor(parent: Group, side: -1 | 1) {
     frameInDoorPlane(end, 'Fixed glazed sidelight', leafY, direction * (aisleEdge + (railHalfWidth - aisleEdge) / 2),
       railHalfWidth - aisleEdge - .069, doorHeight, true).position.x = .085
     box(end, 'Center opening jamb with brush seal', [.060, leafY, direction * (aisleEdge + .014)], [.091, doorHeight, .044], finish.edge, .004)
-    box(end, 'Bottom roller guide', [-.017, .012, direction * (aisleEdge - .046)], [.071, .024, .076], finish.seal, .004)
+    const guideZ = direction * (aisleEdge - .046)
+    box(end, 'Anchor plate under the two bottom guide rollers', [leafX, .0025, guideZ],
+      [.116, .005, .074], finish.track, .002)
+    for (const xSide of [-1, 1]) {
+      const roller = new Mesh(bottomRoller, finish.seal)
+      roller.name = 'Bottom guide roller alongside the leaf'
+      roller.position.set(leafX + xSide * (leafDepth / 2 + .0145), .019, guideZ)
+      end.add(roller)
+      bolt(end, [roller.position.x, .033, guideZ], 'y')
+    }
 
     const leaf = frameInDoorPlane(end, direction < 0 ? 'Sliding_leaf_left' : 'Sliding_leaf_right',
       leafY, direction * doorWidth / 2, doorWidth, doorHeight)
-    leaf.position.x = -.04
+    leaf.position.x = leafX
     const meeting = -direction * (doorWidth / 2 - .004)
     box(leaf, 'Meeting-stile compression seal', [0, 0, meeting], [.034, doorHeight - .026, .008], finish.seal)
     const gripZ = meeting + direction * .065
@@ -120,8 +141,22 @@ function endDoor(parent: Group, side: -1 | 1) {
       for (const y of [-.21, -.004]) box(leaf, 'Pull handle mounting block', [x / 2, y, gripZ],
         [.054, .026, .025], finish.edge, .004)
     }
-    for (const z of [-.29, .29]) box(leaf, 'Hanger carriage at track', [0, doorHeight / 2 + .015, z],
-      [.04, .038, .074], finish.track, .004)
+    box(leaf, 'Bottom brush carrier recessed into the kick plate', [0, -doorHeight / 2 + .011, 0],
+      [.040, .021, doorWidth - .009], finish.edge, .002)
+    box(leaf, 'Bottom sweep against the floor', [0, -doorHeight / 2 - .003, 0],
+      [.019, 2 * (floorClearance - .003), doorWidth - .006], finish.seal, .002)
+    for (const z of [-.29, .29]) {
+      const wheelY = railTop + wheelRadius - leafY
+      const wheel = new Mesh(hangerWheel, finish.seal)
+      wheel.name = 'Suspension wheel seated on the runner'
+      wheel.rotation.z = Math.PI / 2
+      wheel.position.set(-.023, wheelY, z)
+      leaf.add(wheel)
+      box(leaf, 'Hanger strap between wheel and leaf', [.013, (doorHeight / 2 + wheelY) / 2, z],
+        [.010, wheelY - doorHeight / 2 + .012, .038], finish.track, .002)
+      box(leaf, 'Wheel axle through the hanger', [-.009, wheelY, z],
+        [.046, .009, .009], finish.track, .003)
+    }
     return { leaf, direction }
   })
   // The header fills the transom between the leaf and the roof glazing.
@@ -296,12 +331,12 @@ export function buildGuides() {
 
   strip(doorSeam, [a,.034,0], [a,h - .018,0], material, .007)
 
-  function xy(group: Group, x: number, height: number, z: number, width: number, bottom: number) {
-    for (const offset of [-width / 2, width / 2]) strip(group, [x + offset,bottom,z], [x + offset,height,z], material, .009)
-    for (const y of [bottom,height]) strip(group, [x - width / 2,y,z], [x + width / 2,y,z], material, .009)
+  function xy(group: Group, x: number, height: number, z: number, width: number, bottom: number, stroke: number) {
+    for (const offset of [-width / 2, width / 2]) strip(group, [x + offset,bottom,z], [x + offset,height,z], material, stroke)
+    for (const y of [bottom,height]) strip(group, [x - width / 2,y,z], [x + width / 2,y,z], material, stroke)
   }
-  xy(bay, missingBay, cabinetSealTop - .026, -aisleEdge + .028, pitch - .031, .023)
-  xy(roof, roofBay, roofSealBottom, aisleEdge + .024, pitch - .011, cabinetSealTop)
+  xy(bay, missingBay, cabinetSealTop - .026, -aisleEdge + .028, pitch - .031, .023, .006)
+  xy(roof, roofBay, roofSealBottom, aisleEdge + .024, pitch - .011, cabinetSealTop, .004)
   const groups = { door, bay, roof } satisfies Record<Issue, Group>
   return {
     groups,

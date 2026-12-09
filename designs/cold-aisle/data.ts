@@ -19,7 +19,7 @@ export const issues = {
     number: '01', short: '端门', title: '入口双滑门', position: '通道入口',
     survey: '门缝 640 mm', repaired: '门扇已闭合',
     note: '两扇门各退开 320 mm。切换整改后，门扇沿原导轨合拢，端部旁通路径收起。',
-    target: [-endX - .08, 1.09, .03], eye: [-4.0, 2.12, 1.15], span: 2.94, height: 2.70,
+    target: [-endX - .08, 1.24, .03], eye: [-4.0, 2.08, 1.07], span: 3.20, height: 2.90,
   },
   bay: {
     number: '02', short: '空柜位', title: 'A03 空柜位', position: 'A 列 · 第 3 柜位',
