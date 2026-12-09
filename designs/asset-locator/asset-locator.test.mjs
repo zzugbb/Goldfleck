@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
-import {addressLabels,buildingIds,floors,markersFor,nodeId,parentPlace,rackPoint,racks,roomCode,selectAlerts,walk} from './data.ts'
+import {
+  addressLabels,buildingIds,cabinetDepth,coldAisleWidth,floors,markersFor,nodeId,parentPlace,rackPoint,racks,
+  roomCode,selectAlerts,walk,
+} from './data.ts'
 
 const campus={level:'campus'}
 
@@ -43,6 +46,13 @@ test('导出的 GLB 可按位置找到每个机柜，孔格是模型几何',asyn
     assert.ok(parent.children.includes(item.index),name+' 找不到父节点')
     return item
   }
+  function localPosition(node){
+    return node.matrix?.slice(12,15)??node.translation??[0,0,0]
+  }
+  function coordinates(...hierarchy){
+    const positions=hierarchy.map(localPosition)
+    return [0,1,2].map(axis=>positions.reduce((value,point)=>value+point[axis],0))
+  }
 
   const asset=nodes.get('Asset_locator_campus_m')
   const positions=new Set()
@@ -52,18 +62,32 @@ test('导出的 GLB 可按位置找到每个机柜，孔格是模型几何',asyn
       const storey=child(structure,'Floor_'+building+'_'+floor)
       const interior=child(storey,'Interior_'+building+'_'+floor)
       const room=child(interior,'Room_'+roomCode(building,floor).replace('-','_'))
+      const partitions=child(room,'Partitions_'+building+'_'+floor)
+      const threshold=partitions.children.map(index=>json.nodes[index]).find(node=>node.name==='Room doorway threshold')
+      const expected=coordinates(structure,storey,room,partitions,threshold)
+      expected[1]+=.009
+      const [{anchor}]=markersFor({level:'floor',building,floor})
+      assert.ok(expected.every((coordinate,axis)=>Math.abs(coordinate-anchor[axis])<.00001),'机房标注落在门槛上沿')
+      const fronts=rackPoint({building,floor,rack:'R01'})[2]-rackPoint({building,floor,rack:'R05'})[2]
+      assert.ok(Math.abs(fronts-cabinetDepth-coldAisleWidth)<.00001,'两排机柜间距对应标称冷通道净宽')
       for(const rack of racks){
         const location={building,floor,rack}
         const exported=child(room,'Rack_'+nodeId(location))
         assert.deepEqual(exported.extras,{...location,room:roomCode(building,floor)})
-        const coords=[0,1,2].map(axis=>[structure,storey,room,exported].reduce(
-          (value,node)=>value+(node.matrix?.[12+axis]??0),0,
-        ))
+        const coords=coordinates(structure,storey,room,exported)
         assert.ok(coords.every((value,axis)=>Math.abs(value-rackPoint(location)[axis])<.00001),exported.name)
         positions.add(coords.join('/'))
-        const meshIndex=exported.children.map(index=>json.nodes[index]).find(node=>node.name.startsWith('Continuous open mesh')).mesh
-        const vertices=json.meshes[meshIndex].primitives[0].attributes.POSITION
-        assert.ok(json.accessors[vertices].count>5000,'确认门板使用真实分格几何')
+        const children=exported.children.map(index=>json.nodes[index])
+        const rear=children.find(node=>node.name==='Split perforated rear door')
+        const geometries=[
+          children.find(node=>node.name==='Continuous open mesh of front door'),
+          rear.children.map(index=>json.nodes[index]).find(node=>node.name==='Continuous open mesh of rear doors'),
+        ]
+        for(const {mesh} of geometries){
+          const vertices=json.meshes[mesh].primitives[0].attributes.POSITION
+          assert.ok(json.accessors[vertices].count>5000,'确认前后门板使用开孔几何')
+        }
+        assert.ok(children.some(node=>node.name==='Identity plaque '+rack))
       }
     }
   }

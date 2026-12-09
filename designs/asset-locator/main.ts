@@ -17,7 +17,12 @@ const list=element<HTMLUListElement>('alerts')
 const detail=element('detail')
 const detailTitle=element('detail-title')
 const returnCampus=element('return-campus')
-const canvasControls=[element<HTMLButtonElement>('zoom-out'),element<HTMLButtonElement>('reset'),element<HTMLButtonElement>('zoom-in')]
+const rackViews=element('rack-views')
+const rackViewButtons=[...rackViews.querySelectorAll('button')]
+const canvasControls=[
+  element<HTMLButtonElement>('zoom-out'),element<HTMLButtonElement>('reset'),element<HTMLButtonElement>('zoom-in'),
+  ...rackViewButtons,
+]
 element<HTMLAnchorElement>('download').href=new URL('./asset-locator.glb',import.meta.url).href
 
 let place:Place={level:'campus'}
@@ -216,6 +221,7 @@ function render(saved?:CameraState){
   renderMarkers()
   stage.dataset.place=place.level
   stage.dataset.address=place.level==='rack'?nodeId(place):''
+  rackViews.hidden=place.level!=='rack'
   element('view-label').textContent=levelLabel[place.level]
   element('stage-location').textContent=place.level==='campus'?'园区样板':walk(place).slice(1).map(item=>item.label).join(' › ')
   const hint=element('stage-hint')
@@ -246,6 +252,7 @@ returnCampus.addEventListener('click',()=>navigate({level:'campus'}))
 element('zoom-out').addEventListener('click',()=>scene?.zoom(1/1.22))
 element('zoom-in').addEventListener('click',()=>scene?.zoom(1.22))
 element('reset').addEventListener('click',()=>scene?.reset())
+rackViewButtons.forEach(control=>control.addEventListener('click',()=>scene?.setRackView(control.dataset.rackView==='back')))
 viewer.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&place.level!=='campus')navigate(parentPlace(place))
 })

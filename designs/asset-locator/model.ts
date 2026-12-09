@@ -1,10 +1,12 @@
 import {
-  BoxGeometry,CylinderGeometry,Group,Mesh,MeshStandardMaterial,Vector3,type BufferGeometry,
+  BoxGeometry,CylinderGeometry,DataTexture,Group,LinearFilter,LinearMipmapLinearFilter,Mesh,MeshStandardMaterial,
+  PlaneGeometry,SRGBColorSpace,Vector3,type BufferGeometry,
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {
-  buildingIds,buildings,floors,floorY,nodeId,rackLocal,racks,roomCode,type Building,type Floor,type Point,type Rack,
+  buildingIds,buildings,coldAisleWidth,floors,floorY,nodeId,rackLocal,racks,roomCode,roomThreshold,
+  type Building,type Floor,type Point,type Rack,
 } from './data.ts'
 
 const finish=(name:string,color:string,roughness=.73,metalness=.06)=>new MeshStandardMaterial({name,color,roughness,metalness})
@@ -12,13 +14,15 @@ const m={
   base:finish('Compacted cut fill','#716c59',.96), asphalt:finish('Aggregate asphalt','#4f5855',.96),
   concrete:finish('Precast concrete','#a39e8c',.90),walk:finish('Broom finished concrete','#93958d',.94),
   grass:finish('Mown verge','#78846d',.96),line:finish('Traffic and bay paint','#c0b995',.89),
-  zinc:finish('Folded zinc cladding','#818b8f',.52,.49),deepZinc:finish('Brushed graphite cladding','#545d64',.58,.49),
-  fibre:finish('Matte cement facade panel','#9d9888',.86),roof:finish('Low roof gravel field','#687275',.96),
+  zinc:finish('Folded zinc cladding','#76838a',.58,.33),deepZinc:finish('Brushed graphite cladding','#47545c',.62,.32),
+  fibre:finish('Precast facade concrete','#918d80',.94),roof:finish('Low roof gravel field','#596266',.96),
   trim:finish('Powder coated aluminum trim','#414951',.58,.38),glass:finish('Smoked laminated glass','#22363c',.21,.26),
   dark:finish('Cabinet dark recess','#17191c',.81),cabinet:finish('Powder coated cabinet wall','#303338',.58,.35),
   mesh:finish('Perforated steel door','#4b5056',.52,.43),steel:finish('Brushed rail and handle','#83888c',.43,.61),
-  tileA:finish('Conductive concrete access floor A','#a9a99a',.88),tileB:finish('Conductive concrete access floor B','#9da397',.88),
-  partition:finish('Light concrete service wall','#adb2a6',.86),led:finish('Dim equipment indicator','#6b9a77',.44,.10),
+  tileA:finish('Conductive access floor A','#92958c',.83),tileB:finish('Conductive access floor B','#8c9290',.84),
+  partition:finish('Painted mineral partition','#a5aaa4',.86),led:finish('Dim equipment indicator','#6b9a77',.44,.10),
+  seam:finish('Setback facade joint and underlayment','#555651',.96),
+  rackTop:finish('Textured powder coated cabinet top','#282d33',.82,.1),
   black:finish('Rubber levelling pad','#202327',.94),
 }
 const cache=new Map<string,BufferGeometry>()
@@ -50,13 +54,52 @@ function bar(parent:Group,name:string,a:Point,b:Point,w:number,material:MeshStan
   mesh.quaternion.setFromUnitVectors(new Vector3(0,1,0),d.normalize())
 }
 
+const glyphs:Record<string,string[]>={
+  A:['01110','10001','10001','11111','10001','10001','10001'],
+  B:['11110','10001','10001','11110','10001','10001','11110'],
+  R:['11110','10001','10001','11110','10100','10010','10001'],
+  0:['01110','10001','10011','10101','11001','10001','01110'],
+  1:['00100','01100','00100','00100','00100','00100','01110'],
+  2:['01110','10001','00001','00010','00100','01000','11111'],
+  3:['11110','00001','00001','01110','00001','00001','11110'],
+  4:['00010','00110','01010','10010','11111','00010','00010'],
+  5:['11111','10000','10000','11110','00001','00001','11110'],
+  6:['01110','10000','10000','11110','10001','10001','01110'],
+  7:['11111','00001','00010','00100','01000','01000','01000'],
+  8:['01110','10001','10001','01110','10001','10001','01110'],
+}
+const signs=new Map<string,MeshStandardMaterial>()
+function sign(parent:Group,text:string,p:Point,w:number,h:number){
+  let surface=signs.get(text)
+  if(!surface){
+    const width=(text.length*6+3)*4,height=44
+    const pixels=new Uint8Array(width*height*4)
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const col=Math.floor(x/4)-2,row=8-Math.floor(y/4)
+      const ink=glyphs[text[Math.floor(col/6)]]?.[row]?.[col%6]==='1'
+      pixels.set(ink?[231,232,220,255]:[45,53,59,255],(y*width+x)*4)
+    }
+    const map=new DataTexture(pixels,width,height)
+    map.colorSpace=SRGBColorSpace
+    map.minFilter=LinearMipmapLinearFilter
+    map.magFilter=LinearFilter
+    map.generateMipmaps=true
+    map.needsUpdate=true
+    surface=new MeshStandardMaterial({map,roughness:.83,name:'Printed asset identifier '+text})
+    signs.set(text,surface)
+  }
+  part(parent,'Identity plaque '+text,p,new PlaneGeometry(w,h),surface)
+}
+
 function site(root:Group){
   const g=node(root,'Campus_paving')
   box(g,'Cut terrain base',[0,-.397,1.0],[33.8,.69,17.8],m.base,.047)
   box(g,'Paved plot',[0,-.039,1.0],[33.76,.078,17.76],m.asphalt)
-  for(const [x,w] of [[-8.15,13.27],[8.2,12.84]] as const){
-    box(g,'Cast concrete apron',[x,.018,4.57],[w,.045,1.12],m.walk,.016)
-    for(let i=0;i<8;i++)box(g,'Apron cut joint',[x+(i-3.5)*w/8,.043,4.57],[.016,.006,1.09],m.trim)
+  for(const id of buildingIds){
+    const b=buildings[id],width=b.width+.96,front=b.z+b.depth/2
+    const depth=5.57-front,step=width/9
+    for(let i=0;i<9;i++)box(g,'Broom finished apron slab',[b.x+(i-4)*step,.032,front+depth/2],
+      [step-.012,.067,depth],m.walk,.006)
   }
   for(const [x,z,w,d] of [[0,-6.65,32.7,1.52],[0,8.73,32.7,1.11],[0,.40,2.24,7.66]] as const){
     box(g,'Verge soil and grass',[x,.054,z],[w,.107,d],m.grass,.025)
@@ -67,8 +110,8 @@ function site(root:Group){
   }
   for(let i=0;i<12;i++)box(g,'Service road dash',[(i-5.5)*2.56,.009,6.85],[1.2,.017,.078],m.line)
   for(const x of [-15.0,-1.46,1.41,15.02]){
-    box(g,'Recessed storm inlet',[x,.006,5.31],[.49,.018,.284],m.trim,.013)
-    for(let j=0;j<9;j++)box(g,'Storm grate rib',[x+(j-4)*.046,.024,5.31],[.014,.025,.263],m.steel)
+    box(g,'Recessed storm inlet',[x,.008,5.79],[.49,.017,.284],m.trim,.007)
+    for(let j=0;j<9;j++)box(g,'Storm grate rib',[x+(j-4)*.046,.018,5.79],[.014,.010,.263],m.steel)
   }
   for(const x of [-11.9,4.25]){
     const pole=x-2.09
@@ -85,7 +128,16 @@ function frontSkin(parent:Group,building:Building,h:number,width:number,depth:nu
   for(let i=0;i<7;i++){
     const x=(i-3)*bay
     const isDoor=floor===1&&(i===(building==='a'?5:1))
+    const isLouvre=building==='b'&&i===5||building==='a'&&i===2&&floor===1
     const glazed=building==='a'?(i>=1&&i<=4):i===3||i===4
+    box(parent,'Recessed rainscreen joint backing',[x,h/2,zi-.111],[bay,h-.02,.048],m.seam)
+    if(isLouvre){
+      const vent=node(parent,'Recessed facade plant louvre',[x,2.04,zi+.062])
+      louvre(vent,bay-.21,1.06,14)
+      for(const [y,sz] of [[.72,1.39],[2.985,.68]])box(parent,'Louvre spandrel',[x,y,zi],[bay-.023,sz,.168],skin,.006)
+      for(const side of [-1,1])box(parent,'Louvre jamb cassette',[x+side*(bay-.125)/2,2.03,zi],[.10,1.24,.168],skin,.005)
+      continue
+    }
     if(glazed){
       box(parent,'Recessed ribbon window backing',[x,2.04,zi-.020],[bay-.019,1.25,.116],m.trim,.008)
       for(const s of [-1,1]){
@@ -103,12 +155,19 @@ function frontSkin(parent:Group,building:Building,h:number,width:number,depth:nu
       box(parent,'Door vision insert',[x,1.65,zi+.153],[.374,.466,.019],m.glass,.022)
       box(parent,'Brushed door hardware',[x+.347,1.03,zi+.161],[.144,.050,.040],m.steel,.008)
       box(parent,'Sloped formed entry canopy',[x,2.62,zi+.454],[1.64,.120,.875],m.deepZinc,.021).rotation.x=-.064
-      box(parent,'Cast access step',[x,.072,zi+.42],[1.50,.161,.71],m.concrete,.019)
-      box(parent,'Door rainscreen head',[x,3.01,zi],[bay-.014,.50,.16],skin,.011)
+      box(parent,'Raised entry landing',[x,-.073,zi+.43],[1.50,.144,.78],m.concrete,.010)
+      box(parent,'First entry tread',[x,-.111,zi+.90],[1.50,.071,.20],m.concrete,.008)
+      box(parent,'Door rainscreen head',[x,2.89,zi],[bay-.027,1.017,.16],skin,.006)
+      for(const side of [-1,1]){
+        const infill=(bay-1.18)/2-.012
+        box(parent,'Packed rainscreen door reveal',[x+side*(.59+infill/2),1.19,zi],[infill,2.39,.164],skin,.006)
+      }
+      box(parent,'Entry access reader',[x+.64,1.21,zi+.100],[.068,.124,.036],m.trim,.004)
+      sign(parent,building.toUpperCase(),[x-.67,1.69,zi+.093],.160,.196)
       continue
     }
     if(building==='b'){
-      for(const y of [.55,1.665,2.78])box(parent,'Jointed precast facade panel',[x,y,zi],[bay-.020,1.09,.178],skin,.013)
+      for(const y of [.55,1.665,2.78])box(parent,'Jointed precast facade panel',[x,y,zi],[bay-.029,1.084,.178],skin,.004)
     }else{
       box(parent,'Rainscreen cassette',[x,1.665,zi],[bay-.020,3.32,.178],skin,.013)
       for(const dx of [-.50,0,.50])box(parent,'Vertical standing seam edge',[x+dx,1.82,zi+.102],[.023,2.91,.046],m.deepZinc,.006)
@@ -118,10 +177,30 @@ function frontSkin(parent:Group,building:Building,h:number,width:number,depth:nu
   box(parent,'Horizontal facade closure',[0,3.39,zi+.031],[width-.035,.142,.238],m.deepZinc,.017)
 }
 
+function louvre(g:Group,width:number,height:number,blades:number){
+  box(g,'Recessed dark louvre cavity',[0,0,-.028],[width,height,.044],m.dark,.006)
+  for(const s of [-1,1]){
+    box(g,'Folded louvre jamb',[s*(width-.045)/2,0,.012],[.042,height,.092],m.deepZinc,.005)
+    box(g,'Folded louvre perimeter rail',[0,s*(height-.044)/2,.012],[width-.08,.042,.092],m.deepZinc,.005)
+  }
+  const spacing=(height-.095)/blades
+  for(let i=0;i<blades;i++)box(g,'Inclined galvanized louvre blade',
+    [0,(i-(blades-1)/2)*spacing,.023],[width-.092,.014,spacing*.96],m.deepZinc,.003).rotation.x=.5
+}
+
 const grating=(()=>{
   const bars:BoxGeometry[]=[]
   for(let i=0;i<=58;i++)bars.push(new BoxGeometry(.0022,1.760,.0037).translate((i-29)*.00813,.99,.6083))
   for(let i=0;i<=216;i++)bars.push(new BoxGeometry(.473,.0022,.0037).translate(0,.11+i*.00815,.608))
+  const geometry=mergeGeometries(bars)
+  bars.forEach(g=>g.dispose())
+  return geometry
+})()
+
+const exhaust=(()=>{
+  const bars:BoxGeometry[]=[]
+  for(let i=0;i<=20;i++)bars.push(new BoxGeometry(.005,.087,.008).translate((i-10)*.016,0,0))
+  for(let i=0;i<=3;i++)bars.push(new BoxGeometry(.325,.006,.008).translate(0,(i-1.5)*.027,.001))
   const geometry=mergeGeometries(bars)
   bars.forEach(g=>g.dispose())
   return geometry
@@ -137,20 +216,47 @@ function rack(parent:Group,building:Building,floor:Floor,rack:Rack){
     box(g,'Side panel horizontal split',[x+(x<0?-.021:.021),1.04,-.004],[.013,.012,1.112],m.dark)
     box(g,'Raised steel door rail',[x,1.06,.596],[.079,2.104,.048],m.cabinet,.009)
   }
-  box(g,'Upper cabinet cap',[0,2.063,0],[.614,.074,1.214],m.cabinet,.013)
+  box(g,'Upper cabinet cover',[0,2.063,.16],[.614,.074,.901],m.rackTop,.010)
+  box(g,'Rear top cable entry tray',[0,2.057,-.445],[.614,.058,.309],m.rackTop,.008)
+  box(g,'Removable cable brush plate',[0,2.088,-.431],[.390,.012,.109],m.trim,.004)
+  box(g,'Cable brush slot',[0,2.095,-.431],[.349,.005,.074],m.black,.002)
   box(g,'Lower cabinet assembly',[0,.071,0],[.608,.132,1.19],m.cabinet,.013)
-  box(g,'Solid rear closure',[0,1.052,-.60],[.568,1.990,.049],m.cabinet,.008)
-  box(g,'Rack equipment setback',[0,1.048,.490],[.524,1.942,.114],m.dark)
+  box(g,'Rack equipment enclosure behind both doors',[0,1.048,0],[.515,1.942,.952],m.dark,.005)
+  for(const s of [-1,1]){
+    box(g,'Inset steel mounting post',[s*.221,1.047,.512],[.035,1.855,.040],m.steel,.004)
+    box(g,'Rear steel mounting post',[s*.221,1.047,-.516],[.035,1.855,.040],m.steel,.004)
+  }
   for(let i=0;i<8;i++){
-    const y=.22+i*.222
-    box(g,'Recessed chassis fascia',[0,y,.556],[.473,.162,.027],m.cabinet,.005)
-    box(g,'Pull latch edge',[-.197,y,.573],[.027,.121,.017],m.steel,.003)
-    box(g,'Power status lens',[.173,y,.575],[.025,.016,.007],m.led)
+    const y=.22+i*.22225
+    box(g,'Recessed four-unit chassis fascia',[0,y,.539],[.469,.173,.034],m.cabinet,.004)
+    box(g,'Drive carrier handle',[-.187,y,.560],[.038,.114,.020],m.trim,.004)
+    box(g,'Status lens',[.179,y+.027,.561],[.015,.010,.007],m.led)
+    box(g,'Recessed server exhaust chamber',[0,y,-.524],[.425,.151,.071],m.dark,.003)
+    for(const side of [-1,1]){
+      box(g,'Server rear flange',[side*.193,y,-.577],[.056,.146,.027],m.trim,.003)
+      box(g,'Server rear folded edge',[0,y+side*.059,-.580],[.329,.024,.026],m.trim,.003)
+    }
+    part(g,'Open server exhaust slots',[0,y,-.589],exhaust,m.steel)
   }
   part(g,'Continuous open mesh of front door',[0,.03,0],grating,m.mesh)
+  const rearDoor=node(g,'Split perforated rear door')
+  rearDoor.rotation.y=Math.PI
+  // The centre stile obscures the mesh where the two rear leaves meet.
+  part(rearDoor,'Continuous open mesh of rear doors',[0,.03,0],grating,m.mesh)
+  box(rearDoor,'Rear paired door centre stile',[0,1.032,.613],[.031,1.801,.019],m.cabinet,.004)
+  for(const s of [-1,1]){
+    box(rearDoor,'Rear outer steel stile',[s*.273,1.055,.599],[.061,2.041,.044],m.cabinet,.007)
+    box(rearDoor,'Rear flush leaf handle',[s*.049,1.062,.632],[.029,.131,.025],m.trim,.004)
+    for(const y of [.36,1.71])box(rearDoor,'Rear cabinet hinge',[s*.285,y,.616],[.040,.074,.021],m.steel,.003)
+  }
+  box(rearDoor,'Rear door upper rail',[0,1.995,.609],[.478,.103,.035],m.cabinet,.005)
+  box(rearDoor,'Rear door lower rail',[0,.109,.608],[.478,.066,.035],m.cabinet,.005)
+  sign(rearDoor,rack,[-.113,1.990,.629],.117,.052)
   box(g,'Door header label channel',[0,1.990,.61],[.456,.079,.023],m.cabinet,.007)
-  box(g,'Replaceable cabinet identity strip',[-.101,1.995,.625],[.168,.038,.009],m.steel,.003)
-  box(g,'Recessed three-point latch',[.243,1.077,.631],[.052,.211,.041],m.steel,.006)
+  sign(g,rack,[-.113,1.990,.625],.117,.052)
+  box(g,'Recessed swing handle pocket',[.243,1.077,.624],[.054,.206,.028],m.dark,.005)
+  box(g,'Swing handle lever',[.243,1.062,.641],[.027,.118,.025],m.trim,.004)
+  cylinder(g,'Swing handle lock cylinder',[.243,1.158,.641],.011,.009,m.steel).rotation.x=Math.PI/2
   for(const y of [.38,1.73])box(g,'Flush door hinge',[-.283,y,.625],[.045,.077,.026],m.trim,.004)
   for(const z of [-.479,.479])for(const x of [-.225,.225])cylinder(g,'Levelling cabinet foot',[x,.024,z],.036,.047,m.black)
 }
@@ -158,21 +264,29 @@ function rack(parent:Group,building:Building,floor:Floor,rack:Rack){
 function room(interior:Group,building:Building,floor:Floor){
   const g=node(interior,'Room_'+roomCode(building,floor).replace('-','_'))
   const surface=building==='a'?m.tileA:m.tileB
-  for(let i=0;i<11;i++)for(let j=0;j<9;j++){
-    box(g,'Jointed conductive raised floor tile',[-3.08+i*.580,-.017,-2.31+j*.580],[.574,.034,.574],surface)
+  for(let i=0;i<11;i++)for(let j=0;j<10;j++){
+    const inAisle=(j===4||j===5)&&i>=1&&i<=5
+    box(g,'Jointed conductive raised floor tile',[-3.08+i*.60,-.018,-2.70+j*.60],
+      [.592,.036,.592],inAisle?m.walk:surface)
   }
   const partitions=node(g,'Partitions_'+building+'_'+floor)
-  box(partitions,'Back partition panel',[-.18,.693,-2.93],[6.63,1.386,.137],m.partition,.009)
-  box(partitions,'Left service separation panel',[-3.44,.693,-.24],[.139,1.386,5.26],m.partition,.009)
-  box(partitions,'Right service separation panel',[3.04,.693,-.73],[.139,1.386,4.40],m.partition,.009)
+  box(partitions,'Back partition panel',[-.08,.66,-3.035],[6.72,1.32,.132],m.partition,.006)
+  box(partitions,'Left service separation panel',[-3.44,.66,-.09],[.132,1.32,5.96],m.partition,.006)
+  box(partitions,'Right service separation panel',[3.28,.66,-.05],[.132,1.32,5.85],m.partition,.006)
+  box(partitions,'Rear partition fitted skirting',[-.08,.047,-2.961],[6.59,.094,.018],m.deepZinc,.002)
   for(const x of [-2.83,-1.58,-.33,.92,2.17]){
-    box(partitions,'Back wall panel seam',[x,.714,-2.856],[.018,1.382,.018],m.zinc)
+    box(partitions,'Back wall panel seam',[x,.69,-2.964],[.009,1.225,.010],m.seam)
   }
-  for(const x of [-3.13,2.65]){
-    box(partitions,'Steel approach door jamb',[x,.472,2.55],[.091,.944,.097],m.zinc,.007)
+  const [openingX,thresholdY,thresholdZ]=roomThreshold
+  box(partitions,'Cut room wall by corridor',[-1.26,.46,2.957],[4.22,.92,.124],m.partition,.005)
+  box(partitions,'Cut room wall end return',[2.844,.46,2.957],[.72,.92,.124],m.partition,.005)
+  for(const x of [openingX-.76,openingX+.76]){
+    box(partitions,'Cut steel door frame jamb',[x,.49,thresholdZ],[.059,.978,.141],m.trim,.005)
   }
-  for(const z of [-.365,.365]){
-    box(g,'Cold aisle strip',[-.86,.004,z],[3.78,.008,.059],m.line)
+  box(partitions,'Room doorway threshold',[openingX,thresholdY-.009,thresholdZ],[1.46,.018,.197],m.steel,.003)
+  box(partitions,'Secured room swipe reader',[2.527,.833,3.028],[.061,.104,.032],m.dark,.004)
+  for(const z of [-coldAisleWidth/2,coldAisleWidth/2]){
+    box(g,'Working aisle boundary stripe',[-.86,.002,z],[3.75,.004,.038],m.line)
   }
   for(const r of racks)rack(g,building,floor,r)
   box(partitions,'Wall distribution enclosure',[.73,.759,-2.79],[.70,1.18,.277],m.deepZinc,.023)
@@ -189,10 +303,11 @@ function storey(parent:Group,building:Building,floor:Floor){
   frontSkin(skin,building,h,w,d,floor)
   for(const side of [-1,1]){
     const x=side*(w/2-.075)
+    box(skin,'Side enclosure joint backing',[x-side*.09,h/2,0],[.034,h-.023,d-.13],m.seam)
     for(let j=0;j<6;j++){
       const step=(d-.14)/6
       if(building==='b'){
-        for(const y of [.56,1.70,2.84])box(skin,'Side precast panel',[x,y,(j-2.5)*step],[.15,1.11,step-.017],m.fibre,.012)
+        for(const y of [.563,1.70,2.837])box(skin,'Side precast panel',[x,y,(j-2.5)*step],[.15,1.112,step-.028],m.fibre,.004)
       }else{
         box(skin,'Side zinc cassette',[x,h/2,(j-2.5)*step],[.15,h-.020,step-.017],m.zinc,.012)
       }
@@ -206,7 +321,8 @@ function storey(parent:Group,building:Building,floor:Floor){
   const inside=node(g,'Interior_'+building+'_'+floor)
   room(inside,building,floor)
   const corridor=node(inside,'Corridor_'+building+'_'+floor)
-  box(corridor,'Service corridor slab',[0,-.017,3.31],[w-.19,.033,1.31],m.walk,.009)
+  box(corridor,'Service corridor slab',[0,-.018,(3.018+d/2-.04)/2],
+    [w-.19,.036,d/2-3.058],m.walk,.006)
   for(const x of [-4.75,4.43])box(corridor,'Service corridor setout stripe',[x,.004,3.23],[.65,.009,.060],m.line)
   box(corridor,'Maintenance bay side partition',[4.11,.67,-.07],[.142,1.34,5.71],m.partition,.011)
   box(corridor,'Rear maintenance wall',[4.85,.67,-2.83],[1.44,1.34,.145],m.partition,.011)
@@ -228,18 +344,19 @@ function building(root:Group,id:Building){
     box(roof,'Long folded parapet coping',[0,.342,s*(b.depth/2-.107)],[b.width+.069,.133,.234],m.zinc,.019)
     box(roof,'End folded parapet coping',[s*(b.width/2-.097),.342,0],[.230,.133,b.depth-.25],m.zinc,.019)
   }
-  for(const x of [-2.49,1.20,3.40]){
-    const z=id==='a'?-1.3:1.1
-    box(roof,'Sealed rooftop unit curb',[x,.305,z],[1.22,.160,.826],m.trim,.020)
-    box(roof,'Folded ventilation cabinet',[x,.625,z],[1.106,.507,.743],m.zinc,.031)
-    box(roof,'Weather louvre recessed bed',[x,.659,z+.377],[.858,.301,.019],m.trim,.008)
-    for(let i=0;i<6;i++)box(roof,'Pressed weather louvre blade',[x,.538+i*.047,z+.398],
-      [.816,.018,.061],m.steel,.004).rotation.x=.31
-    box(roof,'Folded cowl cap',[x,.906,z],[1.151,.069,.801],m.zinc,.015)
-    box(roof,'Roof duct curb',[x,.32,z-.84],[.78,.16,.38],m.trim,.015)
-    box(roof,'Seamed discharge duct',[x,.453,z-.62],[.69,.267,.735],m.deepZinc,.018)
-    box(roof,'Raised duct flange',[x,.453,z-.79],[.718,.29,.032],m.steel,.008)
+  const units=id==='a'?[[-2.49,-1.30,1.54],[1.20,-1.30,1.54]]:[[-2.8,1.14,1.12],[.15,1.14,1.12],[3.05,.42,1.12]]
+  for(const [x,z,w] of units){
+    box(roof,'Equipment curb and base flashing',[x,.309,z],[w+.10,.113,1.00],m.trim,.013)
+    box(roof,'Folded ventilation cabinet',[x,.613,z],[w,.497,.88],m.zinc,.015)
+    louvre(node(roof,'Weather-protected intake',[x,.608,z+.453]),w-.16,.392,8)
+    box(roof,'Overhanging folded weather cap',[x,.893,z],[w+.12,.064,.98],m.deepZinc,.010)
+    box(roof,'Roof duct adapter curb',[x,.328,z-1.02],[.73,.154,.44],m.trim,.011)
+    box(roof,'Seamed rectangular duct riser',[x,.448,z-.96],[.62,.34,.35],m.zinc,.012)
+    box(roof,'Horizontal rectangular duct',[x,.496,z-.646],[.61,.21,.45],m.deepZinc,.011)
+    box(roof,'Gasketed duct flange',[x,.496,z-.800],[.665,.265,.041],m.steel,.004)
   }
+  box(roof,'Gasketed roof access curb',[-b.width*.32,.311,-b.depth*.24],[.89,.120,.92],m.trim,.008)
+  box(roof,'Hinged roof access hatch',[-b.width*.32,.402,-b.depth*.24],[.93,.073,.96],m.deepZinc,.011)
 }
 
 export function buildModel(){

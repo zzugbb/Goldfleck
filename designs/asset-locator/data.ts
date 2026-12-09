@@ -11,6 +11,10 @@ export const racks=['R01','R02','R03','R04','R05','R06','R07','R08'] as const
 export type Rack=typeof racks[number]
 export const floorHeight=3.55
 export const floorBase=.21
+export const cabinetDepth=1.24
+export const coldAisleWidth=1.23
+export const rackRowOffset=(cabinetDepth+coldAisleWidth)/2
+export const roomThreshold=[1.67,.018,2.957] as const
 export const floorY=(floor:Floor)=>floorBase+(floor-1)*floorHeight
 export const roomCode=(building:Building,floor:Floor)=>building.toUpperCase()+'-'+floor+'01'
 
@@ -73,7 +77,7 @@ export function selectAlerts(query:string,filter:Filter,place:Place){
 export function rackLocal(building:Building,rack:Rack){
   const index=racks.indexOf(rack)
   const col=index%4
-  return {x:-2.04+(building==='a'?col:3-col)*.78,z:index<4?.99:-.99,yaw:index<4?Math.PI:0}
+  return {x:-2.04+(building==='a'?col:3-col)*.78,z:index<4?rackRowOffset:-rackRowOffset,yaw:index<4?Math.PI:0}
 }
 export function rackPoint(location:RackAddress):Point{
   const b=buildings[location.building],p=rackLocal(location.building,location.rack)
@@ -92,7 +96,8 @@ export function markersFor(place:Place){
     place:{level:'floor',building:place.building,floor},
   }))
   if(place.level==='floor')return [{
-    key:'room',title:roomCode(place.building,place.floor),anchor:[b.x-.71,floorY(place.floor)+.17,b.z+2.64] as Point,
+    key:'room',title:roomCode(place.building,place.floor),
+    anchor:[b.x+roomThreshold[0],floorY(place.floor)+roomThreshold[1],b.z+roomThreshold[2]] as Point,
     place:{...place,level:'room'} as Place,
   }]
   return (place.level==='rack'?[place.rack]:racks).map((rack):Marker=>{

@@ -35,16 +35,17 @@ function grilleCoverage(){
   return map
 }
 
-function framing(place:Place):Framing{
+function framing(place:Place,back=false):Framing{
   if(place.level==='campus')return {target:[0,3,.65],eye:[-13,17,37],width:41,height:18.6}
   const {x,z}=buildings[place.building]
   if(place.level==='building')return {target:[x,3.68,z],eye:[x+5,11.4,z+22],width:15.7,height:10.6}
   const y=floorY(place.floor)
-  if(place.level==='floor')return {target:[x,y+.6,z],eye:[x+6,y+14,z+12],width:14.8,height:10.7}
+  if(place.level==='floor')return {target:[x,y+.60,z],eye:[x+6,y+14,z+12],width:15.0,height:12.2}
   if(place.level==='room')return {target:[x-.44,y+.77,z],eye:[x+4.8,y+13,z+10.2],width:8.7,height:7.25}
   const [rx,ry,rz]=rackPoint(place)
-  const side=rackLocal(place.building,place.rack).yaw===0?1:-1
-  return {target:[rx,ry+1.09,rz],eye:[rx+1.55,ry+2.25,rz+side*5.6],width:3.05,height:2.88}
+  const front=rackLocal(place.building,place.rack).yaw===0?1:-1
+  const side=back?-front:front
+  return {target:[rx,ry+1.09,rz],eye:[rx+side*1.42,ry+2.25,rz+side*5.6],width:3.05,height:2.88}
 }
 
 export async function createScene(
@@ -118,7 +119,7 @@ export async function createScene(
   const grilleMeshes:Mesh[]=[]
   root.traverse(item=>{
     named.set(item.name,item)
-    if(item instanceof Mesh&&item.name.startsWith('Continuous_open_mesh_of_front_door'))grilleMeshes.push(item)
+    if(item instanceof Mesh&&item.name.startsWith('Continuous_open_mesh_of_'))grilleMeshes.push(item)
   })
   const show=(name:string,visible:boolean)=>{
     const item=named.get(name)
@@ -182,17 +183,26 @@ export async function createScene(
       )
       const distance=({left,top}:{left:number;top:number})=>Math.abs(left-at.left)+1.4*Math.abs(top-at.top)
       positions.sort((a,b)=>distance(a)-distance(b))
-      const slot=positions.find(({left,top:row})=>occupied.every(rect=>
-        left+half*2+5<=rect.left||left>=rect.right+5||row+size+5<=rect.top||row>=rect.bottom+5,
-      ))??positions[0]
+      const slot=positions.find(({left,top:row})=>{
+        const coversAnchor=x>=left-4&&x<=left+half*2+4&&y>=row-4&&y<=row+size+4
+        return !coversAnchor&&occupied.every(rect=>
+          left+half*2+5<=rect.left||left>=rect.right+5||row+size+5<=rect.top||row>=rect.bottom+5,
+        )
+      })??positions[0]
       occupied.push({...slot,right:slot.left+half*2,bottom:slot.top+size})
       element.style.left=slot.left+'px'
       element.style.top=slot.top+'px'
       const leader=element.querySelector<HTMLElement>('.leader')!
-      const topEdge=y<slot.top+size/2
-      leader.style.top=topEdge?'0':'100%'
-      const dx=x-slot.left-half,dy=y-slot.top-(topEdge?0:size)
-      leader.style.width=Math.hypot(dx,dy)+'px'
+      const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value))
+      const fromX=clamp(x-slot.left,0,half*2)
+      const fromY=clamp(y-slot.top,0,size)
+      const dx=x-slot.left-fromX,dy=y-slot.top-fromY
+      const length=Math.hypot(dx,dy)
+      // Start at the label edge so a short leader never crosses the cabinet number.
+      leader.hidden=length<3
+      leader.style.left=fromX+'px'
+      leader.style.top=fromY+'px'
+      leader.style.width=length+'px'
       leader.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
     }
   }
@@ -248,8 +258,8 @@ export async function createScene(
     onStatus('ready')
     draw()
   })
-  function reset(saved?:CameraState){
-    const view=saved??{...framing(place),zoom:1}
+  function reset(saved?:CameraState,back=false,zoom=1){
+    const view=saved??{...framing(place,back),zoom}
     camera.position.set(...view.eye)
     controls.target.set(...view.target)
     camera.zoom=view.zoom
@@ -274,7 +284,7 @@ export async function createScene(
         show('Skin_'+key,!selected)
         show('Interior_'+key,selected)
         show('Partitions_'+key,place.level!=='rack')
-        show('Corridor_'+key,place.level!=='rack')
+        show('Corridor_'+key,!close)
         for(const rack of racks){
           // Rack inspection isolates the target. Return to the room to see all neighbours.
           show('Rack_'+nodeId({building,floor,rack}),place.level!=='rack'||rack===place.rack)
@@ -303,6 +313,9 @@ export async function createScene(
   const getCamera=():CameraState=>({eye:camera.position.toArray(),target:controls.target.toArray(),zoom:camera.zoom})
   return {
     set,setMarkers,getCamera,reset,
+    setRackView(back:boolean){
+      if(place.level==='rack')reset(undefined,back,camera.zoom)
+    },
     zoom(factor:number){
       camera.zoom=Math.max(.76,Math.min(3.4,camera.zoom*factor))
       camera.updateProjectionMatrix()
