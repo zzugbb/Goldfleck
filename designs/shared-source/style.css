@@ -31,7 +31,7 @@ h1 { font: 800 clamp(45px,5.7vw,80px)/1 var(--serif); letter-spacing: -.084em; w
 .title > div { border-left: 1px solid var(--line); padding-left: clamp(13px,2.2vw,29px); }
 .title p { font: 700 clamp(23px,3.1vw,44px)/1.04 Georgia,serif; letter-spacing: -.04em; }
 .title span { display: block; color: var(--quiet); margin-top: 4px; font-size: 13px; }
-.scenario { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-block: 12px; }
+.scenario { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-block: 12px; }
 .controls, .controls > div, .view-tools, .view-tools > div { display: flex; align-items: center; }
 .controls { gap: 10px; }
 .controls > span { font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -110,14 +110,16 @@ h2 { font: 750 clamp(24px,2.3vw,32px)/1 var(--serif); }
   .stage { height: clamp(360px,67vw,560px); }
   .inspector { border-top: 0; }
 }
-@media(max-width:520px) {
-  .scenario { display: grid; gap: 7px; margin-block: 8px; }
+@media(max-width:640px) {
+  .scenario { display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; margin-block: 8px; }
   .controls { justify-content: space-between; gap: 6px; }
-  .controls > span { font-size: 12px; }
-  .controls button { padding: 4px 8px; }
   .totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-block: 1px solid var(--line); }
   .totals div { padding: 6px 3px; justify-content: center; gap: 5px; }
   .totals dt { font-size: 11px; }
+}
+@media(max-width:520px) {
+  .controls > span { font-size: 12px; }
+  .controls button { padding: 4px 8px; }
   .stage { height: clamp(324px,100vw,450px); }
   .view-tools { padding: 3px; }
   .view-tools button { padding-inline: 9px; }
