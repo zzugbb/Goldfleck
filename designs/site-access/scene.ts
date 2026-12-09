@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping, BoxGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, OrthographicCamera, PCFSoftShadowMap, PMREMGenerator, Scene, Vector3, WebGLRenderer, BufferGeometry,
+  MeshStandardMaterial, OrthographicCamera, PCFSoftShadowMap, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
+  BufferGeometry, type Intersection,
 } from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -23,6 +24,8 @@ const contextBounds=[
 const flatBounds=contextBounds.slice(0,4)
 
 type Frame={target:Point;eye:Point;width:number;height:number}
+type LabelBox={x:number;y:number;w:number;h:number}
+type Dimension={anchor:Point;ruler:Group}
 function frame(state:State):Frame {
   const lane=routes[state.route]
   if(state.view==='plan')return {target:[0,0,2.5],eye:[0,61,2.502],width:55,height:46}
@@ -177,11 +180,27 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
     button.before(lead)
     return [id,lead]
   }))
+  const dimensionLead=document.createElement('span')
+  dimensionLead.className='leader measurement-leader'
+  dimensionLead.hidden=true
+  dimensionLead.setAttribute('aria-hidden','true')
+  measurement.before(dimensionLead)
+  const sight=new Raycaster(),ndc=new Vector2(),anchorPoint=new Vector3()
+  const obstructions:Intersection[]=[]
   const projected=new Vector3(),basisY=new Vector3(),basisX=new Vector3(),temp=new Vector3()
   let state:State={...initialState}
   let width=1,height=1,span=1,raf=0,failed=false
   let motion:{at:number;eye:Vector3;target:Vector3;span:number;zoom:number}|undefined
-  let dimensionAnchor:Point|null=null
+  const dimensions:Dimension[]=[]
+
+  function addDimension(a:Point,b:Point,material:MeshBasicMaterial,anchor?:Point){
+    const ruler=new Group()
+    overlay.add(ruler)
+    measure(ruler,a,b,material)
+    ruler.visible=false
+    dimensions.push({anchor:anchor??[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],ruler})
+    return ruler
+  }
 
   function drawDetails(){
     disposeLayers(overlay)
@@ -195,8 +214,8 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
     const neutral=surface(quiet), gold=surface(amber)
     const start=pointOnTurn(route,lane.radius,0)
     const end=pointOnTurn(route,lane.radius,Math.PI/2)
-    dimensionAnchor=null
-    measurement.hidden=true
+    dimensions.length=0
+    measurement.hidden=dimensionLead.hidden=true
     const half=vehicle.width/2
     if(view==='overview'||view==='plan'||view==='gate'){
       rectangle(overlay,lane.x-half,lane.x+half,start[2],site.south-.20,.041,activeFace,active)
@@ -213,33 +232,33 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
       rectangle(overlay,parkX-half,parkX+half,parkZ,parkZ+vehicle.front+vehicle.rear,.042,surface(green,.14),active)
     }
     if(view==='gate'){
-      const z=gateZ+.28,x=lane.x+lane.width/2-.30
+      const z=gateZ+.32
       const high=loads[load].height
       const limiting=bottleneck(route,load,'gate')
       line(overlay,[lane.x-lane.width/2,lane.height,z],[lane.x+lane.width/2,lane.height,z],neutral,.058)
       if(limiting.label==='顶部净空'){
-        line(overlay,[lane.x-half,high,z+.025],[x,high,z+.025],bad?blocked:active,.058)
-        measure(overlay,[x,lane.height,z+.023],[x,high,z+.023],bad?blocked:active,.049)
-        dimensionAnchor=[x,(lane.height+high)/2,z+.03]
+        for(const side of [-1,1]){
+          const x=lane.x+side*(lane.width/2-.30),color=bad?blocked:active
+          const ruler=addDimension([x,lane.height,z+.10],[x,high,z+.10],color)
+          line(ruler,[lane.x+side*half,high,z+.10],[x,high,z+.10],color,.053)
+        }
         measurement.textContent='顶部 '+distance(limiting.margin,true)
       }else{
-        const edge=lane.x-lane.width/2
-        measure(overlay,[edge,.34,z+.24],[lane.x-half,.34,z+.24],gold,.047)
-        dimensionAnchor=[(edge+lane.x-half)/2,.41,z+.24]
+        for(const side of [-1,1])addDimension([lane.x+side*lane.width/2,.34,z+.24],[lane.x+side*half,.34,z+.24],gold)
         measurement.textContent='单侧 '+distance(limiting.margin,true)
       }
     }
     if(view==='turn'){
-      const a=Math.PI*.27
-      const p=pointOnTurn(route,lane.inner,a,.139),q=pointOnTurn(route,radii.inner,a,.139)
-      measure(overlay,p,q,gold,.053)
-      dimensionAnchor=[(p[0]+q[0])/2,.17,(p[2]+q[2])/2]
+      for(const part of [.27,.15,.36]){
+        const a=Math.PI*part
+        const p=pointOnTurn(route,lane.inner,a,.184),q=pointOnTurn(route,radii.inner,a,.184)
+        addDimension(p,q,gold)
+      }
       measurement.textContent='内缘 '+distance(radii.inner-lane.inner,true)
     }
     if(view==='dock'){
-      const x=dock.x+dock.width/2,z=dock.bumperZ+2.2,inner=dock.x+dock.offset+half
-      measure(overlay,[inner,.08,z],[x,.08,z],gold)
-      dimensionAnchor=[x,.10,z]
+      const x=dock.x+dock.width/2,inner=dock.x+dock.offset+half
+      for(const z of [2.2,4.65].map(offset=>dock.bumperZ+offset))addDimension([inner,.08,z],[x,.08,z],gold)
       measurement.textContent='单侧 '+distance(x-inner,true)
     }
     // These materials are shared by the lines at each stop and disposed above.
@@ -283,8 +302,49 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
     projected.set(...point).project(camera)
     return {x:(1+projected.x)*width/2,y:(1-projected.y)*height/2}
   }
+  function connect(lead:HTMLElement,x:number,y:number,pos:LabelBox){
+    const dx=Math.max(pos.x-pos.w/2,Math.min(pos.x+pos.w/2,x))-x
+    const dy=Math.max(pos.y-pos.h/2,Math.min(pos.y+pos.h/2,y))-y
+    const length=Math.hypot(dx,dy)
+    lead.hidden=length<1
+    lead.style.left=x+'px';lead.style.top=y+'px';lead.style.width=length+'px'
+    lead.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
+  }
+  function clearSight(anchor:Point,x:number,y:number){
+    sight.setFromCamera(ndc.set(2*x/width-1,1-2*y/height),camera)
+    anchorPoint.set(...anchor)
+    sight.far=Math.max(0,anchorPoint.distanceTo(sight.ray.origin)-.075)
+    obstructions.length=0
+    sight.intersectObject(asset,true,obstructions)
+    return !obstructions.some(({object})=>{
+      for(let node:typeof object|null=object;node;node=node.parent)if(!node.visible)return false
+      return true
+    })
+  }
+  function layoutDimension(busy:LabelBox[]){
+    measurement.hidden=dimensionLead.hidden=true
+    for(const {ruler} of dimensions)ruler.visible=false
+    if(motion||!dimensions.length)return
+    const options=state.view==='gate'&&camera.position.x>routes[state.route].x?[...dimensions].reverse():dimensions
+    for(const {anchor,ruler} of options){
+      const {x,y}=screen(anchor)
+      if(x<4||x>width-4||y<37||y>height-43||!clearSight(anchor,x,y))continue
+      measurement.hidden=false
+      const w=measurement.offsetWidth,h=measurement.offsetHeight
+      const pos=[[34,-29],[-34,-29],[38,24],[-38,24]].map(([dx,dy])=>({
+        x:Math.max(w/2+6,Math.min(width-w/2-6,x+dx)),
+        y:Math.max(51,Math.min(height-49,y+dy)),w,h,
+      })).find(candidate=>busy.every(b=>Math.abs(candidate.x-b.x)>(candidate.w+b.w)/2+5||Math.abs(candidate.y-b.y)>(candidate.h+b.h)/2+4))
+      if(!pos)continue
+      ruler.visible=true
+      measurement.style.left=pos.x+'px';measurement.style.top=pos.y+'px'
+      connect(dimensionLead,x,y,pos)
+      return
+    }
+    measurement.hidden=true
+  }
   function layout(){
-    const busy:{x:number;y:number;w:number;h:number}[]=[]
+    const busy:LabelBox[]=[]
     const isOverall=state.view==='overview'||state.view==='plan'
     for(const id of stops){
       const button=markers.get(id)!,lead=leaders.get(id)!
@@ -299,22 +359,10 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
         .find(candidate=>busy.every(b=>Math.abs(candidate.x-b.x)>(w+b.w)/2+5||Math.abs(candidate.y-b.y)>(h+b.h)/2+4))
       if(!pos){button.hidden=lead.hidden=true;continue}
       button.style.left=pos.x+'px';button.style.top=pos.y+'px'
-      const dx=Math.max(pos.x-w/2,Math.min(pos.x+w/2,x))-x,dy=Math.max(pos.y-h/2,Math.min(pos.y+h/2,y))-y
-      lead.hidden=Math.hypot(dx,dy)<1
-      lead.style.left=x+'px';lead.style.top=y+'px';lead.style.width=Math.hypot(dx,dy)+'px'
-      lead.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
+      connect(lead,x,y,{...pos,w,h})
       busy.push({...pos,w,h})
     }
-    measurement.hidden=true
-    if(dimensionAnchor&&!motion){
-      const p=screen(dimensionAnchor)
-      if(p.x>=4&&p.x<=width-4&&p.y>=37&&p.y<=height-41){
-        measurement.hidden=false
-        const w=measurement.offsetWidth
-        measurement.style.left=Math.max(w/2+4,Math.min(width-w/2-4,p.x+18))+'px'
-        measurement.style.top=Math.max(54,p.y-27)+'px'
-      }
-    }
+    layoutDimension(busy)
   }
   function stopMotion(){motion=undefined;host.dataset.camera='settled';request()}
   function render(now:number){
@@ -345,8 +393,10 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
     span=motion?motion.span+(targetSpan-motion.span)*progress:targetSpan
     camera.left=-span/2;camera.right=span/2;camera.top=span*height/(2*width);camera.bottom=-camera.top
     camera.updateProjectionMatrix()
-    renderer.render(scene,camera)
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
     layout()
+    renderer.render(scene,camera)
     onZoom(Math.round(camera.zoom*100))
   }
 
@@ -396,7 +446,7 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
     event.preventDefault();failed=true;cancelAnimationFrame(raf);raf=0
     for(const button of markers.values())button.hidden=true
     for(const lead of leaders.values())lead.hidden=true
-    measurement.hidden=true
+    measurement.hidden=dimensionLead.hidden=true
     onStatus('unavailable')
   })
   canvas.addEventListener('webglcontextrestored',()=>{
