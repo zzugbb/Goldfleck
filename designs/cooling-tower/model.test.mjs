@@ -75,3 +75,20 @@ test('背面钣金拼缝有内衬，沿拼缝能命中外壳', () => {
     assert.ok(firstHit && firstHit.point.z < -.80)
   }
 })
+
+test('塔顶模块交界处有防雨收边，沿缝向下能命中顶盖', () => {
+  const shell = root.getObjectByName('GALVANIZED_CASING')
+  for (const z of [-.65, -.3, 0, .3, .65]) {
+    const ray = new Raycaster(new Vector3(.320, 4, z), new Vector3(0, -1, 0))
+    const hit = ray.intersectObject(shell, true)[0]
+    assert.ok(hit && hit.point.y > 3.64)
+  }
+})
+
+test('补水、溢流与排污口穿过盖板并保留实际孔深', () => {
+  const locate = (x, y) => new Raycaster(new Vector3(x, y, 2), new Vector3(0, 0, -1))
+    .intersectObject(root, true)[0].point.z
+  for (const [x, y, edge] of [[-.874,.313,.023],[-.726,.253,.044],[-1.102,.079,.030]]) {
+    assert.ok(locate(x + edge, y) - locate(x, y) > .09)
+  }
+})

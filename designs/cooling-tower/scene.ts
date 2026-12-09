@@ -1,7 +1,8 @@
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, OrthographicCamera, PCFShadowMap,
-  PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Vector3, WebGLRenderer,
+  PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer,
 } from 'three'
+import type { Group } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -45,7 +46,7 @@ export async function createScene(host:HTMLElement,labels:PortLabels,onStatus:(s
   stage.environmentIntensity=.78
   room.dispose()
   pmrem.dispose()
-  let asset
+  let asset: Group
   try{
     asset=(await new GLTFLoader().loadAsync(new URL('./bac-fxv-0806.glb',import.meta.url).href)).scene
   }catch(error){
@@ -66,7 +67,8 @@ export async function createScene(host:HTMLElement,labels:PortLabels,onStatus:(s
     { element: labels.inlet, anchor: asset.getObjectByName('PROCESS_INLET')! },
   ].map(pin => ({
     element: pin.element,
-    point: pin.anchor.localToWorld(new Vector3(0, 0, .128)),
+    tip: pin.anchor.localToWorld(new Vector3(0, 0, .130)),
+    base: pin.anchor.getWorldPosition(new Vector3()),
   }))
   stage.add(asset,new HemisphereLight('#f1f5ff','#7d857e',.94))
   const sun=new DirectionalLight('#fff5e7',2.12)
@@ -92,19 +94,37 @@ export async function createScene(host:HTMLElement,labels:PortLabels,onStatus:(s
   let pending=false
   let contextLost = false
   const projected = new Vector3()
+  const projectedBase = new Vector3()
+  const screenPosition = new Vector2()
+  const sight = new Raycaster()
 
   function drawPortLabels() {
     const facing = camera.position.z - controls.target.z > 2
-    for (const { element, point } of portPins) {
+    const { clientWidth: width, clientHeight: height } = host
+    for (const { element, tip, base } of portPins) {
       if (current !== 'ports' || !facing || contextLost) {
         element.hidden = true
         continue
       }
-      projected.copy(point).project(camera)
-      const x = (projected.x + 1) * host.clientWidth / 2
-      const y = (1 - projected.y) * host.clientHeight / 2
-      element.hidden = x < 12 || x > host.clientWidth - 90 || y < 54 || y > host.clientHeight - 18
+      projected.copy(tip).project(camera)
+      projectedBase.copy(base).project(camera)
+      const x = (projected.x + 1) * width / 2
+      const y = (1 - projected.y) * height / 2
+      const visibleLeft = x > 90 && x < width - 12
+      const visibleRight = x > 12 && x < width - 90
+      if ((!visibleLeft && !visibleRight) || y < 54 || y > height - 18) {
+        element.hidden = true
+        continue
+      }
+
+      screenPosition.set(projected.x, projected.y)
+      sight.setFromCamera(screenPosition, camera)
+      sight.far = sight.ray.origin.distanceTo(tip) - .012
+      element.hidden = sight.intersectObject(asset).length > 0
       if (!element.hidden) {
+        element.dataset.side = visibleLeft && (!visibleRight || projected.x < projectedBase.x - 12 / width)
+          ? 'left'
+          : 'right'
         element.style.setProperty('--port-x', `${x}px`)
         element.style.setProperty('--port-y', `${y}px`)
       }

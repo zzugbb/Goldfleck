@@ -46,6 +46,10 @@
   border-top: 1px solid #e6f5f1;
   content: '';
 }
+.port-labels [data-side='left'] {
+  transform: translate(calc(var(--port-x) - 100% - 28px), var(--port-y));
+}
+.port-labels [data-side='left']::before { left: 100%; right: auto; }
 .port-labels [data-port='in'] { border-color: #d5c5a3; }
 
 @media (max-width: 800px) {

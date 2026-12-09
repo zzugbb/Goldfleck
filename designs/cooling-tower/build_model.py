@@ -187,7 +187,9 @@ for side in (-1,1):
     box("Bottom channel toe",base,(side*(X-.050),0,.026),(.100,DEPTH,.052),fold,.005)
     box("Channel web",base,(side*(X-.041),0,.073),(.022,DEPTH-.055,.105),zinc,.004)
     box("Top channel return",base,(side*(X-.058),0,.125),(.104,DEPTH-.025,.023),fold,.003)
-    box("End pan sill",base,(0,side*(Y-.016),.150),(WIDTH-.13,.032,.24),zinc,.006)
+    end_sill = box("End pan sill",base,(0,side*(Y-.016),.150),(WIDTH-.13,.032,.24),zinc,.006)
+    if side < 0:
+        front_pan_sill = end_sill
 box("Inset basin pan",base,(0,0,.080),(WIDTH-.156,DEPTH-.14,.034),basin_coat,.010)
 for x in (-.89,-.31,.31,.89):
     box("Under-pan stiffening channel",base,(x,0,.037),(.085,DEPTH-.10,.064),fold,.004)
@@ -219,7 +221,9 @@ for face,half in ((front,X),(back,X),(blind,Y),(intake_end,Y)):
         casing_panel(face,-.029,.029,.424,SPLIT+.036,fold,.044)
         for left,right in ranges:
             casing_panel(face,left,right,.430,SPLIT+.029)
-    casing_panel(face,-half+.061,half-.061,.214,.451)
+    lower_panel = casing_panel(face,-half+.061,half-.061,.214,.451)
+    if face == front:
+        front_lower_panel = lower_panel
     seam_angle(face,-half+.022,half-.022,.425)
 
 # The door openings and their wall surround are on the connection side.
@@ -311,20 +315,49 @@ def rectangular_curb(parent):
     mesh("Fan curb roof transition",parent,vertices,faces,zinc)
 
 rectangular_curb(fan_set)
+box("Formed weather joint between fan and coil roof",shell,(.320,0,ROOF-.032),
+    (.104,1.629,.036),fold,.005)
 box("Deep baffle seen through fan throat",fan_set,(0,0,-.477),(1.533,1.536,.075),fill_mat,.006)
 for y in (-.503,.50):
     box("Recessed fan deck stiffener",fan_set,(0,y,-.423),(1.475,.081,.053),basin_coat,.003)
 box("Fan support cross rail",fan_set,(0,0,-.297),(1.45,.101,.073),fold,.006)
 shaft("Fan shaft",fan_set,(0,0,-.291),(0,0,-.050),.032,steel)
 shaft("Hub and blade mounting plate",fan_set,(0,0,-.108),(0,0,-.041),.146,steel,32)
+def fan_blade(parent, azimuth):
+    # Radial sections change sweep, pitch and camber continuously along the foil.
+    sections = [
+        (.108,-.244,.234,-.075,.020,.004),
+        (.237,-.264,.224,-.078,.028,.009),
+        (.433,-.302,.183,-.081,.034,.013),
+        (.605,-.290,.108,-.088,.033,.011),
+        (.711,-.224,.013,-.095,.021,.008),
+        (.729,-.159,-.015,-.096,.012,.004),
+    ]
+    chords = 8
+    vertices = []
+    for underside in (False,True):
+        for radius,leading,trailing,height,pitch,camber in sections:
+            for index in range(chords):
+                t = index/(chords-1)
+                angle = azimuth+(1-t)*leading+t*trailing
+                thickness = .0025+.005*math.sin(math.pi*t) if underside else 0
+                z = height+pitch*(.5-t)*2+camber*math.sin(math.pi*t)-thickness
+                vertices.append((radius*math.cos(angle),radius*math.sin(angle),z))
+    n = chords*len(sections)
+    surface = [(j*chords+i,(j+1)*chords+i,(j+1)*chords+i+1,j*chords+i+1)
+               for j in range(len(sections)-1) for i in range(chords-1)]
+    faces = surface+[tuple(v+n for v in reversed(quad)) for quad in surface]
+    edge = [*range(chords),*[j*chords+chords-1 for j in range(1,len(sections))],
+            *range(n-2,n-chords-1,-1),*[j*chords for j in range(len(sections)-2,0,-1)]]
+    faces.extend((q,p,p+n,q+n) for p,q in zip(edge,edge[1:]+edge[:1]))
+    foil = mesh("Cambered axial aluminium fan blade",parent,vertices,faces,silver)
+    for polygon in foil.data.polygons[:2*len(surface)]:
+        polygon.use_smooth = True
+
+
 for i in range(6):
     a = math.tau*i/6
-    profile = [(.099,-.247,-.050),(.327,-.275,-.047),(.702,-.313,-.059),
-               (.726,-.027,-.086),(.523,.258,-.127),(.140,.223,-.108)]
-    points = [(r*math.cos(a+t),r*math.sin(a+t),z+h) for h in (0,.018) for r,t,z in profile]
-    faces = [(5,4,3,2,1,0),(6,7,8,9,10,11)]
-    faces.extend((i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6))
-    mesh("Twisted axial fan blade",fan_set,points,faces,silver,.003)
+    fan_blade(fan_set,a)
     x,y = .104*math.cos(a),.104*math.sin(a)
     shaft("Fan hub fastener",fan_set,(x,y,-.042),(x,y,-.032),.009,fold,6)
 for r in (.109,.174,.241,.311,.384,.458,.532,.610,.683,.751):
@@ -437,13 +470,24 @@ box("Upper pipe weather collar",riser,(SPRAY_X,FRONT+.013,ROOF-.165),
     (.176,.085,.166),fold,.008)
 
 services = node("BASIN_UTILITY_CONNECTIONS",root,face="+Z")
-for name,x,z,r in (("MPT make-up",-.874,.313,.025),("FPT overflow",-.726,.253,.047),
-                    ("FPT drain",-1.102,.079,.033)):
-    tube(name+" welded support",services,(x,FRONT+.020,z),(x,FRONT-.019,z),
-         r+.012,r-.007,fold,30)
-    tube(name+" coupling mouth",services,(x,FRONT-.013,z),(x,FRONT-.056,z),
-         r,r-.006,bronze if name.startswith("MPT") else steel,30)
-    shaft(name+" recess",services,(x,FRONT+.012,z),(x,FRONT+.017,z),r-.007,fill_mat)
+for name,x,z,r,skins in (
+    ("MPT make-up",-.874,.313,.025,(front_lower_panel,)),
+    ("FPT overflow",-.726,.253,.047,(front_pan_sill,front_lower_panel)),
+    ("FPT drain",-1.102,.079,.033,(front_pan_sill,)),
+):
+    fitting = node(name,services,(x,FRONT,z))
+    bore = r-.006
+    cutter = shaft("Temporary basin bore",fitting,(0,-.075,0),(0,.102,0),bore,fold,32)
+    for skin in skins:
+        difference = skin.modifiers.new("Basin service bore","BOOLEAN")
+        difference.operation,difference.solver,difference.object = "DIFFERENCE","EXACT",cutter
+        bpy.context.view_layer.objects.active = skin
+        bpy.ops.object.modifier_apply(modifier=difference.name)
+    bpy.data.objects.remove(cutter,do_unlink=True)
+    tube("Welded support collar",fitting,(0,.048,0),(0,-.019,0),r+.012,bore,fold,32)
+    tube("Recessed service coupling mouth",fitting,(0,-.018,0),(0,-.056,0),
+         r,bore,bronze if name.startswith("MPT") else steel,32)
+    shaft("Dark interior beyond service socket",fitting,(0,.055,0),(0,.060,0),bore,fill_mat,32)
 
 # Small raised cabinet and nameplate details on the photographed connection face.
 badge = node("MANUFACTURER_BADGE",shell,(.949,FRONT+.022,2.916))
