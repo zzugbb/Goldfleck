@@ -202,6 +202,10 @@ export function buildContainment() {
     const trim = side === 1 ? nearRowTrim : root
     const z = side * aisleEdge
     box(roof, 'Continuous longitudinal header rail', [0, roofBeam, z], [2 * endX + .14, .070, .075], finish.frame, .004)
+    const beamUnderside = roofBeam - .035
+    box(roof, 'Folded carrier connecting the lower gasket to the roof rail',
+      [0, (beamUnderside + roofSealBottom) / 2, z],
+      [2 * endX + .14, beamUnderside - roofSealBottom + .004, .043], finish.frame, .002)
     box(roof, 'Continuous lower roof gasket', [0, roofSealBottom, z], [2 * endX, .012, .027], finish.seal)
     box(roof, 'Inset longitudinal trim', [0, roofBeam + .025, z], [2 * endX + .14, .012, .043], finish.edge, .002)
     for (const x of [-endX, endX]) {
@@ -215,6 +219,10 @@ export function buildContainment() {
         [.124, cabinetSealTop, .139], finish.frame, .003)
     }
     for (const border of [-pitch, 0, pitch]) {
+      // Each infill cassette has installation clearance. A fixed backing splice covers the joint.
+      box(trim, 'Gasketed backing splice at height-adapter joint',
+        [border, (equipmentRoof + roofSealBottom) / 2, z - side * .025],
+        [.021, roofSealBottom - equipmentRoof + .009, .037], finish.frame, .002)
       if (side < 0 && border >= 0) continue
       box(trim, 'Vertical brush carrier between racks', [border, equipmentRoof / 2, z + side * .065],
         [.024, equipmentRoof, .136], finish.frame, .002)
@@ -278,9 +286,11 @@ export function buildContainment() {
   box(bay, 'Floor contact sweep of the removable panel', [0, -bayHeight / 2 + .003, 0],
     [pitch - .036, .022, .027], finish.seal, .002)
   for (const x of [missingBay - pitch / 2, missingBay + pitch / 2]) {
-    box(root, 'Full-height jamb for empty-bay closure', [x, bayHeight / 2, -aisleEdge - .064], [.025, bayHeight, .160], finish.edge, .002)
-    box(root, 'Lateral compression seal for blanking panel', [x + Math.sign(missingBay - x) * .011, bayHeight / 2, -aisleEdge],
-      [.007, bayHeight, .041], finish.seal)
+    const jambHeight = cabinetSealTop + .004
+    box(root, 'Full-height jamb for empty-bay closure', [x, jambHeight / 2, -aisleEdge - .064],
+      [.025, jambHeight, .160], finish.edge, .002)
+    box(root, 'Lateral compression seal for blanking panel', [x + Math.sign(missingBay - x) * .011, jambHeight / 2, -aisleEdge],
+      [.007, jambHeight, .041], finish.seal)
     box(root, 'Flexible edge against adjacent rack rail', [x, bayHeight / 2, -aisleEdge - equipmentFrontSetback],
       [.038, bayHeight, .040], finish.seal, .002)
   }

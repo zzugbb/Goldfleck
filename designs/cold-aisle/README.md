@@ -4,7 +4,7 @@
 
 - 入口双滑门各退开 320 mm，整改后沿同一导轨合拢。门扇吊轮落在上轨承托面，承托面通过门头腹板固定。两侧底部导向轮让开门扇行程。透明门芯、压条、把手及门扇四周的密封分别建模。
 - A03 的 680 mm 为样板柜位节距，框内净开口小于节距。整改后，落地封板抵到两侧密封条。
-- B02 的 100 mm 表示柜顶封边与横梁密封条的名义间距，整改后装入折边补板。透明顶板始终在位，四块顶板按横梁间实际跨距裁切，板边落在横梁密封条上。近景可分辨面层、双层之间的筋和固定横梁。
+- B02 的 100 mm 表示柜顶封边与横梁密封条的名义间距，整改后装入折边补板。透明顶板始终在位，四块顶板按横梁间实际跨距裁切，板边落在横梁密封条上。两列顶梁下的密封条装在折边托槽内，柜间补板的安装余缝由固定背接条封住。近景可分辨面层、双层之间的筋和固定横梁。
 - 两排机柜沿用《供回》的 GB300 概览几何。中央采用架空地板送风示例，柜前进风，柜后排风。气流箭头用于读图，无测得风量、温度或计算流体动力学结果。样板不展示整房管路、风道机组及消防设施。
 
 ## 建模依据
@@ -17,4 +17,4 @@
 
 下载的是整改后的米制围护套件，Y 向上，X 沿通道。包含两端滑门、顶板、立柱和补板，不含机柜、地板、导视和气流。具有独立节点的部件包括 `Sliding_leaf_left`、`Sliding_leaf_right`、`A03_removable_rack_bay_blanking_panel` 和 `B02_removable_roof_height_adapter`。运行 `node --experimental-transform-types designs/cold-aisle/build-model.mjs` 可从同一模型代码重建，需 Node.js 22.18 或更新版本。
 
-运行 `node --experimental-transform-types --test designs/cold-aisle/model.test.mjs` 可复核顶板接缝、滑门承托与密封，以及 GLB 中的整改状态。
+运行 `node --experimental-transform-types --test designs/cold-aisle/model.test.mjs` 可复核顶板与封板周边、滑门全行程与密封，以及 GLB 中的整改状态。

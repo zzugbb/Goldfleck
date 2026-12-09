@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { Box3, Raycaster, Vector3 } from 'three'
+import { Box3, Mesh, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { aisleEdge, endX, openTravel, roofY } from './data.ts'
+import { aisleEdge, endX, missingBay, openTravel, pitch, roofY } from './data.ts'
 import { buildContainment } from './model.ts'
 
 const bounds = object => new Box3().setFromObject(object)
@@ -88,6 +88,61 @@ test('双滑门两端有承托，滚轮让开行程，密封贴合', () => {
   }
 })
 
+function assertPanelPerimeters(root) {
+  const joints = [-pitch, 0, pitch]
+  for (const side of [-1, 1]) {
+    for (const x of [-endX + .001, -1.02, -.34, .34, 1.02, endX - .001,
+      ...joints.flatMap(joint => [joint - .005, joint, joint + .005])]) {
+      for (const y of [2.352, 2.373, 2.402, 2.444, 2.452, 2.457, 2.466, 2.476, 2.485]) {
+        assert.ok(intersects(root, [x, y, side * .67], [0, 0, side], .44),
+          `顶梁或补板拼缝漏空 side=${side} x=${x} y=${y}`)
+      }
+    }
+  }
+  for (const x of [missingBay - pitch / 2 + .002, missingBay, missingBay + pitch / 2 - .002]) {
+    for (const y of [.003, .017, 1.1, 2.32, 2.335, 2.346]) {
+      assert.ok(intersects(root, [x, y, -.68], [0, 0, -1], .38), `空柜位封板边缘漏空 x=${x} y=${y}`)
+    }
+  }
+}
+
+test('整改后两列封边和空柜位封板在边缘连续', () => {
+  const { root } = buildContainment()
+  root.updateMatrixWorld(true)
+  assertPanelPerimeters(root)
+})
+
+test('门扇刚性部件在全部滑移行程内避开固定构件', () => {
+  const { root } = buildContainment()
+  const leaves = ['Entrance_double_sliding_door', 'Far_end_double_sliding_door'].flatMap(name => {
+    const door = root.getObjectByName(name)
+    return ['Sliding_leaf_left', 'Sliding_leaf_right'].map(leafName => door.getObjectByName(leafName))
+  })
+  const rigidMeshes = []
+  root.traverse(object => {
+    if (object instanceof Mesh && object.material.name !== 'Dark compression gasket') rigidMeshes.push(object)
+  })
+  const moving = new Map(leaves.map(leaf => [leaf, rigidMeshes.filter(mesh => mesh.parent === leaf)]))
+  const fixed = rigidMeshes.filter(mesh => !leaves.includes(mesh.parent))
+  root.updateMatrixWorld(true)
+  const fixtures = fixed.map(part => [part.name, bounds(part)])
+  const clearanceTolerance = .0015
+  for (const [leaf, panels] of moving) {
+    const start = panels.map(panel => bounds(panel))
+    leaf.position.z += Math.sign(leaf.position.z) * openTravel
+    root.updateMatrixWorld(true)
+    for (const [index, panel] of panels.entries()) {
+      // Only local Z changes, so the union of the two extreme boxes covers the whole translation.
+      const sweep = start[index].union(bounds(panel))
+      for (const [name, fixedBox] of fixtures) {
+        const overlap = sweep.clone().intersect(fixedBox).getSize(new Vector3())
+        assert.ok(Math.min(overlap.x, overlap.y, overlap.z) <= clearanceTolerance,
+          `${leaf.name} 的 ${panel.name} 穿入 ${name}`)
+      }
+    }
+  }
+})
+
 function assertDoorSealEnds(root) {
   for (const [name, side] of [['Entrance_double_sliding_door', -1], ['Far_end_double_sliding_door', 1]]) {
     const door = root.getObjectByName(name)
@@ -113,4 +168,5 @@ test('导出的 GLB 保留整改后的封闭和顶板接缝', async () => {
   for (const opening of Object.values(openings)) assert.ok(intersects(scene, ...opening))
   assertRoofSeams(scene)
   assertDoorSealEnds(scene)
+  assertPanelPerimeters(scene)
 })
