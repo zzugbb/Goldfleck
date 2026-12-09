@@ -5,7 +5,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
-  colors, equipment, equipmentIds, front, loadIds, rightWall, routeIds, routeOwners, routeSignal, terminals,
+  colors, equipment, equipmentIds, front, loadIds, physical, rightWall, routeIds, routeOwners, routeSignal, terminals,
   type Focus, type Mark, type Point, type View, type evaluate, type Route,
 } from './data.ts'
 import { buildSwitchroom } from './model.ts'
@@ -26,6 +26,8 @@ const marks: Record<Mark, Point> = {
   ...Object.fromEntries(loadIds.map(id => [id, terminals[id]])) as Record<typeof loadIds[number], Point>,
 }
 const routeCodes = new Set<Mark>(loadIds)
+const overheadRoutePoints = routeIds.filter(id => id !== 'battery')
+  .flatMap(id => Array.from(physical[id].points, point => new Vector3(...point)))
 const jacket = new Color('#23292b')
 const signalTint = new Color()
 const wireColor = new Color()
@@ -164,6 +166,7 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
   let transition: { at:number; eye:Vector3; center:Vector3; span:number; zoom:number } | undefined
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const projected = new Vector3(), tmp = new Vector3()
+  const viewRight = new Vector3(), viewUp = new Vector3()
   const observer = new ResizeObserver(resize)
   observer.observe(host)
 
@@ -175,11 +178,28 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
     return Math.max(next.width,next.height * width / height)
   }
 
-  function projection() {
+  function projection(fittedSpan = span) {
     Object.assign(camera, {
-      left: -span/2, right: span/2, top: span*height/(2*width), bottom: -span*height/(2*width),
+      left: -fittedSpan/2, right: fittedSpan/2,
+      top: fittedSpan*height/(2*width), bottom: -fittedSpan*height/(2*width),
     })
     camera.updateProjectionMatrix()
+  }
+
+  function overheadOverviewSpan() {
+    camera.updateMatrixWorld()
+    viewRight.setFromMatrixColumn(camera.matrixWorld,0)
+    viewUp.setFromMatrixColumn(camera.matrixWorld,1)
+    let horizontal = 0, vertical = 0
+    for (const point of overheadRoutePoints) {
+      tmp.copy(point).sub(controls.target)
+      horizontal = Math.max(horizontal, Math.abs(tmp.dot(viewRight)))
+      vertical = Math.max(vertical, Math.abs(tmp.dot(viewUp)))
+    }
+    // Reserve room for the leader lines and badges at either end of the ladder.
+    const usableWidth = Math.max(width*.65,width-64)
+    const usableHeight = Math.max(height*.65,height-116)
+    return Math.max(span,2*horizontal*width/usableWidth,2*vertical*width/usableHeight)
   }
 
   function resize() {
@@ -251,19 +271,22 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
 
   function draw(now: number) {
     raf = 0
+    let frameProgress = 1
     if (transition) {
       const to = frame(view,focus)
       const t = Math.min(1,(now-transition.at)/410)
       const k = 1-(1-t)**3
+      frameProgress = k
       camera.position.copy(transition.eye).lerp(tmp.fromArray(to.eye),k)
       controls.target.copy(transition.center).lerp(tmp.fromArray(to.center),k)
       span = transition.span+(frameSpan(to)-transition.span)*k
       camera.zoom = transition.zoom+(1-transition.zoom)*k
-      projection()
       controls.update()
       if (t === 1) cancelTransition()
       else requestDraw()
     }
+    const fit = view === 'ac' && focus === null ? overheadOverviewSpan() : span
+    projection(span+(fit-span)*frameProgress)
     renderer.render(scene,camera)
     placeMarkers()
   }
