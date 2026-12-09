@@ -10,11 +10,11 @@ type Point=readonly [number,number,number]
 type Frame={target:Point;eye:Point;width:number;height:number}
 const frames = {
   overview: { target: [0, 1.43, 0], eye: [-8.6, 6.65, 15.3], width: 13.55, height: 5.9 },
-  service: { target: [1.34, 1.45, 1.07], eye: [2.35, 2.00, 6.80], width: 3.0, height: 2.85 },
+  service: { target: [1.34, 1.45, 1.07], eye: [2.65, 1.86, 6.60], width: 3.0, height: 2.85 },
   end: { target: [5.93, 1.43, 0], eye: [11.0, 2.05, 1.50], width: 3.1, height: 3.32 },
   intake: { target: [-4.14, 1.78, 1.08], eye: [-5.32, 2.04, 7.05], width: 4.54, height: 2.38 },
   cooling: { target: [-4.39, 2.76, .03], eye: [-7.00, 8.5, 3.25], width: 4.37, height: 3.43 },
-  exhaust: { target: [-2.69, 3.00, 0], eye: [-5.73, 5.7, 4.13], width: 2.65, height: 1.83 },
+  exhaust: { target: [-2.69, 3.00, 0], eye: [1.75, 5.46, 4.4], width: 2.8, height: 1.92 },
 } satisfies Record<string, Frame>
 export type View=keyof typeof frames
 
@@ -22,7 +22,7 @@ export async function createScene(host:HTMLElement,onStatus:(status:'ready'|'una
   const renderer=new WebGLRenderer({alpha:true,antialias:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.toneMapping=ACESFilmicToneMapping
-  renderer.toneMappingExposure=.94
+  renderer.toneMappingExposure=.91
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=PCFShadowMap
   const canvas=renderer.domElement
@@ -40,7 +40,7 @@ export async function createScene(host:HTMLElement,onStatus:(status:'ready'|'una
   const room=new RoomEnvironment()
   const reflections=pmrem.fromScene(room,.018)
   stage.environment=reflections.texture
-  stage.environmentIntensity=.73
+  stage.environmentIntensity=.66
   room.dispose()
   pmrem.dispose()
   let asset
@@ -59,9 +59,9 @@ export async function createScene(host:HTMLElement,onStatus:(status:'ready'|'una
       object.receiveShadow=true
     }
   })
-  stage.add(asset,new HemisphereLight('#f1f5ff','#8c9185',1.22))
-  const sun=new DirectionalLight('#fff7ea',1.95)
-  sun.position.set(-4.7,11,7.2)
+  stage.add(asset,new HemisphereLight('#f1f5ff','#7d857e',.94))
+  const sun=new DirectionalLight('#fff5e7',2.12)
+  sun.position.set(-6.4,10.3,6.4)
   sun.castShadow=true
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.camera.left=sun.shadow.camera.bottom=-8.6
@@ -70,10 +70,10 @@ export async function createScene(host:HTMLElement,onStatus:(status:'ready'|'una
   sun.shadow.normalBias=.017
   sun.shadow.bias=-.00013
   stage.add(sun)
-  const rim=new DirectionalLight('#e5f0ff',1.05)
+  const rim=new DirectionalLight('#e5f0ff',.93)
   rim.position.set(4,3,-4)
   stage.add(rim)
-  const floor=new Mesh(new PlaneGeometry(28,28),new ShadowMaterial({color:new Color('#151b1e'),opacity:.43}))
+  const floor=new Mesh(new PlaneGeometry(28,28),new ShadowMaterial({color:new Color('#151b1e'),opacity:.38}))
   floor.rotation.x=-Math.PI/2
   floor.position.y=-.005
   floor.receiveShadow=true

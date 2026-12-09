@@ -13,10 +13,10 @@ const buttons=[zoomOut,zoomIn,reset,...views]
 const hints: Record<View, string> = {
   overview: '控制侧朝 +Z。布置时先对齐检修面、进风侧和向上的排热方向。',
   service: '门扇在外侧铰接。扳动中间的把手可带动锁杆，锁杆两端落入门框锁座。',
-  end: '电气端位于箱体 +X。双扇门从中缝向两侧打开，转角处保留装卸用角件。',
+  end: '电气端位于箱体 +X。每扇门外侧有四组铰链，内侧锁杆与上下锁座相接。',
   intake: '百叶向外下倾，叶片之间保持进风空隙，叶片后的深色区域是进风腔。',
   cooling: '六组风机从箱顶向上排出散热空气，防护网以下可见扇叶和导风圈。',
-  exhaust: '两个排烟筒各有独立的安装法兰、铰接防雨盖。图中以停机时盖板闭合的状态展示。',
+  exhaust: '烟筒从顶板格栅中的方形安装板穿出。两个防雨盖各有铰轴和配重，图中为停机闭合状态。',
 }
 const download=document.querySelector<HTMLAnchorElement>('#download')!
 download.href=new URL('./centum-force.glb',import.meta.url).href

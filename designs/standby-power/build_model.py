@@ -35,20 +35,22 @@ def material(name, rgb, roughness, metallic=0):
     return mat
 
 
-paint = material("Off-white powder-coated enclosure steel", "bcbdb7", .61, .12)
-frame = material("Satin off-white folded structural steel", "aaada8", .53, .20)
-blade = material("Galvanized louvre blades", "929791", .52, .32)
+paint = material("Off-white powder-coated enclosure steel", "b2b3b0", .54, .08)
+frame = material("Satin off-white folded structural steel", "a5a8a4", .48, .16)
+blade = material("Satin galvanized louvre blades", "9b9f9d", .48, .43)
 seal = material("EPDM compression seal", "30332f", .87)
 recess = material("Charcoal duct wall and acoustic lining", "232925", .91)
-silver = material("Satin zinc hardware and fasteners", "828980", .41, .71)
-stack = material("Heat-resistant graphite exhaust finish", "353937", .72, .45)
+silver = material("Satin zinc hardware and fasteners", "939993", .37, .69)
+stack = material("Heat-resistant graphite exhaust steel", "464b4d", .51, .66)
+stack_cap = material("Dark formed exhaust cap steel", "394043", .47, .60)
 fan = material("Dark cast fan blades", "4a5652", .64, .30)
 glass = material("Smoked inspection window", "263a37", .28, .16)
 screen = material("Unlit controller display", "385754", .4, .18)
 yellow = material("Safety identification yellow", "cda649", .59)
 red = material("Safety identification red", "a13f36", .58)
 blue = material("Safety identification blue", "497488", .60)
-grain(paint, "bcbdb7", seed=2059, mottling=.021, granules=.019)
+grain(paint, "b2b3b0", seed=2059, mottling=.018, granules=.023)
+grain(stack, "464b4d", seed=2078, mottling=.033, granules=.024)
 
 
 def group(name, parent=None, location=(0, 0, 0), angle=0, **extras):
@@ -65,8 +67,8 @@ def mesh(name, parent, vertices, faces, mat, bevel=0):
     geo.from_pydata(vertices, [], faces)
     geo.update()
     geo.materials.append(mat)
-    if mat == paint:
-        project_uv(geo, {0: 1.12})
+    if mat in (paint, stack):
+        project_uv(geo, {0: 1.12 if mat == paint else .47})
     obj = bpy.data.objects.new(name, geo)
     scene.collection.objects.link(obj)
     obj.parent = parent
@@ -145,12 +147,52 @@ def corrugated(parent, left, right, low, high):
           front+[(right,.068),(left,.068)], low, high, paint, .002)
 
 
+def face_plate(name, parent, profile, depth, thickness, mat, bevel=0):
+    plate = prism(name,parent,profile,depth,depth+thickness,mat,bevel)
+    plate.rotation_euler.x = math.pi/2
+    return plate
+
+
 def hinge(parent, x, z, leaf):
-    panel("Hinge fixed leaf", parent, x-.047, x+.047, z-.030, z+.030, frame, .031, -.044)
-    panel("Moving hinge tongue", parent, x+min(0,leaf*.084), x+max(0,leaf*.084),
-          z-.021, z+.021, paint, .034, -.060)
-    for a,b in [(-.041,-.020),(-.017,.017),(.020,.041)]:
-        rod("Hinge barrel", parent, (x,-.083,z+a), (x,-.083,z+b), .013, silver)
+    part = group("Door hinge", parent, (x,0,z))
+    panel("Folded jamb hinge seat",part,min(-leaf*.061,0),max(-leaf*.061,0),-.049,.049,
+          frame,.026,-.044)
+    profile = [(leaf*u,v) for u,v in ((-.021,-.033),(.041,-.033),(.104,-.021),
+                                      (.104,.021),(.041,.033),(-.021,.033))]
+    if leaf < 0:
+        profile.reverse()
+    face_plate("Tapered pressed hinge strap",part,profile,.048,.022,frame,.004)
+    for a,b in ((-.054,-.031),(-.027,.027),(.031,.054)):
+        rod("Exposed zinc hinge barrel",part,(0,-.081,a),(0,-.081,b),.0135,silver)
+    for local_x, local_z in ((-leaf*.029,-.035),(-leaf*.029,.035),(leaf*.076,0)):
+        rod("Hinge attachment head",part,(local_x,-.056,local_z),(local_x,-.074,local_z),
+            .0075,silver,8)
+
+
+def lock_hardware(parent, x, z, low, high, side, locking):
+    part = group("Door locking assembly",parent)
+    if locking:
+        rod("Vertical door locking rod",part,(x,-.077,low-.036),(x,-.077,high+.036),.012,silver)
+        for h in (low+.19,high-.19):
+            box("Rod bearing plate",part,(x,-.047,h),(.072,.011,.048),frame,.003)
+            tube("Rod bearing collar",part,(x,-.077,h-.018),.021,.0124,.036,silver,16)
+            for dx in (-.027,.027):
+                rod("Bearing screw",part,(x+dx,-.052,h),(x+dx,-.059,h),.007,silver,6)
+        for h in (low-.040,high+.040):
+            box("Cam striker bed",part,(x,-.052,h),(.087,.049,.027),frame,.004)
+            box("Rolled cam ear",part,(x,-.087,h),(.054,.026,.025),silver,.003)
+            for dx in (-.033,.033):
+                rod("Cam striker screw",part,(x+dx,-.072,h),(x+dx,-.080,h),.007,silver,6)
+    else:
+        box("Quarter-turn latch escutcheon",part,(x,-.049,z),(.053,.016,.061),frame,.005)
+    rod("Lock handle spindle",part,(x,-.049,z),(x,-.098,z),.019,silver)
+    profile = [(x-side*u,z+v) for u,v in ((-.024,-.012),(.040,-.012),(.079,-.018),
+                 (.146,-.018),(.162,-.010),(.162,.011),(.138,.020),(.077,.018),(.040,.012),(-.024,.012))]
+    if side > 0:
+        profile.reverse()
+    face_plate("Pressed operating lever",part,profile,.093,.018,silver,.003)
+    box("Keeper bracket on door leaf",part,(x-side*.096,-.058,z),(.050,.029,.045),frame,.003)
+    rod("Keeper pivot",part,(x-side*.096,-.071,z),(x-side*.096,-.099,z),.010,silver,10)
 
 
 def symbols(parent, x, z):
@@ -165,28 +207,26 @@ def symbols(parent, x, z):
             rod("Safety decal", parent, (center,-.048,z), (center,-.050,z), .015, mat, 16)
 
 
-def door(parent, name, left, right, low, high, leaves=2, locking=True):
-    part = group(name, parent, piece="service door")
-    panel("Raised welded jamb", part, left-.040, right+.040, low-.046, high+.045, frame, .052, -.004)
-    panel("Continuous gasket", part, left-.009, right+.009, low-.015, high+.014, seal, .064, -.010)
+def door(parent, name, left, right, low, high, *, leaves=2, locking=True,
+         hinge_count=3, hinge_on_right=False):
+    part = group(name,parent,piece="service door")
+    panel("Folded door jamb",part,left-.049,right+.049,low-.054,high+.054,frame,.056,-.007)
+    panel("Continuous EPDM door gasket",part,left-.014,right+.014,low-.021,high+.021,
+          seal,.067,-.012)
     pitch = (right-left)/leaves
     for i in range(leaves):
-        start, end = left+i*pitch+.006, left+(i+1)*pitch-.006
-        panel("Folded steel door leaf", part, start, end, low, high, paint, .052, -.018)
-        outer = start+.009 if i == 0 else end-.009
-        side = 1 if i == 0 else -1
-        for z in (low+.135, (high+low)/2, high-.135):
-            hinge(part,outer,z,side)
-        rod_x = end-.067 if i == 0 else start+.067
-        z = low+(high-low)*.43
-        if locking:
-            rod("Vertical door locking rod",part,(rod_x,-.073,low-.041),(rod_x,-.073,high+.041),.013,silver)
-            for h in (low+.19,high-.19,low-.031,high+.031):
-                box("Rod guides and end keepers",part,(rod_x,-.053,h),(.057,.050,.036),frame,.003)
-        rod("Lock handle spindle",part,(rod_x,-.047,z),(rod_x,-.113,z),.018,silver)
-        rod("Folded operating lever",part,(rod_x,-.111,z),(rod_x-side*.142,-.111,z-.006),.012,silver)
-        box("Handle catch",part,(rod_x-side*.096,-.050,z-.008),(.046,.034,.042),frame,.003)
-        symbols(part,rod_x-side*.228,z+.108)
+        start,end = left+i*pitch+.008,left+(i+1)*pitch-.008
+        panel("Folded steel door leaf",part,start,end,low,high,paint,.048,-.022)
+        right_hinge = i == 1 or hinge_on_right
+        outer = end-.008 if right_hinge else start+.008
+        side = -1 if right_hinge else 1
+        positions = (.09,.30,.62,.89) if hinge_count == 4 else (.13,.50,.86)
+        for height in positions:
+            hinge(part,outer,low+(high-low)*height,side)
+        x = start+.074 if right_hinge else end-.074
+        z = low+(high-low)*.47
+        lock_hardware(part,x,z,low,high,side,locking)
+        symbols(part,x-side*.280,z+.112)
     return part
 
 
@@ -204,7 +244,7 @@ def window(parent, x, z, width, height, radius, glazing=glass):
           .020,.023,glazing,.002)
 
 
-def louvres(parent, name, x0, x1, z0, z1, rows, columns):
+def louvres(parent, name, x0, x1, z0, z1, rows, columns, hinge_side=0):
     part = group(name,parent,piece="louvre assembly")
     panel("Recessed air duct",part,x0,x1,z0,z1,recess,.032,.230)
     border = .049
@@ -229,6 +269,10 @@ def louvres(parent, name, x0, x1, z0, z1, rows, columns):
     for x in (x0+.023,x1-.023):
         for z in (z0+.096,(z0+z1)/2,z1-.096):
             rod("Louvre frame fastener",part,(x,-.024,z),(x,-.029,z),.009,silver,8)
+    if hinge_side:
+        x = x0+.031 if hinge_side == 1 else x1-.031
+        for height in (.11,.39,.64,.90):
+            hinge(part,x,z0+(z1-z0)*height,hinge_side)
     return part
 
 
@@ -282,27 +326,39 @@ for side in (front,rear):
     corrugated(side,-.222,.420,.584,2.045)
     corrugated(side,5.104,5.194,.185,2.744)
     vents = group("COOLING_AIR_INTAKES",side)
-    for i,x in enumerate((-5.90,-4.10)):
-        louvres(vents,f"RADIATOR_INTAKE_{i+1}",x,x+1.72,1.01,2.55,19,2)
+    for left,right in ((-5.962,-5.880),(-2.402,-2.307)):
+        panel("Recessed radiator bay jamb",vents,left,right,1.01,2.556,frame,.054,.109)
+    panel("Joining channel behind paired frames",vents,-4.233,-4.059,1.009,2.557,frame,.072,.065)
+    for i,(left,right,hinge_side) in enumerate(((-5.90,-4.158,1),(-4.124,-2.382,-1)),1):
+        louvres(vents,f"RADIATOR_INTAKE_{i}",left,right,1.01,2.55,20,2,hinge_side)
     for a,b in [(-5.91,-5.16),(-5.145,-4.03),(-4.016,-3.24),(-3.224,-2.36)]:
-        panel("Lower removable access cover",side,a,b,.211,.899,paint,.052,-.003)
+        cover = panel("Lower removable access cover",side,a,b,.211,.899,paint,.052,-.003)
+        if side == front and a == -5.145:
+            interface_cover = cover
         for x in (a+.037,b-.037):
             for z in (.247,.860):
                 rod("Access cover captive screw",side,(x,-.028,z),(x,-.033,z),.009,silver,8)
     if side == front:
         interface = group("CAPPED_FUEL_INTERFACE",side)
         for x,z in ((-4.97,.781),(-4.82,.319),(-4.24,.551)):
-            plate = group("Recessed capped interface",interface,(x,-.025,z))
+            cutter = rod("Temporary cover bore",interface,(x,-.073,z),(x,.057,z),.063,recess,32)
+            hole = interface_cover.modifiers.new("Recessed tank interface opening", "BOOLEAN")
+            hole.operation, hole.solver, hole.object = "DIFFERENCE", "EXACT", cutter
+            bpy.context.view_layer.objects.active = interface_cover
+            bpy.ops.object.modifier_apply(modifier=hole.name)
+            bpy.data.objects.remove(cutter, do_unlink=True)
+            plate = group("Recessed capped interface",interface,(x,.008,z))
             plate.rotation_euler.x = math.pi/2
-            tube("Recessed protection rim",plate,(0,0,0),.067,.050,.006,frame,24)
-            rod("Dark protective blank",plate,(0,0,0),(0,0,.004),.050,recess,24)
+            tube("Rolled edge of recessed port",plate,(0,0,0),.065,.050,.040,frame,32)
+            rod("Recessed protective blind",plate,(0,0,-.007),(0,0,.005),.054,recess,28)
     panel("Structural transom below radiator louvres",side,-5.93,-2.31,.904,1.008,frame)
-    corrugated(side,-5.93,-2.31,2.56,2.74)
+    panel("Folded header above cooling bay",side,-5.93,-2.31,2.548,2.748,frame,.050,.005)
+    panel("Folded sill closure above base rail",side,-5.96,5.95,.148,.214,frame,.051,.048)
     corrugated(side,-2.30,-1.12,.21,2.74)
     panel("Lower service cover",side,-2.22,-1.17,.28,1.22)
     symbols(side,-1.75,1.02)
     panel("Cooling compartment division post",side,-1.13,-1.008,.175,2.75,frame)
-    small = door(side,"AUXILIARY_ACCESS_DOOR",-.99,-.27,.64,1.96,1,False)
+    small = door(side,"AUXILIARY_ACCESS_DOOR",-.99,-.27,.64,1.96,leaves=1,locking=False,hinge_on_right=True)
     window(small,-.65,1.59,.38,.29,.084)
     panel("Recessed emergency control surround",side,-.202,.12,1.345,1.772,frame)
     panel("Recessed emergency control",side,-.166,.084,1.39,1.725,recess,.022,-.040)
@@ -328,7 +384,7 @@ for side in (front,rear):
                 rod("Controller membrane keys",controls,(x+a,-.071,1.454),(x+a,-.076,1.454),.012,frame,12)
             symbols(controls,x-.06,1.21)
     else:
-        door(side,"REAR_ELECTRICAL_ACCESS",2.28,4.42,1.03,2.06,2,False)
+        door(side,"REAR_ELECTRICAL_ACCESS",2.28,4.42,1.03,2.06,locking=False)
     panel("Recessed lifting hardpoint surround",side,4.79,5.145,.265,.534,frame)
     for x in (4.885,5.042):
         rod("Recessed fitting cover",side,(x,-.04,.398),(x,-.052,.398),.061,silver)
@@ -338,14 +394,14 @@ for side in (front,rear):
 rear.scale.y = -1
 
 service_end = group("END_ELECTRICAL_DOUBLE_DOOR",root,(X-.129,0,0),math.pi/2)
-door(service_end,"END_SERVICE_LEAVES",-1.005,1.005,.192,2.68)
+door(service_end,"END_SERVICE_LEAVES",-1.005,1.005,.192,2.68,hinge_count=4)
 radiator_end = group("RADIATOR_END_ACCESS",root,(-X+.129,0,0),-math.pi/2)
 for x in (-.925,-.695,.695,.925):
     panel("Pressed end cheek",radiator_end,x-.109,x+.109,.171,2.71)
     for z in (.46,.81,1.16,1.51,1.86,2.21,2.55):
         panel("End cheek cross fold",radiator_end,x-.107,x+.107,z,z+.034,frame,.022,-.047)
-top_hatch = door(radiator_end,"RADIATOR_END_UPPER_HATCH",-.636,.636,.971,2.68,1,False)
-bottom_hatch = door(radiator_end,"RADIATOR_END_LOWER_HATCH",-.636,.636,.210,.921,1,False)
+top_hatch = door(radiator_end,"RADIATOR_END_UPPER_HATCH",-.636,.636,.971,2.68,leaves=1,locking=False,hinge_on_right=True)
+bottom_hatch = door(radiator_end,"RADIATOR_END_LOWER_HATCH",-.636,.636,.210,.921,leaves=1,locking=False,hinge_on_right=True)
 for part,z in ((top_hatch,1.684),(bottom_hatch,.53)):
     window(part,.10,z,.127,.486,.062)
     panel("Fluid sight gauge",part,.086,.114,z-.172,z+.144,red,.008,-.066)
@@ -353,7 +409,7 @@ window(radiator_end,-.830,1.66,.122,.422,.061)
 window(radiator_end,.830,1.52,.122,.422,.061)
 
 roof = group("SEGMENTED_ROOF",root)
-box("Removable engine roof",roof,(1.65,0,2.821),(8.73,WIDTH-.151,.090),paint,.012)
+box("Removable engine roof",roof,(1.784,0,2.821),(8.462,WIDTH-.151,.090),paint,.012)
 for x in (-1.058,5.974):
     box("Raised roof seam",roof,(x,0,2.864),(.055,WIDTH-.173,.030),frame,.008)
 for y in (-1.028,1.028):
@@ -391,27 +447,42 @@ for ix,x in enumerate((-5.43,-4.43,-3.43)):
 
 exhaust = group("TWIN_VERTICAL_EXHAUST",root,airflow="combustion exhaust",
                 projection_above_body_mm=504, dimension_basis="photo estimate")
-box("Exhaust service deck",exhaust,(-2.824,0,2.820),(.236,WIDTH-.18,.092),paint,.008)
-for i,y in enumerate((-.520,.520)):
-    part = group(f"EXHAUST_STACK_{i+1}",exhaust,(-2.70,y,0))
-    # Independent mounting pads and collars beneath each rain-capped open tube.
-    box("Removable exhaust seal plate",part,(0,0,2.840),(.521,.468,.092),paint,.008)
-    tube("Bolted deck flange",part,(0,0,2.884),.244,.160,.018,stack,48)
-    tube("Exhaust vertical tube with open bore",part,(0,0,2.884),.180,.163,.490,stack,48)
-    tube("Rolled rim",part,(0,0,3.353),.187,.158,.020,silver,48)
-    cap_outline = [(.192*math.cos(a),.192*math.sin(a)) for a in (math.tau*j/48 for j in range(48))]
-    prism("Closed rain cap disc",part,cap_outline,3.377,MODEL_HEIGHT,stack,.003)
-    box("Rain cap hinge mount",part,(.185,0,3.351),(.070,.065,.056),stack,.004)
-    rod("Rain cap hinge pin",part,(.202,-.047,3.366),(.202,.047,3.366),.011,silver)
-    box("Counterweight hinge arm",part,(.218,0,3.360),(.062,.037,.015),stack,.003)
-    for j in range(8):
-        a = math.tau*j/8
-        x,y = .218*math.cos(a),.218*math.sin(a)
-        rod("Exhaust flange hex bolt",part,(x,y,2.899),(x,y,2.912),.012,silver,6)
+deck = group("EXHAUST_SERVICE_GRATING",exhaust)
+box("Set-back deck beneath grating",deck,(-2.665,0,2.782),(.55,2.25,.052),recess,.004)
+for x in (-2.929,-2.448):
+    box("Long edge of pressed grating frame",deck,(x,0,2.843),(.028,2.245,.033),frame,.003)
+for y in (-1.105,0,1.105):
+    box("Cross edge of pressed grating frame",deck,(-2.689,y,2.843),(.49,.022,.032),frame,.003)
 
-# A narrow roof strip behind the twin stack mounting plates closes the visible deck.
-for y,w in ((0,.55),(-.903,.29),(.903,.29)):
-    box("Roof seams between exhaust mounting plates",roof,(-2.697,y,2.821),(.465,w,.086),paint,.006)
+for i,y in enumerate((-.520,.520)):
+    # Each panel surrounds a lower, square exhaust mounting plate.
+    part = group(f"EXHAUST_STACK_{i+1}",exhaust,(-2.70,y,0))
+    box("Recessed square mounting plate",part,(0,0,2.826),(.426,.444,.035),stack_cap,.004)
+    tube("Bolted exhaust collar",part,(0,0,2.842),.201,.160,.034,stack,48)
+    tube("Exhaust vertical tube with open bore",part,(0,0,2.866),.170,.154,.510,stack,48)
+    tube("Dark rolled steel rim",part,(0,0,3.357),.176,.151,.018,stack_cap,48)
+    cap_outline = [(.181*math.cos(a),.181*math.sin(a)) for a in (math.tau*j/48 for j in range(48))]
+    prism("Folded closed rain cap",part,cap_outline,3.375,MODEL_HEIGHT,stack_cap,.004)
+    # An axle bracket fastened to the tube and a bent lever anchored to the lid.
+    for side in (-1,1):
+        box("Cap axle bracket cheek",part,(.174,side*.028,3.345),(.045,.014,.050),stack_cap,.003)
+    rod("Rain cap cross pin",part,(.188,-.041,3.356),(.188,.041,3.356),.009,silver)
+    box("Rain cap welded pivot tab",part,(.172,0,3.376),(.046,.033,.018),stack_cap,.003)
+    box("Counterweight lever from cap pivot",part,(.222,0,3.369),(.113,.032,.014),stack_cap,.005)
+    rod("Rounded counterweight",part,(.271,-.022,3.365),(.271,.022,3.365),.016,stack_cap,16)
+    for x in (-.175,.175):
+        for offset in (-.183,.183):
+            rod("Square plate hex fixing",part,(x,offset,2.843),(x,offset,2.858),.010,silver,6)
+
+    # Cross straps sit below the bearing bars and leave real openings.
+    for dy in (-.530,-.421,-.313,-.247,.247,.313,.421,.530):
+        box("Grating load bar",deck,(-2.689,y+dy,2.853),(.454,.009,.021),silver)
+    for dx in (-.193,-.137,-.081,-.027,.028,.084,.139,.194):
+        for direction in (-1,1):
+            box("Grating cross strap",deck,(-2.689+dx,y+direction*.382,2.843),
+                (.006,.319,.009),silver)
+    for x in (-2.921,-2.465):
+        box("Grating strip beside stack collar",deck,(x,y,2.850),(.012,.49,.017),silver)
 
 bpy.context.view_layer.update()
 dependency_graph = bpy.context.evaluated_depsgraph_get()
