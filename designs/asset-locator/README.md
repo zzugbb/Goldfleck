@@ -7,7 +7,9 @@
 
 两栋楼、四个房间和三十二台机柜均为样板资产。楼栋和楼层使用剖视，楼层上的机房标记指向门槛。两排机柜进风面相对，中央留出 1.23 米标称净宽。 [Schneider Electric 机房平面规划](https://download.se.com/files?p_Doc_Ref=SPD_VAVR-6KYMZ7_EN)
 
-单柜可直接切换正面和背面，观察柜号、锁扣、分体后门、排风孔和顶部进线槽。导出的 GLB 保留场地、楼栋、楼层、房间及机柜节点，单位为米。机柜及建筑采用通用工业构造，尺寸和告警读数均为样板设定。 [Schneider Electric NetShelter SX](https://www.se.com/us/en/product-range/61821-apc-netshelter-sx-enclosures/) · [Kingspan 数据中心百叶](https://lightairandwater.kingspan.com/data-centres/data-centres-louvres-facade-ventilation/)
+单柜默认隐藏柜门便于查设备，可显示柜门并切换正背面。A 栋是通用 19 英寸计算柜，每柜八台 4U 服务器。B 栋是网络交换柜，在 U34 和 U38 安装两台 1U 交换机，沿用《风液机房》的 SN4700 设备几何。背面两台交换机各接入两侧的 A/B 路 PDU，AL-238 对应 B-101 的 R03，模型上该柜的 B 路指示灯熄灭。机柜设备数量、配电走线和告警读数为样板设定。 [NVIDIA SN4700 正反面构造](https://networking-docs.nvidia.com/sn4000hw/introduction)
+
+导出的 GLB 保留场地、楼栋、楼层、房间、机柜及设备节点，单位为米。柜门可独立控制。 [Schneider Electric NetShelter SX](https://www.se.com/us/en/product-range/61821-apc-netshelter-sx-enclosures/) · [Kingspan 数据中心百叶](https://lightairandwater.kingspan.com/data-centres/data-centres-louvres-facade-ventilation/)
 
 ```sh
 node --experimental-transform-types --no-warnings designs/asset-locator/build-model.mjs

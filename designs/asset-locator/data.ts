@@ -26,10 +26,11 @@ export type Place=
   | {level:'room';building:Building;floor:Floor}
   | ({level:'rack'}&RackAddress)
 
-export type Alert={id:string;title:string;state:'open'|'resolved';severity:'urgent'|'warning';time:string;reading:string;location:RackAddress}
+export const networkPowerLoss={building:'b',floor:1,rack:'R03'} as const satisfies RackAddress
+export type Alert={id:string;title:string;state:'open'|'resolved';severity:'urgent'|'warning';time:string;reading:string;location:RackAddress;inspectBack?:boolean}
 export const alerts:readonly Alert[]=[
   {id:'AL-241',title:'机柜进风温度偏高',state:'open',severity:'warning',time:'10:48',reading:'进风 32.4 °C',location:{building:'a',floor:2,rack:'R03'}},
-  {id:'AL-238',title:'机柜 B 路输入中断',state:'open',severity:'urgent',time:'10:44',reading:'B 路输入 0 V',location:{building:'b',floor:1,rack:'R03'}},
+  {id:'AL-238',title:'机柜 B 路输入中断',state:'open',severity:'urgent',time:'10:44',reading:'B 路输入 0 V',location:networkPowerLoss,inspectBack:true},
   {id:'AL-226',title:'上联链路恢复',state:'resolved',severity:'warning',time:'10:36',reading:'上联已恢复',location:{building:'b',floor:2,rack:'R06'}},
   {id:'AL-219',title:'管理探测恢复',state:'resolved',severity:'warning',time:'10:28',reading:'探测响应正常',location:{building:'a',floor:1,rack:'R02'}},
 ]

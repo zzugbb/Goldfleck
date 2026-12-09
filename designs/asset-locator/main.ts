@@ -19,9 +19,10 @@ const detailTitle=element('detail-title')
 const returnCampus=element('return-campus')
 const rackViews=element('rack-views')
 const rackViewButtons=[...rackViews.querySelectorAll('button')]
+const rackDoors=element<HTMLButtonElement>('rack-doors')
 const canvasControls=[
   element<HTMLButtonElement>('zoom-out'),element<HTMLButtonElement>('reset'),element<HTMLButtonElement>('zoom-in'),
-  ...rackViewButtons,
+  ...rackViewButtons,rackDoors,
 ]
 element<HTMLAnchorElement>('download').href=new URL('./asset-locator.glb',import.meta.url).href
 
@@ -222,11 +223,15 @@ function render(saved?:CameraState){
   stage.dataset.place=place.level
   stage.dataset.address=place.level==='rack'?nodeId(place):''
   rackViews.hidden=place.level!=='rack'
+  rackDoors.hidden=place.level!=='rack'
+  rackDoors.setAttribute('aria-pressed','false')
   element('view-label').textContent=levelLabel[place.level]
   element('stage-location').textContent=place.level==='campus'?'园区样板':walk(place).slice(1).map(item=>item.label).join(' › ')
   const hint=element('stage-hint')
-  hint.textContent=place.level==='rack'?'单柜查看 · 可旋转':place.level==='campus'?'点楼栋进入分层':'点标记继续定位'
-  scene?.set(place,selected?.location,selected?.state,saved)
+  hint.textContent=place.level==='rack'
+    ?place.building==='a'?'计算柜 · 8 台服务器':'网络柜 · 2 台交换机'
+    :place.level==='campus'?'点楼栋进入分层':'点标记继续定位'
+  scene?.set(place,selected?.location,selected?.state,saved,selected?.inspectBack)
 }
 function setGraphics(status:Graphics){
   graphics=status
@@ -253,6 +258,11 @@ element('zoom-out').addEventListener('click',()=>scene?.zoom(1/1.22))
 element('zoom-in').addEventListener('click',()=>scene?.zoom(1.22))
 element('reset').addEventListener('click',()=>scene?.reset())
 rackViewButtons.forEach(control=>control.addEventListener('click',()=>scene?.setRackView(control.dataset.rackView==='back')))
+rackDoors.addEventListener('click',()=>{
+  const visible=rackDoors.getAttribute('aria-pressed')!=='true'
+  rackDoors.setAttribute('aria-pressed',String(visible))
+  scene?.setDoors(visible)
+})
 viewer.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&place.level!=='campus')navigate(parentPlace(place))
 })
@@ -263,6 +273,6 @@ setGraphics('loading')
 render()
 void import('./scene.ts').then(async ({createScene})=>{
   scene=await createScene(model,markerHost,place,setGraphics)
-  scene.set(place,selected?.location,selected?.state)
+  scene.set(place,selected?.location,selected?.state,undefined,selected?.inspectBack)
   setGraphics('ready')
 }).catch(()=>setGraphics('unavailable'))

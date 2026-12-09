@@ -41,7 +41,10 @@
           <div id="markers" class="markers" role="group" aria-label="模型位置标记"></div>
           <p id="notice" class="notice" role="status">正在加载三维模型…</p>
         </div>
-        <p class="stage-caption"><strong id="stage-location"></strong><span id="stage-hint"></span></p>
+        <div class="stage-caption">
+          <strong id="stage-location"></strong><span id="stage-hint"></span>
+          <button type="button" id="rack-doors" aria-pressed="false" hidden>显示柜门</button>
+        </div>
         <div id="mobile-racks" class="mobile-racks" role="group" aria-label="选择机柜" hidden></div>
       </section>
       <aside class="inspector" aria-labelledby="inspector-title">

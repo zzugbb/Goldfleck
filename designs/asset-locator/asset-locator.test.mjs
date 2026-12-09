@@ -77,17 +77,35 @@ test('导出的 GLB 可按位置找到每个机柜，孔格是模型几何',asyn
         const coords=coordinates(structure,storey,room,exported)
         assert.ok(coords.every((value,axis)=>Math.abs(value-rackPoint(location)[axis])<.00001),exported.name)
         positions.add(coords.join('/'))
-        const children=exported.children.map(index=>json.nodes[index])
-        const rear=children.find(node=>node.name==='Split perforated rear door')
+        const front=child(exported,'Front_door_'+nodeId(location))
+        const rear=child(exported,'Rear_door_'+nodeId(location))
+        const parts=node=>node.children.map(index=>json.nodes[index])
         const geometries=[
-          children.find(node=>node.name==='Continuous open mesh of front door'),
-          rear.children.map(index=>json.nodes[index]).find(node=>node.name==='Continuous open mesh of rear doors'),
+          parts(front).find(node=>node.name==='Continuous open mesh of front door'),
+          parts(rear).find(node=>node.name==='Continuous open mesh of rear doors'),
         ]
         for(const {mesh} of geometries){
           const vertices=json.meshes[mesh].primitives[0].attributes.POSITION
           assert.ok(json.accessors[vertices].count>5000,'确认前后门板使用开孔几何')
         }
-        assert.ok(children.some(node=>node.name==='Identity plaque '+rack))
+        assert.ok(parts(front).some(node=>node.name==='Identity plaque '+rack))
+        if(building==='a'){
+          const compute=parts(exported).find(node=>node.name==='Compute_equipment')
+          assert.equal(parts(compute).filter(node=>node.name==='Recessed four-unit chassis fascia').length,8)
+          assert.ok(!parts(exported).some(node=>node.name==='Network_equipment'))
+        }else{
+          const network=parts(exported).find(node=>node.name==='Network_equipment')
+          assert.deepEqual(parts(network).filter(node=>node.name.startsWith('SN4700_U')).map(node=>node.extras),[
+            {unit:34,ports:32,fans:6},{unit:38,ports:32,fans:6},
+          ])
+          for(const feed of ['A','B']){
+            const pdu=parts(network).find(node=>node.name==='Rear_vertical_PDU_'+feed)
+            const input=feed==='B'&&floor===1&&rack==='R03'?'lost':'available'
+            assert.deepEqual(pdu.extras,{feed,input})
+            assert.equal(parts(network).filter(node=>node.name==='Switch-to-PDU '+feed+' cord').length,2)
+          }
+          assert.ok(!parts(exported).some(node=>node.name==='Compute_equipment'))
+        }
       }
     }
   }

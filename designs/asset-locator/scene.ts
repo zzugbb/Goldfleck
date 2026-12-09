@@ -45,7 +45,9 @@ function framing(place:Place,back=false):Framing{
   const [rx,ry,rz]=rackPoint(place)
   const front=rackLocal(place.building,place.rack).yaw===0?1:-1
   const side=back?-front:front
-  return {target:[rx,ry+1.09,rz],eye:[rx+side*1.42,ry+2.25,rz+side*5.6],width:3.05,height:2.88}
+  const offset=place.building==='b'?(back?0:.69):1.42
+  const height=place.building==='b'?1.90:2.25
+  return {target:[rx,ry+1.09,rz],eye:[rx+side*offset,ry+height,rz+side*5.6],width:3.05,height:2.88}
 }
 
 export async function createScene(
@@ -263,14 +265,31 @@ export async function createScene(
     camera.position.set(...view.eye)
     controls.target.set(...view.target)
     camera.zoom=view.zoom
+    centerNetworkEquipment()
     fit()
     controls.update()
     draw()
   }
 
-  function set(next:Place,target?:RackAddress,tone?:string,saved?:CameraState){
+  function centerNetworkEquipment(){
+    if(place.level!=='rack'||place.building!=='b')return
+    const targetY=floorY(place.floor)+1.09+Math.min(.56,Math.max(0,(camera.zoom-1)*.44))
+    camera.position.y+=targetY-controls.target.y
+    controls.target.y=targetY
+  }
+
+  function setDoors(visible:boolean){
+    if(place.level!=='rack')return
+    const key=nodeId(place)
+    show('Front_door_'+key,visible)
+    show('Rear_door_'+key,visible)
+    draw()
+  }
+
+  function set(next:Place,target?:RackAddress,tone?:string,saved?:CameraState,inspectBack=false){
     place=next
     const close=place.level==='room'||place.level==='rack'
+    const isolatedRack=next.level==='rack'?next.rack:undefined
     show('Campus_paving',!close)
     for(const building of buildingIds){
       const active=place.level!=='campus'&&place.building===building
@@ -287,7 +306,10 @@ export async function createScene(
         show('Corridor_'+key,!close)
         for(const rack of racks){
           // Rack inspection isolates the target. Return to the room to see all neighbours.
-          show('Rack_'+nodeId({building,floor,rack}),place.level!=='rack'||rack===place.rack)
+          const rackKey=nodeId({building,floor,rack})
+          show('Rack_'+rackKey,!isolatedRack||rack===isolatedRack)
+          show('Front_door_'+rackKey,!isolatedRack)
+          show('Rear_door_'+rackKey,!isolatedRack)
         }
       }
     }
@@ -299,7 +321,7 @@ export async function createScene(
       outlineMaterial.color=new Color(tone==='resolved'?'#96e3ce':'#ffc572')
     }
     setMarkers()
-    reset(saved)
+    reset(saved,next.level==='rack'&&inspectBack)
   }
 
   function setMarkers(){
@@ -312,12 +334,14 @@ export async function createScene(
   resize()
   const getCamera=():CameraState=>({eye:camera.position.toArray(),target:controls.target.toArray(),zoom:camera.zoom})
   return {
-    set,setMarkers,getCamera,reset,
+    set,setMarkers,getCamera,reset,setDoors,
     setRackView(back:boolean){
       if(place.level==='rack')reset(undefined,back,camera.zoom)
     },
     zoom(factor:number){
       camera.zoom=Math.max(.76,Math.min(3.4,camera.zoom*factor))
+      centerNetworkEquipment()
+      controls.update()
       camera.updateProjectionMatrix()
       draw()
     },

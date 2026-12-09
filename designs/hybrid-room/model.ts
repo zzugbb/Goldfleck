@@ -236,7 +236,7 @@ function networkMountingRails(group:Group) {
   holes.dispose()
 }
 
-function networkSwitch(group:Group,unit:number) {
+function networkSwitch(group:Group,unit:number,wired=true) {
   const sw=named(`SN4700_U${unit}`,group)
   const y=unitCenter(unit)
   const rear=networkFront-.566
@@ -257,7 +257,7 @@ function networkSwitch(group:Group,unit:number) {
       box(sw,[.0201,.0010,.027],[x,slotY+side*.0053,networkFront-.011],materials.cage)
       box(sw,[.0009,.010,.027],[x+side*.0100,slotY,networkFront-.011],materials.cage)
     }
-    if(!patched.includes(index))continue
+    if(!wired||!patched.includes(index))continue
     box(sw,[.0184,.0087,.041],[x,slotY,networkFront+.006],materials.cage,.0006)
     box(sw,[.012,.0082,.018],[x,slotY,networkFront+.032],materials.handle,.0007)
     cylinder(sw,.0038,.018,[x,slotY,networkFront+.047],materials.handle,[0,0,1],10)
@@ -288,13 +288,22 @@ function networkSwitch(group:Group,unit:number) {
     box(sw,[.077,.039,.016],[x,0,rear-.006],materials.rail,.0016)
     box(sw,[.024,.017,.0025],[x+side*.013,0,rear-.015],materials.recess,.0009)
     box(sw,[.006,.025,.009],[x-side*.027,0,rear-.017],materials.release,.001)
-    if(side<0)box(sw,[.022,.015,.024],[x-.013,0,rear-.027],materials.handle,.002)
+    if(wired&&side<0)box(sw,[.022,.015,.024],[x-.013,0,rear-.027],materials.handle,.002)
   }
-  tube(group,[[-.185,y,rear-.038],[-.185,y,rear-.128],[-.288,y,rear-.162],[-.31,y-.049,-.305]],.0053,materials.cable,.034)
-  box(group,[.023,.015,.023],[-.31,y-.049,-.303],materials.handle,.0015)
+  if(wired){
+    tube(group,[[-.185,y,rear-.038],[-.185,y,rear-.128],[-.288,y,rear-.162],[-.31,y-.049,-.305]],.0053,materials.cable,.034)
+    box(group,[.023,.015,.023],[-.31,y-.049,-.303],materials.handle,.0015)
+  }
   mergeParts(sw)
+  return sw
 }
 
+export function buildSn4700(){
+  const sw=networkSwitch(new Group(),1,false)
+  sw.removeFromParent()
+  sw.position.y=0
+  return sw
+}
 function rackBody(group:Group, height:number) {
   box(group,[.78,.073,1.14],[0,.064,0],materials.dark,.016)
   const roof=rectangle(new Shape(),0,0,.78,1.14)

@@ -1,11 +1,14 @@
 import {
   BoxGeometry,CylinderGeometry,DataTexture,Group,LinearFilter,LinearMipmapLinearFilter,Mesh,MeshStandardMaterial,
-  PlaneGeometry,SRGBColorSpace,Vector3,type BufferGeometry,
+  PlaneGeometry,SRGBColorSpace,TubeGeometry,Vector3,type BufferGeometry,
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {buildSn4700} from '../hybrid-room/model.ts'
+import {pitch,rackBase} from '../rack-headroom/data.ts'
+import {roundedPath} from '../rack-wiring/cable-geometry.ts'
 import {
-  buildingIds,buildings,coldAisleWidth,floors,floorY,nodeId,rackLocal,racks,roomCode,roomThreshold,
+  buildingIds,buildings,coldAisleWidth,floors,floorY,networkPowerLoss,nodeId,rackLocal,racks,roomCode,roomThreshold,
   type Building,type Floor,type Point,type Rack,
 } from './data.ts'
 
@@ -24,6 +27,8 @@ const m={
   seam:finish('Setback facade joint and underlayment','#555651',.96),
   rackTop:finish('Textured powder coated cabinet top','#282d33',.82,.1),
   black:finish('Rubber levelling pad','#202327',.94),
+  powerA:finish('Power cord A graphite jacket','#37393a',.83,.02),
+  powerB:finish('Power cord B muted blue jacket','#3b5367',.82,.02),
 }
 const cache=new Map<string,BufferGeometry>()
 function node(parent:Group,name:string,p:Point=[0,0,0]){
@@ -88,7 +93,7 @@ function sign(parent:Group,text:string,p:Point,w:number,h:number){
     surface=new MeshStandardMaterial({map,roughness:.83,name:'Printed asset identifier '+text})
     signs.set(text,surface)
   }
-  part(parent,'Identity plaque '+text,p,new PlaneGeometry(w,h),surface)
+  return part(parent,'Identity plaque '+text,p,new PlaneGeometry(w,h),surface)
 }
 
 function site(root:Group){
@@ -206,6 +211,79 @@ const exhaust=(()=>{
   return geometry
 })()
 
+function computeEquipment(g:Group){
+  box(g,'Server chassis depth behind both doors',[0,1.048,0],[.437,1.942,.952],m.dark,.005)
+  for(let i=0;i<8;i++){
+    const y=rackBase+(i*5+2)*pitch
+    box(g,'Recessed four-unit chassis fascia',[0,y,.539],[.469,.173,.034],m.cabinet,.004)
+    for(let drawer=0;drawer<8;drawer++){
+      const x=-.177+(drawer%4)*.064,faceY=y+(drawer<4?.039:-.039)
+      box(g,'Drive carrier face',[x,faceY,.558],[.057,.066,.012],m.trim,.004)
+      box(g,'Drive carrier latch',[x+.020,faceY,.566],[.009,.045,.007],m.dark,.002)
+    }
+    box(g,'Status lens',[.179,y+.027,.561],[.015,.010,.007],m.led)
+    box(g,'Recessed server exhaust chamber',[0,y,-.524],[.425,.151,.071],m.dark,.003)
+    for(const side of [-1,1]){
+      box(g,'Server rear flange',[side*.193,y,-.577],[.056,.146,.027],m.trim,.003)
+      box(g,'Server rear folded edge',[0,y+side*.059,-.580],[.329,.024,.026],m.trim,.003)
+    }
+    part(g,'Open server exhaust slots',[0,y,-.589],exhaust,m.steel)
+  }
+}
+
+let switchTemplate:Group|undefined
+const networkTemplates=new Map<boolean,Group>()
+function networkEquipment(failedB:boolean){
+  const existing=networkTemplates.get(failedB)
+  if(existing)return existing.clone()
+  const equipment=new Group()
+  equipment.name='Network_equipment'
+  const switches=[34,38].map(unit=>{
+    switchTemplate??=buildSn4700()
+    const sw=switchTemplate.clone()
+    sw.name='SN4700_U'+unit
+    sw.position.y=rackBase+(unit-.5)*pitch
+    sw.userData={unit,ports:32,fans:6}
+    equipment.add(sw)
+    return sw
+  })
+  for(const [low,high] of [[1,10],[11,20],[21,29],[30,33],[35,37],[39,42]]){
+    const height=(high-low+1)*pitch-.004
+    box(equipment,'Airflow blanking plate',[0,rackBase+(low+high-1)*pitch/2,.485],
+      [.475,height,.022],m.cabinet,.003)
+  }
+  for(const side of [-1,1]){
+    const feed=side<0?'B':'A'
+    const cable=side<0?m.powerB:m.powerA
+    const x=side*.261
+    const strip=node(equipment,'Rear_vertical_PDU_'+feed,[x,0,-.393])
+    strip.userData={feed,input:feed==='B'&&failedB?'lost':'available'}
+    box(strip,'Zero-U vertical PDU',[0,1.045,0],[.050,1.726,.061],m.cabinet,.004)
+    for(let i=0;i<12;i++){
+      const outletY=.343+i*.126
+      box(strip,'Recessed IEC outlet surround',[0,outletY,-.033],[.029,.023,.006],m.trim,.003)
+      box(strip,'IEC outlet recess',[0,outletY,-.037],[.021,.016,.004],m.black,.002)
+    }
+    box(strip,'PDU input indicator',[0,1.862,-.035],[.013,.009,.006],
+      strip.userData.input==='lost'?m.black:m.led)
+    sign(strip,feed,[0,1.908,-.036],.036,.040).rotation.y=Math.PI
+    for(const [index,sw] of switches.entries()){
+      // The strip label is read from the rear, so feed B is on the viewer's right.
+      const inletX=side*.185,y=sw.position.y,outletY=.343+(8+index*2)*.126
+      box(equipment,'Switch IEC power cord plug',[inletX,y,-.100],[.022,.016,.035],m.black,.003)
+      box(strip,'PDU IEC power cord plug',[0,outletY,-.055],[.021,.015,.034],m.black,.003)
+      const points:Point[]=[
+        [inletX,y,-.118],[inletX,y,-.211],[x,y-.063,-.270],
+        [x,outletY-.058,-.499],[x,outletY,-.500],[x,outletY,-.464],
+      ]
+      const curve=roundedPath(points.map(p=>new Vector3(...p)),.038)
+      part(equipment,'Switch-to-PDU '+feed+' cord',[0,0,0],new TubeGeometry(curve,36,.0048,8,false),cable)
+    }
+  }
+  networkTemplates.set(failedB,equipment)
+  return equipment.clone()
+}
+
 function rack(parent:Group,building:Building,floor:Floor,rack:Rack){
   const ref={building,floor,rack},at=rackLocal(building,rack)
   const g=node(parent,'Rack_'+nodeId(ref),[at.x,.00,at.z])
@@ -221,25 +299,16 @@ function rack(parent:Group,building:Building,floor:Floor,rack:Rack){
   box(g,'Removable cable brush plate',[0,2.088,-.431],[.390,.012,.109],m.trim,.004)
   box(g,'Cable brush slot',[0,2.095,-.431],[.349,.005,.074],m.black,.002)
   box(g,'Lower cabinet assembly',[0,.071,0],[.608,.132,1.19],m.cabinet,.013)
-  box(g,'Rack equipment enclosure behind both doors',[0,1.048,0],[.515,1.942,.952],m.dark,.005)
   for(const s of [-1,1]){
-    box(g,'Inset steel mounting post',[s*.221,1.047,.512],[.035,1.855,.040],m.steel,.004)
-    box(g,'Rear steel mounting post',[s*.221,1.047,-.516],[.035,1.855,.040],m.steel,.004)
+    const railX=building==='b'?.233:.221
+    box(g,'Inset steel mounting post',[s*railX,1.047,building==='b'?.478:.512],[.024,1.855,.030],m.steel,.004)
+    box(g,'Rear steel mounting post',[s*railX,1.047,building==='b'?-.107:-.516],[.024,1.855,.032],m.steel,.004)
   }
-  for(let i=0;i<8;i++){
-    const y=.22+i*.22225
-    box(g,'Recessed four-unit chassis fascia',[0,y,.539],[.469,.173,.034],m.cabinet,.004)
-    box(g,'Drive carrier handle',[-.187,y,.560],[.038,.114,.020],m.trim,.004)
-    box(g,'Status lens',[.179,y+.027,.561],[.015,.010,.007],m.led)
-    box(g,'Recessed server exhaust chamber',[0,y,-.524],[.425,.151,.071],m.dark,.003)
-    for(const side of [-1,1]){
-      box(g,'Server rear flange',[side*.193,y,-.577],[.056,.146,.027],m.trim,.003)
-      box(g,'Server rear folded edge',[0,y+side*.059,-.580],[.329,.024,.026],m.trim,.003)
-    }
-    part(g,'Open server exhaust slots',[0,y,-.589],exhaust,m.steel)
-  }
-  part(g,'Continuous open mesh of front door',[0,.03,0],grating,m.mesh)
-  const rearDoor=node(g,'Split perforated rear door')
+  if(building==='a')computeEquipment(node(g,'Compute_equipment'))
+  else g.add(networkEquipment(nodeId(ref)===nodeId(networkPowerLoss)))
+  const frontDoor=node(g,'Front_door_'+nodeId(ref))
+  part(frontDoor,'Continuous open mesh of front door',[0,.03,0],grating,m.mesh)
+  const rearDoor=node(g,'Rear_door_'+nodeId(ref))
   rearDoor.rotation.y=Math.PI
   // The centre stile obscures the mesh where the two rear leaves meet.
   part(rearDoor,'Continuous open mesh of rear doors',[0,.03,0],grating,m.mesh)
@@ -252,12 +321,12 @@ function rack(parent:Group,building:Building,floor:Floor,rack:Rack){
   box(rearDoor,'Rear door upper rail',[0,1.995,.609],[.478,.103,.035],m.cabinet,.005)
   box(rearDoor,'Rear door lower rail',[0,.109,.608],[.478,.066,.035],m.cabinet,.005)
   sign(rearDoor,rack,[-.113,1.990,.629],.117,.052)
-  box(g,'Door header label channel',[0,1.990,.61],[.456,.079,.023],m.cabinet,.007)
-  sign(g,rack,[-.113,1.990,.625],.117,.052)
-  box(g,'Recessed swing handle pocket',[.243,1.077,.624],[.054,.206,.028],m.dark,.005)
-  box(g,'Swing handle lever',[.243,1.062,.641],[.027,.118,.025],m.trim,.004)
-  cylinder(g,'Swing handle lock cylinder',[.243,1.158,.641],.011,.009,m.steel).rotation.x=Math.PI/2
-  for(const y of [.38,1.73])box(g,'Flush door hinge',[-.283,y,.625],[.045,.077,.026],m.trim,.004)
+  box(frontDoor,'Door header label channel',[0,1.990,.61],[.456,.079,.023],m.cabinet,.007)
+  sign(frontDoor,rack,[-.113,1.990,.625],.117,.052)
+  box(frontDoor,'Recessed swing handle pocket',[.243,1.077,.624],[.054,.206,.028],m.dark,.005)
+  box(frontDoor,'Swing handle lever',[.243,1.062,.641],[.027,.118,.025],m.trim,.004)
+  cylinder(frontDoor,'Swing handle lock cylinder',[.243,1.158,.641],.011,.009,m.steel).rotation.x=Math.PI/2
+  for(const y of [.38,1.73])box(frontDoor,'Flush door hinge',[-.283,y,.625],[.045,.077,.026],m.trim,.004)
   for(const z of [-.479,.479])for(const x of [-.225,.225])cylinder(g,'Levelling cabinet foot',[x,.024,z],.036,.047,m.black)
 }
 

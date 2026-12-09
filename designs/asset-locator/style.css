@@ -77,6 +77,9 @@ button:hover:not(:disabled){background:#dcd9ce}
 .stage[data-graphics='unavailable'] .markers,.stage[data-graphics='unavailable'] canvas{display:none}
 .stage-caption{min-height:39px;border-top:1px solid #ffffff27}
 .stage-caption strong{font-weight:600}
+.stage-caption button{min-height:36px;padding:0 9px;border-color:#ffffff54;color:inherit}
+.stage-caption button:hover:not(:disabled),.stage-caption button[aria-pressed='true']{background:#ffffff26}
+.stage-caption button:focus-visible{outline-color:#ffce85}
 .mobile-racks{display:none}
 .inspector{min-width:0}
 .inspector h2{font:700 clamp(27px,2.65vw,41px)/1.12 var(--serif);letter-spacing:-.055em;margin:3px 0 16px}
@@ -125,6 +128,7 @@ button:hover:not(:disabled){background:#dcd9ce}
   .crumb{min-height:37px;padding-inline:7px;font-size:13px}
   .viewbar,.stage-caption{font-size:12px}
   .viewbar button{min-height:42px;min-width:42px}
+  .stage-caption button{min-height:42px}
   .markers button{min-height:36px}
   .markers button[data-room-marker]:not(.located){display:none}
   .stage[data-place='room']+.stage-caption #stage-hint{display:none}
