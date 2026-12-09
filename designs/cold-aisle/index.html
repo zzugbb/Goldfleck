@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="核对液冷机房冷通道的入口端门、空柜位和柜顶封边。">
+  <meta name="theme-color" content="#eaece7">
+  <title>冷廊 · 冷通道封闭巡检 · 碎金</title>
+</head>
+<body>
+  <header class="mast">
+    <div class="work-title">
+      <h1>冷廊</h1>
+      <div><span class="en" lang="en">Cold Aisle</span><p>冷通道封闭巡检</p></div>
+    </div>
+    <nav aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="download" href="./containment.glb" download>下载围护 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+  </header>
+  <main class="work">
+    <section class="visual" aria-label="冷通道模型">
+      <div class="toolbar">
+        <button id="overview" type="button" aria-pressed="true"><span aria-hidden="true">↗</span> 总览</button>
+        <div class="condition" role="group" aria-label="整改对照">
+          <button type="button" data-condition="survey" aria-pressed="true">巡检发现</button>
+          <button type="button" data-condition="repaired" aria-pressed="false">整改后</button>
+        </div>
+        <label class="flow-toggle"><input id="flow" type="checkbox" checked> 气流</label>
+      </div>
+      <div class="viewport" id="viewport" data-status="loading" data-focus="overview" data-condition="survey">
+        <div class="stage" id="scene"></div>
+        <div id="markers" aria-label="模型巡检点"></div>
+        <p class="scene-reading" id="scene-reading">两列机柜 · 柜前相对</p>
+        <p class="notice" id="notice" role="status">正在加载机柜与围护模型…</p>
+        <div class="legend" id="legend" aria-label="气流示意图例">
+          <span class="cold">送风</span><span class="warm">柜后排风</span><span class="leak" id="leak-legend">缺口旁通</span>
+        </div>
+        <div class="camera-controls" role="group" aria-label="模型视角">
+          <button type="button" data-zoom="out" aria-label="缩小">−</button>
+          <button type="button" data-zoom="in" aria-label="放大">+</button>
+          <button type="button" id="reset" aria-label="重置视角">↺</button>
+        </div>
+      </div>
+      <nav class="quick-find" id="quick-find" aria-label="模型巡检点快捷定位"></nav>
+      <p class="view-caption"><span>拖动旋转 · 滚轮或双指缩放</span><span>气流示意 · 米制模型</span></p>
+    </section>
+    <aside class="inspector" aria-labelledby="inspection-title">
+      <div class="inspection-head"><h2 id="inspection-title">封闭巡检</h2><output id="count" aria-live="polite">3 处待整改</output></div>
+      <div class="inspection-list" id="inspection-list"></div>
+      <section class="finding" aria-labelledby="finding-title">
+        <h3 id="finding-title">从入口开始检查</h3>
+        <p id="finding-note" aria-live="polite">先看端门，再沿两侧柜列查空位与柜顶。选择检查项，可在同一镜头对照整改前后。</p>
+      </section>
+      <p class="inspector-foot">气流箭头用于读图。页面记录样板开口和结构状态。</p>
+    </aside>
+  </main>
+  <footer class="references">
+    <a href="https://www.se.com/us/en/download/document/TME19696/">APC 围护安装图 ↗</a>
+    <a href="https://www.vertiv.com/48ee2b/globalassets/products/facilities-enclosures-and-racks/racks-and-containment/aisle-containment/aisle-containment-sales-brochure--.pdf#page=5">Vertiv 顶板与封板 ↗</a>
+    <a href="../liquid-rack/">GB300 模型来源 ↗</a>
+  </footer>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
