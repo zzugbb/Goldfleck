@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3, type BufferGeometry } from 'three'
+import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3, type BufferGeometry } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeTube } from '../hybrid-room/routes.ts'
@@ -331,12 +331,22 @@ function rackPdu(parent:Group,id:RackId,branch:BranchId) {
   batch(cords)
 }
 
-function rackModel(root:Group,id:RackId) {
+export function rackModel(root:Group,id:RackId,drilledRoof=false) {
   const r=racks[id], node=group('Rack_'+r.code,root)
   const {positions}=rackHardware(id)
   node.userData={rack:id, inputs:[...rackInputs(id)], installedLoads:positions.length}
   box(node,[.78,.067,1.14],[0,.082,0],m.dark,.011)
-  box(node,[.79,.050,1.14],[0,r.height-.023,0],m.dark,.010)
+  if(drilledRoof){
+    const roof=new Shape()
+    roof.moveTo(-.395,-.57).lineTo(.395,-.57).lineTo(.395,.57).lineTo(-.395,.57).closePath()
+    for(const branch of rackInputs(id)){
+      const [x,,z]=rackPort(id,branch)
+      const hole=new Path()
+      hole.absarc(x-r.x,r.z-z,.024,0,Math.PI*2,true)
+      roof.holes.push(hole)
+    }
+    mesh(node,new ExtrudeGeometry(roof,{depth:.050,bevelEnabled:false,curveSegments:20}),m.dark,[0,r.height-.048,0]).rotation.x=-Math.PI/2
+  }else box(node,[.79,.050,1.14],[0,r.height-.023,0],m.dark,.010)
   for(const side of [-1,1]){
     const x=side*.378
     box(node,[.026,1.94,1.095],[x,1.071,0],m.dark,.009)
@@ -366,6 +376,7 @@ function rackModel(root:Group,id:RackId) {
   for(const branch of rackInputs(id))rackPdu(node,id,branch)
   batch(node)
   node.position.set(r.x,0,r.z)
+  return node
 }
 
 function circuitModel(root:Group,id:BranchId) {

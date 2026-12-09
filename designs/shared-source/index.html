@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eeede7">
+  <meta name="description" content="在三维机房里核对两台柜的 A/B 电源是否共用上游，并模拟一个配电柜失电。">
+  <title>同源 · 机柜双路供电核对 · 碎金</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="mast">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" href="./comparison.glb" download="同源-机柜供电样板.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <div class="title">
+      <h1>同源</h1>
+      <div><p lang="en">Common Upstream</p><span>机柜 A/B 双路供电核对</span></div>
+    </div>
+  </header>
+  <main class="page">
+    <section class="scenario" aria-label="失电演练及结果">
+      <div class="controls">
+        <span>上游失电演练</span>
+        <div role="group" aria-label="演练工况">
+          <button type="button" data-case="none" aria-pressed="true">正常</button>
+          <button type="button" data-case="s1" aria-pressed="false">S1 失电</button>
+          <button type="button" data-case="s2" aria-pressed="false">S2 失电</button>
+        </div>
+      </div>
+      <dl class="totals" aria-label="两台机柜供电状态数量">
+        <div><dt>仍有双路</dt><dd id="count-dual">2</dd></div>
+        <div data-state="single"><dt>单路运行</dt><dd id="count-single">0</dd></div>
+        <div data-state="off"><dt>整柜失电</dt><dd id="count-off">0</dd></div>
+      </dl>
+    </section>
+    <div class="workspace">
+      <section class="visual" aria-label="三维供电模型">
+        <div class="view-tools">
+          <div role="group" aria-label="模型视角">
+            <button type="button" data-view="room" aria-pressed="true">全景</button>
+            <button type="button" data-view="plan" aria-pressed="false">俯视</button>
+            <button type="button" data-view="rear" aria-pressed="false">柜后</button>
+          </div>
+          <div role="group" aria-label="模型缩放">
+            <button type="button" data-zoom="out" aria-label="缩小">−</button>
+            <button type="button" data-zoom="in" aria-label="放大">+</button>
+            <button type="button" id="reset" aria-label="复位视角">↺</button>
+          </div>
+        </div>
+        <div class="stage" id="stage" data-graphics="loading">
+          <div class="model" id="model"></div>
+          <div class="markers" id="markers"></div>
+          <div class="stage-caption" id="reading">全景</div>
+          <p class="notice" id="notice" role="status">正在加载三维模型…</p>
+          <div class="legend" aria-label="线路颜色">
+            <span data-side="A">A 路</span><span data-side="B">B 路</span><span data-dead>失电路径</span>
+          </div>
+        </div>
+        <div class="view-footer">
+          <span id="viewer-help">拖动旋转 · 选择设备或线路定位</span>
+          <button type="button" id="clear" hidden>清除定位</button>
+        </div>
+      </section>
+      <aside class="inspector" aria-label="机柜上游核对">
+        <div class="inspector-heading"><h2>上游关系</h2><span>机柜 A/B → 配电柜</span></div>
+        <div id="endpoints"></div>
+        <div id="comparison"></div>
+        <div class="summary">
+          <p id="summary" aria-live="polite"></p>
+          <p id="selected" hidden></p>
+        </div>
+      </aside>
+    </div>
+    <footer class="reference">
+      <p>演练按样板连线及单路可带载推演。现场须核实实际接线、上游独立性和带载能力。</p>
+      <a href="https://www.vertiv.com/4a85f3/globalassets/shared/vertiv-vr-rack-user-guide-sl-11425.pdf#page=22" target="_blank" rel="noopener">机柜 PDU 安装参考 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
