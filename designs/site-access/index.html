@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efede5">
+  <meta name="description" content="比较园区设备运输路线，定位门岗净空、弯道扫掠和卸货位余量。">
+  <title>进场 · 园区大件设备进场预审 · 碎金</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="shell">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" download="进场-园区运输样板.glb" href="./site-access.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <div class="masthead">
+      <h1>进场</h1>
+      <div><p lang="en">Site Access</p><p>园区大件设备进场预审 · 样板数据</p></div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="routes" aria-label="路线方案">
+      <div class="route-switch" role="group" aria-label="选择路线">
+        <button type="button" data-route="west" aria-pressed="true">西门路线</button>
+        <button type="button" data-route="east" aria-pressed="false">东门路线</button>
+      </div>
+      <div class="route-result" aria-live="polite"><strong id="result">三处尺寸满足</strong><p id="summary">最紧处在弯道内缘</p></div>
+    </section>
+    <div class="workspace">
+      <section class="viewer" aria-label="园区三维路线">
+        <div class="viewbar">
+          <div class="views" role="group" aria-label="查看方式">
+            <button type="button" data-view="overview" aria-pressed="true">总览</button>
+            <button type="button" data-view="plan" aria-pressed="false">俯视</button>
+          </div>
+          <div class="zoom" role="group" aria-label="缩放与复位">
+            <button type="button" data-zoom="out" aria-label="缩小">−</button>
+            <button type="button" id="reset" aria-label="复位视角" title="复位视角">100%</button>
+            <button type="button" data-zoom="in" aria-label="放大">+</button>
+          </div>
+        </div>
+        <div class="stage" id="stage" data-graphics="loading" data-view="overview">
+          <div class="model" id="model"></div>
+          <div class="markers" id="markers"></div>
+          <p class="measurement" id="measurement" hidden></p>
+          <p class="notice" id="notice" role="status">正在加载三维模型…</p>
+          <div class="map-caption">
+            <p id="stage-label">总览 · 西门路线</p>
+            <div class="legend" aria-label="模型图例">
+              <span class="line-swept">车身扫掠</span>
+              <span class="line-block" id="conflict" hidden>净空冲突</span>
+              <span class="line-park">停车外廓</span>
+              <span class="line-link">连接段待核</span>
+            </div>
+          </div>
+        </div>
+        <div class="viewer-footer">
+          <p id="hint">拖动旋转 · 点标记定位</p>
+          <label class="scrubber" id="scrubber" hidden>
+            <span>转向进度</span>
+            <input id="angle" type="range" min="0" max="90" step="1" value="48">
+            <output id="angle-value" for="angle">48°</output>
+          </label>
+        </div>
+      </section>
+      <aside class="inspector" aria-label="路线核对">
+        <h2>通行核对</h2>
+        <div class="checks" id="checks"></div>
+        <section id="detail" class="detail" aria-labelledby="detail-title" hidden>
+          <h2 id="detail-title"></h2>
+          <table aria-label="余量计算">
+            <thead><tr><th scope="col">核对项</th><th scope="col">可用</th><th scope="col">所需</th><th scope="col">余量</th></tr></thead>
+            <tbody id="metrics"></tbody>
+          </table>
+          <p id="detail-note"></p>
+        </section>
+        <section class="vehicle" aria-labelledby="vehicle-heading">
+          <div class="vehicle-heading">
+            <h2 id="vehicle-heading">样板车辆</h2>
+            <label class="load-picker"><span class="visually-hidden">车辆外廓</span><select id="load">
+              <option value="tall">高车厢</option>
+              <option value="low">低车厢</option>
+            </select></label>
+          </div>
+          <dl>
+            <div><dt>车型</dt><dd>双轴厢式车</dd></div>
+            <div><dt>车长 × 含镜宽</dt><dd id="size">7.60 × 2.85 m</dd></div>
+            <div><dt>车高</dt><dd id="height">3.82 m</dd></div>
+            <div><dt>后轴至前轴</dt><dd id="wheelbase">4.45 m</dd></div>
+          </dl>
+        </section>
+        <p id="overview-note" class="overview-note">选一处查看尺寸和余量。卸货位按静态停靠核对，倒车路径待核。</p>
+      </aside>
+    </div>
+    <footer class="reference">
+      <p>几何预审样板 · 现场通行需核对实际车型与路线</p>
+      <a href="https://austroads.gov.au/publications/road-design/ap-g34" target="_blank" rel="noopener">扫掠方法参考 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
