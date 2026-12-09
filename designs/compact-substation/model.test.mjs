@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
-import {Box3,Vector3} from 'three'
+import {Box3,Raycaster,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
 // In this geometry test the loader only needs the size of each embedded PNG.
@@ -38,4 +38,22 @@ test('检修门、百叶、顶盖和混凝土底座在导出件中保留独立�
     const strip=vent.getObjectByName('VENT_LOUVRE_'+id)
     assert.equal(strip.children.filter(node=>node.name.startsWith('Downward_facing_pressed_louvre_blade')).length,13)
   }
+})
+
+test('端面门锁的锁梁穿入真实开孔，锁扣接在门板上的安装件',()=>{
+  root.updateWorldMatrix(true,true)
+  const doors=root.getObjectByName('END_ACCESS_DOORS')
+  const hardware=doors.getObjectByName('DOOR_HARDWARE')
+  const eye=hardware.getObjectByName('Perforated_hasp_eye')
+  const tongue=hardware.getObjectByName('Hasp_folded_tongue')
+  const shackle=hardware.getObjectByName('Bent_padlock_shackle')
+  const lock=hardware.getObjectByName('Padlock_body')
+  const bore=eye.getWorldPosition(new Vector3())
+  const down=new Vector3(0,-1,0)
+  const sample=offset=>new Raycaster(bore.clone().add(new Vector3(offset,.02,0)),down)
+  assert.equal(sample(0).intersectObject(eye).length,0,'锁扣中心为开孔')
+  assert.ok(sample(.007).intersectObject(eye).length>0,'锁扣孔周围有钢件')
+  assert.ok(sample(0).intersectObject(shackle).length>0,'锁梁沿开孔位置穿入')
+  assert.ok(new Box3().setFromObject(eye,true).intersectsBox(new Box3().setFromObject(tongue,true)))
+  assert.ok(new Box3().setFromObject(shackle,true).intersectsBox(new Box3().setFromObject(lock,true)))
 })

@@ -102,9 +102,11 @@ def span(name, parent, first, last, width, finish):
     return piece
 
 
-def hinge(parent, u, height):
-    box("Hinge mounting leaf", parent, (u+.006, -.005, height), (.031, .003, .043), fold, .001)
-    box("Door hinge leaf", parent, (u-.013, -.008, height), (.022, .004, .038), paint, .001)
+def hinge(parent, u, height, opening_side):
+    box("Hinge mounting leaf", parent, (u-opening_side*.012, -.006, height),
+        (.032, .004, .043), fold, .001)
+    box("Door hinge leaf", parent, (u+opening_side*.014, -.0075, height),
+        (.023, .005, .038), paint, .001)
     for offset, length in [(-.016, .013), (0, .017), (.016, .013)]:
         bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.0065, depth=length)
         barrel = bpy.context.object
@@ -120,6 +122,63 @@ def panel_span(parent, u0, u1, low, high, finish, name="Folded cladding panel"):
     return box(name, parent, ((u0+u1)/2, .004, (low+high)/2), (u1-u0, .022, high-low), finish, .0014)
 
 
+def keeper_eye(parent, u, t, z):
+    """Make the steel eye as a ring with an open bore in its centre."""
+    count = 20
+    vertices = [
+        (r*math.cos(math.tau*i/count), r*math.sin(math.tau*i/count), offset)
+        for offset, r in [(-.002, .010), (-.002, .0045), (.002, .010), (.002, .0045)]
+        for i in range(count)
+    ]
+    faces = []
+    for i in range(count):
+        j = (i+1)%count
+        faces.extend([
+            (i, count+i, count+j, j),
+            (2*count+i, 2*count+j, 3*count+j, 3*count+i),
+            (i, j, 2*count+j, 2*count+i),
+            (count+i, 3*count+i, 3*count+j, count+j),
+        ])
+    item = mesh("Perforated hasp eye", parent, vertices, faces, steel, .00035)
+    item.location = (u, t, z)
+
+
+def lock_shackle(parent, u, t, z):
+    radius = .008
+    path = [
+        (u-radius, z-.027, -1, 0),
+        *[(u+radius*math.cos(a), z-.013+radius*math.sin(a), math.cos(a), math.sin(a))
+          for a in (math.pi*(1-i/16) for i in range(17))],
+        (u+radius, z-.027, 1, 0),
+    ]
+    sides = 10
+    vertices = [
+        (x+.0018*nx*math.cos(a), t+.0018*math.sin(a), height+.0018*nz*math.cos(a))
+        for x, height, nx, nz in path for a in (math.tau*i/sides for i in range(sides))
+    ]
+    faces = []
+    for ring in range(len(path)-1):
+        for i in range(sides):
+            j = (i+1)%sides
+            faces.append((ring*sides+i, (ring+1)*sides+i, (ring+1)*sides+j, ring*sides+j))
+    item = mesh("Bent padlock shackle", parent, vertices, faces, steel)
+    for face in item.data.polygons:
+        face.use_smooth = True
+
+
+def door_hardware(parent, u, z):
+    hardware = group("DOOR_HARDWARE", parent)
+    box("Handle mounting plate", hardware, (u, -.009, z+.017), (.039, .014, .083), fold, .002)
+    box("Handle pivot hub", hardware, (u, -.023, z+.019), (.017, .016, .019), steel, .0028)
+    span("Steel operating lever", hardware, (u, -.033, z+.014), (u, -.034, z+.068), .009, steel)
+    # The keeper projects from the mounting plate and surrounds one shackle leg.
+    box("Hasp mounting plate", hardware, (u-.008, -.009, z-.021), (.028, .014, .036), fold, .0015)
+    box("Hasp folded tongue", hardware, (u-.008, -.023, z-.019), (.017, .021, .004), steel, .0006)
+    keeper_eye(hardware, u-.008, -.040, z-.019)
+    lock_shackle(hardware, u, -.040, z)
+    box("Padlock body", hardware, (u, -.043, z-.037), (.027, .016, .030), lock, .002)
+
+
 def door_set(parent, u0, u1, low, high, seam):
     box("Recess behind access door", parent, ((u0+u1)/2, .025, (low+high)/2),
         (u1-u0+.011, .035, high-low+.011), gasket, .0018)
@@ -127,21 +186,10 @@ def door_set(parent, u0, u1, low, high, seam):
         panel_span(parent, left, right, low, high, paint, "Closed access door leaf")
         box("Folded door return", parent, ((left+right)/2, -.008, low+.016),
             (right-left-.013, .004, .012), fold, .001)
-    for u in [u0+.009, u1-.009]:
+    for u, opening_side in [(u0+.009, 1), (u1-.009, -1)]:
         for height in [low+.174, low+.466, high-.169]:
-            hinge(parent, u, height)
-    # The photographed door uses a vertical lever with a folded padlock keeper.
-    u, z = seam+.032, low+.738
-    box("Keeper", parent, (u, -.012, z), (.041, .018, .076), fold, .002)
-    box("Recessed keeper slot", parent, (u, -.023, z-.014), (.019, .006, .024), gasket, .002)
-    span("Steel operating lever", parent, (u, -.028, z+.008), (u, -.033, z+.064), .009, steel)
-    box("Padlock body", parent, (u, -.040, z-.034), (.027, .012, .030), lock, .002)
-    a = (u-.008, -.039, z-.023)
-    b = (u-.008, -.039, z-.004)
-    c = (u+.008, -.039, z-.004)
-    d = (u+.008, -.039, z-.023)
-    for first, last in ((a, b), (b, c), (c, d)):
-        span("Padlock shackle", parent, first, last, .0034, steel)
+            hinge(parent, u, height, opening_side)
+    door_hardware(parent, seam+.032, low+.738)
 
 
 def louvre(parent, center, width, height, row_count):
