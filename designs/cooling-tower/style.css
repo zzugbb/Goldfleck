@@ -1,0 +1,55 @@
+@import '../compact-substation/style.css';
+
+:root {
+  background: #e8e9e3;
+  color: #222e2f;
+  --ink: #222e2f;
+  --dim: #475957;
+  --rule: #929e99;
+  --accent: #286374;
+}
+
+.workbench { grid-template-columns: minmax(0, 2.38fr) minmax(280px, 1fr); }
+.stage {
+  height: clamp(460px, 42vw, 650px);
+  background: radial-gradient(ellipse at 45% 33%, #4d5d60, #303d40 74%);
+}
+.camera button { min-width: 44px; min-height: 44px; }
+.view-list button[aria-pressed='true'] { background: #cedbd9; }
+.view-list button:hover:not(:disabled) { background: #d4e0db; }
+.references a { min-height: 44px; }
+
+.port-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.port-labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(var(--port-x), var(--port-y));
+  margin: -13px 0 0 14px;
+  border: 1px solid #a8c5cb;
+  background: #253940;
+  color: #f5faf8;
+  padding: 4px 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+}
+.port-labels span::before {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 15px;
+  border-top: 1px solid #e6f5f1;
+  content: '';
+}
+.port-labels [data-port='in'] { border-color: #d5c5a3; }
+
+@media (max-width: 800px) {
+  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .stage { height: clamp(318px, 88vw, 460px); }
+  .port-labels span { font-size: 11px; }
+}

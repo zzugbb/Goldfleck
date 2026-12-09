@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8e9e3">
+  <meta name="description" content="查看 BAC FXV 闭式冷却塔的进风面、工艺水接管和检修侧，下载米制园区资产。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>冷塔 · 园区闭式冷却塔 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" href="./bac-fxv-0806.glb" download="冷塔-BAC-FXV-0806.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>冷塔 <span lang="en">BAC FXV</span></h1>
+      <p>园区单进风闭式冷却塔</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="模型预览">
+        <div id="stage" class="stage" data-state="loading" data-focus="overview">
+          <div id="model" class="model"></div>
+          <div class="port-labels" aria-hidden="true">
+            <span id="outlet-label" data-port="out" hidden>出水 · 上口</span>
+            <span id="inlet-label" data-port="in" hidden>进水 · 下口</span>
+          </div>
+          <p class="notice" id="notice" role="status">正在加载模型…</p>
+          <p class="view-name" id="view-name" tabindex="-1">整机</p>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <p id="view-note" class="view-note" aria-live="polite">接管与检修侧朝 +Z，单进风面朝 +X，塔顶向上排风。</p>
+      </section>
+      <aside class="specs">
+        <section aria-labelledby="view-heading">
+          <h2 id="view-heading">查看构造</h2>
+          <div class="view-list" role="group" aria-label="构造视角">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>整机<span>占位与朝向</span></button>
+            <button type="button" data-view="ports" aria-pressed="false" disabled>工艺水接口<span>下进、上出</span></button>
+            <button type="button" data-view="intake" aria-pressed="false" disabled>单侧进风<span>格栅与填料</span></button>
+            <button type="button" data-view="fan" aria-pressed="false" disabled>塔顶风机<span>护网与导流圈</span></button>
+            <button type="button" data-view="pump" aria-pressed="false" disabled>集水盘与喷淋泵<span>吸水管与喷淋立管</span></button>
+            <button type="button" data-view="door" aria-pressed="false" disabled>检修门<span>集水盘一侧</span></button>
+          </div>
+        </section>
+        <section class="geometry" aria-labelledby="geometry-heading">
+          <h2 id="geometry-heading">布置尺寸</h2>
+          <dl>
+            <div><dt>机型</dt><dd>FXV-0806A-16D-H</dd></div>
+            <div><dt>塔体宽 × 深 × 高</dt><dd>2.591 × 1.829 × 3.835 m</dd></div>
+            <div><dt>泵向外伸出</dt><dd>0.457 m</dd></div>
+            <div><dt>放置原点</dt><dd>集水盘支承面中心</dd></div>
+          </dl>
+        </section>
+      </aside>
+    </div>
+    <footer class="references">
+      <p>外观模型 · 塔体外廓按原厂图册，护网、五金和管件细尺寸按公开图像比例复原。</p>
+      <div>
+        <a href="https://baltimoreaircoil.com/download_api_endpoint/5842/B014_PAHBvi_FXV_ED_20230630.pdf#page=5" target="_blank" rel="noopener">原厂外形与尺寸 ↗</a>
+        <a href="https://baltimoreaircoil.com/download_api_endpoint/5229/FXV_CCCT_PartsMap_20220405.pdf#page=1" target="_blank" rel="noopener">零件构造图 ↗</a>
+        <a href="https://baltimoreaircoil.com/sites/default/files/2020-03/FXV_4.png" target="_blank" rel="noopener">现场照片 ↗</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
