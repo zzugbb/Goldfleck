@@ -1,0 +1,27 @@
+@import '../compact-substation/style.css';
+
+:root {
+  background: #ebe9df;
+  color: #242b29;
+  --ink: #242b29;
+  --dim: #4d5a53;
+  --rule: #959c8f;
+  --accent: #426456;
+}
+
+.masthead h1 span { font-size: .51em; }
+.stage {
+  height: clamp(460px, 41vw, 620px);
+  background: radial-gradient(ellipse at 44% 36%, #4b5855, #323e3e 73%);
+  scroll-margin-top: 8px;
+}
+.camera button { min-width: 44px; min-height: 44px; }
+.view-list button[aria-pressed='true'] { background: #d0dacd; }
+.view-list button:hover:not(:disabled) { background: #d9e0d4; }
+.geometry dl div { padding-block: 10px; }
+.references a { min-height: 44px; }
+
+@media (max-width: 800px) {
+  .masthead h1 span { font-size: .53em; }
+  .stage { height: clamp(260px, 78vw, 420px); }
+}
