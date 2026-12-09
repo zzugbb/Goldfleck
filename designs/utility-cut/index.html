@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eaece3">
+  <meta name="description" content="在三维园区中选一段路，查看涉及的通信和雨水管线，并分清已登记的埋深和待核实项。">
+  <title>井下 · 园区地下管线定位 · 碎金</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="shell">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" href="./campus-utilities.glb" download="井下-园区地下管线.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <div class="title">
+      <h1>井下</h1>
+      <div><p lang="en">Below Grade</p><span>园区道路施工前的地下管线定位</span></div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="scenario" aria-label="施工预查范围">
+      <div class="range">
+        <span>拟施工路段</span>
+        <div role="group" aria-label="施工范围">
+          <button type="button" data-area="west" aria-pressed="false">西段</button>
+          <button type="button" data-area="east" aria-pressed="true">东段</button>
+        </div>
+      </div>
+      <dl class="counts">
+        <div><dt>涉及管段</dt><dd id="total">3</dd></div>
+        <div><dt>埋深待核实</dt><dd id="uncertain">1</dd></div>
+      </dl>
+    </section>
+    <div class="workspace">
+      <section class="instrument" aria-label="园区地表与地下模型">
+        <div class="viewbar">
+          <div role="group" aria-label="场景视角">
+            <button type="button" data-view="surface" aria-pressed="false">地表</button>
+            <button type="button" data-view="cut" aria-pressed="true">剖开</button>
+            <button type="button" data-view="plan" aria-pressed="false">平面</button>
+          </div>
+          <div role="group" aria-label="缩放与复位">
+            <button type="button" data-zoom="out" aria-label="缩小">−</button>
+            <button type="button" data-zoom="in" aria-label="放大">+</button>
+            <button type="button" id="reset" aria-label="复位视角">↺</button>
+          </div>
+        </div>
+        <div id="stage" class="stage" data-graphics="loading">
+          <div id="model" class="model"></div>
+          <div id="marks" class="marks"></div>
+          <p id="reading" class="reading">东段剖面</p>
+          <p id="notice" class="notice" role="status">正在加载园区模型…</p>
+          <div class="legend" aria-label="管线和施工范围图例">
+            <span data-kind="fiber">通信</span><span data-kind="rain">雨水</span>
+            <span data-kind="unknown">仅平面记录</span><span data-kind="scope">拟施工范围</span>
+          </div>
+        </div>
+        <div class="viewer-footer">
+          <p>拖动旋转 · 点井号定位</p>
+          <div class="viewer-actions">
+            <button id="close-up" type="button" hidden>查看井室近景</button>
+            <button id="clear" type="button" hidden>清除定位</button>
+          </div>
+        </div>
+      </section>
+      <aside class="inspector" aria-label="施工范围内的管线及井点">
+        <div class="section-head"><h2>涉及管段</h2><span>埋深量至管顶</span></div>
+        <div id="routes" class="routes"></div>
+        <section class="well-section" aria-labelledby="well-heading">
+          <div class="section-head"><h2 id="well-heading">井点</h2></div>
+          <div id="well-list" class="well-list"></div>
+        </section>
+        <section class="detail" aria-label="当前查看对象">
+          <strong id="detail-title"></strong>
+          <p id="detail" aria-live="polite"></p>
+        </section>
+      </aside>
+    </div>
+    <footer class="reference">
+      <p>样板台账 · 涉及范围按平面相交核对 · 现场以核实资料为准</p>
+      <a href="https://www.fhwa.dot.gov/programadmin/PUS.html" target="_blank" rel="noopener">地下管线资料分级参考 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
