@@ -81,12 +81,15 @@ h1 { font: 800 clamp(45px,5.7vw,80px)/1 var(--serif); letter-spacing: -.084em; w
 .route span:first-child { display: grid; gap: 3px; }
 .route strong { font-size: 14px; }
 .route small { color: var(--quiet); font-size: 11px; white-space: nowrap; }
+.route-reading { display: grid; justify-items: end; gap: 2px; }
+.route .out-of-scope { color: #4e6056; border-bottom: 1px dashed #819188; }
 .route b { color: var(--line-ink); font: 750 12px var(--mono); white-space: nowrap; }
 .inspector button[aria-pressed="true"] { background: #d3e2d4; box-shadow: inset 0 0 0 2px #688676; }
 .route:hover,.well:hover { background: #e2e8dc; }
 .well-section { margin-top: 13px; }
 .well-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
 .well { min-height: 43px; padding: 4px 5px; border: 0; background: transparent; color: var(--line-ink); font: 750 13px var(--mono); border-bottom: 1px solid var(--rule); }
+.well[data-related] { background: #e0e8dc; border-bottom-color: currentColor; }
 .well + .well { border-left: 1px solid var(--rule); }
 .detail { margin-top: 12px; padding: 0 0 0 10px; border-left: 2px solid #738d7b; font-size: 13px; line-height: 1.65; }
 .detail strong { font-size: 14px; }

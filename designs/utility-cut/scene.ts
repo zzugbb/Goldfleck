@@ -1,12 +1,12 @@
 import {
-  ACESFilmicToneMapping, BoxGeometry, CanvasTexture, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  OrthographicCamera, PCFSoftShadowMap, PMREMGenerator, RepeatWrapping, Scene, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  OrthographicCamera, PCFSoftShadowMap, PMREMGenerator, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
-  areas, bays, buildings, colors, inspectionBay, roadResult, routeIds, routes, wellIds, wells,
+  areas, bays, buildings, colors, entryAConnection, ground, inspectionBays, roadResult, routeIds, routes, wellIds, wells,
   type Area, type Focus, type Point, type RouteId, type View, type WellId,
 } from './data.ts'
 
@@ -18,22 +18,26 @@ type Frame={target:Point;eye:Point;width:number;height:number}
 const allMarkers=[...wellIds,'a','b'] as const
 const up=new Vector3(0,1,0)
 const viewBounds=[
-  [-11.82,0,-8.10],[11.82,0,-8.10],[-11.82,-2.77,6.48],[11.82,-2.77,6.48],
-  [-8.10,4.57,-8.10],[8.05,4.97,-8.10],[8.05,4.97,-4.18],[-8.10,4.57,-4.18],
+  [-11.82,0,ground.north],[11.82,0,ground.north],[-11.82,-2.77,6.48],[11.82,-2.77,6.48],
+  [-8.17,5.08,-8.65],[8.20,5.46,-8.36],[8.20,5.46,-4.18],[-8.17,5.08,-4.18],
 ].map(p=>new Vector3(...p))
 const flatBounds=[
-  [-11.82,0,-8.10],[11.82,0,-8.10],[-11.82,0,6.48],[11.82,0,6.48],
+  [-11.82,0,ground.north],[11.82,0,ground.north],[-11.82,0,6.48],[11.82,0,6.48],
 ].map(p=>new Vector3(...p))
 
 function frame(state:State):Frame {
+  if(state.close&&state.focus?.type==='route'&&state.focus.id==='entryA'){
+    const {x,y,z}=entryAConnection
+    return {target:[x,y+.24,z+.52],eye:[x+1.84,y+1.25,z+4.11],width:2.45,height:1.72}
+  }
   if(state.close&&state.focus?.type==='well'){
     const w=wells[state.focus.id]
     const rightWell=state.focus.id==='t02'||state.focus.id==='r02'
     return {target:[w.x,w.kind==='fiber'?-.72:-1.12,w.z],
-      eye:[w.x+(rightWell?1.16:-1.16),2.08,w.z+5.5],width:3.32,height:3.24}
+      eye:[w.x+(rightWell?1.62:-1.62),2.08,w.z+5.5],width:3.32,height:3.24}
   }
-  if(state.view==='plan')return {target:[0,0,-.80],eye:[0,30,1.44],width:26.35,height:16.25}
-  return {target:[0,.41,-1.13],eye:[16.7,25,32],width:27.9,height:17.6}
+  if(state.view==='plan')return {target:[0,0,-1.26],eye:[0,30,1.44],width:26.35,height:16.25}
+  return {target:[0,.41,-1.55],eye:[16.7,25,32],width:27.9,height:17.6}
 }
 
 function guide(parent:Group,a:Point,b:Point,color:MeshBasicMaterial,width:number) {
@@ -46,32 +50,17 @@ function guide(parent:Group,a:Point,b:Point,color:MeshBasicMaterial,width:number
   return line
 }
 
-function markPoint(id:Marker,plan:boolean):Point {
+function markPoint(id:Marker,state:State):Point {
+  if(id==='a'&&state.view==='cut'&&state.focus?.id==='entryA'){
+    const {x,y,z}=entryAConnection
+    return [x,y,z+.024]
+  }
   if(id==='a'||id==='b'){
     const b=buildings[id]
-    return [b.x,plan?.07:b.height+.18,b.z+.57]
+    return [b.x,state.view==='plan'?.07:b.height+.36,b.z+.57]
   }
   const w=wells[id]
   return [w.x,.071,w.z]
-}
-
-function mineralGrain() {
-  const sample=document.createElement('canvas')
-  sample.width=sample.height=128
-  const paint=sample.getContext('2d')!
-  const grains=paint.createImageData(sample.width,sample.height)
-  let seed=1827
-  for(let i=0;i<grains.data.length;i+=4){
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0
-    const grain=126+((seed>>>24)-128)*.40
-    grains.data.set([grain,grain,grain,255],i)
-  }
-  paint.putImageData(grains,0,0)
-  const texture=new CanvasTexture(sample)
-  texture.wrapS=texture.wrapT=RepeatWrapping
-  texture.repeat.set(2.6,2.6)
-  texture.anisotropy=6
-  return texture
 }
 
 export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButtonElement>,onStatus:(status:Graphics)=>void) {
@@ -92,7 +81,7 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-18,right:18,top:16,bottom:-16,near:.2,far:65})
   sun.shadow.mapSize.set(2048,2048)
-  sun.shadow.normalBias=.048
+  sun.shadow.normalBias=.034
   sun.shadow.bias=-.00016
   const fill=new DirectionalLight('#dce8f1',.88)
   fill.position.set(14,10,-13)
@@ -112,14 +101,13 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   }
   host.replaceChildren(canvas)
   scene.add(asset)
-  const grain=mineralGrain()
   asset.traverse(part=>{
     if(part instanceof Mesh){
       part.castShadow=!/Lawn|Paving|centre marking|traction|cross-hatch/.test(part.name)
       part.receiveShadow=true
-      if(part.material instanceof MeshStandardMaterial&&/asphalt|Precast concrete|Ductile iron|Cut fill|Subbase/i.test(part.material.name)){
-        part.material.bumpMap=grain
-        part.material.bumpScale=/iron/i.test(part.material.name)?.0009:.0027
+      if(part.material instanceof MeshStandardMaterial){
+        if(part.material.map)part.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+        if(part.material.normalMap)part.material.normalMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
       }
     }
   })
@@ -130,10 +118,11 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   }
   const covers=new Map(wellIds.map(id=>[id,visibility('Cover_'+id)]))
   const fronts=new Map(wellIds.map(id=>[id,visibility('Section_face_'+id)]))
+  const verge=visibility('Foreground_verge')
   const strata=new Map(Object.keys(bays).map(id=>[id,visibility('Ground_'+id)]))
   const planColors={fiber:'#eab57b',rain:'#88c6cc',unknown:'#eb9cd9'} as const
   const plans=new Map<RouteId,{group:Group;material:MeshBasicMaterial}>()
-  const jackets=new Map<RouteId,MeshStandardMaterial[]>()
+  const pipes=new Map<RouteId,{asset:ReturnType<typeof visibility>; jackets:MeshStandardMaterial[]}>()
   for(const id of routeIds){
     const route=routes[id]
     const line=new Group()
@@ -154,14 +143,15 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
     plans.set(id,{group:line,material})
     if(route.pipes){
       const mats:MeshStandardMaterial[]=[]
-      visibility('Pipe_'+id).traverse(part=>{
+      const pipe=visibility('Pipe_'+id)
+      pipe.traverse(part=>{
         if(part instanceof Mesh&&part.name.startsWith('Pipe_jacket')&&part.material instanceof MeshStandardMaterial){
           part.material=part.material.clone()
           mats.push(part.material)
         }
       })
       if(!mats.length)throw new Error('缺少实体管段 '+id)
-      jackets.set(id,mats)
+      pipes.set(id,{asset:pipe,jackets:mats})
     }
   }
   const scopes=new Map<Area,Group>()
@@ -221,16 +211,17 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
 
   function layout() {
     const occupied:{x:number;y:number;w:number;h:number}[]=[]
-    const selected=state.focus?.type==='well'?state.focus.id:null
-    const ordered=selected?[selected,...allMarkers.filter(id=>id!==selected)]:allMarkers
+    const selected:Marker|null=state.focus?.type==='well'?state.focus.id
+      :state.focus?.id==='entryA'?'a':state.focus?.id==='entryB'?'b':null
+    const ordered:readonly Marker[]=selected?[selected,...allMarkers.filter(id=>id!==selected)]:allMarkers
     for(const id of ordered){
       const button=markers.get(id)!
       const leader=leaders.get(id)!
       if(travel||(state.close&&id!==selected)){
         button.hidden=leader.hidden=true;continue
       }
-      q.set(...markPoint(id,state.view==='plan'))
-      if(state.close)q.y=-.56
+      q.set(...markPoint(id,state))
+      if(state.close&&state.focus?.type==='well')q.y=-.56
       q.project(camera)
       const x=(1+q.x)*width/2,y=(1-q.y)*height/2
       if(x<5||x>width-5||y<5||y>height-5){
@@ -238,7 +229,7 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
       }
       button.hidden=false
       const w=button.offsetWidth,h=button.offsetHeight
-      const options=state.close?[[-74,-38],[73,-38],[0,-56]]
+      const options=state.close?[[-93,-65],[93,-65],[0,-70]]
         :[[0,-24],[0,23],[0,-54],[0,55],[-w*.7,-30],[w*.7,-30],[-w-13,12],[w+13,12],[-w-24,41],[w+23,41],[0,-78],[0,81]]
       const pos=options.map(([dx,dy])=>({
         x:Math.max(w/2+5,Math.min(width-w/2-5,x+dx)),
@@ -278,8 +269,11 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
 
   function change(next:State,animate=true) {
     state=next
-    const bay=inspectionBay(state.focus,state.area)
-    for(const [id,tile] of strata)tile.visible=state.view!=='cut'||id!==bay
+    const exposed=inspectionBays(state.focus,state.area)
+    for(const id of Object.keys(bays) as (keyof typeof bays)[]){
+      strata.get(id)!.visible=state.view!=='cut'||!exposed.includes(id)
+    }
+    verge.visible=!state.close
     for(const [id,lid] of covers)lid.visible=!(state.view==='cut'&&state.focus?.type==='well'&&state.focus.id===id)
     for(const [id,front] of fronts)front.visible=!(state.close&&state.focus?.type==='well'&&state.focus.id===id)
     for(const [id,outline] of scopes)outline.visible=id===state.area&&!state.close
@@ -290,10 +284,15 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
       const color=routes[id].pipes?colors[routes[id].kind]:colors.unknown
       line.group.visible=state.view==='plan'
       line.material.color.set(selected?planColors[routes[id].pipes?routes[id].kind:'unknown']:'#95a09a')
-      for(const mat of jackets.get(id)??[]){
-        mat.color.set(selected?color:routes[id].kind==='fiber'?'#907256':'#617d81')
+      const pipe=pipes.get(id)
+      if(!pipe)continue
+      pipe.asset.visible=!state.close||selected
+      for(const mat of pipe.jackets){
+        mat.color.set(routes[id].kind==='fiber'
+          ?(selected?'#b08157':'#8b7660')
+          :(selected?'#737e78':'#777a70'))
         mat.emissive.set(color)
-        mat.emissiveIntensity=selected?.047:0
+        mat.emissiveIntensity=selected?.032:0
       }
     }
     renderer.shadowMap.needsUpdate=true

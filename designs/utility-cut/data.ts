@@ -20,7 +20,7 @@ export type Bay = typeof wells[WellId]['bay']
 export type RouteId = keyof typeof routes
 export type Focus = {type:'well';id:WellId} | {type:'route';id:RouteId} | null
 
-export const ground = { y:0, left:-11.85, right:11.85, north:-8.15, south:6.55, cutNorth:-4.285, cutSouth:4.22 } as const
+export const ground = { y:0, left:-11.85, right:11.85, north:-9.12, south:6.55, cutNorth:-4.285, cutSouth:4.22 } as const
 export const bays = {
   west:[areas.west.left,areas.west.right],
   middle:[areas.west.right,areas.east.left],
@@ -41,13 +41,15 @@ const t2 = wells.t02
 const r1 = wells.r01
 const r2 = wells.r02
 
+export const entryAConnection = { x:t1.x, y:-1.08, z:facadeZ, wall:.235 } as const
+
 export const routes = {
   backbone:{code:'TX-01',name:'通信干线',from:'T01',to:'T02',kind:'fiber',ends:['t01','t02'],
     plan:[[t1.x,t1.z],[t2.x,t2.z]], record:'竣工台账 · 管顶标高齐全',
     pipes:fiberOffsets.horizontal.flatMap(z=>fiberOffsets.elevation.map(y=>({radius:fiberR,points:[[t1.x+.535,y,t1.z+z],[t2.x-.535,y,t2.z+z]] as Point[]})))},
   entryA:{code:'TX-02',name:'A 栋通信引入',from:'T01',to:'A 栋',kind:'fiber',ends:['t01'],
     plan:[[t1.x,t1.z],[t1.x,facadeZ]],record:'竣工台账 · 入楼孔位已登记',
-    pipes:fiberOffsets.horizontal.map(x=>({radius:fiberR,points:[[t1.x+x,-1.08,t1.z-.465],[t1.x+x,-1.08,facadeZ-.08]] as Point[]}))},
+    pipes:fiberOffsets.horizontal.map(x=>({radius:fiberR,points:[[t1.x+x,entryAConnection.y,t1.z-.465],[t1.x+x,entryAConnection.y,entryAConnection.z-entryAConnection.wall-.075]] as Point[]}))},
   entryB:{code:'TX-03',name:'B 栋通信引入',from:'T02',to:'B 栋',kind:'fiber',ends:['t02'],
     plan:[[t2.x,t2.z],[t2.x,-3.14],[4.58,-3.14],[4.58,facadeZ]],record:'平面台账 · 缺高程',
     pipes:null},
@@ -104,6 +106,14 @@ export function routeBay(id:RouteId,area:Area):Bay {
 export function inspectionBay(focus:Focus,area:Area) {
   if(!focus)return area
   return focus.type==='well'?wells[focus.id].bay:routeBay(focus.id,area)
+}
+
+export function inspectionBays(focus:Focus,area:Area):readonly Bay[] {
+  if(focus?.type==='route'){
+    if(focus.id==='backbone')return ['west','middle','east']
+    if(focus.id==='rain')return ['middle','east']
+  }
+  return [inspectionBay(focus,area)]
 }
 
 export const colors={fiber:'#d89b56',rain:'#5d9ea5',unknown:'#a04e93'} as const

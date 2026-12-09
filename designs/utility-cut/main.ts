@@ -1,5 +1,5 @@
 import {
-  areas, buildings, depthText, inspectionBay, roadResult, routeIds, routes, wellIds, wells,
+  areas, buildings, depthText, inspectionBays, roadResult, routeIds, routes, wellIds, wells,
   type Area, type Focus, type RouteId, type View, type WellId,
 } from './data.ts'
 import type { createScene, Graphics, Marker, State } from './scene.ts'
@@ -23,6 +23,7 @@ const areaButtons=[...document.querySelectorAll<HTMLButtonElement>('button[data-
 const zooms=[...document.querySelectorAll<HTMLButtonElement>('button[data-zoom]')]
 document.querySelector<HTMLAnchorElement>('#download')!.href=new URL('./campus-utilities.glb',import.meta.url).href
 let state:State={area:'east',view:'cut',focus:null,close:false}
+let graphicsStatus:Graphics='loading'
 let scene:Awaited<ReturnType<typeof createScene>>|undefined
 const routeButtons=new Map<RouteId,HTMLButtonElement>()
 const wellButtons=new Map<WellId,HTMLButtonElement>()
@@ -48,7 +49,13 @@ for(const id of routeIds){
   element.dataset.route=id
   const identity=text('span','')
   identity.append(text('strong',route.name),text('small',route.code+' · '+route.from+' → '+route.to))
-  element.append(identity,text('b',depthText(id)))
+  const reading=text('span','')
+  const outside=text('small','范围外')
+  outside.className='out-of-scope'
+  outside.hidden=true
+  reading.className='route-reading'
+  reading.append(text('b',depthText(id)),outside)
+  element.append(identity,reading)
   element.addEventListener('click',event=>locate({type:'route',id},event))
   routeButtons.set(id,element)
   routeList.append(element)
@@ -72,7 +79,9 @@ for(const id of [...wellIds,'a','b'] as const){
   element.hidden=true
   element.setAttribute('aria-label','定位 '+element.textContent)
   element.addEventListener('click',()=>{
-    locate(building?{type:'route',id:id==='a'?'entryA':'entryB'}:{type:'well',id})
+    if(id==='a'&&state.view==='cut'&&state.focus?.id==='entryA'){
+      change({...state,close:!state.close})
+    }else locate(building?{type:'route',id:id==='a'?'entryA':'entryB'}:{type:'well',id})
     viewer.querySelector('canvas')?.focus({preventScroll:true})
   })
   modelButtons.set(id,element)
@@ -94,12 +103,16 @@ function describe() {
     const connected=routeIds.filter(id=>routes[id].ends.some(node=>node===focus.id)).map(id=>routes[id].code)
     detailTitle.textContent=w.label+' · '+w.name
     details.textContent='井底标高 '+w.bottom.toFixed(2)+' m。关联管段 '+connected.join('、')+'。'+
-      (state.close?'近景剖开井室前壁，便于看清'+(w.kind==='fiber'?'穿墙孔和支架。':'管口、踏步和井底流槽。'):'')
+      (state.close?'近景剖开井室前壁，便于看清'+(w.kind==='fiber'?'穿墙管口和支架。':'柔性接头、踏步和井底流槽。'):'')
     return
   }
   const route=routes[focus.id]
   detailTitle.textContent=route.code+' · '+route.name
-  details.textContent=route.from+' → '+route.to+'。'+route.record+'。'+(route.pipes?'本段管顶埋深 '+depthText(focus.id)+'。':'虚线对应平面位置，未生成地下实体。')
+  const outside=!roadResult(state.area).includes(focus.id)
+  details.textContent=route.from+' → '+route.to+'。'+route.record+'。'+
+    (route.pipes?'本段管顶埋深 '+depthText(focus.id)+'。':'虚线对应平面位置，埋深待核实。')+
+    (outside?' 此段在当前施工范围外。':'')+
+    (focus.id==='entryA'&&state.close?' 两根通信保护管穿过基础内的预埋钢套管，外侧是压紧密封。':'')
 }
 
 function sync() {
@@ -108,28 +121,43 @@ function sync() {
   stage.dataset.view=view
   stage.dataset.area=area
   stage.dataset.focus=focus?.id??'all'
-  stage.dataset.bay=inspectionBay(focus,area)
+  stage.dataset.bay=inspectionBays(focus,area).join(' ')
   stage.dataset.close=String(state.close)
   total.textContent=String(hits.length)
   uncertain.textContent=String(hits.filter(id=>!routes[id].pipes).length)
   const key=focus?.type==='well'?wells[focus.id].label:focus?.type==='route'?routes[focus.id].code:''
-  reading.textContent=(state.close?'井室剖切近景':view==='cut'?'局部剖面':viewText[view])+(key?' · '+key:' · '+areas[area].label)
+  const viewLabel=state.close
+    ?(focus?.type==='route'?'入楼套管近景':'井室剖切近景')
+    :(view==='cut'&&focus?.type==='route'?'管段剖面':view==='cut'?'局部剖面':viewText[view])
+  reading.textContent=viewLabel+' · '+(key||areas[area].label)
   for(const element of areaButtons)element.setAttribute('aria-pressed',String(element.dataset.area===area))
   for(const element of viewButtons)element.setAttribute('aria-pressed',String(element.dataset.view===view))
   for(const [id,element] of routeButtons){
-    element.hidden=!hits.includes(id)
-    element.setAttribute('aria-pressed',String(focus?.type==='route'&&focus.id===id))
+    const selected=focus?.type==='route'&&focus.id===id
+    const outside=!hits.includes(id)
+    element.hidden=outside&&!selected
+    element.querySelector<HTMLElement>('.out-of-scope')!.hidden=!outside
+    element.setAttribute('aria-pressed',String(selected))
   }
-  for(const [id,element] of wellButtons)element.setAttribute('aria-pressed',String(focus?.type==='well'&&focus.id===id))
+  const relatedEnds=focus?.type==='route'?routes[focus.id].ends:[]
+  for(const [id,element] of wellButtons){
+    element.toggleAttribute('data-related',relatedEnds.some(end=>end===id))
+    element.setAttribute('aria-pressed',String(focus?.type==='well'&&focus.id===id))
+  }
   for(const [id,element] of modelButtons){
     const active=focus?.type==='well'?focus.id===id
       :focus?.type==='route'?((id==='a'&&focus.id==='entryA')||(id==='b'&&focus.id==='entryB')):false
-    const related=focus?.type==='route'&&routes[focus.id].ends.some(end=>end===id)
+    if(id==='a'){
+      const entry=focus?.id==='entryA'&&view==='cut'
+      element.textContent=entry?'A 栋入楼':'A 栋'
+      element.setAttribute('aria-label',entry?(state.close?'返回入楼管段剖面':'查看 A 栋入楼近景'):'定位 A 栋')
+    }
+    const related=relatedEnds.some(end=>end===id)
     element.toggleAttribute('data-related',related)
     element.setAttribute('aria-pressed',String(active))
   }
-  close.hidden=focus?.type!=='well'
-  close.textContent=state.close?'返回剖面':'查看井室近景'
+  close.hidden=graphicsStatus!=='ready'||(focus?.type!=='well'&&focus?.id!=='entryA')
+  close.textContent=state.close?'返回剖面':focus?.id==='entryA'?'查看入楼近景':'查看井室近景'
   clear.hidden=focus===null
   describe()
 }
@@ -153,7 +181,7 @@ function bringViewer(event:MouseEvent) {
 
 function locate(focus:NonNullable<Focus>,event?:MouseEvent) {
   const view=focus.type==='route'&&!routes[focus.id].pipes?'plan':'cut'
-  const keepClose=focus.type==='well'&&state.close
+  const keepClose=focus.type==='well'&&state.focus?.type==='well'&&state.close
   change({...state,focus,view,close:keepClose})
   if(event)bringViewer(event)
 }
@@ -182,13 +210,14 @@ viewer.addEventListener('keydown',event=>{
 })
 
 function graphics(status:Graphics) {
+  graphicsStatus=status
   stage.dataset.graphics=status
   notice.hidden=status==='ready'
   notice.textContent=status==='unavailable'?'三维模型暂不可用。仍可按路段查台账及下载 GLB。':'正在加载园区模型…'
   for(const element of [reset,...zooms])element.disabled=status!=='ready'
+  sync()
 }
 graphics('loading')
-sync()
 void import('./scene.ts').then(async({createScene})=>{
   scene=await createScene(viewer,modelButtons,graphics)
   change(state,false)

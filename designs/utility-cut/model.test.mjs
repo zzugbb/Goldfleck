@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import test from 'node:test'
 import {Raycaster,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {bays,depthText,inspectionBay,roadResult,routes,wellIds,wells} from './data.ts'
+import {bays,buildings,depthText,entryAConnection,inspectionBay,inspectionBays,roadResult,routes,wellIds,wells} from './data.ts'
 import {buildSite} from './model.ts'
 
 test('road scopes and pipe crowns match the register',()=>{
@@ -16,6 +16,8 @@ test('road scopes and pipe crowns match the register',()=>{
   assert.equal(routes.entryB.pipes,null)
   assert.equal(inspectionBay({type:'well',id:'r01'},'east'),'middle')
   assert.equal(inspectionBay({type:'route',id:'entryA'},'east'),'west')
+  assert.deepEqual(inspectionBays({type:'route',id:'backbone'},'west'),['west','middle','east'])
+  assert.deepEqual(inspectionBays({type:'route',id:'rain'},'east'),['middle','east'])
 })
 
 test('registered pipe ends meet real wall openings and pavement fits each cover',()=>{
@@ -37,7 +39,7 @@ test('registered pipe ends meet real wall openings and pavement fits each cover'
       const source=new Vector3(...points[index]).addScaledVector(direction,.45)
       const trace=new Raycaster(source,direction.clone().negate(),0,.53)
       assert.equal(trace.intersectObject(face).length,0,container+' '+route+' bore')
-      source.y+=radius+.024
+      source.y+=radius+.055
       assert.ok(trace.intersectObject(face).length>0,container+' '+route+' solid margin')
     }
   }
@@ -61,9 +63,37 @@ test('registered pipe ends meet real wall openings and pavement fits each cover'
   }
 })
 
+test('A ducts pass through the entire foundation and the B cut exposes concrete alone',()=>{
+  const scene=buildSite()
+  const terrain=scene.getObjectByName('Terrain')
+  terrain.remove(terrain.getObjectByName('Ground_east'))
+  scene.updateMatrixWorld(true)
+  const foundation=scene.getObjectByName('Foundation_A')
+  const buildingB=scene.getObjectByName('Foundation_B')
+  const intoBuilding=new Vector3(0,0,-1)
+  for(const {points} of routes.entryA.pipes){
+    const [x,y,z]=points[1]
+    assert.ok(z<entryAConnection.z-entryAConnection.wall)
+    const probe=new Raycaster(new Vector3(x,y,entryAConnection.z+.25),intoBuilding,0,.68)
+    assert.deepEqual(probe.intersectObject(foundation),[],'clear through steel sleeve and concrete wall')
+    probe.ray.origin.y+=.13
+    assert.ok(probe.intersectObject(foundation).some(hit=>hit.object.name==='Punched foundation entry face'))
+  }
+  const probe=new Raycaster(new Vector3(buildings.b.x,-.8,-3.8),intoBuilding,0,.84)
+  assert.deepEqual(probe.intersectObject(terrain),[],'no soil face at the B foundation')
+  const [face]=probe.intersectObject(buildingB)
+  assert.ok(Math.abs(face.point.z-(buildings.b.z+buildings.b.depth/2))<.001)
+})
+
 test('downloaded GLB retains reusable nodes and excludes the plan-only route',async()=>{
   const source=await readFile(new URL('./campus-utilities.glb',import.meta.url))
   const buffer=source.buffer.slice(source.byteOffset,source.byteOffset+source.byteLength)
+  globalThis.self=globalThis
+  globalThis.createImageBitmap=async blob=>{
+    const png=Buffer.from(await blob.arrayBuffer())
+    assert.equal(png.toString('ascii',1,4),'PNG')
+    return {width:png.readUInt32BE(16),height:png.readUInt32BE(20)}
+  }
   const {scene}=await new GLTFLoader().parseAsync(buffer,'')
   const model=scene.getObjectByName('Underground_Utility_Check_m')
   assert.equal(model.userData.units,'metres')
@@ -82,4 +112,9 @@ test('downloaded GLB retains reusable nodes and excludes the plan-only route',as
     assert.equal(branch.children.filter(child=>child.name.startsWith('Hollow_bore_wall')).length,routes[id].pipes.length)
   }
   assert.equal(model.getObjectByName('Pipe_entryB'),undefined)
+  for(const name of ['Paving_around_actual_cover_openings','Exposed_compacted_fill','Precast_base','Concrete_entrance_step']){
+    const finish=model.getObjectByName(name).material
+    assert.ok(finish.map.image.width>0,name+' has a baked color map')
+    assert.ok(finish.normalMap.image.height>0,name+' has a baked relief map')
+  }
 })
