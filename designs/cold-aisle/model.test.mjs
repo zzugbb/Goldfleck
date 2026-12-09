@@ -88,10 +88,29 @@ test('双滑门两端有承托，滚轮让开行程，密封贴合', () => {
   }
 })
 
+function assertDoorSealEnds(root) {
+  for (const [name, side] of [['Entrance_double_sliding_door', -1], ['Far_end_double_sliding_door', 1]]) {
+    const door = root.getObjectByName(name)
+    assert.ok(door)
+    for (const y of [.001, .005, .014, .020, .027, 2.365, 2.375]) {
+      for (const z of [-.897, -.89, -.001, 0, .001, .89, .897]) {
+        assert.ok(intersects(door, [side * 1.75, y, z], [-side, 0, 0], .48), `门扇密封端部漏空 ${name} y=${y} z=${z}`)
+      }
+    }
+  }
+}
+
+test('两端滑门合拢后中缝和门框密封接到门底', () => {
+  const { root } = buildContainment()
+  root.updateMatrixWorld(true)
+  assertDoorSealEnds(root)
+})
+
 test('导出的 GLB 保留整改后的封闭和顶板接缝', async () => {
   const glb = await readFile(new URL('./containment.glb', import.meta.url))
   const { scene } = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '')
   scene.updateMatrixWorld(true)
   for (const opening of Object.values(openings)) assert.ok(intersects(scene, ...opening))
   assertRoofSeams(scene)
+  assertDoorSealEnds(scene)
 })

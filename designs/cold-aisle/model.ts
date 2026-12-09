@@ -60,6 +60,7 @@ const doorWidth = aisleEdge
 const doorHeight = 2.37
 const floorClearance = .012
 const leafY = doorHeight / 2 + floorClearance
+const fullSealHeight = doorHeight + floorClearance
 const leafX = -.04
 const leafDepth = .053
 const wheelRadius = .018
@@ -121,8 +122,8 @@ function endDoor(parent: Group, side: -1 | 1) {
     frameInDoorPlane(end, 'Fixed glazed sidelight', leafY, direction * (aisleEdge + (railHalfWidth - aisleEdge) / 2),
       railHalfWidth - aisleEdge - .069, doorHeight, true).position.x = .085
     box(end, 'Center opening jamb', [.060, leafY, direction * (aisleEdge + .014)], [.091, doorHeight, .044], finish.edge, .004)
-    box(end, 'Continuous side brush between jamb and sliding leaf', [.0005, leafY, direction * (aisleEdge - .003)],
-      [.030, doorHeight, .016], finish.seal, .0015)
+    box(end, 'Continuous side brush between jamb and sliding leaf', [.0005, fullSealHeight / 2, direction * (aisleEdge - .003)],
+      [.030, fullSealHeight, .016], finish.seal, .0015)
     const guideZ = direction * (aisleEdge - .046)
     box(end, 'Anchor plate under the two bottom guide rollers', [leafX, .0025, guideZ],
       [.116, .005, .074], finish.track, .002)
@@ -138,7 +139,8 @@ function endDoor(parent: Group, side: -1 | 1) {
       leafY, direction * doorWidth / 2, doorWidth, doorHeight)
     leaf.position.x = leafX
     const meeting = -direction * (doorWidth / 2 - .004)
-    box(leaf, 'Meeting-stile compression seal', [0, 0, meeting], [.034, doorHeight - .026, .008], finish.seal)
+    box(leaf, 'Meeting-stile compression seal', [0, -floorClearance / 2, meeting],
+      [.034, fullSealHeight, .008], finish.seal)
     const gripZ = meeting + direction * .065
     for (const x of [-.054, .054]) {
       box(leaf, 'Anodized pull handle', [x, -.107, gripZ], [.021, .274, .023], finish.track, .008)
