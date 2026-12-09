@@ -21,15 +21,17 @@ a { color: inherit; text-underline-offset: 4px; }
 :focus-visible { outline: 2px solid #16756a; outline-offset: 3px; }
 [hidden] { display: none !important; }
 .mast, .work, .references { max-width: 1600px; margin-inline: auto; }
-.mast { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding: 25px 0 17px; border-bottom: 2px solid var(--ink); }
-.work-title { display: flex; align-items: center; gap: clamp(12px, 2vw, 29px); }
+.mast { border-bottom: 2px solid var(--ink); }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--rule); }
+.download { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; white-space: nowrap; text-decoration: none; }
+.download:hover { text-decoration: underline; }
+.work-title { display: flex; align-items: center; gap: clamp(12px, 2vw, 29px); padding: 11px 0 15px; }
 .work-title > div { border-left: 1px solid var(--rule); padding-left: clamp(11px, 2vw, 26px); }
 h1, h2, h3, p { margin: 0; }
 h1 { font: 700 clamp(47px, 5.1vw, 76px)/1 var(--serif); white-space: nowrap; letter-spacing: -.075em; }
 .en { font: 700 clamp(21px, 2.9vw, 42px)/1 Georgia, serif; letter-spacing: -.045em; }
 .work-title p { margin-top: 5px; color: var(--muted); font-size: clamp(11px, 1.2vw, 15px); letter-spacing: .07em; }
-.mast nav, .references { display: flex; flex-wrap: wrap; gap: 9px 22px; align-items: center; }
-.mast nav a { font-size: 13px; white-space: nowrap; }
+.references { display: flex; flex-wrap: wrap; gap: 9px 22px; align-items: center; }
 .work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 328px); gap: clamp(19px, 2.4vw, 35px); padding-top: 18px; }
 .visual { min-width: 0; }
 .toolbar { display: flex; gap: 8px; padding: 7px; align-items: center; background: #dce1d9; border: 1px solid var(--rule); border-bottom: 0; }
@@ -39,7 +41,7 @@ h1 { font: 700 clamp(47px, 5.1vw, 76px)/1 var(--serif); white-space: nowrap; let
 .condition button + button { margin-left: -1px; }
 .flow-toggle { display: flex; align-items: center; align-self: stretch; gap: 6px; padding-inline: 7px; cursor: pointer; font-size: 13px; white-space: nowrap; }
 .flow-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--action); }
-.viewport { position: relative; isolation: isolate; height: clamp(490px, calc(100svh - 223px), 730px); overflow: hidden; background: radial-gradient(ellipse at 49% 40%, #31474a, #142124 71%); color: #eff6f3; }
+.viewport { position: relative; isolation: isolate; height: clamp(490px, calc(100svh - 248px), 730px); overflow: hidden; background: radial-gradient(ellipse at 49% 40%, #31474a, #142124 71%); color: #eff6f3; }
 .stage, #markers { position: absolute; inset: 0; }
 .stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
 .stage canvas:focus-visible { outline-offset: -4px; outline-color: #9de7d4; }
@@ -88,9 +90,8 @@ h2 { font: 700 29px/1.2 var(--serif); }
   .quick-find button { padding-inline: 1px; }
 }
 @media (max-width: 520px) {
-  .mast { flex-wrap: wrap; padding: 17px 0 12px; gap: 10px; }
-  .mast nav { margin-left: auto; gap: 7px 13px; }
-  .mast nav a { font-size: 11px; }
+  .work-title { padding-block: 9px 11px; }
+  .download { font-size: 12px; }
   .work { padding-top: 11px; }
   .toolbar { gap: 3px; padding: 4px; }
   .toolbar button { padding-inline: 7px; font-size: 12px; }
