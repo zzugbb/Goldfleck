@@ -104,6 +104,8 @@ function endDoor(parent: Group, side: -1 | 1) {
   parent.add(end)
   box(end, 'Header top flange', [-.031, 2.524, 0], [.154, .026, 2 * railHalfWidth], finish.frame, .004)
   box(end, 'Header back and mounting web', [.040, doorHeader, 0], [.023, .115, 2 * railHalfWidth], finish.frame, .004)
+  box(end, 'Outer load-bearing web between head and runner', [-.094, 2.458, 0],
+    [.016, .114, 2 * railHalfWidth - .076], finish.frame, .002)
   box(end, 'Removable aluminum track fascia', [-.104, doorHeader + .0045, 0],
     [.012, .095, 2 * railHalfWidth - .032], finish.edge, .002)
   box(end, 'Continuous runner under hanger wheels', [-.067, railTop - .005, 0],
@@ -118,7 +120,9 @@ function endDoor(parent: Group, side: -1 | 1) {
     for (const x of [.001, .112]) bolt(end, [x, .018, sideZ], 'y')
     frameInDoorPlane(end, 'Fixed glazed sidelight', leafY, direction * (aisleEdge + (railHalfWidth - aisleEdge) / 2),
       railHalfWidth - aisleEdge - .069, doorHeight, true).position.x = .085
-    box(end, 'Center opening jamb with brush seal', [.060, leafY, direction * (aisleEdge + .014)], [.091, doorHeight, .044], finish.edge, .004)
+    box(end, 'Center opening jamb', [.060, leafY, direction * (aisleEdge + .014)], [.091, doorHeight, .044], finish.edge, .004)
+    box(end, 'Continuous side brush between jamb and sliding leaf', [.0005, leafY, direction * (aisleEdge - .003)],
+      [.030, doorHeight, .016], finish.seal, .0015)
     const guideZ = direction * (aisleEdge - .046)
     box(end, 'Anchor plate under the two bottom guide rollers', [leafX, .0025, guideZ],
       [.116, .005, .074], finish.track, .002)
@@ -235,22 +239,34 @@ export function buildContainment() {
       infillFrame(trim, 'Fixed height-adaptor panel', x, z, (roofSealBottom + cabinetSealTop) / 2, pitch - .008, roofGap)
     }
   }
-  for (const x of [-endX, -.68, 0, .68, endX]) {
-    box(roof, 'Cross-member with supported glazing edges', [x, roofY, 0], [.046, .041, aisleWidth], finish.frame, .003)
+  const crossMembers = [-endX, -pitch, 0, pitch, endX]
+  const railWidth = .046
+  for (const x of crossMembers) {
+    box(roof, 'Cross-member with supported glazing edges', [x, roofY, 0], [railWidth, .041, aisleWidth], finish.frame, .003)
     for (const z of [-.853, .853]) bolt(roof, [x, roofY + .022, z], 'y')
   }
-  for (const x of bays) {
+  for (let index = 1; index < crossMembers.length; index++) {
+    // Size each cassette from the two bearing rails. The end bays are wider than the rack pitch.
+    const start = crossMembers[index - 1]
+    const end = crossMembers[index]
+    const seat = .004
+    const width = end - start - railWidth + 2 * seat
     const tile = new Group()
     tile.name = 'Twin-wall translucent roof cassette'
-    tile.position.set(x, roofY, 0)
+    tile.position.set((start + end) / 2, roofY, 0)
     roof.add(tile)
     for (const y of [-.007, .007]) {
-      const skin = box(tile, 'Polycarbonate skin', [0, y, 0], [pitch - .045, .0035, aisleWidth - .069], finish.roof)
+      const skin = box(tile, 'Polycarbonate skin', [0, y, 0], [width, .0035, aisleWidth - .069], finish.roof)
       skin.renderOrder = 3
     }
-    for (let i = -11; i <= 11; i++) box(tile, 'Internal polycarbonate flute wall', [i * .026, 0, 0],
+    const flutes = Math.floor((width / 2 - .015) / .026)
+    for (let i = -flutes; i <= flutes; i++) box(tile, 'Internal polycarbonate flute wall', [i * .026, 0, 0],
       [.0015, .014, aisleWidth - .070], finish.ribs).renderOrder = 2
-    for (const z of [-.859, .859]) box(tile, 'Cassette end cap', [0, 0, z], [pitch - .046, .022, .025], finish.edge, .002)
+    for (const side of [-1, 1]) {
+      box(tile, 'Compressed glazing tape on bearing rail', [side * (width / 2 - .002), -.012, 0],
+        [.012, .007, aisleWidth - .065], finish.seal, .001)
+      box(tile, 'Cassette end cap', [0, 0, side * .859], [width, .022, .025], finish.edge, .002)
+    }
   }
   const doors = endDoor(root, -1)
   endDoor(root, 1)
