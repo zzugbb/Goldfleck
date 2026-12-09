@@ -213,14 +213,19 @@ export function createScene(host: HTMLElement, markers: Map<Mark, HTMLButtonElem
       projected.project(camera)
       const x = (projected.x+1)*width/2
       const y = (1-projected.y)*height/2
-      if (x < 7 || x > width-7 || y < 37 || y > height-32) {
+      if (x < 7 || x > width-7 || y < 7 || y > height-7) {
         marker.hidden = leader.hidden = true
         continue
       }
       marker.hidden = false
       const w = marker.offsetWidth, h = marker.offsetHeight
       const choices = view === 'ac'
-        ? [[-w*.68,-22],[-w*.68,22],[0,-50],[0,53],[-w-11,0],[-w-33,-33],[-w-33,34],[-w-24,69],[-w-24,-67]]
+        ? [
+            [-w*.68,-22],[-w*.68,22],[0,-50],[0,53],
+            [-w-11,0],[w*.68+11,-22],[w*.68+11,22],
+            [-w-33,-33],[-w-33,34],[-w-24,69],[-w-24,-67],
+            [w+21,-42],[w+21,42],[-w*2-40,-40],[-w*2-40,40],
+          ]
         : [[0,-20],[0,21],[0,-53],[0,52],[-w*.70,-34],[w*.70,-34]]
       const pos = choices.map(([dx,dy]) => ({
         x: Math.max(w/2+5,Math.min(width-w/2-5,x+dx)),
