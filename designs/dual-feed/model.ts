@@ -26,6 +26,7 @@ const m={
   slot:finish('Deep recess','#17242a',.07),
   fan:finish('Fan and socket inserts','#46585c',.19,.65),
   jacket:finish('Insulated cable graphite','#343e42',.06),
+  connector:finish('Molded power connector body','#232a2d',.02,.76),
   a:finish('A-side identification','#ac7543',.23),
   b:finish('B-side identification','#387e7b',.23),
   yellow:finish('Floor marking ivory','#e1cc8d',.03),
@@ -275,7 +276,29 @@ function loadModel(parent:Group,id:RackId,height:number,index:number) {
   batch(node)
 }
 
-function rackPdu(parent:Group,id:RackId,branch:BranchId) {
+function iecOpening(path:Path,x:number,y:number) {
+  path.moveTo(x-.016,y-.011).lineTo(x+.016,y-.011).lineTo(x+.016,y+.005)
+    .lineTo(x+.010,y+.011).lineTo(x-.010,y+.011).lineTo(x-.016,y+.005).closePath()
+}
+
+function pduHousing(pdu:Group,x:number,z:number,sockets:readonly number[]) {
+  const front=new Shape()
+  front.moveTo(-.03,-.8115).lineTo(.03,-.8115).lineTo(.03,.8115).lineTo(-.03,.8115).closePath()
+  for(const y of sockets){
+    const hole=new Path()
+    iecOpening(hole,0,y-1.10)
+    front.holes.push(hole)
+    box(pdu,[.039,.028,.003],[x,y,z+.002],m.fan,.001)
+    for(const [dx,dy,dw,dh] of [[-.007,-.004,.003,.006],[.007,-.004,.003,.006],[0,.005,.006,.003]])
+      box(pdu,[dw,dh,.002],[x+dx,y+dy,z+.004],m.slot,.0005)
+  }
+  mesh(pdu,new ExtrudeGeometry(front,{depth:.005,bevelEnabled:false}),m.dark,[x,1.10,z+.010])
+  box(pdu,[.060,1.623,.010],[x,1.10,z-.030],m.dark,.003)
+  for(const dx of [-.028,.028])box(pdu,[.004,1.623,.045],[x+dx,1.10,z-.011],m.dark,.001)
+  for(const height of [.291,1.909])box(pdu,[.059,.011,.044],[x,height,z-.010],m.rail,.002)
+}
+
+function rackPdu(parent:Group,id:RackId,branch:BranchId,detail:boolean) {
   const r=racks[id], side=branches[branch].board
   const [x,y,z]=rackPort(id,branch)
   const localX=x-r.x, localZ=z-r.z
@@ -285,7 +308,14 @@ function rackPdu(parent:Group,id:RackId,branch:BranchId) {
   const pdu=group(name,parent)
   pdu.userData={branch:branches[branch].code,side, servedLoads:positions.length}
 
-  box(pdu,[.060,1.623,.051],[localX,1.100,localZ-.015],m.dark,.007)
+  const occupied=positions.map(level=>level-.049)
+  const sockets=[.408,...occupied]
+  if(detail) {
+    const vacant=occupied.slice(1).flatMap(height=>[height+.068,height+.133])
+    pduHousing(pdu,localX,localZ,[...sockets,.344,1.732,...vacant])
+  } else {
+    box(pdu,[.060,1.623,.051],[localX,1.100,localZ-.015],m.dark,.007)
+  }
   for(const yy of [.302,1.894]){
     box(pdu,[.074,.042,.059],[localX,yy,localZ-.020],m.rail,.003)
     cylinder(pdu,.006,.006,[localX,yy,localZ+.013],m.steel,[0,0,1],8)
@@ -304,8 +334,7 @@ function rackPdu(parent:Group,id:RackId,branch:BranchId) {
   cylinder(supply,.024,.036,[localX,1.922,localZ-.015],m.jacket)
   batch(supply)
 
-  const sockets=[.408,...positions.map(level=>level-.049)]
-  for(const yy of sockets){
+  if(!detail)for(const yy of sockets){
     box(pdu,[.047,.035,.008],[localX,yy,localZ+.013],m.rail,.003)
     box(pdu,[.034,.025,.004],[localX,yy,localZ+.019],m.slot,.003)
     for(const [dx,dy] of [[-.007,-.004],[.007,-.004],[0,.005]])
@@ -321,8 +350,16 @@ function rackPdu(parent:Group,id:RackId,branch:BranchId) {
     const lead=side==='a'?.564:.548
     const endZ=terminalZ+.012
     const elbowZ=Math.max(endZ+.045,lead-.015)
-    box(cords,[.035,.027,.035],[localX,startY,localZ+.036],m.jacket,.004)
-    box(cords,[.039,.027,.028],[terminalX,terminalY,terminalZ],m.jacket,.004)
+    const plug=detail?m.connector:m.jacket
+    box(cords,[.035,.027,.035],[localX,startY,localZ+.036],plug,.004)
+    box(cords,[.039,.027,.028],[terminalX,terminalY,terminalZ],plug,.004)
+    if(detail){
+      box(cords,[.029,.020,.014],[localX,startY,localZ+.015],plug,.003)
+      for(const dz of [.052,.057,.062])
+        cylinder(cords,.009,.003,[localX,startY,localZ+dz],plug,[0,0,1])
+      for(const dz of [.011,.016,.021])
+        cylinder(cords,.009,.003,[terminalX,terminalY,terminalZ+dz],plug,[0,0,1])
+    }
     tube(cords,[[localX,startY,localZ+.052],[localX,startY,lead],
       [terminalX,startY,lead],[terminalX,terminalY,elbowZ],[terminalX,terminalY,endZ]],.0063,m.jacket,.022)
     if(side==='a'&&id!=='r02')
@@ -331,12 +368,12 @@ function rackPdu(parent:Group,id:RackId,branch:BranchId) {
   batch(cords)
 }
 
-export function rackModel(root:Group,id:RackId,drilledRoof=false) {
+export function rackModel(root:Group,id:RackId,detailedFeed=false) {
   const r=racks[id], node=group('Rack_'+r.code,root)
   const {positions}=rackHardware(id)
   node.userData={rack:id, inputs:[...rackInputs(id)], installedLoads:positions.length}
   box(node,[.78,.067,1.14],[0,.082,0],m.dark,.011)
-  if(drilledRoof){
+  if(detailedFeed){
     const roof=new Shape()
     roof.moveTo(-.395,-.57).lineTo(.395,-.57).lineTo(.395,.57).lineTo(-.395,.57).closePath()
     for(const branch of rackInputs(id)){
@@ -373,7 +410,7 @@ export function rackModel(root:Group,id:RackId,drilledRoof=false) {
   for(let y=.22;y<1.98;y+=.042)box(node,[.575,.012,.015],[0,y,-.577],m.dark)
   box(node,[.034,.142,.019],[.279,1.06,-.575],m.dark,.004)
   positions.forEach((height,index)=>loadModel(node,id,height,index))
-  for(const branch of rackInputs(id))rackPdu(node,id,branch)
+  for(const branch of rackInputs(id))rackPdu(node,id,branch,detailedFeed)
   batch(node)
   node.position.set(r.x,0,r.z)
   return node

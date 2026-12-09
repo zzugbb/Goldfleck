@@ -86,3 +86,29 @@ test('下载件保留两柜、四条馈线以及四组柜后 PDU 和电源线',a
     assert.ok(scene.getObjectByName('Rack_'+code).getWorldPosition(new Vector3()).distanceTo(new Vector3(racks[f.rack].x,0,0))<1e-6)
   }
 })
+
+test('配电柜百叶和柜后 PDU 插座都有实体开孔，插头与线身材质独立',()=>{
+  const root=buildComparison()
+  root.updateMatrixWorld(true)
+  const towardPanel=new Vector3(0,0,-1)
+  for(const source of Object.values(sources)){
+    const door=root.getObjectByName('Source_'+source.code).getObjectByName('Punched switchboard door')
+    const origin=new Vector3(source.x-.098,.344,source.z+.376)
+    assert.equal(new Raycaster(origin,towardPanel,0,.044).intersectObject(door).length,0)
+    origin.y+=.011
+    assert.ok(new Raycaster(origin,towardPanel,0,.044).intersectObject(door).length>0)
+  }
+  for(const id of feedIds){
+    const f=feeds[id], rack=racks[f.rack]
+    const [x,,z]=terminals[id].rack
+    const pdu=root.getObjectByName('PDU_'+rack.code+'_'+f.side)
+    const face=pdu.getObjectByName('Rack graphite steel')
+    const origin=new Vector3(x,1.732,z+.025)
+    assert.equal(new Raycaster(origin,towardPanel,0,.016).intersectObject(face).length,0,id+' outlet recess')
+    origin.x+=.024
+    assert.ok(new Raycaster(origin,towardPanel,0,.016).intersectObject(face).length>0,id+' outlet edge')
+    const cords=root.getObjectByName('Cords_'+rack.code+'_'+f.side)
+    assert.ok(cords.getObjectByName('Molded power connector body'),id+' plug')
+    assert.ok(cords.getObjectByName('Insulated cable graphite'),id+' cord')
+  }
+})

@@ -169,12 +169,9 @@ function update() {
 }
 
 function locate(id:Exclude<Focus,null>,event?:MouseEvent) {
-  const oldRack=focus==='r2'||focus==='r2a'||focus==='r2b'?'r2':'r1'
-  const rack=id==='r2'||id==='r2a'||id==='r2b'?'r2':'r1'
-  const oldView=view
   focus=id
   if(id in sources&&view==='rear')view='room'
-  if(oldView!==view||(view==='rear'&&oldRack!==rack))scene?.setFrame(view,focus)
+  scene?.setFrame(view,focus)
   update()
   if(event&&stage.getBoundingClientRect().bottom<165){
     document.querySelector('.view-tools')?.scrollIntoView({block:'start'})

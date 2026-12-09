@@ -16,8 +16,8 @@ const m = {
   floor:material('Gray resilient floor tile','#838889',.04,.83),
   joint:material('Recessed floor joint','#4b5458',.12,.83),
   edge:material('Cut concrete slab','#41484a',.10,.91),
-  enamel:material('Warm-gray switchgear powder coat','#929991',.22,.62),
-  fold:material('Switchgear folded steel panels','#7a867f',.31,.55),
+  enamel:material('Warm-gray switchgear powder coat','#818985',.18,.74),
+  fold:material('Switchgear folded steel panels','#6f7d78',.28,.64),
   steel:material('Galvanized ladder rail','#77878a',.70,.50),
   zinc:material('Brushed plated hardware','#87969b',.84,.34),
   seal:material('Elastomer and recessed sockets','#172127',.0,.91),
@@ -91,6 +91,21 @@ function slab(root:Group) {
   box(base,'Electrical bay threshold',[-.58,.001,.32],[.018,.002,3.37],separation)
 }
 
+function ventedDoor(node:Group,at:number,height:number) {
+  const panel=new Shape()
+  panel.moveTo(-.386,-height/2).lineTo(.386,-height/2).lineTo(.386,height/2).lineTo(-.386,height/2).closePath()
+  for(let i=0;i<9;i++){
+    const y=.346+i*.020
+    const slot=new Path()
+    slot.moveTo(-.258,y-at-.006).lineTo(.062,y-at-.006).lineTo(.062,y-at+.006)
+      .lineTo(-.258,y-at+.006).closePath()
+    panel.holes.push(slot)
+    const lip=box(node,'Folded louver lip',[-.098,y+.003,.362],[.319,.0025,.011],m.fold,.001)
+    lip.rotation.x=-.32
+  }
+  mesh(node,'Punched switchboard door',new ExtrudeGeometry(panel,{depth:.022,bevelEnabled:false}),m.enamel,[0,at,.341])
+}
+
 function switchboard(root:Group,id:Source) {
   const d=sources[id]
   const node=group(root,'Source_'+d.code)
@@ -101,12 +116,12 @@ function switchboard(root:Group,id:Source) {
   box(node,'Rear service cover',[0,1.142,-.34],[.811,2.012,.019],m.fold,.004)
   box(node,'Door frame',[0,1.142,.333],[.811,2.012,.026],m.seal,.006)
   for(const [y,h] of [[.56,.771],[1.308,.694],[1.90,.454]]) {
-    box(node,'Folded service door',[0,y,.352],[.772,h,.023],m.enamel,.006)
+    if(y===.56)ventedDoor(node,y,h)
+    else box(node,'Folded service door',[0,y,.352],[.772,h,.023],m.enamel,.006)
     box(node,'Recessed swing handle',[.310,y,.371],[.033,.107,.016],m.seal,.004)
     box(node,'Handle metal insert',[.310,y+.011,.381],[.012,.061,.011],m.zinc,.003)
     for(const x of [-.351,.351])for(const offset of [-1,1])fastener(node,[x,y+offset*(h/2-.024),.371],true)
   }
-  for(let i=0;i<9;i++)box(node,'Pressed vent louver',[-.098,.346+i*.018,.370],[.319,.008,.012],m.fold,.002)
   box(node,'Meter recessed bezel',[-.129,1.887,.374],[.248,.137,.026],m.seal,.007)
   box(node,'Meter glass',[-.129,1.887,.388],[.220,.105,.006],m.glass,.004)
   const indicator=group(node,'Meter_'+d.code)
@@ -132,9 +147,10 @@ function switchboard(root:Group,id:Source) {
     const [x,,z]=terminals[idFeed].board
     const radius=feeds[idFeed].radius
     opening(outline,x-d.x,d.z-z,radius+.003)
-    ring(node,'Gland seating washer',[x-d.x,2.16,z-d.z],radius+.018,radius+.003,.005,m.seal).rotation.x=-Math.PI/2
-    ring(node,'Hex cable gland',[x-d.x,2.163,z-d.z],radius+.014,radius+.001,.022,m.zinc,6).rotation.x=-Math.PI/2
-    ring(node,'Compression seal',[x-d.x,2.182,z-d.z],radius+.006,radius-.0005,.008,m.seal).rotation.x=-Math.PI/2
+    ring(node,'Gland seating washer',[x-d.x,2.16,z-d.z],radius+.018,radius+.003,.004,m.seal).rotation.x=-Math.PI/2
+    ring(node,'Gland threaded barrel',[x-d.x,2.162,z-d.z],radius+.009,radius+.003,.018,m.zinc).rotation.x=-Math.PI/2
+    ring(node,'Hex cable gland',[x-d.x,2.178,z-d.z],radius+.014,radius+.002,.012,m.zinc,6).rotation.x=-Math.PI/2
+    ring(node,'Compression seal',[x-d.x,2.187,z-d.z],radius+.006,radius-.0005,.008,m.seal).rotation.x=-Math.PI/2
   }
   mesh(node,'Punched AC landing plate',new ExtrudeGeometry(outline,{depth:.017,bevelEnabled:false,curveSegments:20}),m.fold,[0,2.143,0]).rotation.x=-Math.PI/2
 }

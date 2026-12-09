@@ -53,7 +53,7 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   const renderer=new WebGLRenderer({alpha:true,antialias:true})
   renderer.setClearColor(0,0)
   renderer.toneMapping=ACESFilmicToneMapping
-  renderer.toneMappingExposure=1.015
+  renderer.toneMappingExposure=.98
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
@@ -62,16 +62,16 @@ export async function createScene(host:HTMLElement,markers:Map<Marker,HTMLButton
   canvas.setAttribute('aria-label','三维配电模型，可用方向键旋转')
   const camera=new OrthographicCamera(-1,1,1,-1,.04,60)
   const scene=new Scene()
-  const key=new DirectionalLight('#fff0d6',2.32)
+  const key=new DirectionalLight('#fff0d6',2.08)
   key.position.set(-4.5,8.2,6.0)
   key.castShadow=true
   Object.assign(key.shadow.camera,{left:-6.5,right:6.5,top:6,bottom:-6,near:.2,far:22})
   key.shadow.mapSize.set(2048,2048)
   key.shadow.normalBias=.012
   key.shadow.bias=-.00014
-  const rim=new DirectionalLight('#d5eeff',1.62)
+  const rim=new DirectionalLight('#d5eeff',1.39)
   rim.position.set(4.5,6,-6)
-  scene.add(key,rim,new HemisphereLight('#e8f3fa','#82796c',1.4))
+  scene.add(key,rim,new HemisphereLight('#e8f3fa','#82796c',1.26))
   const load=new GLTFLoader()
   const environment=new RoomEnvironment()
   const pmrem=new PMREMGenerator(renderer)
