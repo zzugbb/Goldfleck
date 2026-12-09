@@ -9,6 +9,8 @@
 
 单柜默认隐藏柜门便于查设备，可显示柜门并切换正背面。A 栋是通用 19 英寸计算柜，每柜八台 4U 服务器。B 栋是网络交换柜，在 U34 和 U38 安装两台 1U 交换机，沿用《风液机房》的 SN4700 设备几何。背面两台交换机各接入两侧的 A/B 路 PDU，AL-238 对应 B-101 的 R03，模型上该柜的 B 路指示灯熄灭。机柜设备数量、配电走线和告警读数为样板设定。 [NVIDIA SN4700 正反面构造](https://networking-docs.nvidia.com/sn4000hw/introduction)
 
+AL-226 对应 B-201 的 R06，最近读数列出 U38 和 31 号端口。柜前单模跳线通过双工 LC 接到 QSFP-DD 光模块，沿柜内立柱走到柜顶毛刷孔。样板走线展示到柜顶交接处。 [Cisco QSFP-DD FR4 与双工 LC 规格](https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/400g-qsfp-dd-cable-and-transceiver-modules-ds.html)
+
 导出的 GLB 保留场地、楼栋、楼层、房间、机柜及设备节点，单位为米。柜门可独立控制。 [Schneider Electric NetShelter SX](https://www.se.com/us/en/product-range/61821-apc-netshelter-sx-enclosures/) · [Kingspan 数据中心百叶](https://lightairandwater.kingspan.com/data-centres/data-centres-louvres-facade-ventilation/)
 
 ```sh

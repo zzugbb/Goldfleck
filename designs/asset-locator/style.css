@@ -143,5 +143,7 @@ button:hover:not(:disabled){background:#dcd9ce}
   .crumb{padding-inline:4px;font-size:12px}
   .separator{font-size:15px}
   .breadcrumb{gap:2px 3px}
+  .viewbar,.stage-caption{padding-inline:6px;column-gap:6px}
   .stage-caption{gap:3px 6px}
+  .stage-caption #stage-hint{font-size:11px}
 }

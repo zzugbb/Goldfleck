@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
+import {sn4700Port} from '../hybrid-room/model.ts'
 import {
   addressLabels,buildingIds,cabinetDepth,coldAisleWidth,floors,markersFor,nodeId,parentPlace,rackPoint,racks,
-  roomCode,selectAlerts,walk,
+  roomCode,sampleUplink,selectAlerts,walk,
 } from './data.ts'
 
 const campus={level:'campus'}
@@ -18,6 +19,9 @@ test('同名机柜按完整地址区分，搜索和状态筛选可组合',()=>{
   assert.deepEqual(selectAlerts('A 栋 › 2F › A-201 › R03','all',campus).map(alert=>alert.id),['AL-241'])
   assert.deepEqual(selectAlerts('B-101','open',campus).map(alert=>alert.id),['AL-238'])
   assert.deepEqual(selectAlerts('','resolved',campus).map(alert=>alert.id),['AL-226','AL-219'])
+  const [uplink]=selectAlerts('B-201 R06','resolved',campus)
+  assert.deepEqual(uplink.location,sampleUplink.location)
+  assert.match(uplink.reading,/U38 端口 31/)
   assert.equal(selectAlerts('R03','resolved',campus).length,0)
   assert.deepEqual(selectAlerts('R03','open',{level:'building',building:'b'}).map(alert=>alert.id),['AL-238'])
 })
@@ -98,6 +102,15 @@ test('导出的 GLB 可按位置找到每个机柜，孔格是模型几何',asyn
           assert.deepEqual(parts(network).filter(node=>node.name.startsWith('SN4700_U')).map(node=>node.extras),[
             {unit:34,ports:32,fans:6},{unit:38,ports:32,fans:6},
           ])
+          const selectedSwitch=parts(network).find(node=>node.name==='SN4700_U'+sampleUplink.unit)
+          const optic=parts(selectedSwitch).find(node=>node.name==='Optical_uplink_QSFP_DD_'+sampleUplink.port)
+          assert.deepEqual(localPosition(optic),sn4700Port(sampleUplink.port))
+          const fiber=parts(optic).find(node=>node.name==='Duplex LC fiber to cabinet roof opening')
+          const opening=parts(exported).find(node=>node.name===fiber.extras.exit)
+          const [endX,endY,endZ]=localPosition(optic).map((value,index)=>value+fiber.extras.end[index])
+          assert.ok(Math.abs(endX-localPosition(opening)[0])<.349/2,'光纤落点位于开孔宽度内')
+          assert.ok(Math.abs(endZ-localPosition(opening)[2])<.0075,'光纤落点位于毛刷槽内')
+          assert.ok(endY+localPosition(selectedSwitch)[1]>localPosition(opening)[1],'光纤穿出顶板')
           for(const feed of ['A','B']){
             const pdu=parts(network).find(node=>node.name==='Rear_vertical_PDU_'+feed)
             const input=feed==='B'&&floor===1&&rack==='R03'?'lost':'available'

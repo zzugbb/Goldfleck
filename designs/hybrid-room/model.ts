@@ -214,6 +214,9 @@ function architecture(root:Group) {
 const networkFront = .495
 const networkRailBack = -.247
 const unitCenter = (u:number) => rackBase+(u-.5)*pitch
+export function sn4700Port(port:number):Point {
+  return [-.194+Math.floor((port-1)/2)*.0222,port%2===1?.0102:-.0102,networkFront]
+}
 
 function rectangle<T extends Shape|Path>(shape:T,x:number,y:number,w:number,h:number) {
   shape.moveTo(x-w/2,y-h/2).lineTo(x+w/2,y-h/2).lineTo(x+w/2,y+h/2).lineTo(x-w/2,y+h/2).closePath()
@@ -244,7 +247,10 @@ function networkSwitch(group:Group,unit:number,wired=true) {
   // Chassis lips and cage walls leave clear sight through the front apertures.
   box(sw,[.428,.0437,.509],[0,0,(networkFront+rear)/2-.016],materials.switchCase,.0018)
   const fascia=rectangle(new Shape(),0,0,faceWidth,.0437)
-  const ports=Array.from({length:32},(_,i)=>({x:-.194+Math.floor(i/2)*.0222,y:i%2===0?.0102:-.0102}))
+  const ports=Array.from({length:32},(_,i)=>{
+    const [x,y]=sn4700Port(i+1)
+    return {x,y}
+  })
   const controls=[{x:.164,y:.010,w:.008,h:.006},{x:.189,y:.011,w:.014,h:.010},{x:.189,y:-.009,w:.014,h:.010}]
   for(const port of ports)fascia.holes.push(rectangle(new Path(),port.x,port.y,.0196,.0101))
   for(const port of controls)fascia.holes.push(rectangle(new Path(),port.x,port.y,port.w,port.h))

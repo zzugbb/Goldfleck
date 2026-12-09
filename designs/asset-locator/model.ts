@@ -4,11 +4,11 @@ import {
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {buildSn4700} from '../hybrid-room/model.ts'
+import {buildSn4700,sn4700Port} from '../hybrid-room/model.ts'
 import {pitch,rackBase} from '../rack-headroom/data.ts'
 import {roundedPath} from '../rack-wiring/cable-geometry.ts'
 import {
-  buildingIds,buildings,coldAisleWidth,floors,floorY,networkPowerLoss,nodeId,rackLocal,racks,roomCode,roomThreshold,
+  buildingIds,buildings,coldAisleWidth,floors,floorY,networkPowerLoss,nodeId,rackLocal,racks,roomCode,roomThreshold,sampleUplink,
   type Building,type Floor,type Point,type Rack,
 } from './data.ts'
 
@@ -29,7 +29,10 @@ const m={
   black:finish('Rubber levelling pad','#202327',.94),
   powerA:finish('Power cord A graphite jacket','#37393a',.83,.02),
   powerB:finish('Power cord B muted blue jacket','#3b5367',.82,.02),
+  fibreJacket:finish('Single-mode optical jumper jacket','#c9a547',.78,.02),
+  duplexLc:finish('LC duplex pull boot','#38637f',.68,.03),
 }
+const roofCableEntry={z:-.431,slotWidth:.349,slotDepth:.074}
 const cache=new Map<string,BufferGeometry>()
 function node(parent:Group,name:string,p:Point=[0,0,0]){
   const group=new Group()
@@ -233,6 +236,31 @@ function computeEquipment(g:Group){
 
 let switchTemplate:Group|undefined
 const networkTemplates=new Map<boolean,Group>()
+
+function installUplink(switchGroup:Group){
+  const {unit,port}=sampleUplink
+  const [x,y,z]=sn4700Port(port)
+  const connector=node(switchGroup,'Optical_uplink_QSFP_DD_'+port,[x,y,z])
+  connector.userData={unit,port,media:'QSFP-DD 400GBASE-FR4 / duplex LC / OS2'}
+  box(connector,'Inserted QSFP-DD transceiver',[0,0,.008],[.0183,.009,.041],m.steel,.001)
+  for(const tx of [-.0035,.0035]){
+    box(connector,'Duplex LC connector body',[tx,0,.030],[.0066,.0075,.015],m.duplexLc,.001)
+    box(connector,'LC flexible strain relief',[tx,0,.039],[.0047,.0052,.008],m.duplexLc,.001)
+  }
+  box(connector,'Port link indicator',[.001,.008,.003],[.0038,.0018,.002],m.led)
+  // Follow the front mounting rail and cross above the equipment to the roof opening.
+  const top=1.994-switchGroup.position.y
+  const entryZ=roofCableEntry.z-z
+  const points:Point[]=[
+    [0,0,.042],[0,0,.059],[.127,.006,.066],[.127,top-y,.066],
+    [.127,top-y,entryZ],[.111-x,top-y,entryZ],[.111-x,2.114-switchGroup.position.y-y,entryZ],
+  ]
+  const jumper=roundedPath(points.map(p=>new Vector3(...p)),.024)
+  const cord=part(connector,'Duplex LC fiber to cabinet roof opening',[0,0,0],
+    new TubeGeometry(jumper,72,.0028,8,false),m.fibreJacket)
+  cord.userData={exit:'Cabinet_roof_entry',end:points.at(-1)}
+}
+
 function networkEquipment(failedB:boolean){
   const existing=networkTemplates.get(failedB)
   if(existing)return existing.clone()
@@ -245,6 +273,7 @@ function networkEquipment(failedB:boolean){
     sw.position.y=rackBase+(unit-.5)*pitch
     sw.userData={unit,ports:32,fans:6}
     equipment.add(sw)
+    if(unit===sampleUplink.unit)installUplink(sw)
     return sw
   })
   for(const [low,high] of [[1,10],[11,20],[21,29],[30,33],[35,37],[39,42]]){
@@ -295,9 +324,18 @@ function rack(parent:Group,building:Building,floor:Floor,rack:Rack){
     box(g,'Raised steel door rail',[x,1.06,.596],[.079,2.104,.048],m.cabinet,.009)
   }
   box(g,'Upper cabinet cover',[0,2.063,.16],[.614,.074,.901],m.rackTop,.010)
-  box(g,'Rear top cable entry tray',[0,2.057,-.445],[.614,.058,.309],m.rackTop,.008)
-  box(g,'Removable cable brush plate',[0,2.088,-.431],[.390,.012,.109],m.trim,.004)
-  box(g,'Cable brush slot',[0,2.095,-.431],[.349,.005,.074],m.black,.002)
+  const entry=node(g,'Cabinet_roof_entry',[0,2.09,roofCableEntry.z])
+  const {slotWidth,slotDepth}=roofCableEntry
+  const railWidth=(.614-slotWidth)/2
+  for(const side of [-1,1]){
+    box(entry,'Roof plate beside the cable opening',[side*(slotWidth+railWidth)/2,-.033,-.014],
+      [railWidth,.058,.309],m.rackTop,.005)
+    box(entry,'Brush surround side rail',[side*(slotWidth+.0205)/2,0,0],[.0205,.012,.109],m.trim,.002)
+    box(entry,'Cable brush strip',[0,.001,side*(slotDepth+.015)/4],[slotWidth,.006,(slotDepth-.015)/2],m.black,.001)
+    box(entry,'Brush surround end rail',[0,0,side*(slotDepth+.0175)/2],[slotWidth,.012,.0175],m.trim,.002)
+  }
+  box(entry,'Rear roof closure',[0,-.033,-.10275],[slotWidth,.058,.1315],m.rackTop,.004)
+  box(entry,'Joining roof closure',[0,-.033,.08875],[slotWidth,.058,.1035],m.rackTop,.004)
   box(g,'Lower cabinet assembly',[0,.071,0],[.608,.132,1.19],m.cabinet,.013)
   for(const s of [-1,1]){
     const railX=building==='b'?.233:.221
