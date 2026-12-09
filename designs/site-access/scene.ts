@@ -6,7 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {
-  bottleneck,crossZ,distance,dock,gateZ,loads,pointOnTurn,routes,site,status,stopPoint,stops,sweepAngles,sweepAtAngle,sweptRadii,turnPose,vehicle,
+  bottleneck,crossZ,distance,dock,dockDoorPose,dockPanelCount,frontWheelAngles,gateVehicleZ,gateZ,loads,pointOnTurn,routes,site,status,stopPoint,stops,sweepAngles,sweepAtAngle,sweptRadii,turnPose,vehicle,
   type LoadId,type Point,type RouteId,type Stop,type View,
 } from './data.ts'
 
@@ -25,16 +25,16 @@ const flatBounds=contextBounds.slice(0,4)
 type Frame={target:Point;eye:Point;width:number;height:number}
 function frame(state:State):Frame {
   const lane=routes[state.route]
-  if(state.view==='plan')return {target:[0,0,1],eye:[0,61,1.002],width:55,height:43}
+  if(state.view==='plan')return {target:[0,0,2.5],eye:[0,61,2.502],width:55,height:46}
   if(state.view==='gate')return {target:[lane.x,2.20,gateZ+1.12],
     eye:[lane.x-lane.side*6.3,6.26,gateZ+11.9],width:11.0,height:7.8}
   if(state.view==='turn'){
     const [x,,z]=pointOnTurn(state.route,lane.radius,Math.PI/4)
     return {target:[x+lane.side*.57,.46,z],eye:[x+lane.side*9.6,22,z+17],width:18.5,height:15.0}
   }
-  if(state.view==='dock')return {target:[dock.x+.45,1.11,dock.z+2.46],
-    eye:[dock.x+8.9,7.7,dock.z+12.6],width:13.95,height:9.1}
-  return {target:[0,.48,1.0],eye:[24,41,59],width:57,height:41.0}
+  if(state.view==='dock')return {target:[dock.x+.32,1.21,dock.z+2.22],
+    eye:[dock.x+6.7,7.0,dock.z+12.6],width:13.95,height:9.1}
+  return {target:[0,.48,2.45],eye:[24,42,61],width:57,height:43.0}
 }
 
 function line(group:Group,a:Point,b:Point,color:MeshBasicMaterial,w=.08) {
@@ -159,7 +159,8 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
     return node
   }
   const truck=required('Vehicle'),cargo=required('Height_adjustable_cargo')
-  const steering=['Steering_left','Steering_right'].map(required)
+  const steering={left:required('Steering_left'),right:required('Steering_right')}
+  const doorPanels=Array.from({length:dockPanelCount},(_,index)=>required('Dock_door_panel_'+index))
   const overlay=new Group()
   scene.add(overlay)
   const camera=new OrthographicCamera(-1,1,1,-1,.065,165)
@@ -256,11 +257,18 @@ export async function createScene(host:HTMLElement,markers:Map<Stop,HTMLButtonEl
       truck.position.fromArray(pose.position)
       truck.rotation.y=pose.yaw
     }else{
-      truck.position.set(lane.x,0,gateZ+vehicle.front+(state.view==='gate'||status(state.route,state.load,'gate')==='blocked'?.42:-2.10))
+      const waiting=state.view==='gate'||status(state.route,state.load,'gate')==='blocked'
+      truck.position.set(lane.x,0,gateVehicleZ(waiting))
       truck.rotation.y=0
     }
-    const steer=Math.atan(vehicle.wheelbase/lane.radius)
-    for(const joint of steering)joint.rotation.y=turning?-lane.side*steer:0
+    const {left,right}=frontWheelAngles(state.route)
+    steering.left.rotation.y=turning?-lane.side*left:0
+    steering.right.rotation.y=turning?-lane.side*right:0
+    for(const [index,panel] of doorPanels.entries()){
+      const {position,pitch}=dockDoorPose(index,state.view==='dock')
+      panel.position.fromArray(position)
+      panel.rotation.x=pitch
+    }
     renderer.shadowMap.needsUpdate=true
   }
 

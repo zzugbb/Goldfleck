@@ -10,14 +10,21 @@ export type View='overview'|'plan'|Stop
 export type Point=readonly [number,number,number]
 export const gateZ=14.0
 export const crossZ=-1.35
-export const site={left:-25.5,right:25.5,north:-19,south:21} as const
+export const site={left:-25.5,right:25.5,north:-19,south:24.2} as const
 
 export const vehicle={
-  front:5.75,rear:1.85,width:2.85,bodyWidth:2.50,wheelbase:4.45,maxSteer:32,bed:1.13,
+  front:5.75,rear:1.85,width:2.85,bodyWidth:2.50,wheelbase:4.45,frontTrack:1.98,maxSteer:35,bed:1.13,
 } as const
 export const loads={tall:{label:'高车厢',height:3.82},low:{label:'低车厢',height:3.48}} as const
 export type LoadId=keyof typeof loads
 export const dock={x:1.30,z:-10.70,bumperZ:-10.48,width:3.63,depth:11.75,offset:.08,gap:.10,level:1.16,adjustment:.18} as const
+export const dockPanelCount=8
+
+export function dockDoorPose(panel:number,open:boolean):{position:Point;pitch:number}{
+  return open
+    ?{position:[dock.x,dock.level+3.10,dock.z-.82-panel*.342],pitch:Math.PI/2}
+    :{position:[dock.x,dock.level+.171+panel*.342,dock.z-.32],pitch:0}
+}
 
 export const loadIds=['tall','low'] as const
 export type Metric={label:string;available:number;required:number;margin:number;unit:'m'|'°'}
@@ -36,6 +43,16 @@ export function pointOnTurn(id:RouteId,radius:number,angle:number,y=0):Point{
 
 export function turnPose(id:RouteId,angle:number){
   return {position:pointOnTurn(id,routes[id].radius,angle),yaw:-routes[id].side*angle}
+}
+
+export function frontWheelAngles(id:RouteId){
+  const {radius,side}=routes[id]
+  const turningAngle=(wheelSide:number)=>Math.atan(vehicle.wheelbase/(radius-side*wheelSide*vehicle.frontTrack/2))
+  return {left:turningAngle(-1),right:turningAngle(1)}
+}
+
+export function gateVehicleZ(waiting:boolean){
+  return gateZ+vehicle.front+(waiting?.42:-2.10)
 }
 
 export function sweptRadii(id:RouteId){
@@ -73,9 +90,9 @@ export function metrics(route:RouteId,load:LoadId,stop:Stop):Metric[]{
   if(stop==='turn'){
     const envelope=sweptRadii(route)
     return [
-    compare('内缘余量',envelope.inner,lane.inner),
-    compare('外缘余量',lane.outer,envelope.outer),
-      compare('转向余量',vehicle.maxSteer,Math.atan(vehicle.wheelbase/lane.radius)*180/Math.PI,'°'),
+      compare('内缘余量',envelope.inner,lane.inner),
+      compare('外缘余量',lane.outer,envelope.outer),
+      compare('内前轮转向余量',vehicle.maxSteer,Math.max(...Object.values(frontWheelAngles(route)))*180/Math.PI,'°'),
     ]
   }
   return [
@@ -119,6 +136,6 @@ export function distance(value:number,signed=false,unit:Metric['unit']='m',digit
 
 export const stopNotes={
   gate:'门岗按居中直行核对，横向车宽包含后视镜。',
-  turn:'后轴沿固定半径转向。扫掠带包含车头和车尾，车宽按含后视镜的矩形外廓取值。',
-  dock:'停靠位核对静态车身和调节板行程，倒车路径另需核对。',
+  turn:'后轴沿固定半径转向。扫掠带计入含镜车宽、车头和车尾。转向角按内侧前轮核对。',
+  dock:'近景抬起分节门，露出调节板和坑槽边框。余量按静态停靠核对，倒车路径待核。',
 } as const

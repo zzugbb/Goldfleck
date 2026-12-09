@@ -4,8 +4,8 @@ import test from 'node:test'
 import {Box3, Raycaster, Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {
-  bottleneck,crossZ,distance,dock,gateZ,loads,metrics,routeIds,routes,routeStatus,
-  sweepAngles,sweepAtAngle,sweptRadii,turnCenter,turnPose,vehicle,
+  bottleneck,crossZ,distance,dock,dockDoorPose,dockPanelCount,frontWheelAngles,gateVehicleZ,gateZ,loads,metrics,routeIds,routes,routeStatus,
+  pointOnTurn,sweepAngles,sweepAtAngle,sweptRadii,turnCenter,turnPose,vehicle,
 } from './data.ts'
 
 const equal=(actual,expected,tolerance=.0001)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} != ${expected}`)
@@ -59,7 +59,10 @@ test('analytic sweep contains the front and rear of each oriented vehicle throug
     const [i,o,steer]=metrics(id,'tall','turn')
     equal(i.margin,innerMeasured-inner)
     equal(o.margin,outer-outerMeasured)
-    equal(steer.required,Math.atan(vehicle.wheelbase/radius)*180/Math.PI)
+    const {left,right}=frontWheelAngles(id)
+    assert.ok(side>0?right>left:left>right)
+    equal(steer.required,Math.atan(vehicle.wheelbase/(radius-vehicle.frontTrack/2))*180/Math.PI)
+    equal(steer.margin,vehicle.maxSteer-steer.required)
     const [first,last]=sweepAngles(id)
     assert.ok(first<0&&last>Math.PI/2)
     equal(sweepAtAngle(id,first).inner,sweepAtAngle(id,first).outer)
@@ -94,6 +97,21 @@ test('downloaded geometry matches portal openings, truck envelope and dock',asyn
     const bend=model.getObjectByName('Turn_'+id)
     assert.equal(bend.userData.insideCurbRadius,lane.inner)
     assert.equal(bend.userData.outsideCurbRadius,lane.outer)
+    for(const [clearRadius,step] of [[lane.inner,-.1],[lane.outer,.1]]){
+      const edge=new Vector3(...pointOnTurn(id,clearRadius,.45,.080))
+      const start=new Vector3(...pointOnTurn(id,clearRadius-step,.45,.080))
+      const toward=edge.clone().sub(start).normalize()
+      const probe=new Raycaster(start,toward,0,.21)
+      const [face]=probe.intersectObject(bend,true)
+      assert.ok(face,id+' physical curb bounds the turning corridor')
+      equal(face.point.distanceTo(edge),0,.005)
+    }
+    for(const dx of [-vehicle.width/2,vehicle.width/2]){
+      const waitingTail=new Raycaster(new Vector3(lane.x+dx,1,gateVehicleZ(true)+vehicle.rear),new Vector3(0,-1,0))
+      const [road]=waitingTail.intersectObject(model.getObjectByName('Continuous_asphalt_yard'))
+      assert.ok(road,id+' waiting vehicle stays on entry pavement')
+      equal(road.point.y,0)
+    }
   }
   const truck=model.getObjectByName('Vehicle')
   const box=new Box3().setFromObject(truck)
@@ -104,5 +122,18 @@ test('downloaded geometry matches portal openings, truck envelope and dock',asyn
   const bumper=new Box3().setFromObject(ware.getObjectByName('Laminated_rubber_dock_buffer'))
   equal(bumper.max.z,dock.bumperZ)
   assert.ok(ware.getObjectByName('Folded_resting_leveller_lip'))
+  const deck=new Box3().setFromObject(ware.getObjectByName('Dock_leveller_steel_deck'))
+  equal(deck.max.y,dock.level)
+  assert.ok(deck.getSize(new Vector3()).z>2.3)
+  const sight=new Raycaster(new Vector3(dock.x,2.32,dock.z+.63),new Vector3(0,0,-1),0,3.5)
+  assert.ok(sight.intersectObject(ware,true).some(hit=>hit.object.name.startsWith('Insulated_overhead_door_section')))
+  for(let index=0;index<dockPanelCount;index++){
+    const panel=ware.getObjectByName('Dock_door_panel_'+index)
+    const {position,pitch}=dockDoorPose(index,true)
+    panel.position.fromArray(position)
+    panel.rotation.x=pitch
+  }
+  model.updateMatrixWorld(true)
+  assert.equal(sight.intersectObject(ware,true).length,0,'open door reveals a real, unobstructed bay')
   assert.ok(model.getObjectByName('Continuous_asphalt_yard').material.normalMap.image.width>0)
 })

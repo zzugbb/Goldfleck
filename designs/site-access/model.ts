@@ -1,9 +1,8 @@
 import {
-  BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape, Vector3,
-  type BufferGeometry,
+  BoxGeometry, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector3,
 } from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {dock,gateZ,loads,pointOnTurn,routeIds,routes,site,turnCenter,vehicle,type Point,type RouteId} from './data.ts'
+import {dock,dockDoorPose,dockPanelCount,gateVehicleZ,gateZ,loads,pointOnTurn,routeIds,routes,site,turnCenter,vehicle,type Point,type RouteId} from './data.ts'
 
 const finish=(name:string,color:string,roughness=.73,metalness=.06)=>new MeshStandardMaterial({name,color,roughness,metalness})
 const m={
@@ -15,9 +14,11 @@ const m={
   body:finish('Pearl white vehicle paint','#dbdcd4',.40,.25),dark:finish('Graphite powder coat','#38423f',.71,.31),
   wall:finish('Prefinished zinc cladding','#b7bdb9',.57,.28),roof:finish('Standing seam roof','#989d9b',.64,.35),
   seam:finish('Dark construction joint','#4c5450',.88),glass:finish('Gray tinted glazing','#466268',.20,.28),
-  deep:finish('Unlit recess','#262e2c',.85),rubber:finish('Rubber bumper and tires','#282b27',.92),
+  deep:finish('Unlit recess','#262e2c',.85),rubber:finish('Rubber bumper and tires','#272a27',.93),
+  apron:finish('Trowelled apron concrete','#888982',.93),cabin:finish('Cab anti-glare trim','#2d393a',.76),
+  windscreen:finish('Truck laminated gray glazing','#35494c',.27,.25),panel:finish('Overhead door painted zinc','#9ba6a4',.66,.37),
   cargo:finish('Galvanized vertical cargo side','#c2c4ba',.51,.36),step:finish('Slip-resistant steel plate','#747c76',.69,.51),
-  green:finish('Green dock status lens','#619269',.34,.09),
+  green:finish('Unlit green dock lens','#365f54',.43,.09),signal:finish('Unlit red dock lens','#824d3c',.47,.07),
 }
 function group(parent:Group,name:string,at:Point=[0,0,0]){
   const g=new Group()
@@ -61,6 +62,10 @@ function bollard(parent:Group,x:number,z:number,height=1.04){
   round(parent,'Steel protection bollard',[x,height/2,z],.074,height,m.yellow)
   round(parent,'Black hazard band',[x,height*.77,z],.076,.105,m.dark)
   round(parent,'Bollard cap',[x,height-.019,z],.078,.052,m.yellow)
+  for(let i=0;i<4;i++){
+    const a=Math.PI/4+i*Math.PI/2
+    round(parent,'Bollard expansion anchor',[x+Math.cos(a)*.112,.047,z+Math.sin(a)*.112],.017,.033,m.metal,6)
+  }
 }
 
 function fence(parent:Group,from:number,to:number,z:number){
@@ -103,6 +108,35 @@ function kiosk(parent:Group,x:number,z:number,side:number){
   for(const zz of [-1.26,1.26])box(g,'Guardhouse rain outlet',[side*.93,1.28,zz],[.064,2.19,.076],m.steel,.013)
 }
 
+function boomBarrier(parent:Group,side:number,outerEdge:number){
+  const x=side*(outerEdge+.33), z=-.93
+  box(parent,'Cast-in barrier mounting plinth',[x,.063,z],[.57,.126,.56],m.concrete,.019)
+  box(parent,'Automatic barrier drive cabinet',[x,.625,z],[.347,.997,.371],m.yellow,.047)
+  box(parent,'Barrier maintenance door gasket',[x,.578,z+.185],[.273,.697,.018],m.dark,.021)
+  box(parent,'Recessed barrier maintenance door',[x,.572,z+.196],[.244,.661,.022],m.yellow,.017)
+  box(parent,'Cabinet keyed latch',[x+side*.082,.680,z+.210],[.041,.094,.017],m.dark,.008)
+  for(const y of [.37,.82])box(parent,'Maintenance door hinge',[x-side*.126,y,z+.214],[.055,.092,.028],m.steel,.006)
+  const hub=round(parent,'Sealed barrier output shaft',[x,1.01,z+.203],.139,.113,m.dark,28)
+  hub.rotation.x=Math.PI/2
+  round(parent,'Galvanized spindle retaining flange',[x,1.01,z+.269],.086,.038,m.metal,24).rotation.x=Math.PI/2
+  for(const side of [-1,1]){
+    round(parent,'Barrier spindle bolt',[x+side*.057,1.01,z+.291],.015,.014,m.dark,6).rotation.x=Math.PI/2
+  }
+  const arm=group(parent,'Raised_barrier_arm',[x,1.01,z+.304])
+  arm.rotation.z=side*.028
+  box(arm,'Boom clamp bracket',[0,.108,0],[.152,.313,.074],m.steel,.017)
+  box(arm,'Extruded aluminium barrier boom',[0,1.78,.008],[.075,3.54,.077],m.mark,.012)
+  box(arm,'Weatherproof boom end cap',[0,3.548,.008],[.08,.028,.083],m.dark,.006)
+  for(let i=0;i<8;i++)box(arm,'Reflective boom insert',[0,.34+i*.411,.049],[.067,.193,.011],m.red,.004)
+  box(parent,'Flashing beacon lens',[x,1.157,z],[.152,.074,.133],m.yellow,.018)
+
+  const readerX=side*(outerEdge+.29)
+  round(parent,'Intercom mounting post',[readerX,.622,1.61],.047,1.245,m.dark)
+  box(parent,'Intercom angled housing',[readerX,1.253,1.612],[.143,.202,.101],m.dark,.018)
+  box(parent,'Intercom stainless fascia',[readerX,1.252,1.671],[.099,.157,.016],m.steel,.009)
+  round(parent,'Call key',[readerX,1.207,1.686],.018,.014,m.metal,18).rotation.x=Math.PI/2
+}
+
 function gate(parent:Group,id:RouteId){
   const lane=routes[id]
   const g=group(parent,'Gate_'+id,[lane.x,0,gateZ])
@@ -125,15 +159,12 @@ function gate(parent:Group,id:RouteId){
   codeSign(g,lane.code,0,lane.height+.255,.286)
   const out=id==='west'?-1:1
   kiosk(g,out*(edge+1.67),.23,out)
-  const pedestal=out*(edge+.29)
-  box(g,'Automatic barrier drive cabinet',[pedestal,.62,-.82],[.36,.96,.38],m.yellow,.046)
-  box(g,'Motor housing door',[pedestal,.619,-.619],[.271,.669,.024],m.dark,.018)
-  const arm=group(g,'Raised barrier arm',[pedestal,1.0,-.581])
-  box(arm,'Aluminium barrier extrusion',[0,1.59,0],[.080,3.18,.077],m.mark,.012)
-  for(let i=0;i<7;i++)box(arm,'Retroreflective barrier insert',[0,.31+i*.413,.042],[.076,.196,.009],m.red)
-  box(g,'Drive inductive loop seal',[0,.009,.82],[lane.width-.34,.012,.045],m.seam)
-  for(const z of [1.69,1.88])box(g,'Entry stop line',[0,.012,z],[lane.width-.31,.022,.068],m.mark)
-  for(const x of [-edge-.23,edge+.23])round(g,'Reader post',[x,.59,1.55],.048,1.18,m.dark)
+  boomBarrier(g,out,edge)
+  const detector=lane.width/2-.43
+  for(const z of [.42,2.33])box(g,'Inductive loop transverse cut seal',[0,.002,z],[detector*2,.006,.018],m.seam)
+  for(const side of [-1,1])box(g,'Inductive loop longitudinal cut seal',[side*detector,.002,1.375],[.018,.006,1.91],m.seam)
+  box(g,'Entry stop line',[0,.009,2.82],[lane.width-.31,.015,.108],m.mark)
+
 }
 
 function sector(parent:Group,name:string,id:RouteId,inner:number,outer:number,start:number,end:number,
@@ -178,10 +209,22 @@ function curve(parent:Group,id:RouteId){
 function yard(parent:Group){
   const x=(site.left+site.right)/2,z=(site.north+site.south)/2,w=site.right-site.left,d=site.south-site.north
   box(parent,'Cut terrain base',[x,-.58,z],[w,1.14,d],m.base,.043)
-  box(parent,'Continuous asphalt yard',[x,-.042,z],[w-.035,.084,d-.04],m.asphalt,.014)
+  const pad={left:dock.x-4.72,right:dock.x+7.15,north:dock.z-.21,south:dock.z+7.40}
+  const outline=new Shape().moveTo(site.left+.018,-site.north+.02).lineTo(site.right-.018,-site.north+.02)
+    .lineTo(site.right-.018,-site.south+.02).lineTo(site.left+.018,-site.south+.02).closePath()
+  const opening=new Path().moveTo(pad.left,-pad.north).lineTo(pad.right,-pad.north)
+    .lineTo(pad.right,-pad.south).lineTo(pad.left,-pad.south).closePath()
+  outline.holes.push(opening)
+  const paving=mesh(parent,'Continuous asphalt yard',new ExtrudeGeometry(outline,{depth:.084,bevelEnabled:false}),m.asphalt,[0,-.084,0])
+  paving.rotation.x=-Math.PI/2
+  box(parent,'Concrete dock approach apron',[(pad.left+pad.right)/2,-.046,(pad.north+pad.south)/2],
+    [pad.right-pad.left,.092,pad.south-pad.north],m.apron)
+  for(const cut of [pad.north+2.85,pad.north+5.58]){
+    box(parent,'Sealed apron expansion joint',[(pad.left+pad.right)/2,.001,cut],[pad.right-pad.left,.004,.022],m.seam)
+  }
   for(const s of [-1,1]){
-    box(parent,'Site verge',[s*24.31,.025,1.42],[1.93,.052,37.2],m.grass,.026)
-    for(let z0=-16.6;z0<20;z0+=1.05)box(parent,'Jointed perimeter kerb',[s*23.30,.086,z0],[.204,.157,1.032],m.curb,.016)
+    box(parent,'Site verge',[s*24.31,.025,(site.south-17.25)/2],[1.93,.052,site.south+16.95],m.grass,.026)
+    for(let z0=-16.6;z0<site.south-.60;z0+=1.05)box(parent,'Jointed perimeter kerb',[s*23.30,.086,z0],[.204,.157,1.032],m.curb,.016)
   }
   box(parent,'Median lawn',[0,.028,11.63],[13.6,.056,17.80],m.grass,.030)
   for(const s of [-1,1]){
@@ -192,7 +235,7 @@ function yard(parent:Group){
   fence(parent,-13.14,13.14,14.04)
   fence(parent,21.01,24.66,14.04)
   for(const lane of Object.values(routes))for(const side of [-1,1]){
-    for(let a=17.22;a<21;a+=.93)box(parent,'Lane edge marking',[lane.x+side*2.30,.009,a],[.067,.016,.52],m.mark)
+    for(let a=17.22;a<site.south-.57;a+=.93)box(parent,'Lane edge marking',[lane.x+side*2.30,.009,a],[.067,.016,.52],m.mark)
   }
   for(const [x0,z0] of [[-11.6,-6.65],[10.8,-7.12],[-5.1,18.73],[4.95,18.73]]){
     box(parent,'Steel grated trench inlet',[x0,.010,z0],[.64,.021,.37],m.dark,.018)
@@ -220,15 +263,29 @@ function loadingDock(parent:Group){
   const g=group(parent,'Dock_D1')
   const {x,z,level,width,depth,bumperZ}=dock
   const left=-11.9,right=13.8,back=-18.55,H=6.18
-  box(g,'Service building steel shell',[(left+right)/2,H/2,(back+z-.57)/2],[right-left,H,z-.57-back],m.wall)
-  for(const [a,b] of [[left,x-.935],[x+.935,right]]){
-    box(g,'Dock structural plinth',[(a+b)/2,level/2,z-.104],[b-a,level,.210],m.concrete,.010)
-  }
-  box(g,'Pit footing below the leveller',[x,(level-.31)/2,z-.108],[1.87,level-.31,.214],m.concrete,.009)
-  const aperture=1.74
+  const aperture=1.74,insideEnd=z-4.68
   for(const [a,b] of [[left,x-aperture],[x+aperture,right]]){
-    box(g,'Profiled facade backing',[(a+b)/2,(H+level)/2,z-.151],[b-a,H-level,.27],m.wall)
-    for(let v=a+.067;v<b-.045;v+=.154)box(g,'Folded facade flute',[v,(H+level)/2,z-.007],[.042,H-level-.018,.064],m.steel,.006)
+    box(g,'Service building side volume',[(a+b)/2,H/2,(back+z-.28)/2],[b-a,H,z-.28-back],m.wall)
+    box(g,'Dock structural plinth',[(a+b)/2,level/2,z-.104],[b-a,level,.210],m.concrete,.010)
+    box(g,'Profiled facade backing',[(a+b)/2,(H+level)/2,z-.135],[b-a,H-level,.270],m.wall)
+    for(let v=a+.067;v<b-.045;v+=.154)box(g,'Folded facade flute',[v,(H+level)/2,z+.011],[.035,H-level-.018,.046],m.steel,.006)
+  }
+  box(g,'Service building rear volume',[x,H/2,(back+insideEnd)/2],[aperture*2,H,insideEnd-back],m.wall)
+  box(g,'Painted loading bay back wall',[x,(H+level)/2,insideEnd+.056],[aperture*2,H-level,.108],m.seam,.006)
+  box(g,'Suspended loading bay soffit',[x,5.14,(z+insideEnd)/2],[aperture*2,.074,z-insideEnd],m.dark,.008)
+  box(g,'Head trim above dock opening',[x,4.44,z-.26],[aperture*2,.396,.21],m.dark,.012)
+  box(g,'Pit footing below the leveller',[x,(level-.34)/2,z-.108],[aperture*2,level-.34,.214],m.concrete,.009)
+  const pitHalf=.995,hingeZ=z+.165,deckBack=z-2.23
+  for(const side of [-1,1]){
+    const shoulder=aperture-pitHalf
+    box(g,'Reinforced pit shoulder',[x+side*(pitHalf+shoulder/2),level/2,(z+insideEnd)/2],
+      [shoulder,level,z-insideEnd],m.concrete,.011)
+  }
+  box(g,'Loading floor behind leveller',[x,level-.098,(insideEnd+deckBack)/2],[pitHalf*2,.196,deckBack-insideEnd],m.apron,.008)
+  box(g,'Dock pit service floor',[x,level-.314,(deckBack+hingeZ)/2],[pitHalf*2-.026,.072,hingeZ-deckBack],m.concrete,.008)
+  for(const dx of [-1.17,1.17]){
+    box(g,'Dock ceiling strip housing',[x+dx,5.05,z-2.24],[.133,.081,1.94],m.dark,.013)
+    box(g,'Diffused loading light lens',[x+dx,4.997,z-2.24],[.105,.027,1.81],m.body,.009)
   }
   for(const edge of [left,right]){
     for(let q=back+.05;q<z;q+=.175)box(g,'Gable cladding flute',[edge,H/2+.34,q],[.042,H-.67,.043],m.steel,.006)
@@ -243,24 +300,43 @@ function loadingDock(parent:Group){
   for(const u of [left+.24,right-.22])box(g,'Downspout',[u,3.10,z+.224],[.122,6.07,.141],m.steel,.022)
   for(const u of [-8.2,-6.95,-5.70,-4.45])box(g,'Warehouse clerestory',[u,4.20,z+.05],[1.17,.63,.095],m.glass,.014)
 
-  box(g,'Recessed sectional door backing',[x,2.61,z-.443],[3.28,2.86,.139],m.deep)
-  for(let i=0;i<8;i++){
-    const y=level+.17+i*.342
-    box(g,'Insulated overhead door section',[x,y,z-.34],[3.17,.327,.081],m.body,.009)
-    box(g,'Pressed section fold',[x,y+.103,z-.289],[3.12,.019,.027],m.steel,.004)
+  const door=group(g,'Dock_sectional_door')
+  for(let i=0;i<dockPanelCount;i++){
+    const panel=group(door,'Dock_door_panel_'+i,dockDoorPose(i,false).position)
+    box(panel,'Insulated overhead door section',[0,0,0],[3.17,.327,.081],m.body,.009)
+    box(panel,'Pressed section fold',[0,.103,.051],[3.12,.019,.027],m.steel,.004)
+    for(const s of [-1,1]){
+      round(panel,'Door guide roller spindle',[s*1.626,0,-.018],.034,.154,m.metal).rotation.z=Math.PI/2
+      round(panel,'Nylon door track roller',[s*1.686,0,-.018],.052,.043,m.dark).rotation.z=Math.PI/2
+    }
+    if(i===4)for(const u of [-.83,0,.83]){
+      box(panel,'Sectional door glazing gasket',[u,0,.047],[.64,.176,.021],m.dark,.021)
+      box(panel,'Sectional vision panel',[u,0,.058],[.59,.136,.019],m.glass,.018)
+    }
   }
-  for(const u of [-.83,0,.83])box(g,'Door glazing inset',[x+u,level+1.56,z-.253],[.61,.153,.036],m.glass,.021)
   for(const side of [-1,1]){
     const px=x+side*1.61
-    box(g,'Sectional door frame rail',[px,level+1.43,z-.205],[.11,2.86,.156],m.steel,.009)
+    box(g,'Sectional jamb seal',[px,level+1.43,z-.194],[.128,2.86,.076],m.dark,.011)
+    box(g,'Vertical sectional guide channel',[x+side*1.69,level+1.43,z-.344],[.067,2.86,.132],m.steel,.008)
+    const railX=x+side*1.69
+    const railDepth=z-.37
+    for(let i=0;i<8;i++){
+      const a=(i/8)*Math.PI/2,b=((i+1)/8)*Math.PI/2
+      const elbow=(angle:number):Point=>[railX,level+2.77+.33*Math.sin(angle),railDepth-.33*(1-Math.cos(angle))]
+      bar(g,'Curved overhead door track',elbow(a),elbow(b),.057,m.steel,.085)
+    }
+    box(g,'Horizontal sectional guide channel',[railX,level+3.10,z-2.12],[.083,.079,2.84],m.steel,.009)
+    bar(g,'Suspended guide bracket',[railX,level+3.13,z-2.97],[railX,5.27,z-2.97],.041,m.steel)
     box(g,'Dock shelter side pad',[x+side*1.79,level+1.30,z+.13],[.244,2.61,.357],m.rubber,.038)
     box(g,'Dock shelter sight line',[x+side*1.795,level+.63,z+.321],[.052,.88,.019],m.yellow)
     const ux=x+side*1.22
     box(g,'Structural dock bumper mount',[ux,level-.195,z+.036],[.447,.420,.081],m.steel,.029)
-    box(g,'Laminated rubber dock buffer',[ux,level-.195,(bumperZ+z)/2],[.369,.348,bumperZ-z],m.rubber,.033)
-    for(let j=0;j<4;j++)box(g,'Buffer laminate seam',[ux,level-.30+j*.074,bumperZ+.005],[.339,.012,.013],m.dark)
-    for(const dx of [-.169,.169]){
-      const bolt=round(g,'Dock bumper retaining bolt',[ux+dx,level-.20,bumperZ+.013],.026,.018,m.metal,6)
+    const bumper=group(g,'Laminated rubber dock buffer',[ux,level-.195,z])
+    for(let j=0;j<4;j++)box(bumper,'Independent reinforced rubber lamina',
+      [0,(j-1.5)*.081,(bumperZ-z)/2],[.367,.074,bumperZ-z],m.rubber,.013)
+    for(const dx of [-.177,.177]){
+      box(bumper,'Buffer clamp bracket',[dx,0,(bumperZ-z)/2],[.029,.343,bumperZ-z-.018],m.steel,.005)
+      const bolt=round(bumper,'Recessed dock buffer retaining bolt',[dx,0,bumperZ-z-.013],.012,.016,m.metal,6)
       bolt.rotation.x=Math.PI/2
     }
     bollard(g,x+side*(width/2+.32),z+.95,.90)
@@ -272,20 +348,29 @@ function loadingDock(parent:Group){
   hood.rotation.x=-.10
   codeSign(g,'D1',x,level+3.54,z+.102,.18)
 
-  box(g,'Recessed pit bed below deck',[x,level-.262,z-.115],[1.83,.063,.433],m.deep,.015)
-  for(const side of [-1,1])box(g,'Leveller side guide rail',[x+side*.904,level-.113,z-.022],[.027,.187,.47],m.steel,.007)
-  box(g,'Dock leveller steel deck',[x,level-.008,z+.007],[1.79,.046,.405],m.step,.012)
-  box(g,'Folded resting leveller lip',[x,level-.120,z+.202],[1.75,.210,.043],m.steel,.009)
-  const pin=round(g,'Lip hinge pin',[x,level-.024,z+.210],.026,1.70,m.dark)
-  pin.rotation.z=Math.PI/2
-  for(let i=0;i<13;i++)for(let j=0;j<6;j++){
-    const rib=box(g,'Raised deck traction',[x+(i-6)*.125,level+.019,z-.138+j*.056],[.046,.010,.017],m.steel)
+  const deckLength=hingeZ-deckBack
+  const deckY=level-.027
+  for(const side of [-1,1]){
+    box(g,'Steel curb angle in leveller recess',[x+side*.977,level-.067,(deckBack+hingeZ)/2],
+      [.036,.132,deckLength],m.steel,.006)
+  }
+  box(g,'Dock leveller steel deck',[x,deckY,(deckBack+hingeZ)/2],[1.89,.054,deckLength],m.step,.012)
+  box(g,'Folded resting leveller lip',[x,level-.203,hingeZ+.022],[1.86,.355,.043],m.steel,.012)
+  round(g,'Lip hinge pin',[x,level-.048,hingeZ+.023],.028,1.79,m.dark,26).rotation.z=Math.PI/2
+  for(let i=0;i<8;i++)round(g,'Leveller hinge knuckle',[x+(i-3.5)*.229,level-.048,hingeZ+.023],
+    .041,.131,m.metal,20).rotation.z=Math.PI/2
+  for(let i=0;i<15;i++)for(let j=0;j<22;j++){
+    const rib=box(g,'Tread plate diamond',[x+(i-7)*.121,level+.003,deckBack+.102+j*.102],[.047,.009,.016],m.steel)
     rib.rotation.y=(i+j)%2?.53:-.53
   }
-  for(const [px,py] of [[x-2.27,2.12],[x-2.27,2.84]]){
-    box(g,'Dock interlock weatherproof housing',[px,py,z+.061],[.215,.315,.128],m.dark,.024)
-    round(g,'External dock status lens',[px,py+.039,z+.136],.051,.044,py>2.5?m.red:m.green).rotation.x=Math.PI/2
+  const lightX=x-2.24
+  box(g,'Weatherproof dock traffic signal',[lightX,2.61,z+.089],[.222,.411,.167],m.dark,.032)
+  for(const [y,material] of [[2.70,m.signal],[2.51,m.green]] as const){
+    round(g,'Recessed dock signal lens',[lightX,y,z+.18],.062,.034,material).rotation.x=Math.PI/2
+    box(g,'Dock signal lens hood',[lightX,y+.069,z+.198],[.156,.046,.125],m.dark,.015)
   }
+  box(g,'Dock controls with sloped hood',[lightX,1.82,z+.082],[.251,.316,.155],m.steel,.026)
+  for(const y of [1.85,1.754])round(g,'Dock control button',[lightX,y,z+.174],.022,.024,y>1.80?m.dark:m.red,18).rotation.x=Math.PI/2
   box(g,'Pedestrian service door frame',[x+5.35,2.26,z+.054],[1.12,2.22,.111],m.dark,.018)
   box(g,'Steel personnel door',[x+5.35,2.245,z+.131],[.982,2.12,.098],m.roof,.021)
   box(g,'Personnel door lever',[x+5.65,2.01,z+.194],[.144,.035,.041],m.metal,.006)
@@ -295,8 +380,11 @@ function loadingDock(parent:Group){
 function wheel(parent:Group,name:string,x:number,z:number,front:boolean){
   const unit=group(parent,name,[x,.466,z])
   const s=Math.sign(x)
-  const tire=round(unit,'Commercial truck sidewall',[0,0,0],.462,front?.264:.318,m.rubber,42)
-  tire.rotation.z=Math.PI/2
+  round(unit,'Commercial outer tyre',[0,0,0],.462,front?.262:.231,m.rubber,48).rotation.z=Math.PI/2
+  if(!front){
+    round(unit,'Inboard dual-drive tyre',[-s*.261,0,0],.462,.231,m.rubber,48).rotation.z=Math.PI/2
+    round(unit,'Dual wheel spacer drum',[-s*.128,0,0],.226,.047,m.dark,24).rotation.z=Math.PI/2
+  }
   for(const [r,h,offset,finishMaterial] of [[.285,.035,.145,m.steel],[.178,.048,.177,m.dark],[.090,.066,.196,m.metal]] as const){
     round(unit,'Pressed steel wheel and hub',[s*offset,0,0],r,h,finishMaterial,30).rotation.z=Math.PI/2
   }
@@ -312,14 +400,80 @@ function wheel(parent:Group,name:string,x:number,z:number,front:boolean){
   }
 }
 
+function glassPanel(parent:Group,name:string,corners:readonly Point[],material:MeshStandardMaterial){
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(corners.flat(),3))
+  geometry.setIndex([0,1,2,2,1,3])
+  geometry.computeVertexNormals()
+  mesh(parent,name,geometry,material,[0,0,0])
+}
+
+function cabSide(parent:Group,name:string,profile:Shape,x:number,thickness:number,material:MeshStandardMaterial,bevel=0){
+  const geo=new ExtrudeGeometry(profile,{depth:thickness,bevelEnabled:bevel>0,bevelSegments:2,bevelSize:bevel,bevelThickness:bevel,curveSegments:18})
+  const part=mesh(parent,name,geo,material,[x,0,0])
+  part.rotation.y=Math.PI/2
+  return part
+}
+
+function cab(parent:Group){
+  const {front,wheelbase,width}=vehicle
+  const body=new Shape().moveTo(3.30,.86).lineTo(3.28,2.56).quadraticCurveTo(3.28,2.88,3.58,2.90)
+    .lineTo(5.08,2.90).quadraticCurveTo(5.202,2.90,5.225,2.74)
+    .lineTo(5.42,2.085).lineTo(5.55,1.83).lineTo(5.59,1.15).lineTo(5.43,.885)
+    .lineTo(wheelbase+.555,.885).lineTo(wheelbase+.555,.468)
+    .absarc(wheelbase,.468,.555,0,Math.PI,false).lineTo(wheelbase-.555,.827)
+    .lineTo(3.30,.86).closePath()
+  cabSide(parent,'Press-formed cab with front wheel arches',body,-1.148,2.296,m.body,.025)
+  box(parent,'Front energy absorbing bumper',[0,.943,-front+.094],[2.407,.294,.188],m.cabin,.043)
+  box(parent,'Lower intake aperture',[0,.961,-5.671],[1.430,.114,.071],m.deep,.025)
+  box(parent,'Radiator grille surround',[0,1.45,-5.577],[1.542,.460,.098],m.cabin,.039)
+  box(parent,'Recess behind grille',[0,1.456,-5.628],[1.425,.362,.020],m.deep,.019)
+  for(let i=0;i<6;i++)box(parent,'Commercial radiator horizontal fin',[0,1.302+i*.063,-5.652],
+    [1.383,.021,.035],m.steel,.003)
+  glassPanel(parent,'Wraparound windshield rubber surround',[
+    [-1.076,2.075,-5.443],[-1.009,2.744,-5.247],[1.076,2.075,-5.443],[1.009,2.744,-5.247],
+  ],m.cabin)
+  glassPanel(parent,'Laminated cab windshield',[
+    [-1.01,2.121,-5.438],[-.947,2.701,-5.269],[1.01,2.121,-5.438],[.947,2.701,-5.269],
+  ],m.windscreen)
+  bar(parent,'Black pressed windshield cowl',[-1.04,2.073,-5.458],[1.04,2.073,-5.458],.061,m.cabin,.055)
+  for(const s of [-1,1]){
+    bar(parent,'Windshield wiper linkage',[s*.48,2.091,-5.466],[s*.321,2.202,-5.433],.035,m.dark,.022)
+    bar(parent,'Windshield rubber wiper blade',[s*.321,2.202,-5.434],[s*.891,2.168,-5.447],.030,m.cabin,.019)
+    box(parent,'Headlamp surround',[s*.976,1.223,-5.564],[.401,.236,.143],m.cabin,.030)
+    box(parent,'Clear headlamp reflector',[s*.969,1.222,-5.636],[.287,.167,.048],m.steel,.024)
+    box(parent,'Amber corner signal',[s*1.146,1.242,-5.561],[.048,.128,.142],m.yellow,.015)
+    box(parent,'Cab roof marker light',[s*.865,2.924,-4.808],[.102,.051,.151],m.yellow,.011)
+    const frame=new Shape().moveTo(3.62,2.085).lineTo(5.447,2.085)
+      .lineTo(5.256,2.749).lineTo(3.62,2.749).closePath()
+    const glass=new Shape().moveTo(3.667,2.132).lineTo(5.381,2.132)
+      .lineTo(5.217,2.704).lineTo(3.667,2.704).closePath()
+    cabSide(parent,'Cab door glazing reveal',frame,s>0?1.171:-1.186,.015,m.cabin)
+    cabSide(parent,'Cab door side glazing',glass,s>0?1.187:-1.199,.012,m.windscreen)
+    const x=s*1.185
+    bar(parent,'Door lower panel seam',[x,1.29,-3.61],[x,2.07,-3.61],.014,m.seam,.018)
+    bar(parent,'Cab vent window divider',[x+s*.021,2.137,-4.96],[x+s*.021,2.704,-4.88],.043,m.cabin,.026)
+    box(parent,'Recessed cab door pull',[x,1.846,-3.836],[.041,.075,.236],m.dark,.010)
+    box(parent,'Brushed cab door lever',[x+s*.028,1.847,-3.835],[.029,.025,.144],m.steel,.005)
+    const mirrorX=s*(width/2-.042)
+    bar(parent,'Mirror stanchion',[s*1.148,2.274,-5.178],[mirrorX,2.335,-5.36],.041,m.dark)
+    box(parent,'Mirror housing with measured projection',[mirrorX,2.391,-5.382],[.084,.302,.248],m.cabin,.029)
+    box(parent,'Mirror glass',[mirrorX,2.394,-5.258],[.071,.235,.029],m.steel,.010)
+  }
+}
+
 function truck(parent:Group){
-  const g=group(parent,'Vehicle',[routes.west.x,0,gateZ+4.7])
-  const {front,rear,bodyWidth,wheelbase,width,bed}=vehicle
+  const g=group(parent,'Vehicle',[routes.west.x,0,gateVehicleZ(false)])
+  const {front,rear,bodyWidth,wheelbase,width,bed,frontTrack}=vehicle
   g.userData={bumperLength:front+rear,mirrorWidth:width,boxHeight:loads.tall.height,wheelbase}
   for(const x of [-.53,.53])box(g,'Truck ladder chassis rail',[x,.77,-1.82],[.155,.191,6.68],m.dark,.020)
   box(g,'Loading floor and underrun beams',[0,bed-.082,.00],[bodyWidth,.162,3.48],m.dark,.019)
   box(g,'Cargo load floor frames',[0,bed-.07,-.82],[2.46,.141,5.32],m.step,.011)
   box(g,'Rear underrun guard',[0,.54,rear-.046],[2.43,.156,.092],m.steel,.016)
+  for(const z of [-wheelbase,0]){
+    round(g,'Transverse axle tube',[0,.465,z],.077,1.91,m.dark,24).rotation.z=Math.PI/2
+  }
+  round(g,'Cast rear differential housing',[0,.47,0],.185,.29,m.dark,30).rotation.z=Math.PI/2
   for(const side of [-1,1]){
     box(g,'Rear running lamp housing',[side*1.02,.787,rear-.035],[.373,.142,.070],m.dark,.015)
     box(g,'Rear tail lamp lens',[side*1.04,.794,rear-.011],[.222,.088,.012],m.red,.007)
@@ -328,30 +482,17 @@ function truck(parent:Group){
     box(g,'Cab lower step',[side*1.06,.68,-3.47],[.381,.176,.735],m.step,.048)
     box(g,'Cab upper step',[side*1.12,.89,-3.43],[.24,.111,.59],m.steel,.022)
     box(g,'Side underrun rail',[side*1.08,.521,-1.995],[.082,.134,2.38],m.steel,.013)
-    wheel(g,'Steering_'+(side<0?'left':'right'),side*.99,-wheelbase,true)
+    for(const z of [-wheelbase,0]){
+      bar(g,'Leaf spring assembly',[side*.66,.569,z-.46],[side*.66,.518,z],.096,m.dark,.087)
+      bar(g,'Leaf spring assembly',[side*.66,.518,z],[side*.66,.569,z+.46],.096,m.dark,.087)
+      bar(g,'Suspension damper',[side*.70,.49,z+.123],[side*.63,.78,z+.275],.063,m.steel)
+    }
+    box(g,'Rear wheel spray flap',[side*.941,.455,.545],[.506,.602,.045],m.rubber,.011)
+    box(g,'Wheel spray flap steel hanger',[side*.939,.743,.509],[.512,.078,.086],m.steel,.008)
+    wheel(g,'Steering_'+(side<0?'left':'right'),side*frontTrack/2,-wheelbase,true)
     wheel(g,'Drive_'+(side<0?'left':'right'),side*1.01,0,false)
   }
-  const cabCenter=-4.47
-  box(g,'Stamped lower cab',[0,1.45,cabCenter],[2.38,1.14,2.27],m.body,.142)
-  box(g,'Cab roof and upper shell',[0,2.41,cabCenter+.11],[2.34,1.17,2.01],m.body,.127)
-  box(g,'Front energy absorbing bumper',[0,.93,-front+.094],[2.41,.309,.188],m.dark,.054)
-  box(g,'Radiator grille recess',[0,1.55,-5.620],[1.42,.425,.077],m.dark,.027)
-  for(let i=0;i<7;i++)box(g,'Fleet truck radiator grille slat',[0,1.365+i*.060,-5.667],[1.352,.022,.028],m.steel)
-  const wind=box(g,'Wraparound laminated windshield',[0,2.36,-5.418],[2.092,.663,.046],m.glass,.040)
-  wind.rotation.x=-.115
-  const gasket=box(g,'Windshield wiper cowl',[0,2.03,-5.441],[2.107,.058,.065],m.dark,.012)
-  gasket.rotation.x=-.09
-  for(const side of [-1,1]){
-    box(g,'Headlamp reflector assembly',[side*.965,1.229,-5.636],[.389,.240,.086],m.steel,.032)
-    box(g,'Clear headlamp lens',[side*.965,1.238,-5.688],[.291,.172,.033],m.body,.022)
-    box(g,'Cab door shut line',[side*1.166,1.32,-4.12],[.028,.590,.018],m.seam)
-    box(g,'Cab side glass',[side*1.177,2.374,-4.72],[.042,.573,1.118],m.glass,.037)
-    box(g,'Cab door handle',[side*1.196,1.779,-4.21],[.058,.043,.222],m.dark,.015)
-    const mirrorX=side*(width/2-.042)
-    bar(g,'Mirror mounting arm',[side*1.145,2.283,-5.21],[mirrorX,2.333,-5.39],.046,m.dark)
-    box(g,'Mirror housing with measured projection',[mirrorX,2.391,-5.39],[.084,.302,.248],m.dark,.032)
-    box(g,'Mirror glass',[mirrorX,2.396,-5.241],[.073,.241,.044],m.steel,.012)
-  }
+  cab(g)
   const body=group(g,'Height_adjustable_cargo',[0,bed,0])
   const cargoLength=5.22, cargoCenter=rear-cargoLength/2-.07
   const cargoH=loads.tall.height-bed
@@ -366,10 +507,18 @@ function truck(parent:Group){
       box(body,'Amber side conspicuity reflector',[x,.208,z],[.029,.048,.097],m.yellow,.005)
     }
     const back=rear-.076
-    box(body,'Rear cargo door skin',[side*.622,cargoH/2,back],[1.19,cargoH-.132,.057],m.body,.012)
+    box(body,'Rear cargo perimeter gasket',[side*.622,cargoH/2,back-.027],[1.220,cargoH-.086,.042],m.dark,.013)
+    box(body,'Rear cargo door skin',[side*.622,cargoH/2,back],[1.185,cargoH-.134,.058],m.body,.013)
     for(const y of [.43,cargoH*.51,cargoH-.43])box(body,'Heavy rear door hinge',[side*1.126,y,back+.041],[.191,.071,.050],m.steel,.013)
     round(body,'Cargo door closing rod',[side*.40,cargoH*.50,back+.045],.022,cargoH-.34,m.steel)
     box(body,'Door cam locking handle',[side*.318,.82,back+.051],[.192,.045,.039],m.dark,.009)
+    for(const y of [.246,cargoH-.245])box(body,'Stamped locking bar keeper',[side*.40,y,back+.041],[.117,.074,.048],m.metal,.009)
+    for(const z of [cargoCenter-cargoLength/2+.105,cargoCenter+cargoLength/2-.105]){
+      box(body,'Riveted cargo corner upright',[side*1.242,cargoH/2,z],[.036,cargoH-.079,.129],m.steel,.007)
+      for(let i=0;i<7;i++){
+        round(body,'Box skin rivet',[side*1.266,.22+i*(cargoH-.44)/6,z],.009,.009,m.metal,10).rotation.z=Math.PI/2
+      }
+    }
   }
   return g
 }
