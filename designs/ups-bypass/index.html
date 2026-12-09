@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9ece6">
+  <meta name="description" content="UPS 检修旁路样板，查看三维供电路径及负载的电池后备状态。">
+  <title>旁路 · UPS 检修影响预览 · 碎金</title>
+</head>
+<body>
+  <header class="mast">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" class="download" href="./switchroom.glb" download="旁路-配电辅助区.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <div class="heading">
+      <h1>旁路</h1>
+      <div><p class="eng" lang="en">Maintenance Bypass</p><p class="deck">UPS 检修前，核对供电与电池后备</p></div>
+    </div>
+  </header>
+  <main class="page">
+    <section class="scenario" aria-label="演练工况">
+      <div class="mode">
+        <span id="mode-label">演练工况</span>
+        <div role="group" aria-labelledby="mode-label">
+          <button type="button" data-mode="normal" aria-pressed="true">正常供电</button>
+          <button type="button" data-mode="maintenance" aria-pressed="false">检修旁路</button>
+        </div>
+      </div>
+      <label class="mains"><input type="checkbox" id="simulate-outage"> 模拟上游失电</label>
+    </section>
+    <div class="workspace">
+      <section class="instrument" aria-label="配电区三维模型">
+        <div class="stage-tools">
+          <div class="views" role="group" aria-label="模型视角">
+            <button type="button" data-view="room" aria-pressed="true">设备总览</button>
+            <button type="button" data-view="ac" aria-pressed="false">柜顶进出线</button>
+            <button type="button" data-view="dc" aria-pressed="false">柜底直流</button>
+          </div>
+          <div class="camera" role="group" aria-label="缩放与复位">
+            <button type="button" data-zoom="out" aria-label="缩小">−</button>
+            <button type="button" data-zoom="in" aria-label="放大">+</button>
+            <button type="button" id="reset" aria-label="复位视角">↺</button>
+          </div>
+        </div>
+        <div class="stage" id="stage" data-graphics="loading" data-view="room" data-focus="all">
+          <div id="model" class="model"></div>
+          <div id="markers" class="markers"></div>
+          <p id="reading" class="reading">设备总览</p>
+          <p class="notice" id="notice" role="status">正在加载三维配电区…</p>
+          <div class="legend" aria-label="有色路径图例">
+            <span data-signal="protected">UPS 输出</span>
+            <span data-signal="utility">上游直供</span>
+            <span data-signal="battery">电池供电</span>
+          </div>
+        </div>
+        <div id="equipments" class="equipment-list" role="group" aria-label="定位配电设备"></div>
+      </section>
+      <aside class="ledger" aria-labelledby="ledger-title">
+        <div class="ledger-heading"><h2 id="ledger-title">负载影响</h2><button id="clear" type="button" hidden>清除定位</button></div>
+        <div class="status-totals" aria-live="polite">
+          <div><output id="powered">4</output><span>有电负载 / 4</span></div>
+          <div><output id="backed">2</output><span>有电池后备 / 4</span></div>
+        </div>
+        <div class="load-columns" aria-hidden="true"><span>负载</span><span>供电</span><span>电池后备</span></div>
+        <div id="loads" class="load-list" role="group" aria-label="定位下游负载"></div>
+        <div class="explain">
+          <h3 id="detail-title">正常供电</h3>
+          <p id="detail" aria-live="polite">IT 经 UPS 供电，制冷设备由低压直馈。</p>
+        </div>
+      </aside>
+    </div>
+    <section class="topology" aria-labelledby="topology-title">
+      <div class="topology-head"><h2 id="topology-title">供电单线</h2><p>点选设备或出线，与三维位置联动</p></div>
+      <div id="diagram" class="diagram" aria-label="旁路演练供电单线图"></div>
+    </section>
+    <footer class="references">
+      <p>样板演练 · 柜内逻辑见单线图 · 现场回路与电池时长需按项目核实</p>
+      <div>
+        <a href="https://automotive.eaton.com/us/en-us/catalog/backup-power-ups-surge-it-power-distribution/eaton-93pm-480v-ups.html">Eaton 设备照片 ↗</a>
+        <a href="https://www.eaton.com/content/dam/eaton/products/backup-power-ups-surge-it-power-distribution/backup-power-ups/eaton-93pm-ups/93pm-480v/eaton-93pm-480v-gen2-250kw-ups-manual-p-164001031.pdf#page=114">原厂单线图 ↗</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
