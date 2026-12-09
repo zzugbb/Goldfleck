@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edeae1">
+  <meta name="description" content="从园区告警定位到楼栋、楼层、机房和柜位，返回时接着处理原来的告警清单。">
+  <title>寻址 · 园区告警跨楼定位 · 碎金</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <nav class="shell" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" download="寻址-园区与机柜.glb" href="./asset-locator.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+  </header>
+  <main class="shell">
+    <header class="masthead">
+      <h1>寻址 <span lang="en">Locate Asset</span></h1>
+      <p>园区告警跨楼定位</p>
+    </header>
+
+    <nav id="breadcrumb" class="breadcrumb" aria-label="当前位置"></nav>
+    <div class="workspace">
+      <section class="viewer" aria-label="三维场景">
+        <div class="viewbar">
+          <div class="zoom" role="group" aria-label="模型镜头">
+            <button type="button" id="zoom-out" aria-label="缩小">−</button>
+            <button type="button" id="reset">复位视角</button>
+            <button type="button" id="zoom-in" aria-label="放大">+</button>
+          </div>
+          <span id="view-label"></span>
+        </div>
+        <div id="stage" class="stage" data-graphics="loading">
+          <div id="model" class="model"></div>
+          <div id="markers" class="markers" role="group" aria-label="模型位置标记"></div>
+          <p id="notice" class="notice" role="status">正在加载三维模型…</p>
+        </div>
+        <p class="stage-caption"><strong id="stage-location"></strong><span id="stage-hint"></span></p>
+        <div id="mobile-racks" class="mobile-racks" role="group" aria-label="选择机柜" hidden></div>
+      </section>
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <h2 id="inspector-title">告警清单</h2>
+        <div id="alert-controls">
+          <label class="search">
+            <span class="sr-only">搜机柜、机房或告警</span>
+            <span aria-hidden="true" class="magnifier"></span>
+            <input id="query" type="search" placeholder="搜机柜、机房或告警">
+          </label>
+          <div class="filters" role="group" aria-label="告警状态">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="open" aria-pressed="false">未恢复</button>
+            <button type="button" data-filter="resolved" aria-pressed="false">已恢复</button>
+          </div>
+        </div>
+        <p id="count" class="count" role="status"></p>
+        <ul id="alerts" class="alerts" aria-label="匹配告警"></ul>
+        <section id="detail" class="detail" aria-labelledby="detail-title" hidden>
+          <div class="detail-status"><span id="detail-state"></span><span id="detail-id"></span></div>
+          <h3 id="detail-title"></h3>
+          <dl>
+            <div><dt>现场位置</dt><dd id="detail-address"></dd></div>
+            <div><dt>最近读数</dt><dd id="detail-reading"></dd></div>
+            <div><dt>记录时间</dt><dd id="detail-time"></dd></div>
+          </dl>
+          <button type="button" id="locate">定位机柜 <span aria-hidden="true">↗</span></button>
+        </section>
+        <button type="button" id="return-campus" hidden><span aria-hidden="true">←</span> 返回园区</button>
+      </aside>
+    </div>
+    <footer class="reference"><span>样板数据 · 2 栋楼 · 4 间机房</span><span>楼层与柜位均可独立定位</span></footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
