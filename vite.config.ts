@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type HtmlTagDescriptor } from 'vite'
 
 const root = dirname(fileURLToPath(import.meta.url))
 
@@ -26,11 +26,20 @@ function pages(): Record<string, string> {
 
 export default defineConfig({
   plugins: [{
-    name: 'work-gallery-link',
+    name: 'gallery-page',
     transformIndexHtml: {
       order: 'pre',
-      handler(_html, { filename }) {
-        if (dirname(dirname(filename)) !== resolve(root, 'designs')) return
+      handler(html, { filename }) {
+        const page = html.replace(/<link\s+rel="icon"\s+href="data:,"\s*\/?>/i, '')
+        const tags: HtmlTagDescriptor[] = []
+        if (!/<link\b[^>]*\brel=["'](?:shortcut )?icon["']/i.test(page)) {
+          tags.push({
+            tag: 'link',
+            attrs: { rel: 'icon', type: 'image/svg+xml', href: '/goldfleck.svg' },
+            injectTo: 'head',
+          })
+        }
+        if (dirname(dirname(filename)) !== resolve(root, 'designs')) return { html: page, tags }
         const navigation = {
           tag: 'script',
           attrs: { type: 'module', src: '/src/gallery/return-link.ts' },
@@ -41,15 +50,17 @@ export default defineConfig({
           attrs: { rel: 'stylesheet', href: '/src/gallery/return-link.css' },
           injectTo: 'head' as const,
         }
-        if (!existsSync(resolve(dirname(filename), 'design.ts'))) return [navigationStyle, navigation]
-        return [navigationStyle, navigation, {
+        tags.push(navigationStyle, navigation)
+        if (!existsSync(resolve(dirname(filename), 'design.ts'))) return { html: page, tags }
+        tags.push({
           tag: 'script',
           attrs: { type: 'module' },
           children: `import work from './design.ts'
 import { showWorkTags } from '/src/gallery/work-tags.ts'
 showWorkTags(work)`,
           injectTo: 'body',
-        }]
+        })
+        return { html: page, tags }
       },
     },
     generateBundle: {
