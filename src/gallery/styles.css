@@ -98,12 +98,13 @@ button { background: transparent; }
 .card-meta a { padding-block: 2px; }
 #works .card-meta a:hover, #works .card-meta a:focus-visible,
 #works .card-kind:hover, #works .card-kind:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-/* Keep description and labels together while aligning the covers and title rows. */
+/* Give captions and labels their own shared rows so wrapping never shifts a card's labels. */
 @supports (grid-template-rows: subgrid) {
-  #works li { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; }
+  #works li { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; }
   .cover { grid-row: 1; }
   .card-heading { grid-row: 2; }
-  .card-info { grid-row: 3; }
+  .card-caption { grid-row: 3; align-self: start; }
+  .card-meta { grid-row: 4; align-self: start; }
 }
 #works .work-link:hover, #works .work-link:focus-visible { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 #empty { padding: 50px 0; }
@@ -144,6 +145,10 @@ button { background: transparent; }
   .card-meta { gap: 0 5px; }
   .card-styles { gap: 0 6px; }
 }
+@media (max-width:420px) {
+  .card-meta { grid-template-columns: minmax(0, 1fr); }
+  .card-styles { justify-content: flex-start; text-align: start; }
+}
 
 .discovery { position:relative; display:flex; align-items:center; gap:10px; }
 .style-picker summary { display:flex; align-items:center; justify-content:center; gap:9px; min-height:40px; padding:0 12px; border:1px solid #a5a096; font-size:14px; white-space:nowrap; cursor:pointer; list-style:none; }
@@ -180,6 +185,7 @@ button { background: transparent; }
   .discovery .search { flex:1; }
 }
 @media (max-width:360px) {
+  .brand { font-size: clamp(23px, 8.4vw, 29px); }
   .discovery { display:block; }
   .style-picker { position:absolute; right:0; top:-44px; }
   .style-picker summary { min-height:32px; }

@@ -83,15 +83,13 @@ function workCard(work: Design) {
   cardHeading.append(title, kind)
   item.append(cardHeading)
 
-  const info = document.createElement('div')
-  info.className = 'card-info'
   if (work.caption) {
     const caption = document.createElement('p')
     caption.className = 'card-caption'
     caption.textContent = work.caption
     caption.id = link.id + '-caption'
     link.setAttribute('aria-describedby', caption.id)
-    info.append(caption)
+    item.append(caption)
   }
 
   const meta = document.createElement('div')
@@ -112,8 +110,7 @@ function workCard(work: Design) {
     }
     meta.append(styles)
   }
-  info.append(meta)
-  item.append(info)
+  item.append(meta)
   return item
 }
 
