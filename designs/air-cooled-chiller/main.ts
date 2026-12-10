@@ -16,10 +16,10 @@ const reset=document.querySelector<HTMLButtonElement>('#reset')!
 const buttons=[zoomOut,zoomIn,reset,...views]
 const hints: Record<View, string> = {
   overview: '机组从两条长边进风，向上排风。接管端朝 +X，控制柜端朝 −X。',
-  ports: '面对水室，左边出水接园区冷冻水供水管，右边进水接回水管。两口均为 DN150 沟槽连接。',
-  fan: '风机分两排，每排 6 台。护网、叶片和导流圈分层建模，可转动检查各处间隙。',
+  ports: '面对水室，左口出水接供水，右口进水接回水。两口均为 DN150 沟槽连接，水室上方放气、下方排水。',
+  fan: '近景查看护网、叶轮和导流圈。切回整机可核对两排共 12 台风机。',
   coil: '两侧空气穿过 V 形布置的微通道冷凝器，再由顶部风机排出。可放大查看扁管排和边框。',
-  compressor: '两台螺杆压缩机分布在底部机架内。近景显示其中一台的壳体、固定脚和可见冷媒管。',
+  compressor: '近景可沿螺杆压缩机的排气管找到油分离器。分离后的气体进入冷凝器，底部油管接回压缩机。',
   control: '控制柜位于接管端的对侧。柜门有独立铰链和锁扣，上方是控制器面板。',
 }
 const download=document.querySelector<HTMLAnchorElement>('#download')!

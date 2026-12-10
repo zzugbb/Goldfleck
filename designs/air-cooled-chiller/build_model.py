@@ -58,6 +58,30 @@ yellow = finish("Lifting point yellow","c7a047",.54,.22)
 glass = finish("Smoked unlit control display","233637",.28,.18)
 grey = finish("Display inset","455454",.55,.17)
 
+def fin_texture():
+    """Tile the louver pattern between the true flat-tube edges."""
+    width,height = 128,64
+    pixels = []
+    for row in range(height):
+        v = (row+.5)/height
+        for column in range(width):
+            u = (column+.5)/width
+            pleat = math.cos(math.tau*(6*u+.14*math.sin(math.tau*v)))
+            louver = math.cos(math.tau*(4*v+.12*math.sin(math.tau*6*u)))
+            light = .83+.18*pleat+.065*louver+.041*pleat*louver
+            pixels.extend((.23*light,.28*light,.28*light,1.))
+    image = bpy.data.images.new("Brazed aluminium louver fins",width=width,height=height,alpha=False)
+    image.colorspace_settings.name = "sRGB"
+    image.pixels.foreach_set(pixels)
+    image.pack()
+    nodes = core.node_tree.nodes
+    tile = nodes.new("ShaderNodeTexImage")
+    tile.image = image
+    core.node_tree.links.new(tile.outputs["Color"],nodes["Principled BSDF"].inputs["Base Color"])
+
+
+fin_texture()
+
 
 def node(name,parent=None,position=(0,0,0),**details):
     obj = bpy.data.objects.new(name,None)
@@ -284,13 +308,17 @@ for sign in (-1,1):
     slope = end-start
     outside = Vector((sign*slope.z,0,-abs(slope.x))).normalized()
     a,b = start-.033*outside,end-.033*outside
-    skin_section = [(a.x,a.z),(b.x,b.z),(b.x+.036*outside.x,b.z+.036*outside.z),
-                    (a.x+.036*outside.x,a.z+.036*outside.z)]
-    if sign < 0:
+    skin_section = [(a.x,a.z),(b.x,b.z),(b.x+.031*outside.x,b.z+.031*outside.z),
+                    (a.x+.031*outside.x,a.z+.031*outside.z)]
+    if sign > 0:
         skin_section.reverse()
-    profile("Inclined dark microchannel matrix",bank,skin_section,-.969,.969,core)
-    verts,faces = [],[]
+    matrix = profile("Inclined dark microchannel matrix",bank,skin_section,-.969,.969,core)
     rows = 85
+    cells = matrix.data.uv_layers.new(name="Surface grain")
+    for loop in matrix.data.loops:
+        point = matrix.data.vertices[loop.vertex_index].co
+        cells.uv[loop.index].vector = (point.y/.056, (point-start).dot(slope)*rows/slope.length_squared)
+    verts,faces = [],[]
     for row in range(rows):
         where = start+slope*((row+.5)/rows)
         outside_edge = where+.003*outside
@@ -304,8 +332,12 @@ for sign in (-1,1):
         faces.extend(tuple(offset+i for i in (quad if sign>0 else tuple(reversed(quad)))) for quad in quads)
     mesh("Fine horizontal microchannel flat tubes",bank,verts,faces,fin_finish)
     for side in (-1,1):
-        sweep("Rolled coil header",bank,[(start.x,side*.994,start.z),(end.x,side*.994,end.z)],
-              .024,coil,20)
+        header_start = start.copy()
+        header_end = end.copy()
+        header_start.y = header_end.y = side*.994
+        shaft("Closed aluminium coil header",bank,header_start,header_end,.026,coil,24)
+        shaft("Header crimped end cap",bank,header_start-.009*slope.normalized(),
+              header_start+.003*slope.normalized(),.027,fold,24)
     box("Bottom coil support cross rail",bank,(start.x,0,start.z-.025),(.096,2.028,.056),fold,.004)
 
 fans = node("CONDENSER_FANS",root,count=12,fan_diameter_mm=800,airflow="up")
@@ -319,7 +351,8 @@ for a in angles:
     outer.append((radius*c,radius*s,-.004))
 inner = [(.419*math.cos(a),.419*math.sin(a),-.004) for a in angles]
 faces = [(i,(i+1)%count,(i+1)%count+count,i+count) for i in range(count)]
-mesh("Stiffened fan mounting plate with open throat",fan,outer+inner,faces,paint)
+fan_deck = mesh("Stiffened fan mounting plate with open throat",fan,outer+inner,faces,paint)
+fan_deck.modifiers.new("Sheet thickness","SOLIDIFY").thickness = .006
 tube("Formed fan inlet ring",fan,(0,0,-.060),(0,0,.043),.432,.417,black,64)
 tube("Guard bolting rim",fan,(0,0,.043),(0,0,.054),.447,.408,black,64)
 box("Fan motor saddle",fan,(0,0,-.146),(.817,.045,.036),base,.004)
@@ -344,13 +377,16 @@ for i in range(7):
     thickness.thickness = .004
 for radius in [.090,.135,.176,.216,.255,.292,.328,.362,.391,.416,.432]:
     h = .141-.042*(radius/.432)**2
-    wire = [(radius+.0029,h-.0029),(radius+.0029,h+.0029),(radius-.0029,h+.0029),
-            (radius-.0029,h-.0029),(radius+.0029,h-.0029)]
-    ring("Welded concentric guard wire",fan,wire,black,64)
+    wire = [(radius+.0027*math.cos(a),h+.0027*math.sin(a))
+            for a in (math.tau*i/8 for i in range(9))]
+    ring("Welded concentric guard wire",fan,wire,black,72)
 for i in range(12):
     a = math.tau*i/12
     sweep("Radial guard strut",fan,[(r*math.cos(a),r*math.sin(a),h) for r,h in
-          ((.064,.142),(.182,.134),(.291,.121),(.397,.106),(.439,.094),(.443,.048))],.004,black,8)
+          ((.064,.140),(.182,.135),(.291,.122),(.397,.106),(.439,.095),(.443,.048))],.0037,black,8)
+for i in range(6):
+    a = math.tau*(i+.5)/6
+    bolt("Guard rim fixing",fan,(0,0,1),(.428*math.cos(a),.428*math.sin(a),.053),.007,.006)
 for side in (-1,1):
     for x in (-.469,.469):
         bolt("Fan deck mounting fastener",fan,(0,0,1),(x,side*.453,-.004),.009)
@@ -390,6 +426,12 @@ for i in range(16):
     shaft("Water box bolt washer",water_box,(.108,y,z),(.118,y,z),.013,steel,16)
     bolt("Water box bolt head",water_box,(1,0,0),(.118,y,z),.010,.011)
 
+for name,z,direction in (("WATERBOX_AIR_VENT",.290,1),("WATERBOX_DRAIN",-.290,-1)):
+    fitting = node(name,water_box,(.151,-.070,z),role="vent" if direction > 0 else "drain")
+    shaft("Welded threaded boss",fitting,(0,0,0),(0,0,direction*.033),.026,base,24)
+    shaft("Sealing washer",fitting,(0,0,direction*.030),(0,0,direction*.035),.022,steel,20)
+    shaft("Hexagonal service plug",fitting,(0,0,direction*.034),(0,0,direction*.048),.016,zinc,6)
+
 for name,y,role in (("CHILLED_WATER_OUTLET",-.154,"leaving chilled water"),
                     ("CHILLED_WATER_INLET",.154,"entering chilled water")):
     port = node(name,water_box,(.185,y,0),nominal_mm=150,connection="grooved",port_role=role)
@@ -403,8 +445,10 @@ for name,y,role in (("CHILLED_WATER_OUTLET",-.154,"leaving chilled water"),
     shaft("Interior of water header",port,(-.014,0,0),(.001,0,0),.074,shadow,48)
 
 compressors = node("SCREW_COMPRESSORS",root,count=2)
+circuits = node("REFRIGERANT_CIRCUITS",root,count=2)
 for number,cx,y in ((1,-2.17,-.600),(2,1.10,.600)):
     comp = node(f"SCREW_COMPRESSOR_{number:02}",compressors,(cx,y,.630),type="semi-hermetic screw")
+    circuit = node(f"REFRIGERANT_CIRCUIT_{number:02}",circuits)
     side = -1 if y < 0 else 1
     for dy in (-.180,.180):
         box("Longitudinal compressor carrier",skid,(cx,y+dy,.184),(1.54,.087,.037),base,.004)
@@ -437,19 +481,53 @@ for number,cx,y in ((1,-2.17,-.600),(2,1.10,.600)):
 
     suction = [(cx-.575,y,.630),(cx-.730,y,.630),(cx-.770,y,.859),
                (cx-.660,side*.165,.899),(cx-.590,side*.101,.883)]
-    sweep("Insulated suction from evaporator",compressors,bends(suction,.135),.096,shadow,30)
-    shaft("Suction joint collar",compressors,(cx-.655,y,.630),(cx-.571,y,.630),.114,steel,30)
+    sweep("Insulated suction from evaporator",circuit,bends(suction,.135),.096,shadow,30)
+    shaft("Suction joint collar",circuit,(cx-.655,y,.630),(cx-.571,y,.630),.114,steel,30)
+    sx,sy = cx+.984,side*.742
+    separator = node(f"OIL_SEPARATOR_{number:02}",circuit,(sx,sy,0))
+    ring("Welded oil separator vessel",separator,
+         [(0,.332),(.058,.335),(.106,.351),(.127,.389),(.127,.923),
+          (.117,.970),(.078,.993),(0,1.000)],tube_mat,44)
+    for height in (.405,.908):
+        tube("Oil vessel shell weld band",separator,(0,0,height-.005),(0,0,height+.005),
+             .129,.120,tube_mat,40)
+    for dy in (-.083,.083):
+        box("Oil separator foot",separator,(0,dy,.273),(.118,.063,.168),base,.009)
+        box("Oil separator cross member shim",separator,(0,dy,.190),(.193,.078,.034),base,.004)
+        for dx in (-.046,.046):
+            bolt("Separator mount",separator,(0,0,1),(dx,dy,.211),.008)
+    separator_rail = FIRST+PITCH*(1 if number == 1 else 5)
+    for dy in (-.083,.083):
+        box("Oil separator carrier rail",skid,((sx+separator_rail)/2,sy+dy,.156),
+            (abs(sx-separator_rail)+.189,.076,.052),base,.004)
+    box("Oil separator saddle cross rail",skid,(separator_rail,0,.133),(.090,2.02,.105),base,.004)
+
+    discharge = [(cx+.540,y,.776),(cx+.540,y,.902),(sx-.233,sy,.894),(sx-.106,sy,.862)]
+    sweep("Compressor discharge to oil separator",circuit,bends(discharge,.079),.045,tube_mat,24)
+    shaft("Compressor discharge service collar",circuit,
+          (cx+.540,y,.786),(cx+.540,y,.850),.067,steel,24)
+    shaft("Welded oil separator inlet neck",separator,(-.145,0,.862),(-.112,0,.862),.056,tube_mat,24)
+
     coil_tap_x = (-1.537,1.535)[number-1]
-    discharge = [(cx+.540,y,.776),(cx+.540,y,.978),(coil_tap_x,side*.870,1.018),
-                 (coil_tap_x,side*.974,1.100),(coil_tap_x,side*.987,1.364)]
-    shaft("Discharge pipe fitting at condenser header",compressors,
+    gas_outlet = [(sx,sy,.979),(sx,sy,1.063),(coil_tap_x,side*.905,1.062),
+                  (coil_tap_x,side*.987,1.170),(coil_tap_x,side*.987,1.364)]
+    sweep("Separated hot gas to condenser",circuit,bends(gas_outlet,.071),.042,tube_mat,24)
+    shaft("Discharge pipe fitting at condenser header",circuit,
           (coil_tap_x,side*.987,1.325),(coil_tap_x,side*.987,1.364),.055,steel,20)
-    sweep("Discharge riser to condenser header",compressors,bends(discharge,.075),.049,tube_mat,24)
-    shaft("Discharge collar",compressors,(cx+.540,y,.786),(cx+.540,y,.850),.067,steel,24)
-    sweep("Pressure tap service loop",compressors,
+    oil_return = [(sx,sy,.342),(sx,sy,.284),(sx-.204,sy,.284),
+                  (cx+.431,y+side*.148,.342),(cx+.431,y+side*.148,.483)]
+    sweep("Oil return to compressor",circuit,bends(oil_return,.034),.012,copper,16)
+    shaft("Oil return isolation fitting",circuit,(sx,sy,.290),(sx,sy,.333),.022,steel,20)
+    liquid_x = coil_tap_x+.026
+    liquid_line = [(liquid_x,side*.965,1.355),(liquid_x,side*.948,1.204),
+                   (liquid_x,side*.422,1.048),(liquid_x,side*.105,.899)]
+    sweep("Condenser liquid line to evaporator",circuit,bends(liquid_line,.073),.019,tube_mat,18)
+    a,b = Vector(liquid_line[2]),Vector(liquid_line[3])
+    shaft("Liquid line filter drier",circuit,a.lerp(b,.18),a.lerp(b,.54),.037,base,24)
+    sweep("Pressure tap service loop",circuit,
           bends([(cx+.538,y+side*.048,.912),(cx+.538,y+side*.138,.912),
                  (cx+.670,y+side*.138,.912),(cx+.670,y+side*.138,.822)],.028),.005,copper,12)
-    sweep("Junction lead in protective sleeve",compressors,
+    sweep("Junction lead in protective sleeve",circuit,
           bends([(cx+.297,y-side*.110,.873),(cx+.297,y-side*.222,.873),
                  (cx+.108,y-side*.222,1.126),(cx+.108,y-side*.304,1.126)],.060),.013,shadow,14)
 
@@ -474,8 +552,9 @@ for index,(y,width) in enumerate(((-.717,.491),(0,.929),(.717,.491)),1):
 display = node("CONTROLLER_HMI",frame,(-3.335,-.846,1.384))
 box("Weather resistant display bezel",display,(-.015,0,0),(.036,.217,.139),black,.009)
 box("Inset smoked HMI window",display,(-.036,.007,.011),(.007,.179,.095),glass,.003)
-for y in (-.056,-.023,.010,.043):
-    box("Sealed membrane key",display,(-.041,y,-.040),(.003,.021,.012),grey,.002)
+for y in (-.098,.098):
+    for z in (-.056,.056):
+        bolt("Recessed display mounting screw",display,(-1,0,0),(-.032,y,z),.004,.003)
 
 for y in (-Y+.015,Y-.015):
     text("Face identification",frame,"TRANE",(FIRST-.140,y,2.270),.079,red,"front" if y < 0 else "back")

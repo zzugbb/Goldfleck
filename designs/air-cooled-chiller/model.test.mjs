@@ -71,3 +71,40 @@ test('两排各 6 台风机共享网格，保留可拾取的部件节点', () =>
   assert.ok(bounds(part('SCREW_COMPRESSOR_02')).min.z < -.7)
   assert.ok(bounds(part('ELECTRICAL_CONTROL_CABINET')).min.x < -3.3)
 })
+
+test('冷凝器两面翅片朝向来风面，翅片贴图有独立展开的坐标', () => {
+  const bank = part('CONDENSER_BANK_03')
+  const packs = []
+  bank.traverse(object => {
+    if (object.isMesh && object.material.name === 'Recessed microchannel fin pack') packs.push(object)
+  })
+  assert.equal(packs.length, 1)
+  const [pack] = packs
+  assert.ok(pack.material.map)
+  const uvs = pack.geometry.getAttribute('uv').array
+  assert.ok(uvs.some(value => Math.abs(value) > 20))
+  for (const sign of [-1, 1]) {
+    const origin = point(bank).add(new Vector3(sign*.56, 1.82, .4))
+    const ray = new Raycaster(origin, new Vector3(-sign, 0, 0))
+    const [entry] = ray.intersectObject(pack)
+    assert.ok(entry)
+    assert.ok(entry.distance > .22 && entry.distance < .26)
+    assert.ok(sign*entry.face.normal.transformDirection(pack.matrixWorld).x > .8)
+  }
+})
+
+test('两个冷媒回路分别包含油分离器，水室放气和排水分别位于上下', () => {
+  const portsHeight = point(part('CHILLED_WATER_INLET')).y
+  assert.ok(point(part('WATERBOX_AIR_VENT')).y > portsHeight)
+  assert.ok(bounds(part('WATERBOX_DRAIN')).max.y < portsHeight)
+  for (const index of ['01', '02']) {
+    const circuit = part(`REFRIGERANT_CIRCUIT_${index}`)
+    const separator = circuit.getObjectByName(`OIL_SEPARATOR_${index}`)
+    const compressor = part(`SCREW_COMPRESSOR_${index}`)
+    assert.ok(separator && compressor)
+    assert.equal(Math.sign(point(separator).z), Math.sign(point(compressor).z))
+    const extent = bounds(separator)
+    assert.ok(extent.max.y - extent.min.y > .75)
+    assert.ok(extent.min.x > point(compressor).x)
+  }
+})

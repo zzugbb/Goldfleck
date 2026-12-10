@@ -12,9 +12,9 @@ type Frame={target:Point;eye:Point;width:number;height:number}
 const frames = {
   overview: { target: [0, 1.30, 0], eye: [6.9, 4.85, 12.4], width: 8.10, height: 4.34 },
   ports: { target: [3.22, .66, 0], eye: [8.7, 1.54, 1.21], width: 1.76, height: 1.20 },
-  fan: { target: [0, 2.17, 0], eye: [1.5, 11.2, 4.4], width: 7.67, height: 4.12 },
+  fan: { target: [0, 2.41, 0], eye: [1.45, 10.40, 3.26], width: 3.38, height: 2.36 },
   coil: { target: [-1.31, 1.78, .80], eye: [2.65, 2.20, 4.70], width: 1.52, height: 1.35 },
-  compressor: { target: [-2.18, .69, .59], eye: [-2.72, 1.14, 6.2], width: 2.05, height: 1.24 },
+  compressor: { target: [-1.85, .68, .61], eye: [-.91, 1.23, 6.2], width: 2.30, height: 1.42 },
   control: { target: [-3.31, .88, 0], eye: [-8.95, 1.45, .83], width: 2.6, height: 1.71 },
 } satisfies Record<string, Frame>
 export type View=keyof typeof frames
@@ -107,9 +107,9 @@ export async function createScene(host:HTMLElement,labels:PortLabels,onStatus:(s
       projected.copy(tip).project(camera)
       const x = (projected.x + 1) * width / 2
       const y = (1 - projected.y) * height / 2
-      const visibleLeft = x > 90 && x < width - 12
-      const visibleRight = x > 12 && x < width - 90
-      if ((!visibleLeft && !visibleRight) || y < 54 || y > height - 18) {
+      const isOutlet = element === labels.outlet
+      const fitsOutside = isOutlet ? x > 104 : width - x > 104
+      if (x < 45 || x > width - 45 || y < 68 || y > height - 50) {
         element.hidden = true
         continue
       }
@@ -119,9 +119,9 @@ export async function createScene(host:HTMLElement,labels:PortLabels,onStatus:(s
       sight.far = sight.ray.origin.distanceTo(tip) - .012
       element.hidden = sight.intersectObject(asset).length > 0
       if (!element.hidden) {
-        element.dataset.side = visibleLeft && (!visibleRight || element === labels.outlet)
-          ? 'left'
-          : 'right'
+        element.dataset.side = isOutlet
+          ? (fitsOutside ? 'left' : 'top')
+          : (fitsOutside ? 'right' : 'bottom')
         element.style.setProperty('--port-x', `${x}px`)
         element.style.setProperty('--port-y', `${y}px`)
       }
