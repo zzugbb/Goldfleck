@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '低流量',
+  englishTitle: 'Low Flow',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene: 'CDU 柜侧低流量排查',

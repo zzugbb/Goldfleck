@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '接线簿',
+  englishTitle: 'Cable Register',
   category: 'topology-digital-twins',
   topologyScene: 'racks-network',
   scene: '机柜接线核对',

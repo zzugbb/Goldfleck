@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title:'抽芯',
+  englishTitle: 'Filter Withdrawal',
   category:'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene:'CDU 滤芯抽出净空核对',

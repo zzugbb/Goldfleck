@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '候场',
+  englishTitle: 'Cue Room',
   category: 'create',
   scene: '对白排演',
   caption: '从台本选一句对白，回到舞台排演',

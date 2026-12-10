@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '风过机列',
+  englishTitle: 'Thermal Atlas',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene: '机房温度巡检',

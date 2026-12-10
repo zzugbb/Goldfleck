@@ -6,10 +6,11 @@ export type DirectoryFilters = {
   kind: DesignMeta['kind'] | ''
   style: StyleFamily | ''
   method: InteractionPattern | ''
+  asset: 'glb' | ''
   q: string
 }
 
-export const filterKeys = ['category', 'scene', 'kind', 'style', 'method', 'q'] as const
+export const filterKeys = ['category', 'scene', 'kind', 'style', 'method', 'asset', 'q'] as const
 
 export function directoryUrl(base: string | URL, filters: Partial<DirectoryFilters>) {
   const url = new URL(base)

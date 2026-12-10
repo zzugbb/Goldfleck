@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '排热',
+  englishTitle: 'Heat Rejection',
   category: 'topology-digital-twins',
   topologyScene: 'campus',
   scene: '室外设备排热管路核对',

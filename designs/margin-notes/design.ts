@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '页边有据',
+  englishTitle: 'Marginalia',
   category: 'browse',
   scene: '引文溯源',
   caption: '从一条结论翻到支持它的那行原文',

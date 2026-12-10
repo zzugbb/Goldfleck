@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '寻漏',
+  englishTitle: 'Leak Trace',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene: '地板下漏液告警定位',

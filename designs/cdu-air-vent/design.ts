@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '排气',
+  englishTitle: 'Air Vent',
   kind: 'page',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',

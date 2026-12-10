@@ -47,10 +47,13 @@
             <span id="count" aria-hidden="true"></span>
             <span id="result-status" class="sr" role="status" aria-atomic="true"></span>
           </div>
-          <div id="kinds" role="group" aria-label="作品类型">
-            <button type="button" value="">全部</button>
-            <button type="button" value="page">页面</button>
-            <button type="button" value="component">组件</button>
+          <div class="result-controls">
+            <div id="kinds" role="group" aria-label="作品类型">
+              <button type="button" value="">全部</button>
+              <button type="button" value="page">页面</button>
+              <button type="button" value="component">组件</button>
+            </div>
+            <button id="asset-toggle" type="button" aria-pressed="false"></button>
           </div>
         </header>
         <div id="topology-scenes" role="group" aria-label="拓扑与数字孪生细分场景" hidden></div>

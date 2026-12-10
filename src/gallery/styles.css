@@ -47,9 +47,9 @@ button { background: transparent; }
 #category-list strong { font: 700 17px/1.35 var(--serif); }
 #category-list small { grid-column: 1 / -1; font-size: 12px; line-height: 1.6; color: var(--quiet); }
 .number { font: 500 13px/1.3 var(--ui); font-variant-numeric: tabular-nums; }
-#category-list button[aria-pressed="true"], #kinds button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#category-list button[aria-pressed="true"], #kinds button[aria-pressed="true"], #asset-toggle[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 #category-list button[aria-pressed="true"] small { color: #e4ded1; }
-#category-list button:hover:not([aria-pressed="true"]), #kinds button:hover:not([aria-pressed="true"]) { background: #eae6dc; }
+#category-list button:hover:not([aria-pressed="true"]), #kinds button:hover:not([aria-pressed="true"]), #asset-toggle:hover:not([aria-pressed="true"]) { background: #eae6dc; }
 #collection { min-width: 0; }
 .collection-head { justify-content: space-between; gap: 12px; }
 .result-title { min-width: 0; display: grid; grid-template-columns: minmax(0,auto) auto; align-items: baseline; gap: 3px 12px; padding-bottom: 7px; }
@@ -58,8 +58,10 @@ button { background: transparent; }
 #scope button { min-height: 27px; padding: 2px 7px; border: 1px solid var(--line); color: #62533d; font-size: 12px; }
 #scope button:hover { background: #ece5d4; }
 #count { white-space: nowrap; color: var(--quiet); font: 15px/1.4 var(--serif); }
-#kinds { flex: none; display: flex; align-items: center; gap: 5px; }
-#kinds button { border: 1px solid #a9a398; padding: 5px 12px; min-height: 32px; font: 500 14px/1.2 var(--ui); }
+.result-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; justify-content: flex-end; }
+#kinds { display: flex; align-items: center; gap: 5px; }
+#kinds button, #asset-toggle { border: 1px solid #a9a398; padding: 5px 12px; min-height: 32px; font: 500 14px/1.2 var(--ui); }
+#asset-toggle { white-space: nowrap; }
 #topology-scenes { display: flex; flex-wrap: wrap; gap: 6px; padding: 11px 0 0; }
 #topology-scenes button { display: inline-flex; gap: 7px; align-items: center; min-height: 36px; padding: 4px 9px; border: 1px solid var(--line); }
 #topology-scenes strong { font-size: 13px; font-weight: 500; }
@@ -92,10 +94,13 @@ button { background: transparent; }
   font: 12px/1.45 var(--ui);
 }
 #works .card-category { color: #62533d; font-weight: 600; overflow-wrap: anywhere; }
+.card-scene { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; min-width: 0; }
+.card-scene a { max-width: 100%; }
 .card-styles { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 2px 9px; color: var(--quiet); text-align: end; }
 .card-styles a { max-width: 100%; overflow-wrap: anywhere; }
 .card-meta a, .card-kind { position: relative; z-index: 1; min-height: 22px; }
 .card-meta a { padding-block: 2px; }
+#works .card-asset { padding: 1px 4px; min-height: 0; border: 1px solid #d5cbb6; border-radius: 2px; color: #62533d; font-size: 10px; line-height: 1.3; }
 #works .card-meta a:hover, #works .card-meta a:focus-visible,
 #works .card-kind:hover, #works .card-kind:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 /* Give captions and labels their own shared rows so wrapping never shifts a card's labels. */
@@ -134,11 +139,11 @@ button { background: transparent; }
   .search input { font-size: 16px; }
   .brand { font-size: 31px; }
   .collection-head { min-height: 43px; flex-wrap: wrap; gap: 4px 8px; padding-bottom: 5px; }
-  .collection-head #kinds { margin-left: auto; }
+  .collection-head .result-controls { margin-left: auto; }
   .result-title { gap: 5px; }
   .result-title h2 { font-size: 22px; }
   #count { font-size: 13px; }
-  #kinds button { font-size: 13px; padding: 5px 8px; }
+  #kinds button, #asset-toggle { font-size: 13px; padding: 5px 8px; }
   #works { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 13px; gap: 22px 12px; }
   .card-heading { margin-top: 7px; }
   #works p { font-size: 12px; line-height: 1.45; }

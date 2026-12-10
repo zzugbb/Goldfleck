@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '柜尺',
+  englishTitle: 'Rack Gauge',
   category: 'topology-digital-twins',
   topologyScene: 'racks-network',
   scene: '机柜上架规划',

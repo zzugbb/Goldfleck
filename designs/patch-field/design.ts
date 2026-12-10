@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '纤路',
+  englishTitle: 'Patch Field',
   category: 'topology-digital-twins',
   topologyScene: 'racks-network',
   scene: '端口寻线',

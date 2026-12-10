@@ -1,4 +1,4 @@
-import { categories, interactionPatterns, kindLabels, styleFamilies, topologyScenes, type DesignMeta } from '../../designs/types'
+import { categories, interactionPatterns, kindLabels, modelAssetLabel, styleFamilies, topologyScenes, type DesignMeta } from '../../designs/types'
 import { workRecords } from '../work-records'
 import { directoryUrl, type DirectoryFilters } from './directory-params'
 import styles from './work-tags.css?inline'
@@ -73,6 +73,16 @@ export function showWorkTags(work: DesignMeta) {
       links: (work.styles ?? []).map(label => directoryLink({ q: label }, label)),
     })
   appendField(facets, '交互手法', (work.interactionPatterns ?? []).map(key => directoryLink({ method: key }, interactionPatterns[key])))
+  if (work.modelAsset) {
+    const asset = document.createElement('a')
+    asset.href = work.modelAsset.anchor
+    asset.textContent = work.modelAsset.contents
+    asset.setAttribute('aria-label', '前往模型下载 · ' + work.modelAsset.contents)
+    appendField(facets, '模型资源', [directoryLink({ asset: 'glb' }, modelAssetLabel)], {
+      label: '下载内容',
+      links: [asset],
+    })
+  }
 
   block.append(heading, facets)
   if (work.caption) {

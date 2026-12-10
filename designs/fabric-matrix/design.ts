@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '织阵',
+  englishTitle: 'Fabric Matrix',
   category: 'topology-digital-twins',
   topologyScene: 'racks-network',
   scene: '超节点双向带宽核对',

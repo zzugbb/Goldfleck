@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '阀位',
+  englishTitle: 'Valve Check',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene: '液冷机柜隔离阀核对',

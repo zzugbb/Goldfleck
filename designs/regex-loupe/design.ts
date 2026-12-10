@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '拾则',
+  englishTitle: 'Regex Loupe',
   category: 'inspect',
   scene: '正则试写',
   caption: '在原文命中位置与捕获记录间定位',

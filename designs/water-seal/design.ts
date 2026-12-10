@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '水封',
+  englishTitle: 'Water Seal',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene: '精密空调冷凝水排水巡检',

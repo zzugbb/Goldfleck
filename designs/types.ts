@@ -1,4 +1,5 @@
 export const kindLabels = { page: '页面', component: '组件' } as const
+export const modelAssetLabel = '可下载 GLB'
 
 export const categories = {
   browse: { label: '浏览与发现', description: '查找内容、定位线索与阅读原文' },
@@ -56,6 +57,7 @@ export type InteractionPattern = keyof typeof interactionPatterns
 /** 每件作品在 design.ts 中登记的展示资料。 */
 export type DesignMeta = {
   title: string
+  englishTitle?: string
   scene: string
   caption?: string
   kind: keyof typeof kindLabels
@@ -63,6 +65,7 @@ export type DesignMeta = {
   interactionPatterns?: readonly InteractionPattern[]
   styles?: readonly string[]
   keywords?: readonly string[]
+  modelAsset?: { anchor: `#${string}`; contents: string }
   related?: readonly { id: string; reason: string }[]
 } & (
   | { category: 'topology-digital-twins'; topologyScene: TopologyScene }

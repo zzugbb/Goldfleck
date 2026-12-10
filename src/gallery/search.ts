@@ -1,4 +1,4 @@
-import { categories, interactionPatterns, kindLabels, styleFamilies, topologyScenes, type DesignMeta } from '../../designs/types.ts'
+import { categories, interactionPatterns, kindLabels, modelAssetLabel, styleFamilies, topologyScenes, type DesignMeta } from '../../designs/types.ts'
 
 export function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
@@ -23,6 +23,7 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
     const category = categories[work.category]
     const labels = [
       kindLabels[work.kind],
+      ...(work.modelAsset ? [modelAssetLabel] : []),
       ...(work.topologyScene ? [topologyScenes[work.topologyScene]] : []),
       ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
       ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
@@ -32,7 +33,7 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
       work,
       groups: [category.label, ...('keywords' in category ? category.keywords : [])].map(normalize),
       fields: [
-        [work.title].map(normalize),
+        [work.title, work.englishTitle ?? ''].filter(Boolean).map(normalize),
         [work.scene].map(normalize),
         [work.id, ...(work.keywords ?? [])].map(normalize),
         labels.map(normalize),

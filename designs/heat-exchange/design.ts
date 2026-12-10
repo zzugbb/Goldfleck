@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '换热',
+  englishTitle: 'Heat Exchange',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',
   scene: 'CDU 板换两侧温差核对',

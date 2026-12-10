@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '影铸',
+  englishTitle: 'Shadow Cast',
   category: 'create',
   scene: 'CSS 阴影调校',
   caption: '逐层调节投影，在纸样上看深浅',

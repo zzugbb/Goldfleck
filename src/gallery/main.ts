@@ -1,6 +1,6 @@
 import { catalog, type Design } from '../catalog'
 import {
-  categories, interactionPatterns, kindLabels, styleFamilies, topologyScenes,
+  categories, interactionPatterns, kindLabels, modelAssetLabel, styleFamilies, topologyScenes,
   type Category, type StyleFamily, type TopologyScene,
 } from '../../designs/types'
 import { directoryUrl, type DirectoryFilters } from './directory-params'
@@ -24,6 +24,8 @@ const empty = element('#empty')
 const emptyMessage = empty.querySelector('p')!
 const reset = element<HTMLButtonElement>('#reset')
 const kindButtons = [...document.querySelectorAll<HTMLButtonElement>('#kinds button')]
+const assetToggle = element<HTMLButtonElement>('#asset-toggle')
+assetToggle.textContent = modelAssetLabel
 const stylePicker = element<HTMLDetailsElement>('#style-picker')
 const styleTrigger = stylePicker.querySelector('summary')!
 const styleLabel = element('#style-label')
@@ -40,7 +42,7 @@ const categoryKeys = (Object.keys(categories) as Category[]).filter(key => popul
 const sceneKeys = (Object.keys(topologyScenes) as TopologyScene[])
   .filter(key => catalog.some(work => work.topologyScene === key))
 const gallery = new URL('./', location.href)
-const filters: Omit<DirectoryFilters, 'q'> = { category: '', scene: [], kind: '', style: '', method: '' }
+const filters: Omit<DirectoryFilters, 'q'> = { category: '', scene: [], kind: '', style: '', method: '', asset: '' }
 
 // Open the collection with a cross-section of the archive, then list other entries by title.
 const opening = ['frame-room', 'margin-notes', 'image-weight', 'rain-index', 'shift-slip', 'cron-calendar', 'punch-tune', 'rack-gauge']
@@ -101,7 +103,16 @@ function workCard(work: Design) {
   )
   category.className = 'card-category'
   if (work.topologyScene) category.title = categories[work.category].label + ' / ' + category.textContent
-  meta.append(category)
+  const scene = document.createElement('div')
+  scene.className = 'card-scene'
+  scene.append(category)
+  if (work.modelAsset) {
+    const asset = directoryLink({ asset: 'glb' }, 'GLB', '浏览可下载模型')
+    asset.className = 'card-asset'
+    asset.title = modelAssetLabel
+    scene.append(asset)
+  }
+  meta.append(scene)
   if (work.styleFamilies?.length) {
     const styles = document.createElement('div')
     styles.className = 'card-styles'
@@ -152,7 +163,7 @@ const groups = (['', ...categoryKeys] as DirectoryFilters['category'][]).map(key
   button.addEventListener('click', () => {
     closeIndex()
     if (toggle.offsetWidth) toggle.focus()
-    applyFilters({ category: key, scene: [] })
+    if (key !== filters.category) applyFilters({ category: key, scene: [] })
   })
   return { key, button, number }
 })
@@ -259,8 +270,12 @@ function updateScope() {
     button.textContent = label + ' ×'
     button.setAttribute('aria-label', '清除筛选 · ' + label)
     button.addEventListener('click', () => {
+      const adjacent = button.nextElementSibling ?? button.previousElementSibling
+      const adjacentLabel = adjacent?.getAttribute('aria-label')
       applyFilters(changes)
-      collection.focus({ preventScroll: true })
+      const next = [...scope.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === adjacentLabel)
+      const focus = next ?? collection
+      focus.focus({ preventScroll: true })
     })
     chips.push(button)
   }
@@ -269,6 +284,7 @@ function updateScope() {
   }
   if (filters.style) chip(styleFamilies[filters.style].label, { style: '' })
   if (filters.method) chip(interactionPatterns[filters.method], { method: '' })
+  if (filters.asset) chip(modelAssetLabel, { asset: '' })
   scope.replaceChildren(...chips)
   scope.hidden = chips.length === 0
 }
@@ -276,7 +292,7 @@ function updateScope() {
 function render() {
   const term = query.value.trim()
   const allMatches = searchWorks(term)
-  const candidates = filters.kind ? allMatches.filter(work => work.kind === filters.kind) : allMatches
+  const candidates = allMatches.filter(work => (!filters.kind || work.kind === filters.kind) && (!filters.asset || work.modelAsset))
   const inCategory = (work: Design) => !filters.category || work.category === filters.category
   const inScene = (work: Design) => inCategory(work)
     && (!filters.scene.length || Boolean(work.topologyScene && filters.scene.includes(work.topologyScene)))
@@ -297,6 +313,7 @@ function render() {
     filters.kind ? kindLabels[filters.kind] : '',
     filters.style ? styleFamilies[filters.style].label : '',
     filters.method ? interactionPatterns[filters.method] : '',
+    filters.asset ? modelAssetLabel : '',
     entries.length + ' 件作品',
   ].filter(Boolean).join('，')
   updateScope()
@@ -343,6 +360,7 @@ function render() {
   patternToggle.setAttribute('aria-label', filters.method ? '交互手法 · ' + interactionPatterns[filters.method] : '按交互手法筛选')
   setPatterns(false)
   for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.value === filters.kind))
+  assetToggle.setAttribute('aria-pressed', String(Boolean(filters.asset)))
   clearQuery.hidden = !query.value
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
@@ -373,6 +391,7 @@ function readLocation() {
   filters.method = methods.find(option => option.key === params.get('method'))?.key ?? ''
   const kind = params.get('kind')
   filters.kind = kind === 'page' || kind === 'component' ? kind : ''
+  filters.asset = params.get('asset') === 'glb' ? 'glb' : ''
   query.value = params.get('q') ?? ''
   closeIndex()
   stylePicker.open = false
@@ -388,6 +407,7 @@ categoryList.addEventListener('keydown', event => {
 for (const button of kindButtons) {
   button.addEventListener('click', () => applyFilters({ kind: button.value as DirectoryFilters['kind'] }))
 }
+assetToggle.addEventListener('click', () => applyFilters({ asset: filters.asset ? '' : 'glb' }))
 function updateSearch() {
   storeFilters('replaceState')
   render()
@@ -403,7 +423,7 @@ clearQuery.addEventListener('click', () => {
 })
 reset.addEventListener('click', () => {
   if (reset.value !== 'broaden') query.value = ''
-  applyFilters({ category: '', scene: [], kind: '', style: '', method: '' })
+  applyFilters({ category: '', scene: [], kind: '', style: '', method: '', asset: '' })
   collection.focus()
 })
 window.addEventListener('popstate', readLocation)

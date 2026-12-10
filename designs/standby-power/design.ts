@@ -11,6 +11,7 @@ export default {
   interactionPatterns: ['part-locate'],
   styles: ['钣金外壳', '进风百叶', '顶部排烟筒'],
   keywords: ['园区资产', '柴油发电机', '集装箱式柴发', '备用电源', '康明斯', 'Cummins', 'Centum Force', 'GLB', '发电机组', '排烟筒'],
+  modelAsset: { anchor: '#download', contents: '备用柴油发电机组' },
   related: [
     { id: 'compact-substation', reason: '对照柴发和箱变的摆位、开门与散热面' },
     { id: 'ups-bypass', reason: '把园区备用电源和机房侧后备路径一起看' },

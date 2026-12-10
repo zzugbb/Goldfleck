@@ -11,6 +11,7 @@ export default {
   interactionPatterns: ['part-locate'],
   styles: ['工业设备', '局部近景'],
   keywords: ['冷却塔', '闭式冷却', 'BAC FXV', 'FXV-0806A-16D-H', '冷却水', '喷淋泵', '园区资产', 'GLB'],
+  modelAsset: { anchor: '#download', contents: '闭式冷却塔' },
   related: [
     { id: 'air-cooled-chiller', reason: '对照两种室外设备的进风、接管和摆位' },
     { id: 'heat-rejection', reason: '参考设备接到机房时的排热管路检查方式' },

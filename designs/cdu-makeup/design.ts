@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '补液',
+  englishTitle: 'Coolant Makeup',
   kind: 'page',
   category: 'topology-digital-twins',
   topologyScene: 'room-cooling',

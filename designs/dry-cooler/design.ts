@@ -2,6 +2,7 @@ import type { DesignMeta } from '../types'
 
 export default {
   title: '干冷',
+  englishTitle: 'Dry Cooler',
   category: 'topology-digital-twins',
   topologyScene: 'campus',
   scene: '室外干式冷却器巡检',
