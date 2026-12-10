@@ -1,0 +1,11 @@
+{
+  "panel": { "width": 2.5, "height": 1.73, "pitch": 2.52, "wire": 0.005 },
+  "gate": {
+    "postSize": 0.08, "postCenters": 1.065, "wingWidth": 0.905, "wingHeight": 1.722,
+    "freePassage": 0.985, "wingStart": 0.085, "groundGap": 0.05,
+    "hingeX": 0.064, "hingeZ": 0.052, "leafDepth": 0.04,
+    "swingMinX": -0.018, "swingRadiusX": 0.946, "swingInnerZ": -0.133, "swingOuterZ": 0.031,
+    "fixedHingeX": 0.083, "fixedLatchX": 0.995,
+    "limit": 180
+  }
+}

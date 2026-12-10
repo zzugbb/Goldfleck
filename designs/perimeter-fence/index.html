@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edeee6">
+  <meta name="description" content="查看园区网片围栏、转角和检修门，核对开门净宽与门扇扫掠，下载米制 GLB。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>围界 · 设备区围栏与检修门 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="asset-link" href="#assets">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>围界 <span lang="en">Perimeter</span></h1>
+      <p>设备区围栏与检修门</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="设备区三维预览">
+        <div id="stage" class="stage" data-state="loading" data-view="overview">
+          <div id="model" class="model"></div>
+          <p id="notice" class="notice" role="status">正在加载围栏与检修门…</p>
+          <p id="plan-gap" aria-hidden="true" hidden></p>
+          <p id="view-name" class="view-name" tabindex="-1">总览</p>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <div class="stage-caption">
+          <p id="view-note">拖动模型旋转，切到俯视核对开门占地。</p>
+          <ul class="legend" id="legend" aria-label="图例">
+            <li><i class="sweep-key"></i>门扇扫掠</li>
+            <li><i class="aisle-key"></i>保留通道</li>
+            <li><i class="case-key"></i>临时工具箱</li>
+          </ul>
+        </div>
+      </section>
+      <aside class="specs">
+        <section class="inspection" aria-labelledby="check-heading">
+          <h2 id="check-heading">开门检查</h2>
+          <div class="layout-options" role="group" aria-label="设备与通道摆放">
+            <button type="button" data-layout="near" aria-pressed="true" disabled>靠门摆放</button>
+            <button type="button" data-layout="clear" aria-pressed="false" disabled>让出门前</button>
+          </div>
+          <div class="check-result" id="check-result" data-status="pending" aria-live="polite" aria-atomic="true">
+            <p id="summary">正在加载模型</p>
+            <p id="impact"></p>
+          </div>
+          <div class="angle-settings">
+            <label for="angle">目标开角</label>
+            <output id="angle-value" for="angle">90°</output>
+            <input id="angle" type="range" min="0" max="180" step="1" value="90" disabled>
+            <div class="angle-choices" role="group" aria-label="常用开角">
+              <button type="button" data-angle="0" disabled>0°</button>
+              <button type="button" data-angle="45" disabled>45°</button>
+              <button type="button" data-angle="90" disabled>90°</button>
+              <button type="button" data-angle="180" disabled>180°</button>
+            </div>
+          </div>
+          <dl class="measures" aria-label="当前通行净宽">
+            <div><dt>柱间净宽</dt><dd>985 <small>mm</small></dd></div>
+            <div><dt>直行投影净宽</dt><dd><span id="clearance">—</span> <small>mm</small></dd></div>
+          </dl>
+        </section>
+        <section class="views" aria-labelledby="views-heading">
+          <h2 id="views-heading">查看构造</h2>
+          <div class="view-list" role="group" aria-label="构造视角">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>总览<span>围栏与门</span></button>
+            <button type="button" data-view="plan" aria-pressed="false" disabled>俯视校核<span>净宽与扫掠</span></button>
+            <button type="button" data-view="hinge" aria-pressed="false" disabled>门轴<span>可调铰链</span></button>
+            <button type="button" data-view="latch" aria-pressed="false" disabled>门锁<span>锁舌与扣板</span></button>
+            <button type="button" data-view="corner" aria-pressed="false" disabled>转角立柱<span>卡扣与网片</span></button>
+            <button type="button" data-view="foot" aria-pressed="false" disabled>立柱底脚<span>锚栓与底板</span></button>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <section id="assets" class="assets" aria-labelledby="assets-heading">
+      <h2 id="assets-heading">园区模型</h2>
+      <div class="asset-list">
+        <a href="./nylofor-straight.glb" data-asset="straight" download="围界-直段.glb">直段 GLB <span>柱距 2.520 m</span><span aria-hidden="true">↓</span></a>
+        <a href="./nylofor-corner.glb" data-asset="corner" download="围界-转角.glb">转角 GLB <span>单柱 90°</span><span aria-hidden="true">↓</span></a>
+        <a href="./robusta-gate.glb" data-asset="gate" download="围界-检修门.glb">检修门 GLB <span>独立门轴</span><span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+    <footer class="references">
+      <p>扫掠按门扇及五金的平面包络估算。直行净宽按门扇停驻后的投影计算，工具箱与通道为示例布置。</p>
+      <div>
+        <a href="https://www.betafence.com/en/nylofor-3d" target="_blank" rel="noopener">原厂网片与立柱 ↗</a>
+        <a href="https://www.betafence.com/sites/default/files/media_root/en-2019-10-bekafix-installation-manual.pdf#page=10" target="_blank" rel="noopener">原厂转角安装图 ↗</a>
+        <a href="https://www.betafence.be/sites/default/files/en-tds-robusta-nylofor-3d-swing-gate-11-2017.pdf#page=5" target="_blank" rel="noopener">原厂门尺寸与五金 ↗</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
