@@ -1,0 +1,18 @@
+{
+  "vehicleLength": 4.65,
+  "vehicleWidth": 1.94,
+  "vehicleHeight": 2.06,
+  "cargoFloor": 0.59,
+  "platformWidth": 1.45,
+  "platformDepth": 1.30,
+  "deckOffset": 0.080,
+  "toeBottom": 0.007,
+  "armLength": 0.650,
+  "armSpacing": 0.674,
+  "armPivotX": -0.36,
+  "armPivotHeight": 0.30,
+  "groundPitch": -0.046,
+  "rearWorkLength": 2.35,
+  "restrictedWorkLength": 1.45,
+  "positions": {"stowed": 0, "dock": 2, "ground": 3.7}
+}

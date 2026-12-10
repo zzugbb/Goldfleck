@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efeee7">
+  <meta name="description" content="核对厢式车尾板收起、与车厢齐平和落地时的作业空间，下载独立尾板与整车 GLB。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>尾板 · 厢式车平地卸货 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="download" href="#assets">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>尾板 <span lang="en">Van Lift</span></h1>
+      <p>厢式车平地卸货</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="三维预览">
+        <div id="stage" class="stage" data-state="loading" data-view="overview">
+          <div id="model" class="model"></div>
+          <p id="notice" class="notice" role="status">正在加载厢式车与尾板…</p>
+          <p id="view-name" class="view-name">整车</p>
+          <p id="measure-label" class="measure-label" hidden aria-hidden="true"></p>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <p id="caption" class="caption">拖动查看现有姿态下的厢式车与尾板。</p>
+      </section>
+      <aside class="inspector">
+        <section aria-labelledby="work-title">
+          <h2 id="work-title">卸货姿态</h2>
+          <div class="state-buttons" role="group" aria-label="尾板姿态">
+            <button type="button" data-pose="stowed" aria-pressed="false" disabled>收起</button>
+            <button type="button" data-pose="dock" aria-pressed="false" disabled>与车厢齐平</button>
+            <button type="button" data-pose="ground" aria-pressed="true" disabled>落地</button>
+          </div>
+          <dl class="measures">
+            <div><dt>尾板外伸</dt><dd id="reach">—</dd></div>
+            <div><dt id="height-name">板尖离地</dt><dd id="height">—</dd></div>
+          </dl>
+        </section>
+        <section class="clearance" aria-labelledby="clearance-title">
+          <div class="section-top">
+            <h2 id="clearance-title">车后空间</h2>
+            <button type="button" data-view="plan" aria-pressed="false" disabled>俯视核对 <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="limit-row">
+            <span>车后可用长度</span>
+            <div role="group" aria-label="车后可用长度">
+              <button type="button" data-limit="site" aria-pressed="true" disabled>2.35 m</button>
+              <button type="button" data-limit="short" aria-pressed="false" disabled>1.45 m</button>
+            </div>
+          </div>
+          <div id="clearance-result" class="clearance-result">
+            <span id="reserve-label">剩余长度</span><strong id="reserve">—</strong>
+          </div>
+          <p id="result-note" class="result-note" aria-live="polite"></p>
+        </section>
+        <section class="parts" aria-labelledby="parts-title">
+          <h2 id="parts-title">构造近景</h2>
+          <div class="view-list" role="group" aria-label="构造视角">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>整车</button>
+            <button type="button" data-view="platform" aria-pressed="false" disabled>防滑平台</button>
+            <button type="button" data-view="hydraulics" aria-pressed="false" disabled>举升臂与油缸</button>
+            <button type="button" data-view="bridge" aria-pressed="false" disabled>车厢搭接板</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <section id="assets" class="assets" aria-labelledby="assets-title">
+      <h2 id="assets-title">模型下载</h2>
+      <div class="asset-list">
+        <a data-asset="van" href="./van-with-tail-lift.glb" download="尾板-厢式车与尾板.glb"><strong>整车＋尾板</strong><span>含可动尾门与升降机构</span><span class="arrow" aria-hidden="true">↓</span></a>
+        <a data-asset="lift" href="./tail-lift.glb" download="尾板-独立升降平台.glb"><strong>独立尾板</strong><span>以车尾门槛为安装基准</span><span class="arrow" aria-hidden="true">↓</span></a>
+      </div>
+      <p>米制 GLB，Y 轴向上。车尾外伸沿 X 正方向。两份模型均含卸货动画。</p>
+    </section>
+    <footer class="references">
+      <p>平台 1,450 × 1,300 mm。车厢地板高 590 mm。图中余量沿车身中心线计算，范围为尾板在当前姿态的几何外伸。</p>
+      <a href="https://www.dhollandia.com/files/DH-LSP.07.04-EN-10.pdf#page=2" target="_blank" rel="noopener">Dhollandia 原厂构造与尺寸 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

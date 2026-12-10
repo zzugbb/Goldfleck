@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { AnimationMixer, Box3, LoopOnce, Texture, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+globalThis.self = globalThis
+const d = JSON.parse(await readFile(new URL('./dimensions.json', import.meta.url)))
+const loader = new GLTFLoader()
+loader.register(() => ({ name: 'SkipTextureDecode', loadTexture: () => Promise.resolve(new Texture()) }))
+const close = (actual, expected, tolerance = .0003) => {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} vs ${expected}`)
+}
+
+async function load(name) {
+  const file = await readFile(new URL(`./${name}.glb`, import.meta.url))
+  const { scene, animations } = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '')
+  assert.equal(animations.length, 1)
+  const mixer = new AnimationMixer(scene)
+  const action = mixer.clipAction(animations[0]).setLoop(LoopOnce, 0)
+  action.clampWhenFinished = true
+  action.play()
+  const node = name => {
+    const result = scene.getObjectByName(name)
+    assert.ok(result, name)
+    return result
+  }
+  return {
+    scene, node, duration: animations[0].duration,
+    point: name => node(name).getWorldPosition(new Vector3()),
+    at(time) {
+      action.paused = false
+      action.enabled = true
+      mixer.setTime(time)
+      scene.updateMatrixWorld(true)
+    },
+  }
+}
+
+const [lift, van] = await Promise.all([load('tail-lift'), load('van-with-tail-lift')])
+const assembly = 'TAIL_LIFT_DH_LSP_TYPE_04'
+
+test('两份米制 GLB 的安装基准、主要尺寸和动画同步', () => {
+  close(lift.duration, d.positions.ground)
+  close(van.duration, d.positions.ground)
+  assert.equal(lift.scene.getObjectByName('VAN_BODY'), undefined)
+  assert.ok(van.node('VAN_BODY'))
+  assert.ok(van.node('REAR_DOOR_L') && van.node('REAR_DOOR_R'))
+  for (const time of [0, .4, .85, 1.25, 2, 2.6, 3.25, 3.7]) {
+    lift.at(time)
+    van.at(time)
+    for (const name of ['CARGO_THRESHOLD', 'LIFT_ARM_L', 'LIFT_ARM_R', 'LIFT_CYL_L_ROD',
+      'LIFT_CYL_R_ROD', 'TILT_CYLINDER_ROD', 'BRIDGE_EDGE_TOP', 'DECK_TIP_BOTTOM']) {
+      close(lift.point(name).distanceTo(van.point(name)), 0, 1e-7)
+    }
+    const left = van.point('LIFT_ARM_L')
+    const right = van.point('LIFT_ARM_R')
+    close(left.distanceTo(right), d.armSpacing)
+    close(left.distanceTo(van.node('LIFT_ARM_L').localToWorld(new Vector3(d.armLength, 0, 0))), d.armLength)
+    close(van.point('CARGO_THRESHOLD').y, d.cargoFloor)
+    const separateBounds = new Box3().setFromObject(lift.node(assembly), true)
+    const assembledBounds = new Box3().setFromObject(van.node(assembly), true)
+    close(separateBounds.max.x, assembledBounds.max.x, 1e-7)
+  }
+  close(van.point('DECK_TIP_BOTTOM').distanceTo(van.point('LIFT_PLATFORM')), Math.hypot(d.platformDepth, d.toeBottom))
+  const deck = van.node('LIFT_PLATFORM').children.find(item => item.name.startsWith('Extruded_aluminium_platform'))
+  close(new Box3().setFromObject(deck, true).getSize(new Vector3()).z, d.platformWidth, .001)
+})
+
+test('搭接板齐平、落地接触与三个油缸的两端始终到位', () => {
+  van.at(d.positions.stowed)
+  assert.ok(van.point('DECK_TIP_BOTTOM').y > 1.7)
+  assert.ok(Math.abs(van.node('REAR_DOOR_L').rotation.y) < .01)
+  van.at(d.positions.dock)
+  close(van.point('DECK_EDGE_TOP').y, van.point('CARGO_THRESHOLD').y)
+  close(van.point('BRIDGE_EDGE_TOP').y, van.point('CARGO_THRESHOLD').y)
+  assert.ok(van.point('BRIDGE_EDGE_TOP').x < -.015)
+  const door = new Box3().setFromObject(van.node('REAR_DOOR_L'), true)
+  assert.ok(door.min.y > d.cargoFloor + .025)
+  assert.ok(door.max.x > .70)
+  van.at(d.positions.ground)
+  close(van.point('DECK_TIP_BOTTOM').y, 0)
+  let lowest = Infinity
+  for (let frame = 0; frame <= 111; frame++) {
+    van.at(frame / 30)
+    lowest = Math.min(lowest, new Box3().setFromObject(van.node(assembly), true).min.y)
+    for (const side of ['L', 'R']) {
+      const pin = van.node('LIFT_ARM_' + side).localToWorld(new Vector3(.365,.024,0))
+      close(pin.distanceTo(van.point('LIFT_CYL_' + side + '_ROD')), 0)
+    }
+    const tiltPin = van.node('LIFT_PLATFORM').localToWorld(new Vector3(.320,.012,0))
+    close(tiltPin.distanceTo(van.point('TILT_CYLINDER_ROD')), 0)
+  }
+  assert.ok(lowest >= -.001 && lowest <= .001, `${lowest} m to ground`)
+})
+
+test('安装基准至外缘的余量，含升降中间姿态的峰值', () => {
+  const rear = time => {
+    van.at(time)
+    return new Box3().setFromObject(van.node(assembly), true).max.x - van.point('CARGO_THRESHOLD').x
+  }
+  const poses = Object.values(d.positions).map(rear)
+  assert.ok(poses[0] < .35)
+  close(poses[1], 1.555, .002)
+  close(poses[2], 1.541, .002)
+  let peak = 0
+  for (let frame = 0; frame <= 222; frame++) peak = Math.max(peak, rear(frame / 60))
+  close(peak, 1.590, .001)
+  assert.ok(peak > Math.max(...poses) + .030)
+  close(d.rearWorkLength - peak, .760, .001)
+  close(d.restrictedWorkLength - peak, -.140, .001)
+})
