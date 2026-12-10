@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2efe8">
+  <meta name="description" content="查看 AM 22 短叉搬运车的货叉、双滚轮和液压泵，核对设备托盘在同一条弯道上的占地。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>托运 · 短叉搬运车与转角校核 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="download" data-asset href="./am22-short.glb" download="托运-AM22-短叉搬运车.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>托运 <span lang="en">Pallet Jack</span></h1>
+      <p>设备托盘搬运与转角校核</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="托盘车预览和转角图">
+        <div id="stage" class="stage" data-state="loading" data-view="overview">
+          <div id="model" class="model"></div>
+          <p id="notice" class="notice" role="status">正在加载托盘车模型…</p>
+          <p id="view-name" class="view-name" tabindex="-1">整机</p>
+          <div class="plan-labels" aria-hidden="true" hidden>
+            <span>起点</span>
+            <span>90° 终点</span>
+          </div>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <div class="caption">
+          <p id="view-note">拖动查看涂层钢叉、双滚轮与转向泵。</p>
+          <ul class="legend" id="legend" aria-label="俯视图图例" hidden>
+            <li><i class="pallet-key"></i>仅托盘</li><li><i class="truck-key"></i>含搬运车</li><li><i class="limit-key"></i>通道边界</li><li id="over-key"><i class="over-key"></i>越界段</li>
+          </ul>
+        </div>
+      </section>
+      <aside class="inspector">
+        <section aria-labelledby="detail-title">
+          <h2 id="detail-title">查看构造</h2>
+          <div class="view-grid" role="group" aria-label="模型视角">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>整机<span>短叉版</span></button>
+            <button type="button" data-view="fork" aria-pressed="false" disabled>货叉<span>叉尖与开口</span></button>
+            <button type="button" data-view="roller" aria-pressed="false" disabled>轮组<span>双滚轮与摇架</span></button>
+            <button type="button" data-view="hydraulics" aria-pressed="false" disabled>液压泵<span>柱塞与转向轮</span></button>
+          </div>
+        </section>
+        <section class="comparison" aria-labelledby="turn-title">
+          <div class="section-top">
+            <h2 id="turn-title">90° 转角</h2>
+            <button type="button" class="plan-button" data-view="plan" aria-pressed="false" disabled>俯视校核 <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="settings">
+            <div class="angle-row">
+              <label for="angle">行进角度</label><output id="angle-value" for="angle">90°</output>
+            </div>
+            <input id="angle" type="range" min="0" max="90" step="1" value="90" disabled>
+            <div class="angle-marks" aria-hidden="true"><span>0°</span><span>45°</span><span>90°</span></div>
+            <div class="width-row">
+              <span>弯道净宽</span>
+              <div role="group" aria-label="弯道净宽">
+                <button type="button" data-width="base" aria-pressed="true" disabled>0.965 m</button>
+                <button type="button" data-width="wide" aria-pressed="false" disabled>1.185 m</button>
+              </div>
+            </div>
+          </div>
+          <table class="result">
+            <caption>通道边界至扫掠的最小距离</caption>
+            <thead><tr><th scope="col">俯视对象</th><th scope="col">内侧</th><th scope="col">外侧</th></tr></thead>
+            <tbody>
+              <tr class="pallet-row"><th scope="row"><button type="button" data-load="pallet" aria-pressed="false" disabled>仅托盘</button></th><td id="pallet-in">—</td><td id="pallet-out">—</td></tr>
+              <tr class="truck-row"><th scope="row"><button type="button" data-load="truck" aria-pressed="true" disabled>含搬运车</button></th><td id="truck-in">—</td><td id="truck-out">—</td></tr>
+            </tbody>
+          </table>
+          <p id="result-note" class="result-note" aria-live="polite">正在计算平面扫掠…</p>
+        </section>
+      </aside>
+    </div>
+    <footer class="references">
+      <dl aria-label="模型规格">
+        <div><dt>原厂版本</dt><dd>AM 22 NH · 短叉</dd></div>
+        <div><dt>货叉长度</dt><dd>795 mm</dd></div>
+        <div><dt>货叉外宽</dt><dd>520 mm</dd></div>
+        <div><dt>独立 GLB</dt><dd>米制 · Y 轴向上</dd></div>
+      </dl>
+      <p>示例托盘 760 × 800 mm。两种轮廓共用叉下滚轮组中心的 800 mm 弯道半径，按水平投影核对，范围限于托盘与车辆。</p>
+      <div class="sources">
+        <a href="https://media.prod.shop.jungheinrichcloud.com/PCMSS/en/da5a2ce91c4d19e0f0ec804799a4da04319d9c96.pdf#page=2" target="_blank" rel="noopener">原厂外形图与规格 ↗</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

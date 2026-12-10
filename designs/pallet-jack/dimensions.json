@@ -1,0 +1,23 @@
+{
+  "forkLength": 0.795,
+  "forkWidth": 0.150,
+  "forkSpread": 0.520,
+  "forkHeight": 0.083,
+  "forkProfile": 0.053,
+  "overallLength": 1.168,
+  "rearOverhang": 0.153,
+  "wheelbase": 0.755,
+  "steerDiameter": 0.170,
+  "steerWidth": 0.050,
+  "steerTrack": 0.109,
+  "loadDiameter": 0.082,
+  "tillerHeight": 1.237,
+  "palletLength": 0.760,
+  "palletWidth": 0.800,
+  "palletStart": 0.245,
+  "turnRadius": 0.800,
+  "tillerTilt": 26,
+  "innerLimit": 0.365,
+  "outerLimit": 1.330,
+  "wideLimit": 1.550
+}
