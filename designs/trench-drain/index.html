@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1eee6">
+  <meta name="description" content="核对园区设备入口的截水沟构造、小轮走向和铺面高差，下载独立米制 GLB。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>截水 · 设备门前截水沟 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="download" href="#assets">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>截水 <span lang="en">Trench Drain</span></h1>
+      <p>设备门前 · 排水与通行</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="三维预览">
+        <div id="stage" class="stage" data-state="loading" data-view="installed">
+          <div id="model" class="model"></div>
+          <p id="notice" class="notice" role="status">正在加载截水沟…</p>
+          <p id="view-name" class="view-name">安装总览</p>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <div class="caption"><p id="caption">拖动观察铺面、护边与沟盖的接合。</p><span id="model-code">S200K · 02449</span></div>
+      </section>
+      <aside class="inspector">
+        <section class="build" aria-labelledby="build-title">
+          <h2 id="build-title">查看构造</h2>
+          <div class="view-list" role="group" aria-label="构造视角">
+            <button type="button" data-view="installed" aria-pressed="true" disabled>安装总览</button>
+            <button type="button" data-view="grate" aria-pressed="false" disabled>沟盖与锁扣</button>
+            <button type="button" data-view="body" aria-pressed="false" disabled>沟体剖视</button>
+            <button type="button" data-view="outlet" aria-pressed="false" disabled>端排出水口</button>
+          </div>
+        </section>
+        <section class="wheel-check" aria-labelledby="wheel-title">
+          <div class="section-top">
+            <h2 id="wheel-title">小轮过沟</h2>
+            <button type="button" class="spot" data-view="wheel" aria-pressed="false" disabled>查看轮迹 <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="setting">
+            <span id="grate-label">格栅</span>
+            <div role="group" aria-labelledby="grate-label">
+              <button type="button" data-pattern="transverse" aria-pressed="true" disabled>横槽</button>
+              <button type="button" data-pattern="longitudinal" aria-pressed="false" disabled>纵槽</button>
+            </div>
+          </div>
+          <div class="setting">
+            <span id="direction-label">轮迹</span>
+            <div role="group" aria-labelledby="direction-label">
+              <button type="button" data-direction="across" aria-pressed="true" disabled>横过沟体</button>
+              <button type="button" data-direction="along" aria-pressed="false" disabled>沿沟行进</button>
+            </div>
+          </div>
+          <div class="setting">
+            <span id="step-label">铺面与沟盖</span>
+            <div role="group" aria-labelledby="step-label">
+              <button type="button" data-step="0" aria-pressed="true" disabled>齐平</button>
+              <button type="button" data-step="6" aria-pressed="false" disabled>铺面高 6 mm</button>
+            </div>
+          </div>
+          <div class="range-row" id="range-row" hidden>
+            <label for="position">移动轮心</label>
+            <input type="range" id="position" min="0" max="100" step="0.1" value="50" disabled>
+            <output id="position-offset" for="position">0 mm</output>
+          </div>
+          <dl class="measures">
+            <div><dt>沿轮迹孔长 × 横宽</dt><dd id="slot">99 × 18 mm</dd></div>
+            <div><dt>槽中心两侧承托</dt><dd id="seat">各 23 mm</dd></div>
+            <div><dt>槽中心几何下沉</dt><dd id="sink">0.0 mm</dd></div>
+            <div id="roller-reading" hidden><dt>当前轮心下移</dt><dd id="roller-drop">0.0 mm</dd></div>
+          </dl>
+          <p class="result" id="result" role="status"></p>
+        </section>
+      </aside>
+    </div>
+    <section id="assets" class="assets" aria-labelledby="assets-title">
+      <h2 id="assets-title">模型下载</h2>
+      <div class="asset-list">
+        <a data-asset="transverse" href="./drain-transverse.glb" download="截水-横槽格栅.glb"><strong>横槽 · 02449</strong><span>1 m 沟体、两块沟盖与出水端</span><span class="arrow" aria-hidden="true">↓</span></a>
+        <a data-asset="longitudinal" href="./drain-longitudinal.glb" download="截水-纵槽格栅.glb"><strong>纵槽 · 72263</strong><span>同一沟体、两块纵槽沟盖与出水端</span><span class="arrow" aria-hidden="true">↓</span></a>
+      </div>
+      <p>米制 GLB，Y=0 为沟盖平面，出水沿 +X。沟体外宽 260 mm，净开口 200 mm。</p>
+    </section>
+    <footer class="references">
+      <p>采用《托运》的 Ø82 × 64 mm 承载轮，以刚性圆柱和槽中心直线轨迹计算。读数用于复核几何，实际通行还取决于路面、轮缘、载荷与安装。场坪模型采用样板高差。</p>
+      <a href="https://www.acousa.com/products/stormwater-management/commercial-trench-drains/heavy-duty-drains/powerdrain-s200k/" target="_blank" rel="noopener">ACO 原厂沟体与格栅图 ↗</a>
+      <a href="../pallet-jack/">《托运》轮组模型 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

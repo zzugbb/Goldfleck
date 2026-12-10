@@ -1,0 +1,25 @@
+{
+  "channel": { "length": 1, "width": 0.260, "opening": 0.200, "invert": 0.200, "depth": 0.225 },
+  "grate": { "length": 0.500, "width": 0.238, "seatDepth": 0.025 },
+  "outlet": { "bore": 0.1023, "pipeDiameter": 0.1143, "end": 0.644 },
+  "roller": { "diameter": 0.082, "width": 0.064 },
+  "pavement": { "edge": 0.134, "offset": 0.006, "maximum": 0.53 },
+  "patterns": {
+    "transverse": {
+      "part": "02449",
+      "slotX": 0.018,
+      "slotZ": 0.099,
+      "depth": 0.046,
+      "pitchX": 0.034,
+      "probeX": -0.233
+    },
+    "longitudinal": {
+      "part": "72263",
+      "slotX": 0.035,
+      "slotZ": 0.012,
+      "depth": 0.050,
+      "pitchX": 0.050,
+      "probeX": -0.225
+    }
+  }
+}
