@@ -61,9 +61,10 @@ GLB 采用米制，Y 轴向上，机柜正面朝 +Z，原点在完整模型包�
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 \
-  --python designs/liquid-rack/convert_model.py -- /path/to/gb300.usda rack.glb --meshopt
+  --python designs/liquid-rack/convert_model.py -- /path/to/gb300.usda /tmp/gb300-export.glb --meshopt
+node designs/liquid-rack/pack-model.mjs /tmp/gb300-export.glb designs/liquid-rack/rack.glb
 ```
 
-省略 `--meshopt` 可导出不带 Meshopt 压缩扩展的 GLB。完整下载内部图层后，添加 `--include-internal` 可将该层一并导出。
+打包脚本合并字节相同且解码参数一致的 Meshopt 数据段，并复用对应的访问器。模型仍保留全部三角面、顶点、法线、层级、材质和连接点。单独运行 Blender 转换并省略 `--meshopt` 可得到不带 Meshopt 扩展的 GLB。完整下载内部图层后，添加 `--include-internal` 可将该层一并导出。
 
 机械分解图和 48U 槽位表用于识别组件。本文件的外观几何来自固定版本的 NVIDIA CAD 衍生资产。[NVIDIA SimReady 资产制作说明](https://docs.omniverse.nvidia.com/dsx/latest/simready-assets.html) · [OCP MGX 机架与托盘规格](https://www.opencompute.org/documents/mgx-accelerated-computing-rack-and-trays-specification-1-1-pdf-1/)
