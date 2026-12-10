@@ -1,9 +1,9 @@
 import {
   ACESFilmicToneMapping, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, Group,
   HemisphereLight, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, LinearFilter,
-  LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
+  LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, MOUSE, OrthographicCamera,
   PCFShadowMap, PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, Shape, ShapeGeometry,
-  SRGBColorSpace, Vector3, WebGLRenderer,
+  SRGBColorSpace, TOUCH, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -151,6 +151,7 @@ export async function createScene(host: HTMLElement, asset: string) {
 
   const routeLabels = [...host.parentElement!.querySelectorAll<HTMLElement>('.plan-labels .route-label')]
   const markerLabels = [...host.parentElement!.querySelectorAll<HTMLElement>('.plan-labels .gap-marker')]
+  const cameraButtons = host.parentElement!.querySelector<HTMLElement>('.camera')!
 
   const renderer = new WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -224,6 +225,7 @@ export async function createScene(host: HTMLElement, asset: string) {
   const marks = markerLabels.map(label => {
     const mark = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ depthTest: false, toneMapped: false }))
     mark.renderOrder = 5
+    mark.frustumCulled = false
     return { mark, label, anchor: [0, 0] as Point }
   })
   const arcStart = Math.min(sweeps.truck.start - .07, -.73)
@@ -252,13 +254,74 @@ export async function createScene(host: HTMLElement, asset: string) {
   let selected: Load = 'truck'
   let pendingFrame = false
 
-  function placeLabel(label: HTMLElement, [x, z]: Point, pad = 0) {
-    const point = new Vector3(x, 0, z).project(camera)
-    const left = (point.x + 1) * host.clientWidth / 2
-    const top = (1 - point.y) * host.clientHeight / 2
-    label.style.left = `${Math.max(pad, Math.min(host.clientWidth - pad, left))}px`
-    const inset = pad ? label.offsetHeight / 2 + 7 : 0
-    label.style.top = `${Math.max(inset, Math.min(host.clientHeight - inset, top))}px`
+  function configureControls() {
+    const plan = view === 'plan'
+    const canPan = plan && zoomFactor > 1
+    orbit.enabled = !plan || canPan
+    orbit.enableRotate = !plan
+    orbit.enablePan = canPan
+    orbit.enableDamping = !plan
+    orbit.minPolarAngle = plan ? 0 : .06
+    orbit.maxPolarAngle = plan ? .00001 : Math.PI * (view === 'roller' ? .79 : .492)
+    orbit.mouseButtons.LEFT = plan ? MOUSE.PAN : MOUSE.ROTATE
+    orbit.touches.ONE = plan ? TOUCH.PAN : TOUCH.ROTATE
+    canvas.tabIndex = orbit.enabled ? 0 : -1
+    canvas.style.touchAction = plan && !canPan ? 'pan-y' : 'none'
+    canvas.dataset.pan = String(canPan)
+    canvas.setAttribute('aria-label', plan ? '转角俯视图，放大后可用方向键平移' : '短叉搬运车三维视图，可用方向键旋转')
+  }
+
+  function translatePlan(x: number, z: number) {
+    orbit.target.x += x
+    orbit.target.z += z
+    camera.position.x += x
+    camera.position.z += z
+  }
+
+  function limitPlanPan() {
+    const home = frames.plan
+    const limitX = Math.max(0, home.width / 2 - camera.right / camera.zoom)
+    const limitZ = Math.max(0, home.height / 2 - camera.top / camera.zoom)
+    const shiftX = Math.max(-limitX, Math.min(limitX, orbit.target.x - home.target[0]))
+    const shiftZ = Math.max(-limitZ, Math.min(limitZ, orbit.target.z - home.target[2]))
+    translatePlan(home.target[0] + shiftX - orbit.target.x, home.target[2] + shiftZ - orbit.target.z)
+  }
+
+  function updatePlanLabels() {
+    const { clientWidth: width, clientHeight: height } = host
+    const visible = (point: Vector3) => Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1
+    const labelPositions: Point[] = [[d.turnRadius + .075, -.037], [-.287, d.turnRadius + .059]]
+    routeLabels.forEach((label, index) => {
+      const [x, z] = labelPositions[index]
+      const point = new Vector3(x, 0, z).project(camera)
+      label.style.visibility = visible(point) ? 'visible' : 'hidden'
+      label.style.left = `${(point.x + 1) * 50}%`
+      label.style.top = `${(1 - point.y) * 50}%`
+    })
+    for (const { label, anchor, mark } of marks) {
+      const vertices = mark.geometry.getAttribute('position')
+      const wall = new Vector3().fromBufferAttribute(vertices, 0).project(camera)
+      const contact = new Vector3().fromBufferAttribute(vertices, 1).project(camera)
+      const show = visible(wall) || visible(contact)
+      label.style.visibility = show ? 'visible' : 'hidden'
+      if (!show) continue
+
+      // The measurement stays fixed in world space. Move only the leader
+      // endpoint when the label needs clearance from the edge or controls.
+      const point = new Vector3(anchor[0], .032, anchor[1]).project(camera)
+      const halfWidth = label.offsetWidth / 2
+      const halfHeight = label.offsetHeight / 2
+      const left = Math.max(halfWidth + 7, Math.min(width - halfWidth - 7, (point.x + 1) * width / 2))
+      let top = Math.max(halfHeight + 7, Math.min(height - halfHeight - 7, (1 - point.y) * height / 2))
+      if (left + halfWidth >= cameraButtons.offsetLeft - 5 && top + halfHeight >= cameraButtons.offsetTop - 5) {
+        top = cameraButtons.offsetTop - halfHeight - 5
+      }
+      label.style.left = `${left}px`
+      label.style.top = `${top}px`
+      point.set(left * 2 / width - 1, 1 - top * 2 / height, point.z).unproject(camera)
+      vertices.setXYZ(vertices.count - 1, point.x, .032, point.z)
+      vertices.needsUpdate = true
+    }
   }
 
   function frame() {
@@ -266,12 +329,12 @@ export async function createScene(host: HTMLElement, asset: string) {
     pendingFrame = true
     requestAnimationFrame(() => {
       pendingFrame = false
-      if (view !== 'plan' && orbit.update()) frame()
+      if (view === 'plan') {
+        limitPlanPan()
+        camera.updateMatrixWorld()
+        updatePlanLabels()
+      } else if (orbit.update()) frame()
       renderer.render(scene, camera)
-      if (view !== 'plan') return
-      const labelPositions: Point[] = [[d.turnRadius + .075, -.037], [-.287, d.turnRadius + .059]]
-      routeLabels.forEach((label, index) => placeLabel(label, labelPositions[index]))
-      for (const { label, anchor } of marks) placeLabel(label, anchor, label.offsetWidth / 2 + 7)
     })
   }
 
@@ -385,8 +448,7 @@ export async function createScene(host: HTMLElement, asset: string) {
     const plan = next === 'plan'
     const fromBelow = next === 'roller'
     const bounds = frames[next]
-    orbit.enabled = !plan
-    orbit.maxPolarAngle = Math.PI * (fromBelow ? .79 : .492)
+    configureControls()
     camera.position.set(...bounds.eye)
     camera.lookAt(...bounds.target)
     orbit.target.set(...bounds.target)
@@ -408,7 +470,6 @@ export async function createScene(host: HTMLElement, asset: string) {
     underside.visible = fromBelow
     scene.background = fromBelow ? undersideBackground : null
     jack.visible = !plan || selected === 'truck'
-    canvas.tabIndex = plan ? -1 : 0
     resize()
   }
 
@@ -416,6 +477,14 @@ export async function createScene(host: HTMLElement, asset: string) {
   canvas.addEventListener('keydown', event => {
     if (!orbit.enabled || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
+    if (view === 'plan') {
+      const step = camera.top / camera.zoom * .24
+      const x = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0
+      const z = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0
+      translatePlan(x, z)
+      frame()
+      return
+    }
     const offset = camera.position.clone().sub(orbit.target)
     const spherical = orbit.getPolarAngle() + (event.key === 'ArrowUp' ? -.115 : event.key === 'ArrowDown' ? .115 : 0)
     const azimuth = orbit.getAzimuthalAngle() + (event.key === 'ArrowLeft' ? -.16 : event.key === 'ArrowRight' ? .16 : 0)
@@ -432,6 +501,7 @@ export async function createScene(host: HTMLElement, asset: string) {
     setView, setCheck, sweeps,
     zoom(multiplier: number) {
       zoomFactor = Math.min(2.75, Math.max(.72, zoomFactor * multiplier))
+      configureControls()
       resize()
     },
   }
