@@ -55,7 +55,8 @@ button { background: transparent; }
 .result-title { min-width: 0; display: grid; grid-template-columns: minmax(0,auto) auto; align-items: baseline; gap: 3px 12px; padding-bottom: 7px; }
 .result-title h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font: 700 clamp(24px,2.3vw,34px)/1.15 var(--serif); }
 #scope { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 8px; }
-#scope button { min-height: 27px; padding: 2px 7px; border: 1px solid var(--line); color: #62533d; font-size: 12px; }
+#scope button { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; min-height: 27px; padding: 2px 7px; border: 1px solid var(--line); color: #62533d; font-size: 12px; }
+#scope button span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scope button:hover { background: #ece5d4; }
 #count { white-space: nowrap; color: var(--quiet); font: 15px/1.4 var(--serif); }
 .result-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; justify-content: flex-end; font: 500 14px/1.2 var(--ui); }

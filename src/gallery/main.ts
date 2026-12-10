@@ -4,6 +4,7 @@ import {
   type Category, type StyleFamily, type TopologyScene,
 } from '../../designs/types'
 import { directoryUrl, type DirectoryFilters } from './directory-params'
+import { directoryView } from './directory-view'
 import { buildSearch } from './search'
 import './styles.css'
 
@@ -52,7 +53,7 @@ const searchWorks = buildSearch(ordered)
 
 function directoryLink(values: Partial<DirectoryFilters>, label: string, name: string) {
   const link = document.createElement('a')
-  link.href = directoryUrl(gallery, values).href
+  link.href = directoryUrl(gallery, { ...filters, q: query.value.trim(), ...values }).href
   link.textContent = label
   link.setAttribute('aria-label', name + ' · ' + label)
   return link
@@ -141,7 +142,8 @@ function storeFilters(method: 'pushState' | 'replaceState') {
   if (url.href !== location.href) history[method](null, '', url)
 }
 
-function applyFilters(changes: Partial<Omit<DirectoryFilters, 'q'>>) {
+function applyFilters({ q, ...changes }: Partial<DirectoryFilters>) {
+  if (q !== undefined) query.value = q
   Object.assign(filters, changes)
   storeFilters('pushState')
   render()
@@ -272,12 +274,16 @@ document.addEventListener('pointerdown', event => {
   if (!searchBox.contains(event.target as Node)) setPatterns(false)
 })
 
-function updateScope({ kind, asset }: { kind: boolean; asset: boolean }) {
-  const chips: HTMLButtonElement[] = []
-  function chip(label: string, changes: Partial<Omit<DirectoryFilters, 'q'>>) {
+function updateScope(chips: ReturnType<typeof directoryView>['chips']) {
+  const buttons = chips.map(({ label, changes }) => {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = label + ' ×'
+    const text = document.createElement('span')
+    text.textContent = label
+    const close = document.createElement('span')
+    close.textContent = '×'
+    close.setAttribute('aria-hidden', 'true')
+    button.append(text, close)
     button.setAttribute('aria-label', '清除筛选 · ' + label)
     button.addEventListener('click', () => {
       const adjacent = button.nextElementSibling ?? button.previousElementSibling
@@ -287,17 +293,10 @@ function updateScope({ kind, asset }: { kind: boolean; asset: boolean }) {
       const focus = next ?? collection
       focus.focus({ preventScroll: true })
     })
-    chips.push(button)
-  }
-  for (const key of filters.scene) {
-    chip(topologyScenes[key], { scene: filters.scene.filter(scene => scene !== key) })
-  }
-  if (kind && filters.kind) chip(kindLabels[filters.kind], { kind: '' })
-  if (filters.style) chip(styleFamilies[filters.style].label, { style: '' })
-  if (filters.method) chip(interactionPatterns[filters.method], { method: '' })
-  if (asset && filters.asset) chip(modelAssetLabel, { asset: '' })
-  scope.replaceChildren(...chips)
-  scope.hidden = chips.length === 0
+    return button
+  })
+  scope.replaceChildren(...buttons)
+  scope.hidden = buttons.length === 0
 }
 
 function render() {
@@ -313,24 +312,12 @@ function render() {
   const withinScene = candidates.filter(inScene)
   const entries = matched.filter(inScene)
   const category = filters.category ? categories[filters.category].label : ''
-  const kind = filters.kind ? kindLabels[filters.kind] : ''
-  const title = category || (term ? '“' + term + '”的搜索结果' : kind ? kind + '作品' : filters.asset ? modelAssetLabel : '全部作品')
-  const scopeKind = Boolean(category || term)
-  const scopeAsset = title !== modelAssetLabel
+  const { title, chips } = directoryView({ ...filters, q: term })
   heading.textContent = title
   mobileCategory.textContent = category || '全部作品'
   count.textContent = entries.length + ' 件'
-  resultStatus.textContent = [
-    title,
-    term && category ? '搜索“' + term + '”' : '',
-    ...filters.scene.map(key => topologyScenes[key]),
-    scopeKind ? kind : '',
-    filters.style ? styleFamilies[filters.style].label : '',
-    filters.method ? interactionPatterns[filters.method] : '',
-    scopeAsset && filters.asset ? modelAssetLabel : '',
-    entries.length + ' 件作品',
-  ].filter(Boolean).join('，')
-  updateScope({ kind: scopeKind, asset: scopeAsset })
+  resultStatus.textContent = [title, ...chips.map(chip => chip.label), entries.length + ' 件作品'].join('，')
+  updateScope(chips)
 
   for (const { key, button, number } of groups) {
     button.setAttribute('aria-pressed', String(key === filters.category))
