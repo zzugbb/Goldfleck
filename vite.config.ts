@@ -1,5 +1,5 @@
-import { existsSync, readdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
@@ -50,6 +50,40 @@ import { showWorkTags } from '/src/gallery/work-tags.ts'
 showWorkTags(work)`,
           injectTo: 'body',
         }]
+      },
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const models = new Map<string, string>()
+        for (const file of Object.values(bundle)) {
+          if (file.type !== 'asset' || !file.fileName.endsWith('.glb')) continue
+          for (const original of file.originalFileNames) models.set(original, file.fileName)
+        }
+
+        // Vite processes GLB URLs in modules, but leaves native download links in HTML alone.
+        for (const html of Object.values(bundle)) {
+          if (html.type !== 'asset' || typeof html.source !== 'string' || !/^designs\/[^/]+\/index\.html$/.test(html.fileName)) continue
+          const folder = posix.dirname(html.fileName)
+          html.source = html.source.replace(/<a\b[^>]*>/gi, tag => {
+            if (!/\sdownload(?=[\s=>])/i.test(tag)) return tag
+            const href = tag.match(/\bhref=(["'])(\.\/[^"']+\.glb)\1/i)
+            if (!href) return tag
+            const original = posix.join(folder, decodeURI(href[2]))
+            let model = models.get(original)
+            if (!model) {
+              const reference = this.emitFile({
+                type: 'asset',
+                name: posix.basename(original),
+                originalFileName: original,
+                source: readFileSync(resolve(root, original)),
+              })
+              model = this.getFileName(reference)
+              models.set(original, model)
+            }
+            return tag.replace(href[0], 'href="' + posix.relative(folder, model) + '"')
+          })
+        }
       },
     },
   }],
