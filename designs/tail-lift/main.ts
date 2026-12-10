@@ -28,7 +28,7 @@ const descriptions: Record<View, string> = {
   front: '欧宝 Vivaro A 左舵驾驶室。拖动查看前挡、雨刷和灯组。',
   platform: '铝合金挤压板带防滑加工，贴地一侧收成薄楔形。',
   hydraulics: '查看安装横梁、左右举升油缸和控制平台倾角的中间油缸。',
-  bridge: '搭接板跨过尾板与车厢之间的缝，内缘搭在车尾门槛上。',
+  bridge: '搭接板铰接在车厢门槛，外缘落在升到接驳高度的平台上。',
   plan: '量线从尾板最外缘到车后边界。红色标示越出可用范围的部分。',
 }
 const names: Record<View, string> = {
@@ -92,7 +92,7 @@ function showMetrics(values: Metrics, settled: boolean) {
 for (const button of poses) {
   button.addEventListener('click', () => {
     const next = button.dataset.pose as Pose
-    if (view === 'bridge' && next !== 'dock') setView('overview')
+    if (view === 'bridge' && next === 'stowed') setView('overview')
     if (view === 'hydraulics' && next === 'stowed') setView('overview')
     setPose(next)
     reveal()

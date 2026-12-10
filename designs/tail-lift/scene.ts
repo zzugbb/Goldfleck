@@ -99,6 +99,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
   const vehicle = [body, node('REAR_DOOR_L'), node('REAR_DOOR_R')]
   const lift = node('TAIL_LIFT_DH_LSP_TYPE_04')
   const sill = node('CARGO_THRESHOLD')
+  const bridgeMount = node('SILL_BRIDGE_INSTALLATION')
   const nearEdge = node('DECK_EDGE_TOP')
   const toe = node('DECK_TIP_BOTTOM')
   if (gltf.animations.length !== 1) throw Error('模型缺少完整的尾板动作')
@@ -343,6 +344,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
       gauge.visible = gaugeTicks.visible = footprint.visible = reservePatch.visible = plan
     rearEdge.visible = plan || next === 'overview'
     for (const part of vehicle) part.visible = next !== 'hydraulics'
+    bridgeMount.visible = next !== 'hydraulics'
     underlight.visible = next === 'hydraulics'
     scene.background = new Color(underlight.visible ? '#48534e' : '#8f9695')
     slab.visible = seam.visible = seamCross.visible = !plan && !underlight.visible

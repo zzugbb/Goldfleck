@@ -3,6 +3,7 @@
   "vehicleWidth": 1.904,
   "vehicleHeight": 1.96,
   "cargoFloor": 0.549,
+  "dockDrop": 0.010,
   "platformWidth": 1.45,
   "platformDepth": 1.3,
   "deckOffset": 0.08,
@@ -16,7 +17,7 @@
   "restrictedWorkLength": 1.45,
   "positions": {
     "stowed": 0,
-    "dock": 2,
+    "dock": 2.35,
     "ground": 3.7
   },
   "wheelbase": 3.098,

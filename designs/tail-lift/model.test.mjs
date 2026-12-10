@@ -67,7 +67,7 @@ test('两份米制 GLB 的安装基准、主要尺寸和动画同步', () => {
     lift.at(time)
     van.at(time)
     for (const name of ['CARGO_THRESHOLD', 'LIFT_ARM_L', 'LIFT_ARM_R', 'LIFT_CYL_L_ROD',
-      'LIFT_CYL_R_ROD', 'TILT_CYLINDER_ROD', 'BRIDGE_EDGE_TOP', 'DECK_TIP_BOTTOM']) {
+      'LIFT_CYL_R_ROD', 'TILT_CYLINDER_ROD', 'BRIDGE_EDGE_TOP', 'BRIDGE_TIP_SUPPORT', 'DECK_TIP_BOTTOM']) {
       close(lift.point(name).distanceTo(van.point(name)), 0, 1e-7)
     }
     const left = van.point('LIFT_ARM_L')
@@ -125,24 +125,51 @@ test('左舵驾驶位置、前挡和两侧车窗有连续玻璃，雨刷贴近�
   }
 })
 
-test('搭接板齐平、落地接触与三个油缸的两端始终到位', () => {
+test('车厢地板和金属门槛之间有接缝', () => {
+  van.at(0)
+  const cargoFloor = new Box3().setFromObject(van.node('Phenolic_load_floor_panel'), true)
+  const sill = new Box3().setFromObject(van.node('Grooved_single-piece_rear_cargo_sill'), true)
+  close(cargoFloor.max.y, d.cargoFloor)
+  close(sill.max.y, d.cargoFloor)
+  assert.ok(sill.min.x - cargoFloor.max.x >= .002)
+})
+
+test('尾门轴线固定，门槛搭接板与平台接合，油缸始终连在机构上', () => {
   van.at(d.positions.stowed)
   assert.ok(van.point('DECK_TIP_BOTTOM').y > 1.7)
   assert.ok(Math.abs(van.node('REAR_DOOR_L').rotation.y) < .01)
+  assert.ok(van.point('BRIDGE_TIP_SUPPORT').x < -.3)
+
+  const bridgePivot = van.point('BRIDGE_PLATE')
+  const doors = ['L', 'R'].map(side => van.node('REAR_DOOR_' + side))
+  const doorPivots = doors.map(door => van.point(door.name))
+  const doorClosed = doors.map(door => door.quaternion.clone())
   van.at(d.positions.dock)
-  close(van.point('DECK_EDGE_TOP').y, van.point('CARGO_THRESHOLD').y)
-  close(van.point('BRIDGE_EDGE_TOP').y, van.point('CARGO_THRESHOLD').y)
-  assert.ok(van.point('BRIDGE_EDGE_TOP').x < -.015)
-  const door = new Box3().setFromObject(van.node('REAR_DOOR_L'), true)
-  assert.ok(door.min.y > d.cargoFloor + .025)
-  assert.ok(door.max.x > .70)
+  const deck = van.point('DECK_EDGE_TOP')
+  close(deck.y, van.point('CARGO_THRESHOLD').y - d.dockDrop)
+  close(van.point('BRIDGE_TIP_SUPPORT').y, deck.y)
+  assert.ok(van.point('BRIDGE_TIP_SUPPORT').x - deck.x > .030)
+  assert.ok(van.point('BRIDGE_EDGE_TOP').y > deck.y)
+  const deployedBridgeTip = van.point('BRIDGE_TIP_SUPPORT')
+
   van.at(d.positions.ground)
   close(van.point('DECK_TIP_BOTTOM').y, 0)
+  close(van.point('BRIDGE_TIP_SUPPORT').distanceTo(deployedBridgeTip), 0)
   let lowest = Infinity
-  for (let frame = 0; frame <= 111; frame++) {
-    van.at(frame / 30)
+  for (let frame = 0; frame <= Math.round(d.positions.ground * 60); frame++) {
+    van.at(frame / 60)
     lowest = Math.min(lowest, new Box3().setFromObject(van.node(assembly), true).min.y)
-    for (const side of ['L', 'R']) {
+    close(van.point('BRIDGE_PLATE').distanceTo(bridgePivot), 0)
+    for (const [index, side] of ['L', 'R'].entries()) {
+      const door = doors[index]
+      close(van.point(door.name).distanceTo(doorPivots[index]), 0)
+      const angle = door.quaternion.angleTo(doorClosed[index])
+      if (angle > .015 && angle < 1.78) {
+        const doorBottom = new Box3().setFromObject(door, true).min.y
+        const platformTop = new Box3().setFromObject(van.node('LIFT_PLATFORM'), true).max.y
+        assert.ok(doorBottom - platformTop > .15)
+        assert.ok(van.point('BRIDGE_TIP_SUPPORT').x < -.3)
+      }
       const pin = van.node('LIFT_ARM_' + side).localToWorld(new Vector3(.365,.024,0))
       close(pin.distanceTo(van.point('LIFT_CYL_' + side + '_ROD')), 0)
     }
@@ -159,12 +186,12 @@ test('安装基准至外缘的余量，含升降中间姿态的峰值', () => {
   }
   const poses = Object.values(d.positions).map(rear)
   assert.ok(poses[0] < .35)
-  close(poses[1], 1.568, .001)
+  close(poses[1], 1.570, .001)
   close(poses[2], 1.541, .002)
   let peak = 0
   for (let frame = 0; frame <= 222; frame++) peak = Math.max(peak, rear(frame / 60))
   close(peak, 1.590, .001)
-  close(peak - Math.max(...poses), .022, .001)
+  close(peak - Math.max(...poses), .020, .001)
   close(d.rearWorkLength - peak, .760, .001)
   close(d.restrictedWorkLength - peak, -.140, .001)
 })

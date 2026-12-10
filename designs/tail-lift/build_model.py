@@ -39,6 +39,7 @@ def finish(name, color, roughness, metallic=0, seed=None):
 galv = finish("Zinc plated frame and pressed brackets", "777c73", .46, .66, 27)
 steel = finish("Graphite painted structural steel", "343d3c", .49, .42, 56)
 aluminum = finish("Brushed extruded aluminium", "848f89", .40, .74, 42)
+sill_metal = finish("Satin aluminium cargo sill", "818c87", .54, .62)
 machined = finish("Machined edges and exposed pins", "bcc4bc", .31, .79)
 piston = finish("Hard chromed piston rods", "b4bdbe", .22, .93)
 tread = finish("Milled aluminium traction", "566c65", .58, .55)
@@ -392,11 +393,18 @@ def build_van(root):
     for side in (-1,1):
         box("Reflector recessed in rear bumper",van,(.002,side*.662,.387),(.018,.086,.024),red,.009)
 
-    box("Phenolic load floor panel",van,(-1.236,0,cargo-.023),(2.472,1.654,.046),floor,.009)
-    box("Steel sill beneath the rear doors",van,(-.030,0,cargo-.017),(.108,1.38,.034),aluminum,.008)
-    for i in range(10):
-        x = -.075+i*.0105
-        box("Rear threshold stamped grip ridges",van,(x,0,cargo+.0005),(.005,1.31,.0033),machined,.0011)
+    # Stop the floor before the threshold extrusion. Its traction channels
+    # are part of one profile, so no highlights fight with a coplanar surface.
+    floor_front,floor_rear = -2.472,-.094
+    box("Phenolic load floor panel",van,((floor_front+floor_rear)/2,0,cargo-.023),
+        (floor_rear-floor_front,1.654,.046),floor,.006)
+    sill = [(-.091,cargo-.028),(.027,cargo-.028),(.027,cargo-.007),(.021,cargo)]
+    for x in (.012,-.006,-.024,-.042,-.060,-.078):
+        sill.extend([(x+.002,cargo),(x,cargo-.0025),(x-.004,cargo-.0025),(x-.006,cargo)])
+    sill.extend([(-.089,cargo),(-.091,cargo-.002)])
+    profile("Grooved single-piece rear cargo sill",van,sill,0,1.38,sill_metal,.00075)
+    box("Dark backing in floor to sill joint",van,(-.0925,0,cargo-.015),
+        (.012,1.38,.012),window_seal,.002)
     box("Cab partition behind the seats",van,(-2.465,0,1.163),(.087,1.672,1.204),paint_dark,.074)
     box("Perforated upper cargo roof liner",van,(-1.31,0,1.838),(2.299,1.492,.024),lining,.023)
     for x in (-.175,-.697,-1.289,-1.875,-2.413):
@@ -459,17 +467,30 @@ def build_van(root):
         box("Molded lower dark door liner",door,(-.102,-side*.400,.342),
             (.032,.556,.504),bumper,.051)
         box("Integrated lower hand recess",door,(-.123,-side*.421,.198),(.013,.294,.126),rubber,.038)
+        hinge_offset = .053
         for z in (.193,1.116):
-            box("Stamped outer hinge leaf",door,(.025,-side*.036,z),(.058,.125,.068),paint_dark,.014)
-            cylinder("Hinge pivot barrel",door,(.053,0,z-.041),(.053,0,z+.041),.014,steel,20)
-            box("Rear body hinge support",van,(.002,side*.794,cargo+.030+z),
-                (.059,.077,.075),paint_dark,.010)
+            box("Stamped outer hinge leaf",door,(.025,-side*.036,z),(.058,.125,.054),paint_dark,.012)
+            cylinder("Door-side hinge barrel",door,(hinge_offset,0,z-.026),(hinge_offset,0,z+.026),.014,steel,24)
+            axis = Vector((door.location.x+hinge_offset,door.location.y,door.location.z+z))
+            box("Rear body hinge support",van,(axis.x-.029,side*.799,axis.z),
+                (.075,.072,.096),paint_dark,.012)
+            for direction in (-1,1):
+                foot = axis+Vector((0,0,direction*.036))
+                box("Fixed hinge collar support",van,(foot.x-.019,foot.y+side*.011,foot.z),
+                    (.054,.042,.016),paint_dark,.004)
+                cylinder("Fixed body-side hinge collar",van,foot-Vector((0,0,.008)),
+                    foot+Vector((0,0,.008)),.0158,paint_dark,24)
+            cylinder("Exposed rear door hinge pin",van,axis-Vector((0,0,.049)),
+                axis+Vector((0,0,.049)),.0072,machined,20)
         box("Rear door inner latch",door,(-.115,-side*.706,.654),(.040,.064,.106),black,.011)
         box("Rear door latch striker tongue",door,(-.131,-side*.716,.658),(.032,.043,.036),machined,.005)
         if side > 0:
             box("Recessed rear license panel",door,(.025,-side*.498,.544),(.027,.387,.134),bumper,.023)
             box("Rear license plate",door,(.044,-side*.490,.539),(.010,.311,.085),cream,.008)
             box("Rear painted grab and latch handle",door,(.035,-side*.516,.672),(.037,.298,.036),black,.012)
+        for child in door.children:
+            child.location.x -= hinge_offset
+        door.location.x += hinge_offset
         doors.append((door,side))
     return doors
 
@@ -967,14 +988,31 @@ def build_lift(root):
                 y,.013,galv,.004)
     cylinder("Tilt linkage deck pin",platform,(.320,-.060,.012),(.320,.060,.012),.015,machined)
     tilt_cyl = make_cylinder(root,"TILT_CYLINDER",.210,.254,.025)
-    bridge = node("BRIDGE_PLATE",platform,(.011,0,D["deckOffset"]+.006))
+    # OAM008 hinges on the load floor. Its tapered nose meets the top of
+    # the platform at sill height while the rest of the plate spans the gap.
+    bridge_mount = node("SILL_BRIDGE_INSTALLATION",root)
+    bridge = node("BRIDGE_PLATE",bridge_mount,(-.044,0,D["cargoFloor"]+.007),
+                  mount="fixed to vehicle sill")
+    length = .350
     profile("Hinged threshold bridge plate",bridge,
-            [(-.320,-.012),(.012,-.009),(.018,.003),(-.317,-.006)],0,1.28,aluminum,.002)
-    for y in (-.56,0,.56):
-        cylinder("Bridge hinge barrel",bridge,(0,y-.051,-.003),(0,y+.051,-.003),.010,machined)
-    for x in (-.23,-.19,-.15,-.11,-.07):
-        box("Bridge anti-slip rib",bridge,(x,0,.0038+(x-.018)*.031),(.006,1.20,.0020),tread,.0008)
-    node("BRIDGE_EDGE_TOP",bridge,(-.317,0,-.006))
+            [(0,-.004),(.026,-.004),(.292,.0006),(length,0),(length,.0024),
+             (.316,.006),(.021,.006),(0,.005)],0,1.28,aluminum,.0011)
+    for y in (-.54,0,.54):
+        box("Flush vehicle-side bridge hinge leaf",bridge_mount,(-.083,y,D["cargoFloor"]-.002),
+            (.087,.081,.010),galv,.002)
+        cylinder("Fixed bridge hinge pin",bridge_mount,
+                 (bridge.location.x,y-.050,bridge.location.z),
+                 (bridge.location.x,y+.050,bridge.location.z),.0048,machined,24)
+        for offset in (-.031,.031):
+            cylinder("Fixed sill hinge knuckle",bridge_mount,
+                     (bridge.location.x,y+offset-.012,bridge.location.z),
+                     (bridge.location.x,y+offset+.012,bridge.location.z),.0075,galv,24)
+        cylinder("Bridge plate hinge knuckle",bridge,(0,y-.017,0),(0,y+.017,0),.0073,galv,24)
+    for i in range(8):
+        x = .044+i*.031
+        box("Bridge milled traction line",bridge,(x,0,.0064),(.004,1.20,.0011),tread,.00035)
+    node("BRIDGE_EDGE_TOP",bridge,(length,0,.0024))
+    node("BRIDGE_TIP_SUPPORT",bridge,(length,0,0))
     return pivot,arms,platform,bridge,tilt_cyl,lift_cylinders
 
 
@@ -1014,9 +1052,14 @@ def animate(root,rig,doors):
     depth = D["platformDepth"]
     pitch_ground = D["groundPitch"]
     ground_h = -(depth*math.sin(pitch_ground)+D["toeBottom"]*math.cos(pitch_ground))
-    dock_h = D["cargoFloor"] - D["deckOffset"]
+    dock_h = D["cargoFloor"] - D["dockDrop"] - D["deckOffset"]
+    half_h = (dock_h+ground_h)/2
+    bridge_tip = bpy.data.objects["BRIDGE_TIP_SUPPORT"].location.x
+    bridge_down = math.asin((D["cargoFloor"]-D["dockDrop"]-bridge.location.z)/bridge_tip)
+    bridge_folded = math.pi-.024
     scene.render.fps = 30
-    scene.frame_start,scene.frame_end = 1,112
+    scene.frame_start = 1
+    scene.frame_end = round(D["positions"]["ground"]*scene.render.fps)+1
 
     def polar(point,angle,center):
         x,y,z = point
@@ -1024,16 +1067,20 @@ def animate(root,rig,doors):
 
     for frame in range(scene.frame_start,scene.frame_end+1):
         t = (frame-1)/30
-        angle_open = ease(0,.77,t)
-        door_open = ease(.79,1.50,t)
-        lowered = ease(2.64,3.70,t)
-        bridge_open = ease(1.60,2.00,t) * (1-ease(2.14,2.61,t))
-        platform_pitch = math.pi/2*(1-angle_open) + pitch_ground*ease(3.36,3.70,t)
-        h = dock_h+(ground_h-dock_h)*lowered
+        angle_open = ease(0,.76,t)
+        lowered_for_doors = ease(.78,1.13,t)
+        door_open = ease(1.16,1.58,t)
+        bridge_open = ease(1.60,1.95,t)
+        raised_to_sill = ease(1.96,2.28,t)
+        lowered_to_ground = ease(2.51,3.43,t)
+        ground_tilt = ease(3.43,D["positions"]["ground"],t)
+        platform_pitch = math.pi/2*(1-angle_open) + pitch_ground*ground_tilt
+        h = (dock_h + (half_h-dock_h)*lowered_for_doors*(1-raised_to_sill)
+             + (ground_h-dock_h)*lowered_to_ground)
         angle = math.asin((h-pivot.z)/arm_l)
         platform.location = polar((arm_l,0,0),angle,pivot)
         platform.rotation_euler.y = -platform_pitch
-        bridge.rotation_euler.y = math.pi*(1-bridge_open)
+        bridge.rotation_euler.y = -(bridge_folded+(bridge_down-bridge_folded)*bridge_open)
         for arm in arms:
             arm.rotation_euler.y = -angle
             arm.keyframe_insert(data_path="rotation_euler",frame=frame)
