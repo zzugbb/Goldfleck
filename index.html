@@ -48,12 +48,16 @@
             <span id="result-status" class="sr" role="status" aria-atomic="true"></span>
           </div>
           <div class="result-controls">
-            <div id="kinds" role="group" aria-label="作品类型">
-              <button type="button" value="">全部</button>
-              <button type="button" value="page">页面</button>
-              <button type="button" value="component">组件</button>
-            </div>
-            <button id="asset-toggle" type="button" aria-pressed="false"></button>
+            <fieldset id="kinds">
+              <legend class="sr">作品类型</legend>
+              <label><input class="sr" type="radio" name="kind" value="" checked><span>全部类型</span></label>
+              <label><input class="sr" type="radio" name="kind" value="page"><span>页面</span></label>
+              <label><input class="sr" type="radio" name="kind" value="component"><span>组件</span></label>
+            </fieldset>
+            <label class="asset-filter">
+              <input id="asset-toggle" type="checkbox">
+              <span id="asset-label">可下载 GLB</span>
+            </label>
           </div>
         </header>
         <div id="topology-scenes" role="group" aria-label="拓扑与数字孪生细分场景" hidden></div>

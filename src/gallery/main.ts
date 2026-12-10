@@ -23,9 +23,9 @@ const clearQuery = element<HTMLButtonElement>('#clear-query')
 const empty = element('#empty')
 const emptyMessage = empty.querySelector('p')!
 const reset = element<HTMLButtonElement>('#reset')
-const kindButtons = [...document.querySelectorAll<HTMLButtonElement>('#kinds button')]
-const assetToggle = element<HTMLButtonElement>('#asset-toggle')
-assetToggle.textContent = modelAssetLabel
+const kindInputs = [...document.querySelectorAll<HTMLInputElement>('#kinds input')]
+const assetToggle = element<HTMLInputElement>('#asset-toggle')
+element('#asset-label').textContent = modelAssetLabel
 const stylePicker = element<HTMLDetailsElement>('#style-picker')
 const styleTrigger = stylePicker.querySelector('summary')!
 const styleLabel = element('#style-label')
@@ -80,19 +80,38 @@ function workCard(work: Design) {
   link.href = './designs/' + encodeURIComponent(work.id) + '/'
   link.textContent = work.title
   title.append(link)
-  const kind = directoryLink({ kind: work.kind }, kindLabels[work.kind], '作品类型')
+  const badges = document.createElement('div')
+  badges.id = link.id + '-badges'
+  badges.className = 'card-badges'
+  const kind = document.createElement('span')
   kind.className = 'card-kind'
-  cardHeading.append(title, kind)
+  kind.textContent = kindLabels[work.kind]
+  badges.append(kind)
+  if (work.modelAsset) {
+    const asset = document.createElement('span')
+    asset.className = 'card-asset'
+    const label = document.createElement('span')
+    label.className = 'sr'
+    label.textContent = modelAssetLabel
+    const mark = document.createElement('span')
+    mark.textContent = 'GLB'
+    mark.setAttribute('aria-hidden', 'true')
+    asset.append(label, mark)
+    badges.append(asset)
+  }
+  cardHeading.append(title, badges)
   item.append(cardHeading)
 
+  const description = [badges.id]
   if (work.caption) {
     const caption = document.createElement('p')
     caption.className = 'card-caption'
     caption.textContent = work.caption
     caption.id = link.id + '-caption'
-    link.setAttribute('aria-describedby', caption.id)
+    description.unshift(caption.id)
     item.append(caption)
   }
+  link.setAttribute('aria-describedby', description.join(' '))
 
   const meta = document.createElement('div')
   meta.className = 'card-meta'
@@ -103,16 +122,7 @@ function workCard(work: Design) {
   )
   category.className = 'card-category'
   if (work.topologyScene) category.title = categories[work.category].label + ' / ' + category.textContent
-  const scene = document.createElement('div')
-  scene.className = 'card-scene'
-  scene.append(category)
-  if (work.modelAsset) {
-    const asset = directoryLink({ asset: 'glb' }, 'GLB', '浏览可下载模型')
-    asset.className = 'card-asset'
-    asset.title = modelAssetLabel
-    scene.append(asset)
-  }
-  meta.append(scene)
+  meta.append(category)
   if (work.styleFamilies?.length) {
     const styles = document.createElement('div')
     styles.className = 'card-styles'
@@ -262,7 +272,7 @@ document.addEventListener('pointerdown', event => {
   if (!searchBox.contains(event.target as Node)) setPatterns(false)
 })
 
-function updateScope() {
+function updateScope({ kind, asset }: { kind: boolean; asset: boolean }) {
   const chips: HTMLButtonElement[] = []
   function chip(label: string, changes: Partial<Omit<DirectoryFilters, 'q'>>) {
     const button = document.createElement('button')
@@ -282,9 +292,10 @@ function updateScope() {
   for (const key of filters.scene) {
     chip(topologyScenes[key], { scene: filters.scene.filter(scene => scene !== key) })
   }
+  if (kind && filters.kind) chip(kindLabels[filters.kind], { kind: '' })
   if (filters.style) chip(styleFamilies[filters.style].label, { style: '' })
   if (filters.method) chip(interactionPatterns[filters.method], { method: '' })
-  if (filters.asset) chip(modelAssetLabel, { asset: '' })
+  if (asset && filters.asset) chip(modelAssetLabel, { asset: '' })
   scope.replaceChildren(...chips)
   scope.hidden = chips.length === 0
 }
@@ -302,7 +313,10 @@ function render() {
   const withinScene = candidates.filter(inScene)
   const entries = matched.filter(inScene)
   const category = filters.category ? categories[filters.category].label : ''
-  const title = category || (term ? '“' + term + '”的搜索结果' : '全部作品')
+  const kind = filters.kind ? kindLabels[filters.kind] : ''
+  const title = category || (term ? '“' + term + '”的搜索结果' : kind ? kind + '作品' : filters.asset ? modelAssetLabel : '全部作品')
+  const scopeKind = Boolean(category || term)
+  const scopeAsset = title !== modelAssetLabel
   heading.textContent = title
   mobileCategory.textContent = category || '全部作品'
   count.textContent = entries.length + ' 件'
@@ -310,13 +324,13 @@ function render() {
     title,
     term && category ? '搜索“' + term + '”' : '',
     ...filters.scene.map(key => topologyScenes[key]),
-    filters.kind ? kindLabels[filters.kind] : '',
+    scopeKind ? kind : '',
     filters.style ? styleFamilies[filters.style].label : '',
     filters.method ? interactionPatterns[filters.method] : '',
-    filters.asset ? modelAssetLabel : '',
+    scopeAsset && filters.asset ? modelAssetLabel : '',
     entries.length + ' 件作品',
   ].filter(Boolean).join('，')
-  updateScope()
+  updateScope({ kind: scopeKind, asset: scopeAsset })
 
   for (const { key, button, number } of groups) {
     button.setAttribute('aria-pressed', String(key === filters.category))
@@ -359,8 +373,8 @@ function render() {
   patternToggle.dataset.active = String(Boolean(filters.method))
   patternToggle.setAttribute('aria-label', filters.method ? '交互手法 · ' + interactionPatterns[filters.method] : '按交互手法筛选')
   setPatterns(false)
-  for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.value === filters.kind))
-  assetToggle.setAttribute('aria-pressed', String(Boolean(filters.asset)))
+  for (const input of kindInputs) input.checked = input.value === filters.kind
+  assetToggle.checked = Boolean(filters.asset)
   clearQuery.hidden = !query.value
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
@@ -404,10 +418,10 @@ toggle.addEventListener('click', () => {
 categoryList.addEventListener('keydown', event => {
   if (event.key === 'Escape' && toggle.offsetWidth) { closeIndex(); toggle.focus() }
 })
-for (const button of kindButtons) {
-  button.addEventListener('click', () => applyFilters({ kind: button.value as DirectoryFilters['kind'] }))
+for (const input of kindInputs) {
+  input.addEventListener('change', () => applyFilters({ kind: input.value as DirectoryFilters['kind'] }))
 }
-assetToggle.addEventListener('click', () => applyFilters({ asset: filters.asset ? '' : 'glb' }))
+assetToggle.addEventListener('change', () => applyFilters({ asset: assetToggle.checked ? 'glb' : '' }))
 function updateSearch() {
   storeFilters('replaceState')
   render()
