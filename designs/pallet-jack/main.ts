@@ -1,5 +1,5 @@
 import d from './dimensions.json'
-import { clearance } from './turn.ts'
+import { clearance, formatGap, gapMillimetres } from './turn.ts'
 import { createScene, outerWall } from './scene.ts'
 import type { Load, View, Width } from './scene.ts'
 
@@ -11,8 +11,12 @@ const notice = element('notice')
 const result = element('result-note')
 const angle = element<HTMLInputElement>('angle')
 const angleValue = element('angle-value')
+const angleControls = element('angle-controls')
+const mobileAngle = element('mobile-angle')
+const angleSlot = element('angle-slot')
+const phone = matchMedia('(max-width: 850px)')
 const legend = element('legend')
-const labels = [...document.querySelectorAll<HTMLSpanElement>('.plan-labels span')]
+const labels = document.querySelector<HTMLElement>('.plan-labels')!
 const views = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')].filter(button => button instanceof HTMLButtonElement)
 const widths = [...document.querySelectorAll<HTMLButtonElement>('[data-width]')]
 const loads = [...document.querySelectorAll<HTMLButtonElement>('[data-load]')]
@@ -25,15 +29,28 @@ document.querySelector<HTMLAnchorElement>('[data-asset]')!.href = asset
 
 const notes: Record<View, string> = {
   overview: '拖动查看涂层钢叉、双滚轮与转向泵。',
-  fork: '货叉前段开口可见滚轮，收尖处的小滚轮引导叉尖越过托盘横板。',
-  roller: '每根货叉下有一对聚氨酯滚轮，钢制摇架共用一根转轴。',
-  hydraulics: '镀铬柱塞进入泵体，升降油缸顶住黄色叉架。下方同轴安装两只转向轮。',
-  plan: '拖动角度查看当前位置。浅色细线标出当前外廓，着色区域是已走过的扫掠。',
+  fork: '叉面是压制钢板。前段开口露出承载滚轮，圆弧叉尖盖住引入滚轮。',
+  roller: '从叉底看双滚轮、共用摇架和推杆。叉尖另有一只小滚轮。',
+  hydraulics: '手柄下方可见柱塞回位弹簧，镀铬升降活塞托住叉架。下方是两只转向轮。',
+  plan: '点选一行查看内外侧的测量位置。拖动角度改变扫过的范围，同心弯道的最小余量保持相同。',
 }
 let view: View = 'overview'
 let width: Width = 'base'
 let load: Load = 'truck'
 let scene: Awaited<ReturnType<typeof createScene>> | undefined
+let revealOnAngleCommit = false
+
+function placeAngle() {
+  const docked = phone.matches && view === 'plan' && !revealOnAngleCommit
+  mobileAngle.hidden = !docked
+  const destination = docked ? mobileAngle : angleSlot
+  if (angleControls.parentElement !== destination) {
+    const retainFocus = document.activeElement === angle
+    destination.append(angleControls)
+    if (retainFocus) angle.focus({ preventScroll: true })
+  }
+}
+phone.addEventListener('change', placeAngle)
 
 function setView(next: View, reveal = false) {
   view = next
@@ -43,18 +60,18 @@ function setView(next: View, reveal = false) {
     views.find(button => button.dataset.view === next)!.firstChild!.textContent!.trim()
   note.textContent = notes[next]
   legend.hidden = next !== 'plan'
-  labels[0].parentElement!.hidden = next !== 'plan'
+  labels.hidden = next !== 'plan'
   for (const button of views) button.setAttribute('aria-pressed', String(button.dataset.view === next))
-  if (reveal && matchMedia('(max-width: 850px)').matches) {
+  placeAngle()
+  if (reveal && phone.matches) {
     stage.scrollIntoView({ block: 'nearest' })
   }
 }
 
 function renderGap(id: string, distance: number) {
   const field = element(id)
-  const mm = Math.floor(distance * 1000 + 1e-7)
-  field.dataset.state = mm < 0 ? 'over' : 'clear'
-  field.textContent = `${mm < 0 ? '−' : '+'}${Math.abs(mm)} mm`
+  field.dataset.state = gapMillimetres(distance) < 0 ? 'over' : 'clear'
+  field.textContent = formatGap(distance)
 }
 
 function refresh() {
@@ -69,13 +86,20 @@ function refresh() {
   renderGap('pallet-out', pallet.outer)
   renderGap('truck-in', truck.inner)
   renderGap('truck-out', truck.outer)
-  const overhang = Math.ceil(-truck.outer * 1000 - 1e-7)
+  const overhang = -gapMillimetres(truck.outer)
   result.textContent = overhang > 0
     ? `托盘留在通道内，含车轮廓越过外侧 ${overhang} mm。`
     : '两种轮廓均在弯道边界内。正值表示仍有余量。'
   result.dataset.state = overhang > 0 ? 'over' : 'clear'
   element('over-key').hidden = overhang <= 0
 }
+function revealComparison() {
+  if (view !== 'plan') setView('plan', true)
+  else if (stage.getBoundingClientRect().bottom < 120 && phone.matches) {
+    stage.scrollIntoView({ block: 'nearest' })
+  }
+}
+
 for (const button of views) {
   button.addEventListener('click', () => setView(button.dataset.view as View, true))
 }
@@ -84,10 +108,7 @@ for (const button of widths) {
   button.addEventListener('click', () => {
     width = button.dataset.width as Width
     widths.forEach(choice => choice.setAttribute('aria-pressed', String(button === choice)))
-    if (view !== 'plan') setView('plan', true)
-    else if (stage.getBoundingClientRect().bottom < 120 && matchMedia('(max-width: 850px)').matches) {
-      stage.scrollIntoView({ block: 'nearest' })
-    }
+    revealComparison()
     refresh()
   })
 }
@@ -95,21 +116,27 @@ for (const button of loads) {
   button.addEventListener('click', () => {
     load = button.dataset.load as Load
     loads.forEach(choice => choice.setAttribute('aria-pressed', String(button === choice)))
-    if (view !== 'plan') setView('plan', true)
-    else if (stage.getBoundingClientRect().bottom < 120 && matchMedia('(max-width: 850px)').matches) {
-      stage.scrollIntoView({ block: 'nearest' })
-    }
+    revealComparison()
     refresh()
   })
 }
 angle.addEventListener('input', () => {
-  if (view !== 'plan') setView('plan')
+  if (view !== 'plan') {
+    revealOnAngleCommit = true
+    setView('plan')
+  }
   refresh()
+})
+angle.addEventListener('change', () => {
+  if (!revealOnAngleCommit) return
+  revealOnAngleCommit = false
+  placeAngle()
+  revealComparison()
 })
 zoomIn.addEventListener('click', () => scene?.zoom(1.24))
 zoomOut.addEventListener('click', () => scene?.zoom(1 / 1.24))
 reset.addEventListener('click', () => setView(view))
-createScene(element('model'), asset, labels).then(next => {
+createScene(element('model'), asset).then(next => {
   scene = next
   controls.forEach(control => { control.disabled = false })
   notice.hidden = true

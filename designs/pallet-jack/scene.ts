@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, BufferGeometry, DataTexture, DirectionalLight, DoubleSide, Group,
+  ACESFilmicToneMapping, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, Group,
   HemisphereLight, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, LinearFilter,
   LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
   PCFShadowMap, PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, Shape, ShapeGeometry,
@@ -10,7 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { projectModel } from './footprint.ts'
-import { convexHull, makeSweep, rotate, steeringAngle, turnStart } from './turn.ts'
+import { atRadius, clearance, convexHull, formatGap, makeSweep, rotate, steeringAngle, turnStart } from './turn.ts'
 import type { Point } from './turn.ts'
 import d from './dimensions.json'
 
@@ -19,8 +19,8 @@ type Frame = { eye: Point3; target: Point3; width: number; height: number }
 const frames = {
   overview: { eye: [-1.10, 1.46, 2.37], target: [.340, .586, 0], width: 1.49, height: 1.41 },
   fork: { eye: [1.70, .69, .83], target: [.741, .079, .011], width: .98, height: .78 },
-  roller: { eye: [1.27, .50, .64], target: [.770, .057, .179], width: .51, height: .38 },
-  hydraulics: { eye: [-.74, .59, .57], target: [.019, .220, .008], width: .59, height: .49 },
+  roller: { eye: [1.18, -.20, .54], target: [.773, .037, .183], width: .55, height: .39 },
+  hydraulics: { eye: [-.58, .53, .80], target: [.019, .220, .008], width: .59, height: .49 },
   plan: { eye: [.34, 8, .01501], target: [.34, 0, .015], width: 2.66, height: 3.37 },
 } satisfies Record<string, Frame>
 export type View = keyof typeof frames
@@ -123,7 +123,7 @@ function updateOverlay(item: ReturnType<typeof overlay>, points: Point[]) {
   refreshLine(item.border, [...points, points[0]], item.fill.position.y + .0007)
 }
 
-export async function createScene(host: HTMLElement, asset: string, labels: HTMLSpanElement[]) {
+export async function createScene(host: HTMLElement, asset: string) {
   const gltf = await new GLTFLoader().loadAsync(asset)
   function modelNode(name: string) {
     const node = gltf.scene.getObjectByName(name)
@@ -148,6 +148,9 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
     truck: turnStart(convexHull([...truckPoints, ...palletArea]), d.turnRadius, d.wheelbase),
   }
   const sweeps = { pallet: makeSweep(hulls.pallet), truck: makeSweep(hulls.truck) }
+
+  const routeLabels = [...host.parentElement!.querySelectorAll<HTMLElement>('.plan-labels .route-label')]
+  const markerLabels = [...host.parentElement!.querySelectorAll<HTMLElement>('.plan-labels .gap-marker')]
 
   const renderer = new WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -188,6 +191,11 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
   const edge = new DirectionalLight('#e2ecfb', 1.22)
   edge.position.set(2.0, 2.7, -3.1)
   scene.add(edge)
+  const underside = new DirectionalLight('#f5ece0', 1.05)
+  underside.position.set(.9,-1.6,1.5)
+  underside.visible = false
+  scene.add(underside)
+  const undersideBackground = new Color('#4a4d48')
 
   const slab = new Mesh(new PlaneGeometry(18, 18), concrete())
   slab.rotation.x = -Math.PI / 2
@@ -213,6 +221,11 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
   const arrival = makeLine('#9aad9f')
   const poseOutline = makeLine('#f3ead5')
   const beyond = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#ff9577', toneMapped: false }))
+  const marks = markerLabels.map(label => {
+    const mark = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ depthTest: false, toneMapped: false }))
+    mark.renderOrder = 5
+    return { mark, label, anchor: [0, 0] as Point }
+  })
   const arcStart = Math.min(sweeps.truck.start - .07, -.73)
   const arcEnd = Math.PI / 2 + Math.max(sweeps.truck.end + .07, .39)
   const inner = band(arcStart, arcEnd, d.innerLimit)
@@ -223,7 +236,7 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
   const amber = overlay('#d58b35', '#ffc67c', 1)
   const teal = overlay('#4ba9a2', '#b6ece5', 2)
   const diagram = new Group()
-  diagram.add(planGround, lane, innerLine, outerLine, route, origin, arrival, amber.fill, amber.border, teal.fill, teal.border, poseOutline, beyond)
+  diagram.add(planGround, lane, innerLine, outerLine, route, origin, arrival, amber.fill, amber.border, teal.fill, teal.border, poseOutline, beyond, ...marks.map(item => item.mark))
   scene.add(diagram)
 
   const fixture = pallet()
@@ -239,6 +252,15 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
   let selected: Load = 'truck'
   let pendingFrame = false
 
+  function placeLabel(label: HTMLElement, [x, z]: Point, pad = 0) {
+    const point = new Vector3(x, 0, z).project(camera)
+    const left = (point.x + 1) * host.clientWidth / 2
+    const top = (1 - point.y) * host.clientHeight / 2
+    label.style.left = `${Math.max(pad, Math.min(host.clientWidth - pad, left))}px`
+    const inset = pad ? label.offsetHeight / 2 + 7 : 0
+    label.style.top = `${Math.max(inset, Math.min(host.clientHeight - inset, top))}px`
+  }
+
   function frame() {
     if (pendingFrame) return
     pendingFrame = true
@@ -248,12 +270,8 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
       renderer.render(scene, camera)
       if (view !== 'plan') return
       const labelPositions: Point[] = [[d.turnRadius + .075, -.037], [-.287, d.turnRadius + .059]]
-      labels.forEach((label, index) => {
-        const [x, z] = labelPositions[index]
-        const point = new Vector3(x, 0, z).project(camera)
-        label.style.left = `${(point.x + 1) * 50}%`
-        label.style.top = `${(1 - point.y) * 50}%`
-      })
+      routeLabels.forEach((label, index) => placeLabel(label, labelPositions[index]))
+      for (const { label, anchor } of marks) placeLabel(label, anchor, label.offsetWidth / 2 + 7)
     })
   }
 
@@ -273,7 +291,38 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
     frame()
   }
 
-  function updatePosition(turn: number, load: Load) {
+  function updateWitnesses(turn: number, load: Load, width: Width) {
+    const sweep = sweeps[load]
+    const outer = outerWall[width]
+    const gaps = clearance(sweep, d.innerLimit, outer)
+    const sides = [[sweep.innerPoint, d.innerLimit, gaps.inner, '内侧'],
+                   [sweep.outerPoint, outer, gaps.outer, '外侧']] as const
+    sides.forEach(([source, radius, gap, side], index) => {
+      const item = marks[index]
+      const contact = rotate(source, turn)
+      const wall = atRadius(contact, radius)
+      const tangent = atRadius([-wall[1], wall[0]], .024)
+      const tick = (point: Point) => [
+        new Vector3(point[0] - tangent[0], .032, point[1] - tangent[1]),
+        new Vector3(point[0] + tangent[0], .032, point[1] + tangent[1]),
+      ]
+      const [hx, hz] = atRadius(wall, radius + (index === 0 ? -.15 : .15))
+      item.anchor = [hx, hz]
+      const to = new Vector3(hx, .032, hz)
+      const from = new Vector3(wall[0], .032, wall[1])
+      item.mark.geometry.dispose()
+      item.mark.geometry = new BufferGeometry().setFromPoints([
+        from, new Vector3(contact[0], .032, contact[1]),
+        ...tick(wall), ...tick(contact),
+        from, to,
+      ])
+      item.mark.material.color.set(gap < 0 ? '#ffa187' : '#d2f1d9')
+      item.label.dataset.state = gap < 0 ? 'over' : 'clear'
+      item.label.textContent = `${side} ${formatGap(gap)}`
+    })
+  }
+
+  function updatePosition(turn: number, load: Load, width: Width) {
     const axle = rotate([d.turnRadius, -d.wheelbase], turn)
     const yaw = -Math.PI / 2 - turn
     jack.position.set(axle[0], 0, axle[1])
@@ -284,6 +333,7 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
     fixture.rotation.y = yaw
     const pose = hulls[load].map(point => rotate(point, turn))
     refreshLine(poseOutline, [...pose, pose[0]], .009)
+    updateWitnesses(turn, load, width)
   }
   function setCheck(degrees: number, width: Width, load: Load) {
     const turn = degrees * Math.PI / 180
@@ -324,7 +374,7 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
     teal.fill.material.opacity = load === 'pallet' ? .44 : .24
     if (view === 'plan') {
       jack.visible = load === 'truck'
-      updatePosition(turn, load)
+      updatePosition(turn, load, width)
       frame()
     }
   }
@@ -333,8 +383,10 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
     view = next
     zoomFactor = 1
     const plan = next === 'plan'
+    const fromBelow = next === 'roller'
     const bounds = frames[next]
     orbit.enabled = !plan
+    orbit.maxPolarAngle = Math.PI * (fromBelow ? .79 : .492)
     camera.position.set(...bounds.eye)
     camera.lookAt(...bounds.target)
     orbit.target.set(...bounds.target)
@@ -344,7 +396,7 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
     if (plan) {
       camera.position.set(...bounds.eye)
       camera.lookAt(...bounds.target)
-      updatePosition(Math.max(0, currentTurn), selected)
+      updatePosition(Math.max(0, currentTurn), selected, currentWidth ?? 'base')
     } else {
       jack.position.set(0, 0, 0)
       jack.rotation.y = 0
@@ -352,7 +404,9 @@ export async function createScene(host: HTMLElement, asset: string, labels: HTML
       tiller.rotation.z = 0
     }
     diagram.visible = fixture.visible = plan
-    seams.visible = !plan
+    slab.visible = seams.visible = !plan && !fromBelow
+    underside.visible = fromBelow
+    scene.background = fromBelow ? undersideBackground : null
     jack.visible = !plan || selected === 'truck'
     canvas.tabIndex = plan ? -1 : 0
     resize()

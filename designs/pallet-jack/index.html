@@ -26,8 +26,10 @@
           <p id="notice" class="notice" role="status">正在加载托盘车模型…</p>
           <p id="view-name" class="view-name" tabindex="-1">整机</p>
           <div class="plan-labels" aria-hidden="true" hidden>
-            <span>起点</span>
-            <span>90° 终点</span>
+            <span class="route-label">起点</span>
+            <span class="route-label arrival">90° 终点</span>
+            <span class="gap-marker" id="inner-marker"></span>
+            <span class="gap-marker" id="outer-marker"></span>
           </div>
           <div class="camera" role="group" aria-label="镜头控制">
             <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
@@ -35,6 +37,7 @@
             <button type="button" id="reset" disabled>复位</button>
           </div>
         </div>
+        <div id="mobile-angle" class="mobile-angle" hidden></div>
         <div class="caption">
           <p id="view-note">拖动查看涂层钢叉、双滚轮与转向泵。</p>
           <ul class="legend" id="legend" aria-label="俯视图图例" hidden>
@@ -48,7 +51,7 @@
           <div class="view-grid" role="group" aria-label="模型视角">
             <button type="button" data-view="overview" aria-pressed="true" disabled>整机<span>短叉版</span></button>
             <button type="button" data-view="fork" aria-pressed="false" disabled>货叉<span>叉尖与开口</span></button>
-            <button type="button" data-view="roller" aria-pressed="false" disabled>轮组<span>双滚轮与摇架</span></button>
+            <button type="button" data-view="roller" aria-pressed="false" disabled>轮组<span>叉底与摇架</span></button>
             <button type="button" data-view="hydraulics" aria-pressed="false" disabled>液压泵<span>柱塞与转向轮</span></button>
           </div>
         </section>
@@ -58,11 +61,15 @@
             <button type="button" class="plan-button" data-view="plan" aria-pressed="false" disabled>俯视校核 <span aria-hidden="true">↗</span></button>
           </div>
           <div class="settings">
-            <div class="angle-row">
-              <label for="angle">行进角度</label><output id="angle-value" for="angle">90°</output>
+            <div id="angle-slot">
+              <div id="angle-controls" class="angle-controls">
+                <div class="angle-row">
+                  <label for="angle">行进角度</label><output id="angle-value" for="angle">90°</output>
+                </div>
+                <input id="angle" type="range" min="0" max="90" step="1" value="90" disabled>
+                <div class="angle-marks" aria-hidden="true"><span>0°</span><span>45°</span><span>90°</span></div>
+              </div>
             </div>
-            <input id="angle" type="range" min="0" max="90" step="1" value="90" disabled>
-            <div class="angle-marks" aria-hidden="true"><span>0°</span><span>45°</span><span>90°</span></div>
             <div class="width-row">
               <span>弯道净宽</span>
               <div role="group" aria-label="弯道净宽">
@@ -93,6 +100,7 @@
       <p>示例托盘 760 × 800 mm。两种轮廓共用叉下滚轮组中心的 800 mm 弯道半径，按水平投影核对，范围限于托盘与车辆。</p>
       <div class="sources">
         <a href="https://media.prod.shop.jungheinrichcloud.com/PCMSS/en/da5a2ce91c4d19e0f0ec804799a4da04319d9c96.pdf#page=2" target="_blank" rel="noopener">原厂外形图与规格 ↗</a>
+        <a href="https://www.jungheinrich-profishop.co.uk/p/jungheinrich-am-22-hand-pallet-truck-with-short-forks-24302-118484/" target="_blank" rel="noopener">原厂短叉近照 ↗</a>
       </div>
     </footer>
   </main>

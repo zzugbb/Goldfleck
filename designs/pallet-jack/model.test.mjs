@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { projectModel } from './footprint.ts'
-import { clearance, convexHull, makeSweep, rotate, steeringAngle, turnStart } from './turn.ts'
+import { atRadius, clearance, convexHull, formatGap, makeSweep, rotate, steeringAngle, turnStart } from './turn.ts'
 
 globalThis.self = globalThis
 const d = JSON.parse(await readFile(new URL('./dimensions.json', import.meta.url)))
@@ -45,12 +45,52 @@ test('独立模型保持原厂短叉尺寸、双滚轮与实际贯通开口', ()
     close(limits.max.y, d.loadDiameter, .00025)
     deckRay.ray.origin.set(d.wheelbase, .2, z)
     assert.equal(deckRay.intersectObject(deck).length, 0)
-    deckRay.ray.origin.x = d.wheelbase - .16
+    for (const shift of [-.023, .023]) {
+      deckRay.ray.origin.set(d.wheelbase - .120, .2, z + shift)
+      assert.equal(deckRay.intersectObject(deck).length, 0)
+    }
+    deckRay.ray.origin.set(d.wheelbase - .120, .2, z)
     assert.ok(deckRay.intersectObject(deck).length > 0)
+    assert.ok(fork.children.some(object => object.name.startsWith('ENTRY_ROLLER')))
   }
   const steerer = new Box3().setFromObject(nodes('STEERING_WHEEL_L'), true)
   close(steerer.max.y, d.steerDiameter)
   close(steerer.min.y, 0)
+  assert.ok(nodes('STEERING_WHEEL_L').children.some(object => object.name.startsWith('Pressed_eight-flute_steering_hub')))
+  assert.ok(nodes('HYDRAULICS').children.some(object => object.name.startsWith('Visible_plunger_return_spring')))
+})
+
+test('三种展示中的液压下连杆避开转向轮胎', () => {
+  const steerer = nodes('STEERING_AXIS')
+  const wheels = ['STEERING_WHEEL_L', 'STEERING_WHEEL_R'].map(nodes)
+  const links = nodes('CARRIAGE').children.filter(object => object.name.startsWith('Lift_rocker_between'))
+  assert.equal(links.length, 2)
+  for (const yaw of [0, -.18, steeringAngle(d.turnRadius, d.wheelbase)]) {
+    steerer.rotation.y = yaw
+    model.updateWorldMatrix(true, true)
+    for (const wheel of wheels) {
+      const radius = d.steerDiameter / 2
+      const width = d.steerWidth / 2
+      const inverse = wheel.matrixWorld.clone().invert()
+      for (const link of links) {
+        const geometry = link.geometry.index ? link.geometry.toNonIndexed() : link.geometry
+        const position = geometry.getAttribute('position')
+        const transform = inverse.clone().multiply(link.matrixWorld)
+        for (let triangle = 0; triangle < position.count; triangle += 3) {
+          const [a,b,c] = [triangle, triangle+1, triangle+2].map(index =>
+            new Vector3().fromBufferAttribute(position, index).applyMatrix4(transform))
+          for (let i = 0; i <= 8; i++) {
+            for (let j = 0; j <= 8 - i; j++) {
+              const point = a.clone().multiplyScalar((8-i-j)/8).addScaledVector(b,i/8).addScaledVector(c,j/8)
+              assert.ok(Math.abs(point.z) >= width - .001 || Math.hypot(point.x,point.y) >= radius - .001,
+                `下连杆与转向轮相交，转向角 ${yaw}`)
+            }
+          }
+        }
+      }
+    }
+  }
+  steerer.rotation.y = 0
 })
 
 test('转角中叉轮和转向轮轴的朝向与各自轨迹切线一致', () => {
@@ -103,6 +143,18 @@ test('实际模型和托盘的弯道余量与独立采样吻合', () => {
       const angles = drawn.outer.map(([u,v]) => Math.atan2(v,u))
       close(Math.min(...angles), sweep.start, 1e-10)
       close(Math.max(...angles), sweep.end + angle, 1e-10)
+      const innerPoint = rotate(sweep.innerPoint, angle)
+      const outerPoint = rotate(sweep.outerPoint, angle)
+      for (const [point, boundary] of [[innerPoint, drawn.inner], [outerPoint, drawn.outer]]) {
+        assert.ok(boundary.some(vertex => Math.hypot(vertex[0] - point[0], vertex[1] - point[1]) < 1e-9))
+      }
+      const innerWall = atRadius(innerPoint, d.innerLimit)
+      const outerWall = atRadius(outerPoint, d.outerLimit)
+      const paintedInner = Math.hypot(...innerPoint) - Math.hypot(...innerWall)
+      const paintedOuter = Math.hypot(...outerWall) - Math.hypot(...outerPoint)
+      const sidebar = clearance(sweep, d.innerLimit, d.outerLimit)
+      assert.equal(formatGap(paintedInner), formatGap(sidebar.inner))
+      assert.equal(formatGap(paintedOuter), formatGap(sidebar.outer))
     }
   }
   const [palletNarrow, truckNarrow] = sweeps.map(sweep => clearance(sweep, d.innerLimit, d.outerLimit))

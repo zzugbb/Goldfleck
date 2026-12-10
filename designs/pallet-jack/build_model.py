@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 SOURCE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
@@ -41,15 +41,17 @@ def finish(name, rgb, roughness, metal, seed=None):
     return mat
 
 
-yellow = finish("Golden yellow · powder-coated folded steel", "e29a08", .48, .22, 438)
+yellow = finish("Golden yellow · powder-coated folded steel", "e29906", .42, .22, 438)
 casting = finish("Phosphate charcoal · cast hydraulic housing", "363b3d", .54, .38, 709)
 handle = finish("Fine textured black · tiller", "2c3132", .57, .17, 255)
 steel = finish("Satin zinc-plated steel · axles and fasteners", "a2a6a5", .35, .79)
 chrome = finish("Ground chrome · piston and bearing races", "b4bdbe", .23, .92)
 rubber = finish("Soot grey · solid rubber tread", "292c2d", .78, .02, 831)
-urethane = finish("Natural amber · load roller polyurethane", "b38c57", .48, .03, 175)
+urethane = finish("Natural amber · load roller polyurethane", "9b682d", .48, .03, 175)
 seal = finish("Black oxide and nitrile · seals", "222425", .62, .13)
 label = finish("Charcoal · fork carriage identification", "343027", .63, .05)
+hub_metal = finish("Satin die-cast steering hub", "a0a5a1", .39, .70)
+spring_metal = finish("Zinc-plated return spring", "c5b68c", .32, .75)
 lever = finish("Three-position release lever · black polymer", "454746", .54, .06)
 
 
@@ -155,6 +157,44 @@ def rounded(points, trim):
     return [*curve, points[-1]]
 
 
+def lift_hood(parent):
+    # The pressing bends over the top of the two uprights to cover the ram saddle.
+    # These stations describe the arch from the steering side to the fork side.
+    stations = [(-.022,.350,.156),(-.007,.360,.166),(.011,.372,.180),(.033,.382,.193),
+                (.058,.385,.199),(.081,.382,.197),(.107,.370,.188),(.128,.354,.174)]
+    verts, faces = [], []
+    for i,(x,z,width) in enumerate(stations):
+        verts.extend([(x,-width,z-.012),(x,width,z-.012),(x,width,z),(x,-width,z)])
+        if i:
+            a,b = 4*(i-1),4*i
+            faces.extend((a+j,a+(j+1)%4,b+(j+1)%4,b+j) for j in range(4))
+    end = 4*(len(stations)-1)
+    faces += [(3,2,1,0),(end,end+1,end+2,end+3)]
+    item = mesh("Radiused pressed-steel hood above ram saddle",parent,verts,faces,yellow,.002)
+    for poly in item.data.polygons[:-2]:
+        poly.use_smooth = poly.index%4 in (0,2)
+    return item
+
+
+def lift_link(parent, side):
+    # Bring the inner ends together above the tyres and flare apart only
+    # after clearing the steering envelope.
+    stations = [(.020,.022,.188),(.055,.035,.188),(.090,.054,.174),
+                (.116,.078,.148),(.139,.107,.108),(.148,.133,.077)]
+    verts, faces = [], []
+    for i,(x,y,z) in enumerate(stations):
+        verts.extend([(x,side*(y-.006),z-.010),(x,side*(y+.006),z-.010),
+                      (x,side*(y+.006),z+.010),(x,side*(y-.006),z+.010)])
+        if i:
+            a,b = 4*(i-1),4*i
+            faces.extend((a+j,a+(j+1)%4,b+(j+1)%4,b+j) for j in range(4))
+    end = 4*(len(stations)-1)
+    faces += [(3,2,1,0),(end,end+1,end+2,end+3)]
+    if side < 0:
+        faces = [tuple(reversed(face)) for face in faces]
+    return mesh("Lift rocker between carriage and steering collar",parent,verts,faces,casting,.0025)
+
+
 def fork_return(parent, side):
     # The channel follows the taper of the upper pressing all the way to
     # the entry-roller pocket. Each station is x, outside edge, lower lip.
@@ -190,13 +230,42 @@ def cut(item, cutter):
     bpy.data.objects.remove(cutter, do_unlink=True)
 
 
-def roller(name, parent, x, y, z, width, radius, tread):
+def steering_hub(wheel, side, width, radius):
+    # Eight shallow radial flutes in the pressed disc, as in the product close-up.
+    # The flange and central recessed cap remain concentric with the tyre.
+    sections, faces, verts = 96, [], []
+    for rim, depth, flute in [(radius*.77, .0005, 0), (radius*.72, .0040, 0),
+                              (radius*.62, .0032, .0022), (radius*.33, .0017, .0013),
+                              (radius*.27, .0025, 0)]:
+        for i in range(sections):
+            angle = i*math.tau/sections
+            recess = flute*(.5+.5*math.cos(8*angle))**6
+            verts.append((rim*math.cos(angle),side*(width/2+depth-recess),rim*math.sin(angle)))
+    for ring in range(4):
+        a,b = ring*sections,(ring+1)*sections
+        faces.extend((a+i,a+(i+1)%sections,b+(i+1)%sections,b+i) for i in range(sections))
+    if side > 0:
+        faces = [tuple(reversed(face)) for face in faces]
+    item = mesh("Pressed eight-flute steering hub",wheel,verts,faces,hub_metal)
+    for face in item.data.polygons:
+        face.use_smooth = True
+    surface = side*width/2
+    cylinder("Central grease dust cap",wheel,(0,surface,0),
+             (0,surface+side*.006,0),radius*.26,steel)
+    cylinder("Dust cap retaining flange",wheel,(0,surface+side*.002,0),
+             (0,surface+side*.0035,0),radius*.30,casting)
+
+
+def roller(name, parent, x, y, z, width, radius, tread, outer_side=0):
     wheel = node(name, parent, (x, y, z))
     a, b = -width/2, width/2
     axle("Crowned load-bearing tread", wheel, (0, a, 0), (0, b, 0),
          [(0, radius*.89), (.07, radius*.96), (.18, radius), (.82, radius),
           (.93, radius*.96), (1, radius*.89)], tread, 48)
     for sign in (-1, 1):
+        if sign == outer_side:
+            steering_hub(wheel, sign, width, radius)
+            continue
         side = sign*b
         cylinder("Recessed wheel core", wheel, (0, side-sign*.002, 0), (0, side+sign*.0006, 0), radius*.72, casting)
         cylinder("Pressed bearing race", wheel, (0, side, 0), (0, side+sign*.0026, 0), radius*.35, chrome)
@@ -222,7 +291,6 @@ def marking(parent):
     baseline = Vector((.49, 0, -.87))
     normal = Vector((0, -1, 0))
     up = normal.cross(baseline)
-    from mathutils import Matrix
     item.rotation_euler = Matrix((baseline, up, normal)).transposed().to_euler()
     bpy.ops.object.convert(target="MESH")
     item.select_set(False)
@@ -249,18 +317,26 @@ for suffix, offset in (("L", -fork_centers), ("R", fork_centers)):
                (LOAD+.092,.028), (LOAD+.077,.039), (LOAD-.082,.039), (LOAD-.092,.030)]
     tool = extrude("Temporary opening die", fork, opening, .050, .100, steel)
     cut(plate, tool)
+    # The two small rectangular apertures trail the main window on the short-fork pressing.
+    for lateral in (-.023, .023):
+        slot = box("Temporary die for fork opening",fork,(LOAD-.120,lateral,.084),
+                   (.024,.019,.028),steel)
+        cut(plate, slot)
     for side in (-1, 1):
         fork_return(fork, side)
         box("Roller window edge return", fork, (LOAD, side*.042, .071), (.176,.006,.012), yellow, .0015)
         yc_profile("Reinforced heel gusset", fork,
                    [(HEEL-.012,.034),(HEEL+.100,.034),(HEEL+.061,.069),(HEEL-.012,.076)],
                    side*.048, .0075, casting, .0018)
-    for x in (LOAD-.115, LOAD+.113):
-        box("Underside channel brace", fork, (x, 0, .059), (.018,.135,.029), yellow, .002)
+    box("Forward underside channel brace",fork,(LOAD+.113,0,.059),(.018,.135,.029),yellow,.002)
+    # The rear brace bridges between the small openings, leaving a sightline through both.
+    box("Rear slot bridge",fork,(LOAD-.120,0,.059),(.024,.019,.026),yellow,.002)
     for side in (-1, 1):
         yc_profile("Tandem rocker side plate", fork,
-                   [(LOAD-.091,.040),(LOAD-.074,.025),(LOAD+.074,.025),(LOAD+.091,.040),
-                    (LOAD+.060,.062),(LOAD-.060,.062)],
+                   [(LOAD-.086,.042),(LOAD-.076,.026),(LOAD-.051,.023),(LOAD-.026,.036),
+                    (LOAD+.026,.036),(LOAD+.051,.023),(LOAD+.076,.026),(LOAD+.086,.042),
+                    (LOAD+.057,.054),(LOAD+.018,.058),(LOAD+.013,.069),
+                    (LOAD-.022,.069),(LOAD-.057,.054)],
                    side*.038, .010, casting, .0025)
         rivet("Rocker pivot retaining head", fork, (LOAD, side*.041,.055), (LOAD, side*.053,.055), .0085)
         rivet("Channel cross pin", fork, (LOAD-.112,side*.069,.054),(LOAD-.112,side*.075,.054),.006)
@@ -276,7 +352,11 @@ for suffix, offset in (("L", -fork_centers), ("R", fork_centers)):
     roller("ENTRY_ROLLER", fork, tip_x, 0, .054, .047, .014, seal)
     cylinder("Entry roller cross pin", fork, (tip_x,-.038,.054),(tip_x,.038,.054),.004,steel)
     cylinder("Load roller actuation rod", fork, (.151,0,.052),(LOAD-.107,0,.051),.0075,steel,20)
-    box("Rocker actuating clevis", fork, (LOAD-.104,0,.051), (.043,.025,.018), casting, .003)
+    for side in (-1,1):
+        yc_profile("Actuation rod clevis cheek",fork,
+                   [(LOAD-.113,.041),(LOAD-.077,.035),(LOAD-.065,.047),(LOAD-.078,.059),(LOAD-.113,.061)],
+                   side*.012,.005,casting,.002)
+    cylinder("Actuation clevis pin",fork,(LOAD-.074,-.017,.047),(LOAD-.074,.017,.047),.0045,steel,16)
 
 # The yellow lift frame wraps around the hydraulic unit and joins both fork heels.
 cheek_outline = [(.105,.032),(.242,.032),(.242,.081),(.180,.229),(.151,.304),
@@ -290,11 +370,14 @@ for side in (-1, 1):
                [(.089,.078),(.204,.078),(.157,.212),(.123,.276),(.097,.294),(.071,.241)],
                side*.143, .008, yellow, .004)
     cylinder("Lower link pivot", body, (.139,side*.130,.075),(.139,side*.224,.075),.0095,steel)
-bridge = [(-.008,-.154),(.024,-.191),(.095,-.191),(.127,-.163),(.127,.163),
-          (.095,.191),(.024,.191),(-.008,.154)]
-extrude("Welded hydraulic lift crosshead", body, bridge, .344, .376, yellow, .0055)
+lift_hood(body)
 box("Solid crossmember joining the fork channels", body, (.187,0,.061), (.103,.446,.058), yellow, .006)
-cylinder("Saddle for the lift ram", body, (0,0,.331),(0,0,.350),.032,casting)
+cylinder("Saddle for the lift ram", body, (0,0,.331),(0,0,.357),.032,casting)
+for side in (-1,1):
+    lift_link(body, side)
+    rivet("Lift rocker collar pin",body,(.021,side*.015,.188),(.021,side*.031,.188),.006)
+    rivet("Lift rocker heel pin",body,(.145,side*.124,.077),(.145,side*.139,.077),.0055)
+
 marking(body)
 
 steer = node("STEERING_AXIS", root)
@@ -304,12 +387,8 @@ steer_half = D["steerTrack"]/2
 cylinder("Steering axle across both wheels", steer, (0,-.087,sz),(0,.087,sz),.0142,steel)
 for direction in (-1, 1):
     side = direction*steer_half
-    roller("STEERING_WHEEL_"+("L" if direction<0 else "R"),steer,0,side,sz,D["steerWidth"],sz,rubber)
-    outer = side+direction*D["steerWidth"]/2
-    for i in range(6):
-        angle = i*math.tau/6
-        x, z = .047*math.cos(angle), sz+.047*math.sin(angle)
-        rivet("Hub plate rivet",steer,(x,outer,z),(x,outer+direction*.002,z),.0036)
+    roller("STEERING_WHEEL_"+("L" if direction<0 else "R"),steer,0,side,sz,
+           D["steerWidth"],sz,rubber,outer_side=direction)
 
 box("Cast steering axle carrier", pump, (0,0,.111), (.084,.081,.102), casting, .014)
 cylinder("Thrust bearing seat", pump, (0,0,.155),(0,0,.193),.038, casting)
@@ -325,16 +404,23 @@ cylinder("Polished lift piston",pump,(main_ram_x,0,.272),(main_ram_x,0,.339),.01
 cylinder("Hand pump cartridge",pump,(-.094,0,.206),(-.094,0,.278),.020,casting)
 cylinder("Plunger guide ring",pump,(-.094,0,.265),(-.094,0,.283),.018,steel)
 cylinder("Polished hand pump plunger",pump,(-.094,0,.276),(-.094,0,.327),.009,chrome)
-for z in (.288,.295,.302,.309):
-    cylinder("Plunger gaiter rib",pump,(-.094,0,z),(-.094,0,z+.0035),.0125,seal)
+cylinder("Spring lower seat",pump,(-.094,0,.269),(-.094,0,.273),.017,steel)
+cylinder("Spring top seat",pump,(-.094,0,.311),(-.094,0,.316),.016,steel)
+spring = []
+for i in range(121):
+    progress = i/120
+    theta = 7*math.tau*progress
+    spring.append((-.094+.014*math.cos(theta),.014*math.sin(theta),.273+.039*progress))
+tube("Visible plunger return spring",pump,spring,.002,spring_metal,10)
 for side in (-1,1):
     rivet("Valve service hex plug",pump,(-.073,side*.056,.208),(-.073,side*.068,.208),.0095)
     rivet("Pump body bore plug",pump,(.026,side*.037,.247),(.026,side*.044,.247),.0065)
     rivet("Pump pivot cap",pump,(-.100,side*.022,.319),(-.100,side*.047,.319),.012)
-    yc_profile("Forged pump pedal clevis", pump, [(-.121,.225),(-.068,.231),(-.057,.312),
-               (-.084,.336),(-.118,.320)],side*.021,.011,casting,.003)
-    for i in range(3):
-        rivet("Cast mounting fastener",pump,(.043-i*.036,side*.049,.224),(.043-i*.036,side*.049,.229),.005)
+    yc_profile("Curved pump fulcrum cheek",pump,
+               [(-.072,.224),(-.032,.226),(-.029,.248),(-.051,.255),(-.066,.274),
+                (-.074,.313),(-.083,.330),(-.100,.337),(-.117,.327),(-.124,.311),
+                (-.115,.304),(-.094,.306),(-.085,.287)],
+               side*.025,.013,casting,.004)
 cylinder("Release linkage spindle",pump,(-.103,-.056,.244),(-.103,.050,.244),.006,chrome)
 tube("Formed release link below tiller pivot",pump,rounded([(-.106,.042,.248),(-.123,.043,.268),
      (-.120,.046,.303),(-.092,.041,.329)],.008),.0036,steel)

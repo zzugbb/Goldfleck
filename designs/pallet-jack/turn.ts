@@ -65,12 +65,15 @@ export function makeSweep(polygon: readonly Point[]) {
   const start = Math.min(...vertexAngles)
   const end = Math.max(...vertexAngles)
   const extrema = polygon.flatMap((point, index) => [point, closestOnEdge(point, polygon[(index + 1) % polygon.length])])
-    .map(([x, z]) => ({ angle: Math.atan2(z, x), radius: Math.hypot(x, z) }))
-  const radii = extrema.map(point => point.radius)
+    .map(point => ({ point, angle: Math.atan2(point[1], point[0]), radius: Math.hypot(...point) }))
+  const nearest = extrema.reduce((best, item) => item.radius < best.radius ? item : best)
+  const farthest = extrema.reduce((best, item) => item.radius > best.radius ? item : best)
 
   return {
-    inner: Math.min(...radii),
-    outer: Math.max(...radii),
+    inner: nearest.radius,
+    outer: farthest.radius,
+    innerPoint: nearest.point,
+    outerPoint: farthest.point,
     start,
     end,
     boundary(turn: number): { inner: Point[]; outer: Point[] } {
@@ -101,4 +104,18 @@ export function makeSweep(polygon: readonly Point[]) {
 
 export function clearance(sweep: { inner: number; outer: number }, innerWall: number, outerWall: number) {
   return { inner: sweep.inner - innerWall, outer: outerWall - sweep.outer }
+}
+
+export function atRadius(point: Point, radius: number): Point {
+  const scale = radius / Math.hypot(...point)
+  return [point[0] * scale, point[1] * scale]
+}
+
+export function gapMillimetres(distance: number) {
+  return Math.floor(distance * 1000 + 1e-7)
+}
+
+export function formatGap(distance: number) {
+  const mm = gapMillimetres(distance)
+  return `${mm < 0 ? '−' : '+'}${Math.abs(mm)} mm`
 }
