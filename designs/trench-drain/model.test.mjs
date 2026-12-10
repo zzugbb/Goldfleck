@@ -88,9 +88,9 @@ for (const [index, scene] of [transverse,longitudinal].entries()) {
 test('同一承载轮的方向、格栅与铺面高差使用同一几何口径', () => {
   close(radius,palletJack.loadDiameter/2)
   close(tread,.064)
-  close(opening('transverse','across').seat,.023)
+  close(opening('transverse','across').seat,.016)
   close(opening('longitudinal','across').seat,.0145)
-  close(opening('longitudinal','along').seat,.026)
+  close(opening('longitudinal','along').seat,.014)
   const dropFromEnds = .041-Math.sqrt(.041**2-.009**2)
   close(opening('transverse','along').sink,dropFromEnds,1e-9)
   close(rollerAt('transverse','along',0,comparisonPosition('transverse','along')).y,radius-dropFromEnds)
@@ -104,5 +104,23 @@ test('同一承载轮的方向、格栅与铺面高差使用同一几何口径',
         assert.ok(rollerAt(pattern,direction,.006,percent).y > .039)
       }
     }
+  }
+})
+
+test('轮心停在所选槽中心，踏面宽度内的相邻槽口不计作金属', () => {
+  const onCover = (scene,x,z) => new Raycaster(new Vector3(x,.05,z),new Vector3(0,-1,0))
+    .intersectObject(scene.getObjectByName('GRATE_01'),true).length > 0
+  const fromPattern = (pattern,direction) => rollerAt(pattern,direction,0,comparisonPosition(pattern,direction))
+  const transverseAcross = fromPattern('transverse','across')
+  const longitudinalAcross = fromPattern('longitudinal','across')
+  const longitudinalAlong = fromPattern('longitudinal','along')
+  close(longitudinalAcross.z,-.01,1e-9)
+  assert.equal(onCover(longitudinal,longitudinalAcross.x,longitudinalAcross.z),false)
+  for (const side of [-1,1]) {
+    assert.equal(onCover(transverse,transverseAcross.x+side*.016,transverseAcross.z),true)
+    assert.equal(onCover(transverse,transverseAcross.x+side*.028,transverseAcross.z),false)
+    assert.equal(onCover(longitudinal,longitudinalAlong.x,longitudinalAlong.z+side*.012),true)
+    assert.equal(onCover(longitudinal,longitudinalAlong.x,longitudinalAlong.z+side*.020),false)
+    assert.equal(onCover(longitudinal,longitudinalAlong.x,longitudinalAlong.z+side*.030),true)
   }
 })

@@ -243,7 +243,7 @@ export async function createScene(host: HTMLElement, assets: Record<Pattern,stri
     wheelPivot.visible = path.visible = view === 'wheel'
     const rollerPosition = rollerAt(pattern,direction,step,position)
     wheelPivot.position.set(rollerPosition.x,rollerPosition.y,rollerPosition.z)
-    wheelPivot.rotation.y = direction === 'across' ? Math.PI/2 : 0
+    wheelPivot.rotation.y = direction === 'across' ? -Math.PI/2 : 0
     wheel.rotation.z = -(rollerPosition.s-travel[direction][0])/radius
     if (changePath) {
       scene.remove(path)

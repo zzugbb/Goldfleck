@@ -183,8 +183,8 @@ def slot_layout(kind):
                 slots.append((x,side*center,spec["slotX"],width))
     else:
         slots = []
-        for x in [i*.05+.025 for i in range(-5,5)]:
-            for y in [i*.020+.010 for i in range(-5,5)]:
+        for x in [(i+.5)*spec["pitchX"] for i in range(-5,5)]:
+            for y in [(i+.5)*spec["pitchZ"] for i in range(-5,5)]:
                 if y<-.060 and min(abs(x-.125),abs(x+.125))<.020:
                     continue
                 slots.append((x,y,spec["slotX"],spec["slotZ"]))

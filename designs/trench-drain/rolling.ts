@@ -6,13 +6,22 @@ export const radius = d.roller.diameter / 2
 export const tread = d.roller.width
 export const travel = { across: [-.32,.32], along: [-.425,-.075] } as const
 export const probe = (pattern: Pattern) => d.patterns[pattern].probeX
+const probeZ = (pattern: Pattern) => pattern === 'longitudinal' ? -d.patterns.longitudinal.pitchZ/2 : 0
 
 type Surface = [start: number, end: number, height: number]
 
 export function opening(pattern: Pattern, direction: Direction) {
-  const { slotX, slotZ } = d.patterns[pattern]
+  const { slotX, slotZ, pitchX } = d.patterns[pattern]
   const [length,width] = direction === 'across' ? [slotZ,slotX] : [slotX,slotZ]
-  const seat = Math.max(0, (tread-width)/2)
+  const halfTread = tread/2
+  const halfSlot = width/2
+  const pitch = direction === 'across' ? pitchX : pattern === 'longitudinal' ? d.patterns.longitudinal.pitchZ : undefined
+  let seat = Math.max(0,halfTread-halfSlot)
+  if (seat > 0 && pitch) {
+    for (let start = pitch-halfSlot; start < halfTread; start += pitch) {
+      seat -= Math.min(width,halfTread-start)
+    }
+  }
   const sink = seat > 0 ? 0 : radius-Math.sqrt(radius**2-(length/2)**2)
   return { length, width, seat, sink }
 }
@@ -47,10 +56,10 @@ export function rollerAt(pattern: Pattern, direction: Direction, step: number, p
     const distance = Math.max(a-s,s-b,0)
     return distance <= radius ? Math.max(highest,level+Math.sqrt(radius**2-distance**2)) : highest
   }, 0)
-  return { s, x: direction === 'across' ? probe(pattern) : s, y: height, z: direction === 'across' ? s : pattern === 'longitudinal' ? -.010 : 0 }
+  return { s, x: direction === 'across' ? probe(pattern) : s, y: height, z: direction === 'across' ? s : probeZ(pattern) }
 }
 
 export function comparisonPosition(pattern: Pattern, direction: Direction) {
   const [start,end] = travel[direction]
-  return +(100 * ((direction === 'across' ? 0 : probe(pattern))-start)/(end-start)).toFixed(1)
+  return 100 * ((direction === 'across' ? probeZ(pattern) : probe(pattern))-start)/(end-start)
 }
