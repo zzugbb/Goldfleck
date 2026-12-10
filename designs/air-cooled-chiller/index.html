@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8e9e3">
+  <meta name="description" content="查看 Trane Sintesis 风冷冷水机的进出水口、盘管、风机和压缩机，下载米制园区资产。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>冷机 · 园区风冷冷水机 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a id="download" href="./trane-rtaf-245.glb" download="冷机-Trane-RTAF-245.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>冷机 <span lang="en">Trane Sintesis</span></h1>
+      <p>园区风冷螺杆冷水机组</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="模型预览">
+        <div id="stage" class="stage" data-state="loading" data-focus="overview">
+          <div id="model" class="model"></div>
+          <div class="port-labels" aria-hidden="true">
+            <span id="outlet-label" data-port="out" hidden>出水 · 供水</span>
+            <span id="inlet-label" data-port="in" hidden>进水 · 回水</span>
+          </div>
+          <p class="notice" id="notice" role="status">正在加载模型…</p>
+          <p class="view-name" id="view-name" tabindex="-1">整机</p>
+          <div class="camera" role="group" aria-label="镜头控制">
+            <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            <button type="button" id="reset" disabled>复位</button>
+          </div>
+        </div>
+        <p id="view-note" class="view-note" aria-live="polite">机组从两条长边进风，向上排风。接管端朝 +X，控制柜端朝 −X。</p>
+      </section>
+      <aside class="specs">
+        <section aria-labelledby="view-heading">
+          <h2 id="view-heading">查看构造</h2>
+          <div class="view-list" role="group" aria-label="构造视角">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>整机<span>占位与朝向</span></button>
+            <button type="button" data-view="ports" aria-pressed="false" disabled>冷冻水接口<span>左出、右进</span></button>
+            <button type="button" data-view="fan" aria-pressed="false" disabled>顶部风机<span>两排 12 台</span></button>
+            <button type="button" data-view="coil" aria-pressed="false" disabled>微通道冷凝器<span>两侧进风</span></button>
+            <button type="button" data-view="compressor" aria-pressed="false" disabled>螺杆压缩机<span>底部机架</span></button>
+            <button type="button" data-view="control" aria-pressed="false" disabled>控制柜<span>接管对侧</span></button>
+          </div>
+        </section>
+        <section class="geometry" aria-labelledby="geometry-heading">
+          <h2 id="geometry-heading">布置尺寸</h2>
+          <dl>
+            <div><dt>机型</dt><dd>RTAF 245 SE SN</dd></div>
+            <div><dt>长 × 宽 × 高</dt><dd>6.770 × 2.200 × 2.584 m</dd></div>
+            <div><dt>冷冻水接管</dt><dd>2 × DN150 沟槽口</dd></div>
+            <div><dt>放置原点</dt><dd>底部机架中心</dd></div>
+          </dl>
+        </section>
+      </aside>
+    </div>
+    <footer class="references">
+      <p>整机外廓、风机数量和接管规格按原厂资料。钣金、压缩机与可见配管细节按公开图纸及同系列实拍比例复原。</p>
+      <div>
+        <a href="https://www.trane.com/content/dam/Trane/Commercial/lar/es/product-systems/catalog/sintesis_prime_rtaf_air-cooled_chiller.pdf#page=30" target="_blank" rel="noopener">原厂外廓 ↗</a>
+        <a href="https://www.trane.com/Resources/Partners/a41a3b61-a631-48b1-a8d8-3f25d0783c05/documents/RLC-SVX032B-GB_1225.pdf#page=121" target="_blank" rel="noopener">原厂接管图 ↗</a>
+        <a href="https://www.hosbv.com/en/product/10321/waterchillers/Trane-RTAF-280-XE-SN.html" target="_blank" rel="noopener">同系列实拍 ↗</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
