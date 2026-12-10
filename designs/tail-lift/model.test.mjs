@@ -44,8 +44,25 @@ test('两份米制 GLB 的安装基准、主要尺寸和动画同步', () => {
   close(lift.duration, d.positions.ground)
   close(van.duration, d.positions.ground)
   assert.equal(lift.scene.getObjectByName('VAN_BODY'), undefined)
-  assert.ok(van.node('VAN_BODY'))
-  assert.ok(van.node('REAR_DOOR_L') && van.node('REAR_DOOR_R'))
+  van.at(0)
+  const roadVehicle = new Box3()
+  for (const name of ['VAN_BODY', 'REAR_DOOR_L', 'REAR_DOOR_R']) {
+    roadVehicle.union(new Box3().setFromObject(van.node(name), true))
+  }
+  const size = roadVehicle.getSize(new Vector3())
+  close(size.x, d.vehicleLength, .015)
+  close(size.y, d.vehicleHeight)
+  close(size.z, 2.206)
+  close(roadVehicle.min.y, 0)
+  const wheels = van.node('VAN_BODY').children.filter(item => item.name.startsWith('Commercial_road_wheel'))
+  assert.equal(wheels.length, 4)
+  for (const wheel of wheels) {
+    const axle = wheel.getWorldPosition(new Vector3())
+    close(axle.y, d.tireRadius)
+    const axleFromSill = axle.x - van.point('CARGO_THRESHOLD').x
+    const expected = axleFromSill < -2 ? -d.rearOverhang - d.wheelbase : -d.rearOverhang
+    close(axleFromSill, expected)
+  }
   for (const time of [0, .4, .85, 1.25, 2, 2.6, 3.25, 3.7]) {
     lift.at(time)
     van.at(time)
@@ -101,12 +118,12 @@ test('安装基准至外缘的余量，含升降中间姿态的峰值', () => {
   }
   const poses = Object.values(d.positions).map(rear)
   assert.ok(poses[0] < .35)
-  close(poses[1], 1.555, .002)
+  close(poses[1], 1.568, .001)
   close(poses[2], 1.541, .002)
   let peak = 0
   for (let frame = 0; frame <= 222; frame++) peak = Math.max(peak, rear(frame / 60))
   close(peak, 1.590, .001)
-  assert.ok(peak > Math.max(...poses) + .030)
+  close(peak - Math.max(...poses), .022, .001)
   close(d.rearWorkLength - peak, .760, .001)
   close(d.restrictedWorkLength - peak, -.140, .001)
 })

@@ -13,14 +13,15 @@ import d from './dimensions.json'
 type Point3 = readonly [number, number, number]
 type Frame = { eye: Point3; target: Point3; width: number; height: number }
 export type Pose = keyof typeof d.positions
-export type View = 'overview' | 'platform' | 'hydraulics' | 'bridge' | 'plan'
+export type View = 'overview' | 'front' | 'platform' | 'hydraulics' | 'bridge' | 'plan'
 export type Limit = 'site' | 'short'
 export const limits: Record<Limit, number> = { site: d.rearWorkLength, short: d.restrictedWorkLength }
 
 const frames: Record<View, Frame> = {
-  overview: { eye: [4.14, 2.60, 6.82], target: [-1.62, .84, .02], width: 6.61, height: 3.60 },
+  overview: { eye: [5.52, 2.47, 5.92], target: [-1.68, .91, .010], width: 6.38, height: 3.38 },
+  front: { eye: [-8.4, 2.58, 5.6], target: [-2.49, .98, .02], width: 5.92, height: 3.17 },
   platform: { eye: [2.94, 1.62, 2.38], target: [.56, .32, .07], width: 2.48, height: 1.82 },
-  hydraulics: { eye: [1.40, -.59, 1.59], target: [.15, .33, .06], width: 2.49, height: 1.69 },
+  hydraulics: { eye: [1.40, -.59, 1.59], target: [.26, .33, .06], width: 2.76, height: 1.69 },
   bridge: { eye: [1.72, 1.62, 1.48], target: [.097, .70, .009], width: 1.94, height: 1.42 },
   plan: { eye: [.18, 8, .00001], target: [.18, 0, 0], width: 4.86, height: 3.24 },
 }
@@ -36,8 +37,8 @@ function concrete() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const stone = seed / 4294967296 - .5
       const veining = Math.sin(x * Math.PI / 32) * Math.sin(y * Math.PI / 64)
-      const variation = 16 * stone + 1.3 * veining
-      bytes.set([107 + variation, 110 + variation, 103 + variation, 255], 4 * (y * size + x))
+      const variation = 9 * stone + 2.2 * veining
+      bytes.set([88 + variation, 94 + variation, 96 + variation, 255], 4 * (y * size + x))
     }
   }
   const texture = new DataTexture(bytes, size, size)
@@ -93,7 +94,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
   const renderer = new WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = .95
+  renderer.toneMappingExposure = .97
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   const canvas = renderer.domElement
@@ -102,7 +103,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
   host.append(canvas)
 
   const scene = new Scene()
-  scene.background = new Color('#a7aaa1')
+  scene.background = new Color('#8f9695')
   const camera = new OrthographicCamera(-1, 1, 1, -1, .025, 180)
   const orbit = new OrbitControls(camera, canvas)
   orbit.enableDamping = true
@@ -112,14 +113,21 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
   orbit.maxPolarAngle = Math.PI * .489
 
   const room = new RoomEnvironment()
+  const softbox = new Mesh(new PlaneGeometry(10.5, 1.85), new MeshBasicMaterial({ color: new Color(3.6, 3.52, 3.34) }))
+  softbox.position.set(-2, 4.15, 3.0)
+  softbox.lookAt(-1.5,.82,0)
+  room.add(softbox)
   const generator = new PMREMGenerator(renderer)
   scene.environment = generator.fromScene(room, .024).texture
-  scene.environmentIntensity = .78
+  scene.environmentIntensity = .72
   generator.dispose()
+  room.remove(softbox)
+  softbox.geometry.dispose()
+  softbox.material.dispose()
   room.dispose()
   scene.add(new HemisphereLight('#e6f1f4', '#968575', 1.03))
-  const key = new DirectionalLight('#fff2db', 2.25)
-  key.position.set(1.8, 5.8, 4.3)
+  const key = new DirectionalLight('#fff4e8', 2.45)
+  key.position.set(-3.2, 5.8, 4.3)
   key.target.position.set(-1.4, 0, -.3)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
@@ -131,16 +139,19 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
   key.shadow.normalBias = .012
   key.shadow.bias = -.00012
   scene.add(key, key.target)
-  const reflection = new DirectionalLight('#dbe7f4', 1.25)
+  const reflection = new DirectionalLight('#d7e4f2', 1.42)
   reflection.position.set(-3.3, 3.3, -4.0)
-  const rearFill = new DirectionalLight('#e4eeea', .78)
+  const rearFill = new DirectionalLight('#ecefe6', .75)
   rearFill.position.set(4, 1.25, -.7)
   const underlight = new DirectionalLight('#f5ede1', 1.12)
   underlight.position.set(.9,-1.7,2.2)
   underlight.visible = false
   scene.add(reflection, rearFill, underlight)
   rig.traverse(item => {
-    if (item instanceof Mesh) item.castShadow = item.receiveShadow = true
+    if (item instanceof Mesh) {
+      item.castShadow = !Array.isArray(item.material) && !item.material.transparent
+      item.receiveShadow = true
+    }
   })
   scene.add(rig)
 
@@ -272,7 +283,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     const bounds = frames[view]
     const aspect = width / height
     // Portrait keeps the tail as the focal point while allowing the complete profile to fit.
-    const preferredWidth = view === 'overview' && aspect < 1 ? 6.46 : bounds.width
+    const preferredWidth = view === 'overview' && aspect < 1 ? 6.42 : bounds.width
     const size = Math.max(bounds.height, preferredWidth / aspect)
     camera.left = -size * aspect / 2
     camera.right = -camera.left
@@ -307,7 +318,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     rearEdge.visible = plan || next === 'overview'
     for (const part of vehicle) part.visible = next !== 'hydraulics'
     underlight.visible = next === 'hydraulics'
-    scene.background = new Color(underlight.visible ? '#4b554f' : '#a7aaa1')
+    scene.background = new Color(underlight.visible ? '#48534e' : '#8f9695')
     slab.visible = seam.visible = seamCross.visible = !plan && !underlight.visible
     resize()
   }

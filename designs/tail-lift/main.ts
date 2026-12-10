@@ -25,6 +25,7 @@ const compact = matchMedia('(max-width: 840px)')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const descriptions: Record<View, string> = {
   overview: '拖动查看尾门、平台与车身的位置。地面虚线是车后作业边界。',
+  front: '短轴低顶 Vivaro 的车头与驾驶室。拖动查看灯组、进气格栅和车窗。',
   platform: '铝合金挤压板带防滑加工，贴地一侧收成薄楔形。',
   hydraulics: '查看安装横梁、左右举升油缸和控制平台倾角的中间油缸。',
   bridge: '搭接板跨过尾板与车厢之间的缝，内缘搭在车尾门槛上。',
@@ -32,6 +33,7 @@ const descriptions: Record<View, string> = {
 }
 const names: Record<View, string> = {
   overview: '整车',
+  front: '车头与驾驶室',
   platform: '防滑平台',
   hydraulics: '举升臂与油缸',
   bridge: '车厢搭接板',
