@@ -413,7 +413,10 @@ def build_van(root):
     for x in (-.175,-.697,-1.289,-1.875,-2.413):
         box("Stamped cargo roof cross bracing",van,(x,0,1.805),(.083,1.475,.046),paint_dark,.017)
     for side in (-1,1):
-        box("Load-side lower protection lining",van,(-1.24,side*.814,.885),(2.330,.027,.619),ply,.024)
+        # The liner ends inside the folded jamb, clear of the exterior pillar.
+        liner_front,liner_rear = -2.405,-.168
+        box("Load-side lower protection lining",van,((liner_front+liner_rear)/2,side*.814,.885),
+            (liner_rear-liner_front,.027,.619),ply,.024)
         profile("Pressed original rear wheel tub",van,
                 [(rear_axle-.412,cargo-.016),(rear_axle-.395,cargo+.101),
                  (rear_axle-.317,cargo+.183),(rear_axle-.184,cargo+.211),

@@ -125,13 +125,20 @@ test('左舵驾驶位置、前挡和两侧车窗有连续玻璃，雨刷贴近�
   }
 })
 
-test('车厢地板和金属门槛之间有接缝', () => {
+test('地板接缝和防护内衬收在车厢门框内', () => {
   van.at(0)
   const cargoFloor = new Box3().setFromObject(van.node('Phenolic_load_floor_panel'), true)
   const sill = new Box3().setFromObject(van.node('Grooved_single-piece_rear_cargo_sill'), true)
   close(cargoFloor.max.y, d.cargoFloor)
   close(sill.max.y, d.cargoFloor)
   assert.ok(sill.min.x - cargoFloor.max.x >= .002)
+  const jamb = new Box3().setFromObject(van.node('Pressed_rear_doorway_surround_and_inner_fold'), true)
+  const liners = van.node('VAN_BODY').children.filter(part => part.name.startsWith('Load-side_lower_protection_lining'))
+  assert.equal(liners.length, 2)
+  for (const liner of liners) {
+    const box = new Box3().setFromObject(liner, true)
+    assert.ok(jamb.min.x - box.max.x >= .010)
+  }
 })
 
 test('尾门轴线固定，门槛搭接板与平台接合，油缸始终连在机构上', () => {
