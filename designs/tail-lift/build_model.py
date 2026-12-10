@@ -204,7 +204,7 @@ def build_van(root):
         (-2.755,.952,.321,1.957),(-2.563,.952,.320,1.932),(-2.325,.952,.320,1.926),
         (-1.849,.952,.321,1.926),(-1.106,.952,.325,1.925),(-.530,.950,.328,1.919),
         (-.293,.944,.332,1.915),(-.167,.931,.338,1.910),(-.086,.908,.346,1.895),
-        (-.046,.886,.373,1.881),
+        (-.076,.886,.373,1.881),
     ]
 
     # The sill datum is 51 mm forward of the rearmost closed-door hardware.
@@ -268,14 +268,17 @@ def build_van(root):
         samples = max(1,math.ceil((b[0]-a[0])/spacing))
         stations.extend(a[0]+(b[0]-a[0])*i/samples for i in range(samples))
     stations.append(sections[-1][0])
-    coords = [(-half_section[0][0],half_section[0][1]),*half_section,
+    # The rear rocker skirts sit lower than the inboard floor pan. Model
+    # the raised pan between them where the lift mount fits under the body.
+    coords = [(-.79,0),(-.71,-.6),(-.60,-1),(.60,-1),(.71,-.6),*half_section,
               *((-u,v) for u,v in reversed(half_section[1:-1]))]
     n = len(coords)
     verts,faces = [],[]
     for x in stations:
         w,base,roof = section_at(x)
+        underfloor = .075*max(0,min(1,(x+1.10)/.38))
         for u,v in coords:
-            z = base+(roof-base)*v
+            z = base+((roof-base)*v if v >= 0 else -underfloor*v)
             y = math.copysign(max(0,abs(u)*w-relief(x,z)),u)
             verts.append((x,y,z))
     for k in range(len(stations)-1):
@@ -381,14 +384,14 @@ def build_van(root):
                (-.690,1.832),(-.714,1.753),(-.714,cargo+.066)]
     outer = [(-.873,.389),(.873,.389),(.896,.545),(.876,1.772),(.847,1.879),
              (.748,1.919),(-.748,1.919),(-.847,1.879),(-.876,1.772),(-.896,.545)]
-    verts = [(-.048,y,z) for y,z in outer]+[(-.027,y,z) for y,z in opening]+[(-.145,y,z) for y,z in opening]
+    verts = [(-.091,y,z) for y,z in outer]+[(-.077,y,z) for y,z in opening]+[(-.155,y,z) for y,z in opening]
     n = len(opening)
     faces = [(i,(i+1)%n,(i+1)%n+n,n+i) for i in range(n)]
     faces += [(i+n,(i+1)%n+n,(i+1)%n+n*2,n*2+i) for i in range(n)]
     mesh("Pressed rear doorway surround and inner fold",van,verts,faces,paint,.006)
-    seal = [(-.016,y,z) for y,z in opening]
+    seal = [(-.054,y,z) for y,z in opening]
     tube("Compressible rear door perimeter seal",van,[*seal,seal[0]],.013,rubber,16)
-    box("Original rear bumper with central step",van,(-.107,0,.376),(.210,1.824,.224),bumper,.072,8)
+    box("Original rear bumper with central step",van,(-.107,0,.382),(.210,1.824,.212),bumper,.072,8)
     box("Rear step tread insert under doors",van,(-.026,0,.494),(.115,1.371,.024),black,.012)
     for side in (-1,1):
         box("Reflector recessed in rear bumper",van,(.002,side*.662,.387),(.018,.086,.024),red,.009)
@@ -428,15 +431,26 @@ def build_van(root):
                 (.858,1.820),(.818,1.872),(.774,1.799),(.757,1.401)]
         def rear_face(z):
             return .020-(max(z-1.559,0)*.095)
-        pts = [(rear_face(z),side*y,z) for y,z in tail]
+        def lens_side(y):
+            return side*(.817+(y-.749)*.62)
+        pts = [(rear_face(z),lens_side(y),z) for y,z in tail]
+        rear_light_n = len(pts)
+        housing = [(-.109,y,z) for _,y,z in pts]+[(x-.005,y,z) for x,y,z in pts]
+        walls = [(i,(i+1)%rear_light_n,(i+1)%rear_light_n+rear_light_n,i+rear_light_n)
+                 for i in range(rear_light_n)]
+        back = tuple(range(rear_light_n))
+        if side>0:
+            walls = [tuple(reversed(wall)) for wall in walls]
+            back = tuple(reversed(back))
+        mesh("Rear lamp moulded housing seated in the pillar",van,housing,[*walls,back],bumper,.003)
         ring_fan("Tall rear light lens wrapping the pillar",pts,van,red,side<0)
         tube("Tall rear lamp perimeter seal",van,[*pts,pts[0]],.007,panel_gap)
         for z,material in [(1.064,red),(1.183,lamp_clear),(1.290,red),(1.436,red),(1.574,red),(1.664,red)]:
-            width = .076 if z < 1.55 else .062
-            box("Faceted rear lamp reflector band",van,(rear_face(z)+.003,side*.813,z),
+            width = .043 if z < 1.55 else .037
+            box("Faceted rear lamp reflector band",van,(rear_face(z)+.003,lens_side(.813),z),
                 (.007,width,.062),material,.010)
             for index in range(5):
-                box("Fine rear lens prism",van,(rear_face(z)+.008,side*(.785+index*.014),z),
+                box("Fine rear lens prism",van,(rear_face(z)+.008,lens_side(.785+index*.014),z),
                     (.003,.0015,.043),material,.0005)
 
     build_van_cab(van,wind_point)
@@ -448,8 +462,8 @@ def build_van(root):
     for side,suffix in ((-1,"L"),(1,"R")):
         door = node("REAR_DOOR_"+suffix,root,(-.016,side*.775,cargo+.030))
         span = .769
-        outline = [(-.011,.021),(.035,.008),(span-.024,.010),(span,.045),
-                   (span,1.271),(span-.025,1.312),(.109,1.310),(.055,1.285),
+        outline = [(-.006,.021),(.035,.008),(span-.024,.010),(span,.045),
+                   (span,1.271),(span-.025,1.296),(.109,1.294),(.055,1.277),
                    (.024,1.231),(-.011,1.113)]
         verts = [(x,-side*y,z) for x in (-.055,.014) for y,z in outline]
         n = len(outline)
@@ -459,9 +473,9 @@ def build_van(root):
             polys = [tuple(reversed(face)) for face in polys]
         mesh("Pressed rear steel door skin",door,verts,polys,paint,.017)
         box("Rear door inner sound pad rim",door,(-.064,-side*.393,.660),
-            (.021,.693,1.237),rubber,.036)
+            (.021,.624,1.166),rubber,.036)
         box("Stamped rear door inner structure",door,(-.078,-side*.393,.662),
-            (.028,.656,1.189),paint_dark,.053)
+            (.028,.598,1.146),paint_dark,.053)
         box("Stamped upper steel return",door,(-.096,-side*.385,.871),
             (.019,.536,.632),paint,.054)
         box("Molded lower dark door liner",door,(-.102,-side*.400,.342),
@@ -469,15 +483,19 @@ def build_van(root):
         box("Integrated lower hand recess",door,(-.123,-side*.421,.198),(.013,.294,.126),rubber,.038)
         hinge_offset = .053
         for z in (.193,1.116):
-            box("Stamped outer hinge leaf",door,(.025,-side*.036,z),(.058,.125,.054),paint_dark,.012)
-            cylinder("Door-side hinge barrel",door,(hinge_offset,0,z-.026),(hinge_offset,0,z+.026),.014,steel,24)
+            box("Stamped outer hinge leaf",door,(.022,-side*.035,z),(.044,.089,.048),paint_dark,.011)
+            barrel = cylinder("Door-side hinge barrel",door,(hinge_offset,0,z-.025),
+                              (hinge_offset,0,z+.025),.014,steel,24)
+            bore = cylinder("Hinge pin bore",door,(hinge_offset,0,z-.036),
+                            (hinge_offset,0,z+.036),.008,steel,24)
+            cut(barrel,bore)
             axis = Vector((door.location.x+hinge_offset,door.location.y,door.location.z+z))
-            box("Rear body hinge support",van,(axis.x-.029,side*.799,axis.z),
-                (.075,.072,.096),paint_dark,.012)
+            box("Rear body hinge support",van,(axis.x-.058,side*.821,axis.z),
+                (.065,.048,.095),paint_dark,.012)
             for direction in (-1,1):
                 foot = axis+Vector((0,0,direction*.036))
-                box("Fixed hinge collar support",van,(foot.x-.019,foot.y+side*.011,foot.z),
-                    (.054,.042,.016),paint_dark,.004)
+                box("Fixed hinge collar support",van,(foot.x-.014,foot.y+side*.026,foot.z),
+                    (.040,.039,.016),paint_dark,.004)
                 cylinder("Fixed body-side hinge collar",van,foot-Vector((0,0,.008)),
                     foot+Vector((0,0,.008)),.0158,paint_dark,24)
             cylinder("Exposed rear door hinge pin",van,axis-Vector((0,0,.049)),
@@ -896,7 +914,13 @@ def platform_surface(parent):
             verts = [(x-.047,y,z-.016),(x+.007,y,z-.016),(x+.035,y,z+.015),(x-.019,y,z+.015)]
             mesh("Rearward visibility reflector",parent,verts,[(0,1,2,3) if side<0 else (3,2,1,0)],red)
         box("Sealed side warning lens",parent,(depth-.22,side*(width/2-.016),.034),(.092,.031,.022),amber,.005)
-    for x in (.085,.53,.92):
+    # Split the inboard rib at the centre clevis so the tilt barrel clears it.
+    rib_half = (width-.084)/2
+    tilt_gap = .037
+    for side in (-1,1):
+        box("Inboard stiffener beside tilt clevis",parent,(.085,side*(rib_half+tilt_gap)/2,.020),
+            (.044,rib_half-tilt_gap,.028),aluminum,.004)
+    for x in (.53,.92):
         box("Underside transverse stiffener",parent,(x,0,.020),(.044,width-.084,.028),aluminum,.004)
     for y in (-.42,0,.42):
         box("Underdeck longitudinal extrusion",parent,(.552,y,.024),(1.02,.056,.025),aluminum,.005)
@@ -941,18 +965,34 @@ def build_lift(root):
                 cylinder("Chassis adapter hex bolt",beam,(x,side*.536,z),(x,side*.566,z),.010,machined,6)
         box("Chassis-side mounting plate",beam,(-.432,side*.529,.419),(.355,.027,.196),galv,.013)
         arm = node("LIFT_ARM_"+suffix,root,(pivot.x,y,pivot.z))
-        shape = [(-.038,-.032),(.083,-.055),(.232,-.097),(.377,-.119),(.476,-.109),(.557,-.072),
-                 (.628,-.035),(.669,-.013),(.668,.037),(.627,.054),(.574,.039),(.490,.006),
-                 (.405,-.014),(.247,-.010),(.114,.027),(.026,.043),(-.026,.039)]
-        profile("Swept channel lift arm",arm,shape,0,.052,steel,.011)
-        profile("Reinforced outer web",arm,[(.088,-.028),(.238,-.073),(.410,-.082),(.488,-.065),
-                (.579,-.024),(.578,.007),(.453,-.037),(.326,-.046),(.178,-.017),(.101,.001)],
-                side*.029,.012,galv,.004)
-        cylinder("Platform eye pivot",arm,(arm_l,-.049,0),(arm_l,.049,0),.019,machined)
-        cylinder("Lift cylinder arm pin",arm,(.365,-.047,.024),(.365,.047,.024),.018,machined)
+        # The pressed arm drops below the bumper before curving back up to
+        # the platform hinge. The adjacent ram anchors on an extended pin.
+        shape = [(-.039,-.030),(.021,-.036),(.088,-.070),(.179,-.119),(.299,-.159),
+                 (.363,-.160),(.426,-.147),(.496,-.114),(.561,-.072),(.626,-.035),
+                 (.669,-.013),(.668,.035),(.629,.044),(.568,.015),(.492,-.024),
+                 (.426,-.061),(.367,-.108),(.294,-.112),(.176,-.081),(.084,-.030),(.025,.032),(-.030,.035)]
+        profile("Swept channel lift arm",arm,shape,0,.051,steel,.007)
+        profile("Reinforced outer web",arm,[(.073,-.054),(.176,-.108),(.299,-.150),(.359,-.149),
+                (.420,-.138),(.487,-.107),(.550,-.073),(.549,-.052),(.488,-.081),
+                (.426,-.112),(.359,-.128),(.298,-.127),(.178,-.092),(.080,-.042)],
+                side*.027,.008,galv,.0035)
+        cylinder("Platform eye pivot",arm,(arm_l,-.049,0),(arm_l,.049,0),.018,machined)
+        rod_y = side*.085
+        rod_anchor = Vector((.365,rod_y,-.127))
+        pin_limits = sorted((side*.018,side*.114))
+        cylinder("Lift cylinder arm pin",arm,(rod_anchor.x,pin_limits[0],rod_anchor.z),
+                 (rod_anchor.x,pin_limits[1],rod_anchor.z),.013,machined)
+        node("LIFT_CYL_"+suffix+"_ANCHOR",arm,rod_anchor)
         arms.append(arm)
-        lift_cylinders.append((make_cylinder(root,"LIFT_CYL_"+suffix,.343,.342,.032),
-                               Vector((-.636,y,.403)), Vector((.365,y,.024))))
+
+        base = Vector((-.645,y+rod_y,.284))
+        for offset in (-.044,.044):
+            profile("Lower ram chassis clevis",beam,
+                    [(-.679,.265),(-.638,.256),(-.600,.279),(-.556,.339),
+                     (-.571,.366),(-.635,.349),(-.667,.320)],
+                    base.y+offset,.012,galv,.005)
+        lift_cylinders.append((make_cylinder(root,"LIFT_CYL_"+suffix,.350,.343,.028),
+                               base,rod_anchor))
 
     pump = node("PUMP_AND_CONTROLS",root,(-.52,.470,.294))
     box("Hydraulic power pack weather shield",pump,(0,0,0),(.260,.200,.151),steel,.021)
@@ -960,10 +1000,10 @@ def build_lift(root):
     box("Cartridge block end",pump,(.142,0,.016),(.058,.135,.092),galv,.010)
     for z,y in ((.033,.039),(.039,-.016),(.012,-.056)):
         cylinder("Hydraulic outlet hex fitting",pump,(.153,y,z),(.191,y,z),.012,machined,6)
-    tube("Protected frame-side hydraulic hoses",root,[( -.35,.455,.323),(-.302,.430,.289),
-         (-.392,.394,.254),(-.526,.357,.270),(-.642,.349,.393)],.008,rubber)
-    tube("Supply hose across the frame",root,[(-.37,.437,.340),(-.432,.402,.382),(-.476,.251,.377),
-         (-.479,-.255,.380),(-.507,-.369,.387),(-.635,-.347,.398)],.007,rubber)
+    tube("Protected frame-side hydraulic hose",root,[(-.35,.455,.323),(-.376,.449,.288),
+         (-.478,.477,.283),(-.566,.474,.272),(-.630,.437,.277)],.0075,rubber)
+    tube("Supply hose across the frame",root,[(-.37,.437,.340),(-.452,.403,.346),
+         (-.502,.249,.366),(-.552,-.255,.355),(-.592,-.442,.336),(-.630,-.437,.277)],.0065,rubber)
     box("External operator control box",root,(-.122,.914,.708),(.103,.091,.194),black,.016)
     for index in range(3):
         cylinder("Sealed lift switch",root,(-.105,.958,.663+index*.042),(-.105,.972,.663+index*.042),.010,
@@ -982,23 +1022,37 @@ def build_lift(root):
             profile("Platform hinge cheek",platform,
                     [(-.035,-.016),(.027,-.018),(.091,.012),(.091,.051),(-.020,.046),(-.043,.012)],
                     y+extra,.014,galv,.005)
-    for y in (-.050,.050):
+    for y in (-.031,.031):
         profile("Tilt actuator mounting lug under deck",platform,
-                [(.242,.008),(.328,-.009),(.359,.009),(.365,.037),(.263,.045)],
-                y,.013,galv,.004)
-    cylinder("Tilt linkage deck pin",platform,(.320,-.060,.012),(.320,.060,.012),.015,machined)
-    tilt_cyl = make_cylinder(root,"TILT_CYLINDER",.210,.254,.025)
+                [(.263,.020),(.327,.021),(.351,.010),(.338,-.015),(.297,-.020),(.276,-.006)],
+                y,.012,galv,.003)
+    tilt_deck_pin = Vector((.320,0,-.009))
+    cylinder("Tilt linkage deck pin",platform,(tilt_deck_pin.x,-.042,tilt_deck_pin.z),
+             (tilt_deck_pin.x,.042,tilt_deck_pin.z),.010,machined)
+    node("TILT_DECK_ANCHOR",platform,tilt_deck_pin)
+    cross_link = node("TILT_CROSS_LINK",root)
+    cylinder("Transverse tube tying both lift arms to the tilt bracket",cross_link,
+             (0,-half,0),(0,half,0),.011,steel)
+    for y in (-half,half):
+        profile("Cross tube end plate on the lift arm",cross_link,
+                [(-.055,.004),(-.033,.025),(.008,.014),(.013,-.011),(-.005,-.015)],
+                y,.012,galv,.003)
+    for side in (-1,1):
+        box("Central tilt clevis cheek",cross_link,(0,side*.024,0),(.041,.010,.025),galv,.006)
+    tilt_arm_pin = Vector((arm_l+.036,0,-.019))
+    tilt_cyl = make_cylinder(root,"TILT_CYLINDER",.157,.185,.017)
+
     # OAM008 hinges on the load floor. Its tapered nose meets the top of
     # the platform at sill height while the rest of the plate spans the gap.
     bridge_mount = node("SILL_BRIDGE_INSTALLATION",root)
-    bridge = node("BRIDGE_PLATE",bridge_mount,(-.044,0,D["cargoFloor"]+.007),
+    bridge = node("BRIDGE_PLATE",bridge_mount,(-.064,0,D["cargoFloor"]+.007),
                   mount="fixed to vehicle sill")
-    length = .350
+    length,width = .370,1.236
     profile("Hinged threshold bridge plate",bridge,
-            [(0,-.004),(.026,-.004),(.292,.0006),(length,0),(length,.0024),
-             (.316,.006),(.021,.006),(0,.005)],0,1.28,aluminum,.0011)
+            [(0,-.004),(.026,-.004),(.312,.0006),(length,0),(length,.0024),
+             (.336,.006),(.021,.006),(0,.005)],0,width,aluminum,.0011)
     for y in (-.54,0,.54):
-        box("Flush vehicle-side bridge hinge leaf",bridge_mount,(-.083,y,D["cargoFloor"]-.002),
+        box("Flush vehicle-side bridge hinge leaf",bridge_mount,(bridge.location.x-.039,y,D["cargoFloor"]-.002),
             (.087,.081,.010),galv,.002)
         cylinder("Fixed bridge hinge pin",bridge_mount,
                  (bridge.location.x,y-.050,bridge.location.z),
@@ -1010,10 +1064,10 @@ def build_lift(root):
         cylinder("Bridge plate hinge knuckle",bridge,(0,y-.017,0),(0,y+.017,0),.0073,galv,24)
     for i in range(8):
         x = .044+i*.031
-        box("Bridge milled traction line",bridge,(x,0,.0064),(.004,1.20,.0011),tread,.00035)
+        box("Bridge milled traction line",bridge,(x,0,.0064),(.004,width-.075,.0011),tread,.00035)
     node("BRIDGE_EDGE_TOP",bridge,(length,0,.0024))
     node("BRIDGE_TIP_SUPPORT",bridge,(length,0,0))
-    return pivot,arms,platform,bridge,tilt_cyl,lift_cylinders
+    return pivot,arms,platform,bridge,tilt_cyl,lift_cylinders,cross_link,tilt_arm_pin,tilt_deck_pin
 
 
 def make_cylinder(root,name,barrel_length,rod_length,radius):
@@ -1047,7 +1101,7 @@ def ease(start,end,time):
 
 
 def animate(root,rig,doors):
-    pivot,arms,platform,bridge,tilt_cyl,lift_cylinders = rig
+    pivot,arms,platform,bridge,tilt_cyl,lift_cylinders,cross_link,tilt_arm_pin,tilt_deck_pin = rig
     arm_l = D["armLength"]
     depth = D["platformDepth"]
     pitch_ground = D["groundPitch"]
@@ -1084,12 +1138,15 @@ def animate(root,rig,doors):
         for arm in arms:
             arm.rotation_euler.y = -angle
             arm.keyframe_insert(data_path="rotation_euler",frame=frame)
-        for group,base,end in lift_cylinders:
-            anchor = polar(end,angle,pivot)
+        for arm,(group,base,end) in zip(arms,lift_cylinders):
+            anchor = polar(end,angle,arm.location)
             aim(group,base,anchor)
-        tilt_base = polar((.557,0,-.012),angle,pivot)
-        tilt_end = polar((.320,0,.012),platform_pitch,platform.location)
-        aim(tilt_cyl,tilt_base,tilt_end)
+        cross_link.location = polar(tilt_arm_pin,angle,pivot)
+        cross_link.rotation_euler.y = -angle
+        tilt_end = polar(tilt_deck_pin,platform_pitch,platform.location)
+        aim(tilt_cyl,cross_link.location,tilt_end)
+        cross_link.keyframe_insert(data_path="location",frame=frame)
+        cross_link.keyframe_insert(data_path="rotation_euler",frame=frame)
         platform.keyframe_insert(data_path="location",frame=frame)
         platform.keyframe_insert(data_path="rotation_euler",frame=frame)
         bridge.keyframe_insert(data_path="rotation_euler",frame=frame)

@@ -86,7 +86,7 @@ function floorPatch(color: string) {
   return new Mesh(geom, new MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: .25, depthWrite: false }))
 }
 
-export async function createScene(host: HTMLElement, label: HTMLElement, url: string, onMetrics: (value: Metrics, settled: boolean) => void) {
+export async function createScene(host: HTMLElement, label: HTMLElement, url: string, onMetrics: (value: Metrics) => void) {
   const gltf = await new GLTFLoader().loadAsync(url)
   const rig = gltf.scene
 
@@ -265,7 +265,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     peak = Math.max(peak, reachAtPose())
   }
 
-  function sample(time: number, settled: boolean) {
+  function sample(time: number) {
     currentTime = time
     poseAt(time)
     const reach = reachAtPose()
@@ -279,7 +279,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
       minimumReserve: activeLimit - peak,
     }
     updateDiagram()
-    onMetrics(activeMetrics, settled)
+    onMetrics(activeMetrics)
   }
 
   function frame() {
@@ -289,7 +289,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
       pending = false
       if (animation) {
         const p = Math.min(1, (now - animation.start) / animation.duration)
-        sample(animation.from + p * (animation.to - animation.from), p === 1)
+        sample(animation.from + p * (animation.to - animation.from))
         if (p === 1) animation = undefined
         else frame()
       }
@@ -356,7 +356,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     const next = d.positions[pose]
     if (!animate || Math.abs(next-currentTime) < .001) {
       animation = undefined
-      sample(next, true)
+      sample(next)
     } else {
       animation = { from: currentTime, to: next, start: performance.now(), duration: Math.max(240, Math.abs(next-currentTime)*380) }
     }
@@ -383,7 +383,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     setPose,
     setLimit(limit: Limit) {
       activeLimit = limits[limit]
-      sample(currentTime, !animation)
+      sample(currentTime)
       frame()
     },
     zoom(factor: number) {

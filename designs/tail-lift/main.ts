@@ -70,7 +70,7 @@ function setPose(next: Pose, animate = true) {
   scene?.setPose(next, animate && !reducedMotion.matches)
 }
 
-function showMetrics(values: Metrics, settled: boolean) {
+function showMetrics(values: Metrics) {
   const reserve = Math.floor(values.reserve * 1000 + 1e-6)
   const blocked = reserve < 0
   const height = pose === 'dock' ? values.joint : values.toe
@@ -81,12 +81,12 @@ function showMetrics(values: Metrics, settled: boolean) {
   el('reserve').textContent = `${Math.abs(reserve)} mm`
   result.dataset.status = chip.dataset.status = blocked ? 'blocked' : 'clear'
   chip.textContent = `${blocked ? '超出' : '余量'} ${Math.abs(reserve)} mm`
-  if (settled) {
-    const minimum = Math.floor(values.minimumReserve * 1000 + 1e-6)
-    el('result-note').textContent = minimum < 0
-      ? `完整卸货动作最多越界 ${-minimum} mm。`
-      : `完整卸货动作最少余量 ${minimum} mm。`
-  }
+  const minimum = Math.floor(values.minimumReserve * 1000 + 1e-6)
+  const summary = minimum < 0
+    ? `完整卸货动作最多越界 ${-minimum} mm。`
+    : `完整卸货动作最少余量 ${minimum} mm。`
+  const resultNote = el('result-note')
+  if (resultNote.textContent !== summary) resultNote.textContent = summary
 }
 
 for (const button of poses) {

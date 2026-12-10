@@ -170,11 +170,11 @@ test('尾门轴线固定，门槛搭接板与平台接合，油缸始终连在�
         assert.ok(doorBottom - platformTop > .15)
         assert.ok(van.point('BRIDGE_TIP_SUPPORT').x < -.3)
       }
-      const pin = van.node('LIFT_ARM_' + side).localToWorld(new Vector3(.365,.024,0))
+      const pin = van.point('LIFT_CYL_' + side + '_ANCHOR')
       close(pin.distanceTo(van.point('LIFT_CYL_' + side + '_ROD')), 0)
     }
-    const tiltPin = van.node('LIFT_PLATFORM').localToWorld(new Vector3(.320,.012,0))
-    close(tiltPin.distanceTo(van.point('TILT_CYLINDER_ROD')), 0)
+    close(van.point('TILT_DECK_ANCHOR').distanceTo(van.point('TILT_CYLINDER_ROD')), 0)
+    close(van.point('TILT_CROSS_LINK').distanceTo(van.point('TILT_CYLINDER')), 0)
   }
   assert.ok(lowest >= -.001 && lowest <= .001, `${lowest} m to ground`)
 })
@@ -185,7 +185,7 @@ test('安装基准至外缘的余量，含升降中间姿态的峰值', () => {
     return new Box3().setFromObject(van.node(assembly), true).max.x - van.point('CARGO_THRESHOLD').x
   }
   const poses = Object.values(d.positions).map(rear)
-  assert.ok(poses[0] < .35)
+  close(poses[0], .332, .001)
   close(poses[1], 1.570, .001)
   close(poses[2], 1.541, .002)
   let peak = 0
