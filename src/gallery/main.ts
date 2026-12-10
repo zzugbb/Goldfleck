@@ -53,9 +53,18 @@ const searchWorks = buildSearch(ordered)
 
 function directoryLink(values: Partial<DirectoryFilters>, label: string, name: string) {
   const link = document.createElement('a')
-  link.href = directoryUrl(gallery, { ...filters, q: query.value.trim(), ...values }).href
+  const current = { ...filters, q: query.value.trim() }
+  const destination = directoryUrl(gallery, { ...current, ...values })
+  link.href = destination.href
   link.textContent = label
   link.setAttribute('aria-label', name + ' · ' + label)
+  link.addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    if (destination.href === directoryUrl(gallery, current).href) return
+    applyFilters(values)
+    collection.focus()
+  })
   return link
 }
 
