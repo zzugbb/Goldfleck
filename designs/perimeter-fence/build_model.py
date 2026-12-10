@@ -127,12 +127,19 @@ def round_fold(shape,width=.011):
 def welded_panel(parent,name,span,height,bottom,face=0,diameter=.005,overhang=True):
     panel = node(name,parent,panel_width_mm=round(span*1000),wire_diameter_mm=diameter*1000)
     radius = diameter/2
-    crowns = (.355,.955,1.555) if overhang else (.285,.805,1.405)
+    if overhang:
+        # Nylofor 3D+ TDS-04-129, figure 2: four 200 mm bays below the
+        # middle fold, three above, and 100 mm across each of the three folds.
+        folds = ((radius,.050,.100),(.900,.950,1.000),(1.600,1.650,1.700))
+        flats = (.300,.500,.700,1.200,1.400)
+    else:
+        # The gate uses its own cut infill to fit the welded mitred frame.
+        folds = ((radius,.052,.102),(.902,.952,1.002),(height-.106,height-.056,height-.006))
+        flats = (.302,.502,.702,1.202,1.402)
     tips = [(0,face,bottom),(0,face,bottom+height)]
     path = [tips[0]]
-    for crown in crowns:
-        path.extend(((0,face,bottom+crown-.10),(0,face+.040,bottom+crown),
-                     (0,face,bottom+crown+.10)))
+    for low,crown,high in folds:
+        path.extend(((0,face,bottom+low),(0,face+.040,bottom+crown),(0,face,bottom+high)))
     path.append(tips[1])
     path = round_fold(path)
     v,f = [],[]
@@ -140,16 +147,12 @@ def welded_panel(parent,name,span,height,bottom,face=0,diameter=.005,overhang=Tr
     for j in range(bars+1):
         x = radius+(span-2*radius)*j/bars
         append_tube(v,f,[(x,p.y,p.z) for p in path],radius,8)
-    height_rows = set()
-    for crown in crowns:
-        height_rows.update((crown-.1,crown,crown+.1))
-    if overhang:
-        height_rows.update((.055,.655,1.255,1.698))
-    else:
-        height_rows.update((.022,.485,1.105,height-.030))
-    for level in sorted(height_rows):
-        fold = .040 if level in crowns else 0
-        y = face+fold+diameter*.88
+    rows = sorted([*flats,*(level for fold in folds for level in fold)])
+    for level in rows:
+        row_height = bottom+level
+        start,end = next((a,b) for a,b in zip(path,path[1:]) if a.z<=row_height<=b.z+1e-7)
+        wire_y = start.y+(end.y-start.y)*(row_height-start.z)/(end.z-start.z)
+        y = wire_y+diameter*.88
         append_tube(v,f,[(0,y,bottom+level),(span,y,bottom+level)],radius,10)
     body = mesh("Round welded wires and three V folds",panel,v,f,wire_mat)
     for face in body.data.polygons:
@@ -281,8 +284,8 @@ for label,outline in (
 infill = welded_panel(frame,"WELDED_GATE_INFILL",w-.10,h-.064,.032,depth/2+.002,.0045,False)
 infill.location.x = .05
 
-for height in (.215,1.610):
-    fixed = node("Hinge post mounting clevis",gate,(0,-pz,height))
+for label,height in (("LOWER",.215),("UPPER",1.610)):
+    fixed = node(f"FIXED_HINGE_{label}",gate,(0,-pz,height))
     box("Galvanized backing plate",fixed,(.041,.017,0),(.009,.057,.081),steel,.004)
     for z in (-.030,.030):
         bolt(fixed,(.046,.010,z),(1,0,0),.006)

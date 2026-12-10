@@ -11,6 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { gate, layouts, panel, sweepOutline } from './clearance.ts'
 import type { inspectSwing, Layout } from './clearance.ts'
+import { readGateFootprint } from './gate-footprint.ts'
 
 type Check = ReturnType<typeof inspectSwing>
 type Point = readonly [number,number,number]
@@ -136,6 +137,9 @@ export async function createScene(
   const [straight,corner,gateAsset] = await Promise.all([
     loader.loadAsync(assets.straight),loader.loadAsync(assets.corner),loader.loadAsync(assets.gate),
   ]).then(items=>items.map(item=>item.scene))
+  const footprint = readGateFootprint(gateAsset)
+  const [pivotX,pivotZ] = footprint.pivot
+  const tipReach = Math.max(...footprint.hull.map(([x])=>x))
   const hinge = gateAsset.getObjectByName('GATE_HINGE_PIVOT')
   if (!hinge) throw Error('Model is missing its gate hinge pivot')
   straight.getObjectByName('POST_END')?.removeFromParent()
@@ -208,7 +212,7 @@ export async function createScene(
   const measurement = line([], '#293d34')
   const hingeDot = new Mesh(new RingGeometry(.021,.033,24),new MeshBasicMaterial({color:'#faf3db',side:DoubleSide}))
   hingeDot.rotation.x = -Math.PI/2
-  hingeDot.position.set(gate.hingeX,.008,gate.hingeZ)
+  hingeDot.position.set(pivotX,.008,pivotZ)
   sweep.renderOrder = 1
   sweptEdge.renderOrder = 2
   targetEdge.renderOrder = 2
@@ -229,7 +233,7 @@ export async function createScene(
       if(lost) return
       renderer.render(stage,camera)
       if(view==='plan' && check && check.clearance > .01) {
-        projected.set(gate.fixedLatchX-check.clearance/2,.011,-.38).project(camera)
+        projected.set(footprint.latchLimit-check.clearance/2,.011,-.38).project(camera)
         reading.style.left = `${(projected.x+1)*50}%`
         reading.style.top = `${(1-projected.y)*50}%`
         reading.textContent = `${Math.floor(check.clearance*1000+1e-8)} mm`
@@ -284,8 +288,8 @@ export async function createScene(
     aisle.position.set(locations.passage.x,.0025,locations.passage.z)
     lane.position.set(locations.passage.x,0,locations.passage.z)
     aisle.material.color.set(state.aisle === null ? '#477d67' : '#b39362')
-    const outline = sweepOutline(state.goal)
-    const center = [gate.hingeX,.004,gate.hingeZ]
+    const outline = sweepOutline(footprint,state.goal)
+    const center = [pivotX,.004,pivotZ]
     const positions = [ ...center, ...outline.flatMap(([x,z])=>[x,.004,z]) ]
     const faces = outline.slice(1).flatMap((_,i)=>[0,i+1,i+2])
     sweep.geometry.dispose()
@@ -295,12 +299,12 @@ export async function createScene(
     sweep.material.color.set(state.contact === null && state.aisle === null ? '#cfad61' : '#bd5f40')
     const outlineMaterial = sweptEdge.material as LineBasicMaterial
     outlineMaterial.color.copy(sweep.material.color).multiplyScalar(.75)
-    replaceLine(sweptEdge,[[gate.hingeX,.006,gate.hingeZ],...outline.map(([x,z]):Point=>[x,.006,z]),[gate.hingeX,.006,gate.hingeZ]])
+    replaceLine(sweptEdge,outline.map(([x,z]):Point=>[x,.006,z]))
     const direction = state.goal*Math.PI/180
-    replaceLine(targetEdge,[[gate.hingeX,.008,gate.hingeZ],[
-      gate.hingeX+gate.swingRadiusX*Math.cos(direction),.008,gate.hingeZ+gate.swingRadiusX*Math.sin(direction),
+    replaceLine(targetEdge,[[pivotX,.008,pivotZ],[
+      pivotX+tipReach*Math.cos(direction),.008,pivotZ+tipReach*Math.sin(direction),
     ]])
-    const end = gate.fixedLatchX
+    const end = footprint.latchLimit
     const start = end-state.clearance
     replaceLine(measurement,[[start,.008,-.267],[start,.008,-.332],[start,.008,-.30],
       [end,.008,-.30],[end,.008,-.332],[end,.008,-.267]])
@@ -341,6 +345,7 @@ export async function createScene(
   })
   setView('overview')
   return {
+    footprint,
     setView,
     setCheck,
     zoom(factor: number) {

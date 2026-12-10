@@ -41,8 +41,9 @@ let view: View = 'overview'
 let layout: Layout = 'near'
 
 function refresh() {
-  const {goal,contact,aisle,stoppedAt,clearance} = inspectSwing(layout,angle.valueAsNumber)
-  scene?.setCheck(layout, {goal,contact,aisle,stoppedAt,clearance})
+  if (!scene) return
+  const {goal,contact,aisle,stoppedAt,clearance} = inspectSwing(scene.footprint,layout,angle.valueAsNumber)
+  scene.setCheck(layout, {goal,contact,aisle,stoppedAt,clearance})
   value.textContent = `${goal}°`
   angle.setAttribute('aria-valuetext',`${goal} 度`)
   net.textContent = String(Math.floor(clearance*1000+1e-8))

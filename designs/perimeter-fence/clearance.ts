@@ -3,7 +3,15 @@ import dimensions from './dimensions.json' with { type: 'json' }
 export const gate = dimensions.gate
 export const panel = dimensions.panel
 
-export type Rect = { x: number; z: number; width: number; depth: number }
+export type Point = readonly [number,number]
+export type GateFootprint = {
+  hull: readonly Point[]
+  pivot: Point
+  hingeLimit: number
+  latchLimit: number
+}
+
+type Rect = { x: number; z: number; width: number; depth: number }
 export const layouts = {
   near: {
     equipment: { x: .50, z: .65, width: .43, depth: .35 },
@@ -13,80 +21,107 @@ export const layouts = {
     equipment: { x: 1.548, z: .6155, width: .43, depth: .35 },
     passage: { x: .30, z: 1.28, width: 3.86, depth: .35 },
   },
-} satisfies Record<string, { equipment: Rect; passage: Rect }>
+} satisfies Record<string,{equipment:Rect;passage:Rect}>
 export type Layout = keyof typeof layouts
 
-const reach = gate.swingRadiusX
-const inner = gate.swingMinX
-const low = gate.swingInnerZ
-const high = gate.swingOuterZ
-const halfX = (reach-inner)/2
-const midX = (reach+inner)/2
-const halfZ = (high-low)/2
-const midZ = (high+low)/2
 const radians = Math.PI/180
 const sampleStep = .25
-const maximumRadius = Math.hypot(reach, Math.max(-low,high))
-// Enlarge each rectangle by the maximum travel between a pose and its nearest
-// sample. Continuous contact cannot go undetected between the sampled poses.
-export const samplingMargin = 2*maximumRadius*Math.sin(sampleStep*radians/4)
 
-function overlaps(rect: Rect, degrees: number, padding: number) {
-  const s = Math.sin(degrees*radians), c = Math.cos(degrees*radians)
-  const dx = rect.x-gate.hingeX-c*midX+s*midZ
-  const dz = rect.z-gate.hingeZ-s*midX-c*midZ
-  const a = rect.width/2+padding, b = rect.depth/2+padding
-  const ca = Math.abs(c), sa = Math.abs(s)
-  return Math.abs(dx) <= a+halfX*ca+halfZ*sa
-    && Math.abs(dz) <= b+halfX*sa+halfZ*ca
-    && Math.abs(dx*c+dz*s) <= halfX+a*ca+b*sa
-    && Math.abs(-dx*s+dz*c) <= halfZ+a*sa+b*ca
+export function convexHull(points: Point[]) {
+  const ordered = points.slice().sort(([x,z],[otherX,otherZ])=>x-otherX || z-otherZ)
+  function half(rows: Point[]) {
+    const edge: Point[] = []
+    for (const point of rows) {
+      while (edge.length>1) {
+        const [ax,az] = edge.at(-2)!
+        const [bx,bz] = edge.at(-1)!
+        if ((bx-ax)*(point[1]-az)-(bz-az)*(point[0]-ax)>1e-10) break
+        edge.pop()
+      }
+      edge.push(point)
+    }
+    return edge.slice(0,-1)
+  }
+  return [...half(ordered),...half(ordered.reverse())]
 }
 
-function firstContact(rect: Rect, goal: number) {
+function rotateFootprint(footprint: GateFootprint, degrees: number) {
+  const s = Math.sin(degrees*radians), c = Math.cos(degrees*radians)
+  const [px,pz] = footprint.pivot
+  return footprint.hull.map(([x,z]): Point=>[px+x*c-z*s,pz+x*s+z*c])
+}
+
+function overlaps(rect: Rect, polygon: readonly Point[], padding: number) {
+  const a = rect.width/2+padding, b = rect.depth/2+padding
+  if (polygon.every(([x])=>x<rect.x-a) || polygon.every(([x])=>x>rect.x+a)
+    || polygon.every(([,z])=>z<rect.z-b) || polygon.every(([,z])=>z>rect.z+b)) return false
+  return polygon.every(([x,z],i)=>{
+    const [qx,qz] = polygon[(i+1)%polygon.length]
+    const vx = qx-x, vz = qz-z
+    const signed = vx*(rect.z-z)-vz*(rect.x-x)
+    return signed >= -Math.abs(vz)*a-Math.abs(vx)*b
+  })
+}
+
+function firstContact(footprint: GateFootprint, rect: Rect, goal: number) {
+  const maximumRadius = Math.max(...footprint.hull.map(([x,z])=>Math.hypot(x,z)))
+  // This margin covers translation between any pose and its nearest sample.
+  const padding = 2*maximumRadius*Math.sin(sampleStep*radians/4)
   const intervals = Math.max(1,Math.ceil(goal/sampleStep))
   for (let i=0;i<=intervals;i++) {
     const degrees = goal*i/intervals
-    if(overlaps(rect,degrees,samplingMargin)) return degrees
+    if(overlaps(rect,rotateFootprint(footprint,degrees),padding)) return degrees
   }
   return null
 }
 
-export function straightClearance(degrees: number) {
+export function straightClearance(footprint: GateFootprint, degrees: number) {
   if (degrees === 0) return 0
-  const c = Math.cos(degrees*radians), s = Math.sin(degrees*radians)
-  const swingEnd = gate.hingeX+Math.max(inner*c,reach*c)+Math.max(-low*s,-high*s)
-  return Math.max(0,gate.fixedLatchX-Math.max(gate.fixedHingeX,swingEnd))
+  const edge = Math.max(footprint.hingeLimit,...rotateFootprint(footprint,degrees).map(([x])=>x))
+  return Math.max(0,footprint.latchLimit-edge)
 }
 
-export function inspectSwing(layout: Layout, degrees: number) {
+export function inspectSwing(footprint: GateFootprint, layout: Layout, degrees: number) {
   const goal = Math.max(0,Math.min(gate.limit,degrees))
   const {equipment,passage} = layouts[layout]
-  const contact = firstContact(equipment,goal)
-  const aisle = firstContact(passage,goal)
+  const contact = firstContact(footprint,equipment,goal)
+  const aisle = firstContact(footprint,passage,goal)
   const stoppedAt = contact === null ? goal : Math.max(0,contact-sampleStep)
-  return {goal,contact,aisle,stoppedAt,clearance:straightClearance(stoppedAt)}
+  return {goal,contact,aisle,stoppedAt,clearance:straightClearance(footprint,stoppedAt)}
 }
 
-function rayRadius(relative: number) {
-  const s = Math.sin(relative), c = Math.cos(relative)
-  return Math.min(c < 0 ? inner/c : reach/c,s < 0 ? low/s : s > 0 ? high/s : Infinity)
-}
-
-// The conservative plan rectangle contains the pivot. Its union over the
-// requested motion is star-shaped, so a single radial outline is sufficient.
-export function sweepOutline(goal: number) {
+// The convex hull contains the pivot. Along any ray, the furthest point in
+// its sweep occurs at either endpoint angle or when a vertex crosses the ray.
+export function sweepOutline(footprint: GateFootprint, goal: number) {
   const angle = goal*radians
-  const corners = [inner,reach].flatMap(x=>[low,high].flatMap(z=>{
-    const bearing = Math.atan2(z,x)
-    return [bearing,bearing+2*Math.PI]
-  }))
-  return Array.from({length:241},(_,i) => {
-    const phi = 2*Math.PI*i/240
+  const turn = 2*Math.PI
+  const [px,pz] = footprint.pivot
+  const edges = footprint.hull.map(([x,z],i)=>{
+    const [qx,qz] = footprint.hull[(i+1)%footprint.hull.length]
+    const normalX = qz-z, normalZ = x-qx
+    return {normalX,normalZ,offset:normalX*x+normalZ*z}
+  })
+  const corners = footprint.hull.map(([x,z])=>{
+    const bearing = (Math.atan2(z,x)+turn)%turn
+    return {bearing,radius:Math.hypot(x,z)}
+  })
+  function rayRadius(direction: number) {
+    const c = Math.cos(direction), s = Math.sin(direction)
+    return Math.min(...edges.map(({normalX,normalZ,offset})=>{
+      const outward = normalX*c+normalZ*s
+      return outward>1e-12 ? offset/outward : Infinity
+    }))
+  }
+  const angles = new Set(Array.from({length:361},(_,i)=>turn*i/360))
+  for(const {bearing} of corners) {
+    angles.add(bearing)
+    angles.add((bearing+angle)%turn)
+  }
+  return [...angles].sort((a,b)=>a-b).map(phi=>{
     let distance = Math.max(rayRadius(phi),rayRadius(phi-angle))
-    for(const corner of corners) {
-      if(corner >= phi-angle && corner <= phi) distance = Math.max(distance,rayRadius(corner))
+    for(const {bearing,radius} of corners) {
+      if((phi-bearing+turn)%turn<=angle) distance = Math.max(distance,radius)
     }
-    return [gate.hingeX+Math.cos(phi)*distance,gate.hingeZ+Math.sin(phi)*distance] as const
+    return [px+Math.cos(phi)*distance,pz+Math.sin(phi)*distance] as const
   })
 }
