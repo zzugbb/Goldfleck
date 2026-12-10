@@ -9,4 +9,9 @@ export default {
   styleFamilies: ['image', 'print'],
   styles: ['静物摄影', '色谱排印'],
   keywords: ['取色器', '调色板', '图片', 'palette', 'HEX', 'CSS'],
+  interactionPatterns: ['live-preview'],
+  related: [
+    { id: 'frame-room', reason: '从照片取色延伸到控制多种画幅的裁切' },
+    { id: 'shadow-cast', reason: '对照一组视觉参数怎样在纸样上即时呈现' },
+  ],
 } satisfies DesignMeta

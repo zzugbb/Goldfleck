@@ -19,6 +19,7 @@ h2::after {
   flex: 1;
   border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
+.work-caption { margin: 9px 0 0; max-width: 45em; font-size: 14px; }
 .facets {
   display: flex;
   flex-wrap: wrap;
@@ -50,6 +51,19 @@ a {
 }
 a:hover, a:focus-visible { text-decoration-color: currentColor; }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.related-heading { margin-top: 22px; }
+.related-works {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 10px 0 0;
+  max-width: 52rem;
+  list-style: none;
+}
+.related-works li { padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.related-works a { display: inline-block; padding-block: 3px; font-size: 16px; font-weight: 600; }
+.related-works p { margin: 2px 0 0; font-size: 13px; }
 @media (max-width: 580px) {
   .tags { margin-top: 18px; }
   .facets { display: grid; gap: 9px; }

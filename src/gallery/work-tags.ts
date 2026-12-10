@@ -1,13 +1,13 @@
-import { categories, interactionPatterns, kindLabels, styleFamilies, type DesignMeta } from '../../designs/types'
+import { categories, interactionPatterns, kindLabels, styleFamilies, topologyScenes, type DesignMeta } from '../../designs/types'
+import { workRecords } from '../work-records'
+import { directoryUrl, type DirectoryFilters } from './directory-params'
 import styles from './work-tags.css?inline'
 
-function directoryLink(param: 'category' | 'kind' | 'style' | 'q', value: string, label = value) {
+function directoryLink(filters: Partial<DirectoryFilters>, label: string) {
   const link = document.createElement('a')
-  const target = new URL('../../', location.href)
-  target.searchParams.set(param, value)
-  link.href = target.href
+  link.href = directoryUrl(new URL('../../', location.href), filters).href
   link.textContent = label
-  link.title = param === 'q' ? '搜索「' + label + '」' : '浏览「' + label + '」作品'
+  link.title = filters.q ? '搜索「' + label + '」' : '浏览「' + label + '」作品'
   return link
 }
 
@@ -47,7 +47,7 @@ export function showWorkTags(work: DesignMeta) {
   // Each work supplies its own colors. Isolate the directory typography and layout.
   const host = document.createElement('section')
   host.id = 'work-tags'
-  host.setAttribute('aria-label', '作品标签')
+  host.setAttribute('aria-label', '作品标签与相关作品')
   const root = host.attachShadow({ mode: 'open' })
   const css = document.createElement('style')
   css.textContent = styles
@@ -58,19 +58,49 @@ export function showWorkTags(work: DesignMeta) {
 
   const facets = document.createElement('dl')
   facets.className = 'facets'
-  appendField(facets, '作品类型', [directoryLink('kind', work.kind, kindLabels[work.kind])])
-  appendField(facets, '场景分类', [directoryLink('category', work.category, categories[work.category].label)], {
+  appendField(facets, '作品类型', [directoryLink({ kind: work.kind }, kindLabels[work.kind])])
+  const sceneLinks = [directoryLink({ category: work.category }, categories[work.category].label)]
+  if (work.topologyScene) {
+    sceneLinks.push(directoryLink({ category: work.category, scene: [work.topologyScene] }, topologyScenes[work.topologyScene]))
+  }
+  appendField(facets, '场景分类', sceneLinks, {
     label: '使用场景',
-    links: [directoryLink('q', work.scene)],
+    links: [directoryLink({ q: work.scene }, work.scene)],
   })
   appendField(facets, '视觉风格',
-    (work.styleFamilies ?? []).map(key => directoryLink('style', key, styleFamilies[key].label)), {
+    (work.styleFamilies ?? []).map(key => directoryLink({ style: key }, styleFamilies[key].label)), {
       label: '风格细节',
-      links: (work.styles ?? []).map(label => directoryLink('q', label)),
+      links: (work.styles ?? []).map(label => directoryLink({ q: label }, label)),
     })
-  appendField(facets, '交互手法', (work.interactionPatterns ?? []).map(key => directoryLink('q', interactionPatterns[key])))
+  appendField(facets, '交互手法', (work.interactionPatterns ?? []).map(key => directoryLink({ method: key }, interactionPatterns[key])))
 
   block.append(heading, facets)
+  if (work.caption) {
+    const description = document.createElement('p')
+    description.className = 'work-caption'
+    description.textContent = work.caption
+    block.insertBefore(description, facets)
+  }
+  const related = document.createElement('ul')
+  related.className = 'related-works'
+  for (const entry of work.related ?? []) {
+    const target = workRecords.get(entry.id)
+    if (!target || target === work) continue
+    const item = document.createElement('li')
+    const link = document.createElement('a')
+    link.href = new URL('../' + encodeURIComponent(entry.id) + '/', location.href).href
+    link.textContent = target.title
+    const reason = document.createElement('p')
+    reason.textContent = entry.reason
+    item.append(link, reason)
+    related.append(item)
+  }
+  if (related.childElementCount) {
+    const relatedHeading = document.createElement('h2')
+    relatedHeading.className = 'related-heading'
+    relatedHeading.textContent = '相关作品'
+    block.append(relatedHeading, related)
+  }
   root.append(css, block)
   document.body.append(host)
 }

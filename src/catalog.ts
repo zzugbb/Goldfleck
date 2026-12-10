@@ -1,11 +1,7 @@
 import type { DesignMeta } from '../designs/types'
+import { workRecords } from './work-records'
 
 export type Design = DesignMeta & { id: string; cover?: string }
-
-const metadata = import.meta.glob<DesignMeta>('/designs/*/design.ts', {
-  eager: true,
-  import: 'default',
-})
 
 const covers = import.meta.glob<string>('/designs/*/cover.jpg', {
   eager: true,
@@ -19,11 +15,11 @@ const previews = import.meta.glob<string>('/designs/*/cover-small.webp', {
   import: 'default',
 })
 
-export const catalog: Design[] = Object.entries(metadata).map(([path, meta]) => {
-  const directory = path.slice(0, path.lastIndexOf('/') + 1)
+export const catalog: Design[] = [...workRecords].map(([id, meta]) => {
+  const directory = '/designs/' + id + '/'
   return {
     ...meta,
-    id: path.split('/')[2],
+    id,
     cover: previews[directory + 'cover-small.webp'] ?? covers[directory + 'cover.jpg'],
   }
 })

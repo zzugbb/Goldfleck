@@ -3,10 +3,16 @@ import type { DesignMeta } from '../types'
 export default {
   title: '液架',
   category: 'topology-digital-twins',
-  scene: '液冷算力机柜实物对照',
-  caption: '正反面核对计算托盘与液冷接口，下载整柜模型',
+  topologyScene: 'racks-network',
+  scene: '液冷算力机柜结构对照',
+  caption: '转看 GB300 机柜正反面，对照托盘、液冷接头和柜身层位',
   kind: 'component',
-  styleFamilies: ['object', 'diagram'],
-  styles: ['工业设备', '实物结构'],
-  keywords: ['液冷机柜', 'AI 算力机房', 'GB300', 'NVL72', '48U', '管汇', '快接', '盲插', '算力机柜', 'GLB', 'SimReady'],
+  styleFamilies: ['industrial'],
+  styles: ['机柜金属面板', '层位标注', '接头近景'],
+  keywords: ['液冷机柜', 'AI 算力机房', 'GB300', 'NVL72', '48U', '管汇', '快接', '盲插', '算力机柜', 'GLB', 'SimReady', '服务器机柜'],
+  interactionPatterns: ['part-locate'],
+  related: [
+    { id: 'rack-wiring', reason: '看完裸柜再追踪网线两端和背面供电' },
+    { id: 'rack-gauge', reason: '用机位工具核对设备上架占位' },
+  ],
 } satisfies DesignMeta

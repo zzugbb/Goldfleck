@@ -10,4 +10,7 @@ export default {
   interactionPatterns: ['source-locate'],
   styles: ['线装书', '群青印刷'],
   keywords: ['引用', '出处', '脚注', '证据', '阅读器', 'citation'],
+  related: [
+    { id: 'frame-ledger', reason: '对照如何从结论或事件定位到原始片段' },
+  ],
 } satisfies DesignMeta

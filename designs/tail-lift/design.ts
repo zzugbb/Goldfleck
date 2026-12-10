@@ -3,11 +3,16 @@ import type { DesignMeta } from '../types'
 export default {
   title: '尾板',
   category: 'topology-digital-twins',
-  scene: '园区平地卸货时的车尾升降平台与作业余量',
-  caption: '从收起到落地，核对厢式车尾板接上车厢的方式与展开后的车后余量',
+  topologyScene: 'handling',
+  scene: '厢式车尾板卸货',
+  caption: '切换尾板的收起、接驳与落地姿态，核对车厢搭接和车后余量',
   kind: 'page',
-  styleFamilies: ['object', 'diagram'],
-  styles: ['厢式车', '液压尾板', '动态占地'],
-  interactionPatterns: ['live-preview', 'source-locate'],
-  keywords: ['园区资产', '维护场坪', '厢式车', '升降尾板', '液压举升', '搭接板', '卸货', 'Dhollandia', 'GLB'],
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['车身钣金', '液压铰链', '防滑台面'],
+  interactionPatterns: ['live-preview', 'clearance'],
+  keywords: ['园区资产', '维护场坪', '厢式车', '升降尾板', '液压举升', '搭接板', '卸货', 'Dhollandia', 'GLB', '液压尾板'],
+  related: [
+    { id: 'pallet-jack', reason: '从尾板落地过渡到搬运车的转角通行' },
+    { id: 'site-access', reason: '把车尾装卸余量放回整个园区的进场路线' },
+  ],
 } satisfies DesignMeta

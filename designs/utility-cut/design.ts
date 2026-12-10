@@ -3,11 +3,16 @@ import type { DesignMeta } from '../types'
 export default {
   title:'井下',
   category:'topology-digital-twins',
-  scene:'园区道路施工前的地下管线定位',
-  caption:'选施工路段定位井口和入楼点，缺埋深的管段留在平面台账',
+  topologyScene: 'campus',
+  scene:'园区地下管线施工核对',
+  caption:'选施工路段定位井口和入楼点，在平面台账查看缺埋深的管段',
   kind:'page',
-  styleFamilies:['diagram','object'],
+  styleFamilies:['diagram'],
   styles:['三维剖视','引线标注','灰绿配色'],
-  interactionPatterns:['source-locate','live-preview'],
+  interactionPatterns:['part-locate', 'section-view', 'route-trace'],
   keywords:['园区','数字孪生','地下管线','地下管网','管口','井室','通信','雨水','井盖','入楼','埋深','GLB'],
+  related: [
+    { id: 'campus-section', reason: '从道路下方的入楼管口回到楼层和机房空间' },
+    { id: 'trench-drain', reason: '对照地下管线剖面和设备门前的排水构造' },
+  ],
 } satisfies DesignMeta

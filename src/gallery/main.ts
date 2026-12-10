@@ -1,84 +1,64 @@
 import { catalog, type Design } from '../catalog'
-import { categories, interactionPatterns, kindLabels, styleFamilies, type Category, type StyleFamily } from '../../designs/types'
+import {
+  categories, interactionPatterns, kindLabels, styleFamilies, topologyScenes,
+  type Category, type StyleFamily, type TopologyScene,
+} from '../../designs/types'
+import { directoryUrl, type DirectoryFilters } from './directory-params'
+import { buildSearch } from './search'
 import './styles.css'
 
-const collection = document.querySelector<HTMLElement>('#collection')!
-const works = document.querySelector<HTMLUListElement>('#works')!
-const categoryList = document.querySelector<HTMLElement>('#category-list')!
-const toggle = document.querySelector<HTMLButtonElement>('#index-toggle')!
-const mobileCategory = document.querySelector<HTMLElement>('#mobile-category')!
-const heading = document.querySelector<HTMLElement>('#heading')!
-const count = document.querySelector<HTMLElement>('#count')!
-const scope = document.querySelector<HTMLElement>('#scope')!
-const resultStatus = document.querySelector<HTMLElement>('#result-status')!
-const query = document.querySelector<HTMLInputElement>('#query')!
-const clearQuery = document.querySelector<HTMLButtonElement>('#clear-query')!
-const empty = document.querySelector<HTMLElement>('#empty')!
+const element = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
+const collection = element('#collection')
+const works = element<HTMLUListElement>('#works')
+const categoryList = element('#category-list')
+const toggle = element<HTMLButtonElement>('#index-toggle')
+const mobileCategory = element('#mobile-category')
+const sceneList = element('#topology-scenes')
+const heading = element('#heading')
+const count = element('#count')
+const scope = element('#scope')
+const resultStatus = element('#result-status')
+const query = element<HTMLInputElement>('#query')
+const clearQuery = element<HTMLButtonElement>('#clear-query')
+const empty = element('#empty')
 const emptyMessage = empty.querySelector('p')!
-const reset = document.querySelector<HTMLButtonElement>('#reset')!
+const reset = element<HTMLButtonElement>('#reset')
 const kindButtons = [...document.querySelectorAll<HTMLButtonElement>('#kinds button')]
-const stylePicker = document.querySelector<HTMLDetailsElement>('#style-picker')!
+const stylePicker = element<HTMLDetailsElement>('#style-picker')
 const styleTrigger = stylePicker.querySelector('summary')!
-const styleLabel = document.querySelector<HTMLElement>('#style-label')!
-const styleOptions = document.querySelector<HTMLElement>('#style-options')!
-const allStyles = document.querySelector<HTMLButtonElement>('#all-styles')!
+const styleLabel = element('#style-label')
+const styleOptions = element('#style-options')
+const allStyles = element<HTMLButtonElement>('#all-styles')
+const searchBox = query.closest<HTMLElement>('.search')!
+const patternToggle = element<HTMLButtonElement>('#pattern-toggle')
+const patternPanel = element('#pattern-panel')
+const patternOptions = element('#pattern-options')
+
+const topology = 'topology-digital-twins'
 const populated = new Set(catalog.map(work => work.category))
 const categoryKeys = (Object.keys(categories) as Category[]).filter(key => populated.has(key))
-type Group = Category | ''
-type Kind = Design['kind'] | ''
-let group: Group = ''
-let kind: Kind = ''
-let style: StyleFamily | '' = ''
+const sceneKeys = (Object.keys(topologyScenes) as TopologyScene[])
+  .filter(key => catalog.some(work => work.topologyScene === key))
+const gallery = new URL('./', location.href)
+const filters: Omit<DirectoryFilters, 'q'> = { category: '', scene: [], kind: '', style: '', method: '' }
 
 // Open the collection with a cross-section of the archive, then list other entries by title.
 const opening = ['frame-room', 'margin-notes', 'image-weight', 'rain-index', 'shift-slip', 'cron-calendar', 'punch-tune', 'rack-gauge']
 const rank = (id: string) => opening.includes(id) ? opening.indexOf(id) : opening.length
 const ordered = [...catalog].sort((a, b) => rank(a.id) - rank(b.id) || a.title.localeCompare(b.title, 'zh-CN'))
+const searchWorks = buildSearch(ordered)
 
-function normalize(text: string) {
-  return text.normalize('NFKC').toLowerCase().trim()
-}
-
-function designLabels(work: Design) {
-  return [
-    ...(work.styles ?? []),
-    ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
-    ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
-  ]
-}
-
-const searchIndex = ordered.map(work => {
-  const primary = [work.title, work.scene].map(normalize)
-  const tags = normalize([
-    work.id, kindLabels[work.kind], ...designLabels(work), ...(work.keywords ?? []),
-  ].join(' '))
-  const category = categories[work.category]
-  const categoryTerms = [category.label, ...('keywords' in category ? category.keywords : [])]
-  const fullText = [...primary, tags, normalize(categoryTerms.join(' ')), normalize(work.caption ?? '')].join(' ')
-  return { work, primary, tags, fullText }
-})
-
-function searchWorks(term: string) {
-  if (!term) return ordered
-  const words = term.split(/\s+/)
-  const matches = []
-  for (const { work, primary, tags, fullText } of searchIndex) {
-    if (!words.every(word => fullText.includes(word))) continue
-    const primaryHits = words.filter(word => primary.some(field => field.includes(word))).length
-    const tagHits = words.filter(word => tags.includes(word)).length
-    matches.push({ work, exact: primary.includes(term), primaryHits, tagHits })
-  }
-  // Stable sort preserves editorial order among equally relevant works.
-  matches.sort((a, b) => Number(b.exact) - Number(a.exact)
-    || b.primaryHits - a.primaryHits || b.tagHits - a.tagHits)
-  return matches.map(match => match.work)
+function directoryLink(values: Partial<DirectoryFilters>, label: string, name: string) {
+  const link = document.createElement('a')
+  link.href = directoryUrl(gallery, values).href
+  link.textContent = label
+  link.setAttribute('aria-label', name + ' · ' + label)
+  return link
 }
 
 function workCard(work: Design) {
   const item = document.createElement('li')
-  const link = document.createElement('a')
-  link.id = 'work-' + work.id
-  link.href = './designs/' + encodeURIComponent(work.id) + '/'
+  item.className = 'work-card'
   if (work.cover) {
     const image = document.createElement('img')
     image.className = 'cover'
@@ -86,131 +66,136 @@ function workCard(work: Design) {
     image.src = work.cover
     image.width = 480
     image.height = 270
-    link.append(image)
+    image.loading = 'lazy'
+    item.append(image)
   }
-  const heading = document.createElement('div')
-  heading.className = 'card-heading'
+  const cardHeading = document.createElement('div')
+  cardHeading.className = 'card-heading'
   const title = document.createElement('h3')
-  title.textContent = work.title
-  const kind = document.createElement('span')
+  const link = document.createElement('a')
+  link.className = 'work-link'
+  link.id = 'work-' + work.id
+  link.href = './designs/' + encodeURIComponent(work.id) + '/'
+  link.textContent = work.title
+  title.append(link)
+  const kind = directoryLink({ kind: work.kind }, kindLabels[work.kind], '作品类型')
   kind.className = 'card-kind'
-  kind.textContent = kindLabels[work.kind]
-  heading.append(title, kind)
-  link.append(heading)
+  cardHeading.append(title, kind)
+  item.append(cardHeading)
+
+  const info = document.createElement('div')
+  info.className = 'card-info'
   if (work.caption) {
     const caption = document.createElement('p')
+    caption.className = 'card-caption'
     caption.textContent = work.caption
-    link.append(caption)
+    caption.id = link.id + '-caption'
+    link.setAttribute('aria-describedby', caption.id)
+    info.append(caption)
   }
 
   const meta = document.createElement('div')
   meta.className = 'card-meta'
-  const category = document.createElement('span')
+  const category = directoryLink(
+    { category: work.category, scene: work.topologyScene ? [work.topologyScene] : [] },
+    work.topologyScene ? topologyScenes[work.topologyScene] : categories[work.category].label,
+    '浏览场景',
+  )
   category.className = 'card-category'
-  const categoryLabel = document.createElement('span')
-  categoryLabel.className = 'sr'
-  categoryLabel.textContent = '场景分类：'
-  const [firstPart, ...otherParts] = categories[work.category].label.split('与')
-  category.append(categoryLabel, firstPart)
-  for (const part of otherParts) category.append('与', document.createElement('wbr'), part)
+  if (work.topologyScene) category.title = categories[work.category].label + ' / ' + category.textContent
   meta.append(category)
   if (work.styleFamilies?.length) {
-    const styles = document.createElement('dl')
+    const styles = document.createElement('div')
     styles.className = 'card-styles'
-    const label = document.createElement('dt')
-    label.className = 'sr'
-    label.textContent = '视觉风格'
-    styles.append(label)
     for (const key of work.styleFamilies) {
-      const name = document.createElement('dd')
-      name.textContent = styleFamilies[key].label
-      styles.append(name)
+      styles.append(directoryLink({ style: key }, styleFamilies[key].label, '视觉风格'))
     }
     meta.append(styles)
   }
-  link.append(meta)
-  item.append(link)
+  info.append(meta)
+  item.append(info)
   return item
 }
 
 function storeFilters(method: 'pushState' | 'replaceState') {
-  const url = new URL(location.href)
+  const url = directoryUrl(location.href, { ...filters, q: query.value.trim() })
   if (url.hash.startsWith('#work-')) url.hash = ''
-  for (const [key, value] of [['category', group], ['kind', kind], ['style', style], ['q', query.value.trim()]]) {
-    if (value) url.searchParams.set(key, value)
-    else url.searchParams.delete(key)
-  }
   if (url.href !== location.href) history[method](null, '', url)
+}
+
+function applyFilters(changes: Partial<Omit<DirectoryFilters, 'q'>>) {
+  Object.assign(filters, changes)
+  storeFilters('pushState')
+  render()
 }
 
 function closeIndex() {
   toggle.setAttribute('aria-expanded', 'false')
 }
 
-function categoryButton(key: Group) {
+function countButton(container: HTMLElement, label: string, description?: string) {
   const button = document.createElement('button')
   button.type = 'button'
-  const label = document.createElement('strong')
-  label.textContent = key ? categories[key].label : '全部作品'
+  const text = document.createElement('strong')
+  text.textContent = label
   const number = document.createElement('span')
   number.className = 'number'
-  button.append(label, number)
-  if (key) {
-    const description = document.createElement('small')
-    description.textContent = categories[key].description
-    button.append(description)
+  button.append(text, number)
+  if (description) {
+    const detail = document.createElement('small')
+    detail.textContent = description
+    button.append(detail)
   }
+  container.append(button)
+  return { button, number }
+}
+
+const groups = (['', ...categoryKeys] as DirectoryFilters['category'][]).map(key => {
+  const { button, number } = countButton(categoryList, key ? categories[key].label : '全部作品', key ? categories[key].description : undefined)
   button.addEventListener('click', () => {
-    group = key
     closeIndex()
     if (toggle.offsetWidth) toggle.focus()
-    storeFilters('pushState')
-    render()
+    applyFilters({ category: key, scene: [] })
   })
-  categoryList.append(button)
   return { key, button, number }
-}
-const groups = (['', ...categoryKeys] as Group[]).map(categoryButton)
+})
 
-function chooseStyle(key: StyleFamily | '') {
-  style = key
+const scenes = (['', ...sceneKeys] as (TopologyScene | '')[]).map(key => {
+  const { button, number } = countButton(sceneList, key ? topologyScenes[key] : '全部场景')
+  button.addEventListener('click', () => {
+    const enabled = key && !filters.scene.includes(key)
+    applyFilters({
+      scene: key ? sceneKeys.filter(scene => scene === key ? enabled : filters.scene.includes(scene)) : [],
+    })
+  })
+  return { key, button, number }
+})
+
+function chooseStyle(key: DirectoryFilters['style']) {
   stylePicker.open = false
   styleTrigger.focus()
-  storeFilters('pushState')
-  render()
+  applyFilters({ style: key })
 }
 
-function buildStyleOptions() {
-  const options = []
-  for (const key of Object.keys(styleFamilies) as StyleFamily[]) {
-    const members = ordered.filter(work => work.styleFamilies?.includes(key))
-    if (!members.length) continue
-    const button = document.createElement('button')
-    button.type = 'button'
+const visualOptions = (Object.keys(styleFamilies) as StyleFamily[])
+  .filter(key => ordered.some(work => work.styleFamilies?.includes(key)))
+  .map(key => {
+    const { button, number } = countButton(styleOptions, styleFamilies[key].label, styleFamilies[key].description)
     const preview = document.createElement('span')
     preview.className = 'style-preview'
-    for (const work of members.filter(work => work.cover).slice(0, 2)) {
-      const img = document.createElement('img')
-      img.alt = ''
-      img.src = work.cover!
-      preview.append(img)
-    }
     const text = document.createElement('span')
-    const label = document.createElement('strong')
-    label.textContent = styleFamilies[key].label
-    const description = document.createElement('small')
-    description.textContent = styleFamilies[key].description
-    text.append(label, description)
-    const number = document.createElement('span')
-    number.className = 'number'
-    button.append(preview, text, number)
+    text.className = 'style-option-text'
+    text.append(button.querySelector('strong')!, button.querySelector('small')!)
+    button.replaceChildren(preview, text, number)
     button.addEventListener('click', () => chooseStyle(key))
-    styleOptions.append(button)
-    options.push({ key, button, number })
-  }
-  return options
+    return { key, button, number, preview }
+  })
+
+const styleExamples: Partial<Record<StyleFamily, string[]>> = {
+  industrial: ['liquid-rack', 'trench-drain', 'standby-power'],
+  diagram: ['rack-gauge', 'low-flow', 'fabric-matrix'],
 }
-const visualOptions = buildStyleOptions()
+
 stylePicker.hidden = !visualOptions.length
 allStyles.addEventListener('click', () => chooseStyle(''))
 stylePicker.addEventListener('keydown', event => {
@@ -226,89 +211,141 @@ stylePicker.addEventListener('focusout', event => {
   if (event.relatedTarget && !stylePicker.contains(event.relatedTarget as Node)) stylePicker.open = false
 })
 
-const searchBox = query.closest<HTMLElement>('.search')!
-const patternPanel = document.querySelector<HTMLElement>('#pattern-panel')!
-const patternOptions = document.querySelector<HTMLElement>('#pattern-options')!
-for (const label of Object.values(interactionPatterns)) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = label
-  button.value = label
-  button.addEventListener('click', () => {
-    query.value = label
-    storeFilters('pushState')
-    render()
-    document.querySelector<HTMLElement>('#collection')!.focus({ preventScroll: true })
-  })
-  patternOptions.append(button)
+function setPatterns(open: boolean) {
+  patternPanel.hidden = !open
+  patternToggle.setAttribute('aria-expanded', String(open))
 }
 
-function showPatterns() {
-  patternPanel.hidden = Boolean(query.value.trim()) || !patternOptions.querySelector('button:not([hidden])')
-}
-query.addEventListener('focus', showPatterns)
-query.addEventListener('click', showPatterns)
-query.addEventListener('keydown', event => {
-  if (event.key !== 'ArrowDown' || event.isComposing) return
-  showPatterns()
-  if (!patternPanel.hidden) {
-    event.preventDefault()
-    patternOptions.querySelector<HTMLButtonElement>('button:not([hidden])')?.focus()
-  }
+const methods = (['', ...Object.keys(interactionPatterns)] as DirectoryFilters['method'][]).map(key => {
+  const { button, number } = countButton(patternOptions, key ? interactionPatterns[key] : '全部手法')
+  button.addEventListener('click', () => {
+    setPatterns(false)
+    patternToggle.focus()
+    applyFilters({ method: key })
+  })
+  return { key, button, number }
 })
+
+function suggestPatterns() {
+  if (!query.value.trim() && methods.some(({ key, button }) => key && !button.hidden)) setPatterns(true)
+}
+patternToggle.addEventListener('click', () => setPatterns(patternPanel.hidden))
+query.addEventListener('focus', suggestPatterns)
+query.addEventListener('click', suggestPatterns)
 searchBox.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !patternPanel.hidden) {
     event.preventDefault()
-    query.focus()
-    patternPanel.hidden = true
+    const anchor = document.activeElement === query ? query : patternToggle
+    anchor.focus()
+    setPatterns(false)
+  } else if (event.key === 'ArrowDown' && !event.isComposing && (event.target === query || event.target === patternToggle)) {
+    if (event.target === query) suggestPatterns()
+    else setPatterns(true)
+    if (!patternPanel.hidden) {
+      event.preventDefault()
+      methods.find(({ button }) => !button.hidden)?.button.focus()
+    }
   }
 })
 searchBox.addEventListener('focusout', event => {
-  if (event.relatedTarget && !searchBox.contains(event.relatedTarget as Node)) patternPanel.hidden = true
+  if (event.relatedTarget && !searchBox.contains(event.relatedTarget as Node)) setPatterns(false)
 })
 document.addEventListener('pointerdown', event => {
-  if (!searchBox.contains(event.target as Node)) patternPanel.hidden = true
+  if (!searchBox.contains(event.target as Node)) setPatterns(false)
 })
 
-function render() {
-  const term = normalize(query.value)
-  const allMatches = searchWorks(term)
-  const candidates = kind ? allMatches.filter(work => work.kind === kind) : allMatches
-  const withinGroup = group ? candidates.filter(work => work.category === group) : candidates
-  const selectedStyle = style
-  const matched = selectedStyle ? candidates.filter(work => work.styleFamilies?.includes(selectedStyle)) : candidates
-  const entries = group ? matched.filter(work => work.category === group) : matched
-  const facets = [
-    group ? categories[group].label : '',
-    style ? styleFamilies[style].label : '',
-    kind ? kindLabels[kind] : '',
-  ].filter(Boolean)
-  const title = term ? '“' + query.value.trim() + '”的搜索结果' : facets[0] ?? '全部作品'
-  const additional = term ? facets : facets.slice(1)
-  heading.textContent = title
-  scope.textContent = additional.join(' · ')
-  scope.hidden = !additional.length
-  styleLabel.textContent = style ? styleFamilies[style].label : '找风格'
-  styleTrigger.setAttribute('aria-label', style ? '视觉风格：' + styleFamilies[style].label : '找风格')
-  allStyles.setAttribute('aria-pressed', String(!style))
-  for (const { key, button, number } of visualOptions) {
-    const available = withinGroup.filter(work => work.styleFamilies?.includes(key)).length
-    button.setAttribute('aria-pressed', String(key === style))
-    button.disabled = available === 0 && key !== style
-    number.textContent = String(available)
+function updateScope() {
+  const chips: HTMLButtonElement[] = []
+  function chip(label: string, changes: Partial<Omit<DirectoryFilters, 'q'>>) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = label + ' ×'
+    button.setAttribute('aria-label', '清除筛选 · ' + label)
+    button.addEventListener('click', () => {
+      applyFilters(changes)
+      collection.focus({ preventScroll: true })
+    })
+    chips.push(button)
   }
-  mobileCategory.textContent = group ? categories[group].label : '全部作品'
+  for (const key of filters.scene) {
+    chip(topologyScenes[key], { scene: filters.scene.filter(scene => scene !== key) })
+  }
+  if (filters.style) chip(styleFamilies[filters.style].label, { style: '' })
+  if (filters.method) chip(interactionPatterns[filters.method], { method: '' })
+  scope.replaceChildren(...chips)
+  scope.hidden = chips.length === 0
+}
+
+function render() {
+  const term = query.value.trim()
+  const allMatches = searchWorks(term)
+  const candidates = filters.kind ? allMatches.filter(work => work.kind === filters.kind) : allMatches
+  const inCategory = (work: Design) => !filters.category || work.category === filters.category
+  const inScene = (work: Design) => inCategory(work)
+    && (!filters.scene.length || Boolean(work.topologyScene && filters.scene.includes(work.topologyScene)))
+  const hasStyle = (work: Design) => !filters.style || work.styleFamilies?.includes(filters.style)
+  const hasMethod = (work: Design) => !filters.method || work.interactionPatterns?.includes(filters.method)
+  const matched = candidates.filter(work => hasStyle(work) && hasMethod(work))
+  const withinScene = candidates.filter(inScene)
+  const entries = matched.filter(inScene)
+  const category = filters.category ? categories[filters.category].label : ''
+  const title = category || (term ? '“' + term + '”的搜索结果' : '全部作品')
+  heading.textContent = title
+  mobileCategory.textContent = category || '全部作品'
   count.textContent = entries.length + ' 件'
-  resultStatus.textContent = [title, ...additional, entries.length + ' 件作品'].join('，')
+  resultStatus.textContent = [
+    title,
+    term && category ? '搜索“' + term + '”' : '',
+    ...filters.scene.map(key => topologyScenes[key]),
+    filters.kind ? kindLabels[filters.kind] : '',
+    filters.style ? styleFamilies[filters.style].label : '',
+    filters.method ? interactionPatterns[filters.method] : '',
+    entries.length + ' 件作品',
+  ].filter(Boolean).join('，')
+  updateScope()
+
   for (const { key, button, number } of groups) {
-    button.setAttribute('aria-pressed', String(key === group))
+    button.setAttribute('aria-pressed', String(key === filters.category))
     number.textContent = String(key ? matched.filter(work => work.category === key).length : matched.length)
   }
-  for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.value === kind))
-  for (const button of patternOptions.querySelectorAll('button')) {
-    button.hidden = !entries.some(work => work.interactionPatterns?.some(key => interactionPatterns[key] === button.value))
+  sceneList.hidden = filters.category !== topology
+  const inParent = matched.filter(inCategory)
+  for (const { key, button, number } of scenes) {
+    button.setAttribute('aria-pressed', String(key ? filters.scene.includes(key) : !filters.scene.length))
+    number.textContent = String(key ? inParent.filter(work => work.topologyScene === key).length : inParent.length)
   }
-  patternPanel.hidden = true
+
+  styleLabel.textContent = filters.style ? styleFamilies[filters.style].label : '找风格'
+  styleTrigger.setAttribute('aria-label', filters.style ? '视觉风格 · ' + styleFamilies[filters.style].label : '找风格')
+  allStyles.setAttribute('aria-pressed', String(!filters.style))
+  const styleScope = withinScene.filter(hasMethod)
+  for (const { key, button, number, preview } of visualOptions) {
+    const members = styleScope.filter(work => work.styleFamilies?.includes(key))
+    button.setAttribute('aria-pressed', String(key === filters.style))
+    button.hidden = members.length === 0 && key !== filters.style
+    number.textContent = String(members.length)
+    const examples = styleExamples[key] ?? []
+    const preferred = examples.flatMap(id => members.filter(work => work.id === id))
+    const samples = [...new Set([...preferred, ...members])].filter(work => work.cover).slice(0, 2)
+    preview.replaceChildren(...samples.map(work => {
+      const image = document.createElement('img')
+      image.alt = ''
+      image.src = work.cover!
+      return image
+    }))
+  }
+
+  const methodScope = withinScene.filter(hasStyle)
+  for (const { key, button, number } of methods) {
+    const available = key ? methodScope.filter(work => work.interactionPatterns?.includes(key)).length : methodScope.length
+    button.setAttribute('aria-pressed', String(key === filters.method))
+    button.hidden = available === 0 && key !== filters.method && Boolean(key)
+    number.textContent = String(available)
+  }
+  patternToggle.dataset.active = String(Boolean(filters.method))
+  patternToggle.setAttribute('aria-label', filters.method ? '交互手法 · ' + interactionPatterns[filters.method] : '按交互手法筛选')
+  setPatterns(false)
+  for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.value === filters.kind))
   clearQuery.hidden = !query.value
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
@@ -316,7 +353,9 @@ function render() {
     const canBroaden = Boolean(term && allMatches.length)
     emptyMessage.textContent = canBroaden
       ? '当前筛选范围内没有匹配项，整个目录里有 ' + allMatches.length + ' 件作品符合这个关键词。'
-      : '试试其他关键词，或查看全部作品。'
+      : term
+        ? '试试设备名称、型号或更短的关键词，也可以查看全部作品。'
+        : '所选条件下暂无作品。可以清除部分筛选，也可以查看全部作品。'
     reset.textContent = canBroaden ? '保留关键词，搜索全部作品' : '查看全部作品'
     reset.value = canBroaden ? 'broaden' : 'reset'
   }
@@ -325,16 +364,18 @@ function render() {
 function readLocation() {
   const url = new URL(location.href)
   const params = url.searchParams
-  const formerTopic = params.get('topic')
-  if (formerTopic === 'topology-digital-twins') {
-    params.set('category', formerTopic)
+  if (params.get('topic') === topology) {
+    if (!params.has('category')) params.set('category', topology)
     params.delete('topic')
     history.replaceState(history.state, '', url)
   }
-  group = categoryKeys.find(key => key === params.get('category')) ?? ''
-  style = visualOptions.find(option => option.key === params.get('style'))?.key ?? ''
-  const type = params.get('kind')
-  kind = type === 'page' || type === 'component' ? type : ''
+  const selected = new Set(params.getAll('scene'))
+  filters.category = categoryKeys.find(key => key === params.get('category')) ?? (sceneKeys.some(key => selected.has(key)) ? topology : '')
+  filters.scene = filters.category === topology ? sceneKeys.filter(key => selected.has(key)) : []
+  filters.style = visualOptions.find(option => option.key === params.get('style'))?.key ?? ''
+  filters.method = methods.find(option => option.key === params.get('method'))?.key ?? ''
+  const kind = params.get('kind')
+  filters.kind = kind === 'page' || kind === 'component' ? kind : ''
   query.value = params.get('q') ?? ''
   closeIndex()
   stylePicker.open = false
@@ -348,36 +389,33 @@ categoryList.addEventListener('keydown', event => {
   if (event.key === 'Escape' && toggle.offsetWidth) { closeIndex(); toggle.focus() }
 })
 for (const button of kindButtons) {
-  button.addEventListener('click', () => {
-    kind = button.value as Kind
-    storeFilters('pushState')
-    render()
-  })
+  button.addEventListener('click', () => applyFilters({ kind: button.value as DirectoryFilters['kind'] }))
 }
-query.addEventListener('input', () => { storeFilters('replaceState'); render() })
+function updateSearch() {
+  storeFilters('replaceState')
+  render()
+}
+query.addEventListener('input', event => {
+  if (!(event as InputEvent).isComposing) updateSearch()
+})
+query.addEventListener('compositionend', updateSearch)
 clearQuery.addEventListener('click', () => {
   query.value = ''
   query.focus()
-  storeFilters('replaceState')
-  render()
+  updateSearch()
 })
 reset.addEventListener('click', () => {
   if (reset.value !== 'broaden') query.value = ''
-  group = ''
-  kind = ''
-  style = ''
-  storeFilters('pushState')
-  render()
+  applyFilters({ category: '', scene: [], kind: '', style: '', method: '' })
   collection.focus()
 })
 window.addEventListener('popstate', readLocation)
 readLocation()
 
-// Works link back to their own card within the original set of results.
 if (location.hash.startsWith('#work-')) {
   const card = document.getElementById(location.hash.slice(1))
   if (card && works.contains(card)) {
     card.focus({ preventScroll: true })
-    card.scrollIntoView({ block: 'nearest' })
+    card.closest('li')?.scrollIntoView({ block: 'nearest' })
   }
 }

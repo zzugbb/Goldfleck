@@ -15,7 +15,7 @@
         <h1><a class="brand" href="./"><span class="fleck" aria-hidden="true"></span>碎金 <i lang="en">Goldfleck</i></a></h1>
         <div class="discovery">
           <details class="style-picker" id="style-picker">
-            <summary><span id="style-label">找风格</span></summary>
+            <summary><span id="style-label">找风格</span><span class="compact-style-label" aria-hidden="true">风格</span></summary>
             <div class="style-panel" role="group" aria-label="按视觉风格筛选">
               <div class="style-panel-head"><strong>视觉风格</strong><button type="button" id="all-styles">全部风格</button></div>
               <div id="style-options"></div>
@@ -23,10 +23,11 @@
           </details>
           <div class="search" role="search">
             <label for="query"><span class="magnifier" aria-hidden="true"></span><span class="sr">搜索作品、场景、风格或交互</span></label>
-            <input id="query" type="search" autocomplete="off" placeholder="搜索作品、场景、风格或交互" />
+            <input id="query" type="search" autocomplete="off" placeholder="搜索作品、场景或型号" />
             <button id="clear-query" type="button" aria-label="清除搜索" hidden>×</button>
+            <button id="pattern-toggle" type="button" aria-controls="pattern-panel" aria-expanded="false">交互</button>
             <div id="pattern-panel" role="group" aria-labelledby="pattern-title" hidden>
-              <strong id="pattern-title">按交互手法查找</strong>
+              <strong id="pattern-title">交互手法</strong>
               <div id="pattern-options"></div>
             </div>
           </div>
@@ -44,7 +45,6 @@
           <div class="result-title">
             <h2 id="heading">全部作品</h2>
             <span id="count" aria-hidden="true"></span>
-            <p id="scope" hidden></p>
             <span id="result-status" class="sr" role="status" aria-atomic="true"></span>
           </div>
           <div id="kinds" role="group" aria-label="作品类型">
@@ -53,6 +53,8 @@
             <button type="button" value="component">组件</button>
           </div>
         </header>
+        <div id="topology-scenes" role="group" aria-label="拓扑与数字孪生细分场景" hidden></div>
+        <div id="scope" role="group" aria-label="已选筛选条件" hidden></div>
         <ul id="works" aria-label="设计作品"></ul>
         <div id="empty" hidden><h3>没有找到匹配的作品</h3><p>试试其他关键词，或查看全部作品。</p><button id="reset" type="button">查看全部作品</button></div>
       </section>

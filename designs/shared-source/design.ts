@@ -3,11 +3,16 @@ import type { DesignMeta } from '../types'
 export default {
   title: '同源',
   category: 'topology-digital-twins',
-  scene: '机柜双路供电的上游同源核对',
-  caption: '模拟一个上游失电，对照两台双电源机柜，沿各自的 A/B 路找到剩余输入或共用上游',
+  topologyScene: 'power',
+  scene: '机柜双路供电同源核对',
+  caption: '模拟同一上游失电，沿两台机柜的 A/B 路核对剩余输入',
   kind: 'page',
-  styleFamilies: ['diagram', 'object'],
+  styleFamilies: ['diagram'],
   styles: ['上游关系图', '三维配电剖视', '供电状态对照'],
-  interactionPatterns: ['source-locate', 'compare', 'live-preview'],
+  interactionPatterns: ['compare', 'route-trace'],
   keywords: ['A/B', '供电冗余', '同源', 'PDU', '配电柜', '数字孪生', 'GLB'],
+  related: [
+    { id: 'dual-feed', reason: '先看单支路失电如何映射到整排机柜' },
+    { id: 'ups-bypass', reason: '继续核对检修旁路对负载与电池后备的影响' },
+  ],
 } satisfies DesignMeta

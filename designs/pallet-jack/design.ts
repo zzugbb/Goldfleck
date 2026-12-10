@@ -3,11 +3,16 @@ import type { DesignMeta } from '../types'
 export default {
   title: '托运',
   category: 'topology-digital-twins',
-  scene: '园区卸货点的短叉搬运车与转角校核',
-  caption: '沿同一条弯道叠看托盘和含车扫掠，再放大查看货叉、轮组与液压泵',
+  topologyScene: 'handling',
+  scene: '托盘搬运车转角校核',
+  caption: '沿同一弯道对照纯托盘与带车扫掠，核对货叉、轮组和转角余量',
   kind: 'page',
-  styleFamilies: ['object', 'diagram'],
+  styleFamilies: ['industrial', 'diagram'],
   styles: ['搬运车模型', '构造近景', '转角扫掠'],
-  interactionPatterns: ['compare', 'source-locate'],
-  keywords: ['园区资产', '托盘车', '地牛', '短叉', '货叉', '液压泵', '轮组', '转向', '净空', 'AM 22', 'GLB'],
+  interactionPatterns: ['compare', 'clearance', 'part-locate'],
+  keywords: ['园区资产', '托盘车', '地牛', '短叉', '货叉', '液压泵', '轮组', '转向', '净空', 'AM 22', 'GLB', '液压搬运车', '手动叉车'],
+  related: [
+    { id: 'trench-drain', reason: '用同款承载轮继续核对格栅通行' },
+    { id: 'tail-lift', reason: '把搬运车转角余量与车尾卸货作业空间一起对照' },
+  ],
 } satisfies DesignMeta

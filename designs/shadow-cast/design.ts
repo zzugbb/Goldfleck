@@ -10,4 +10,7 @@ export default {
   interactionPatterns: ['live-preview'],
   styles: ['意式拼贴', '丝网版画'],
   keywords: ['阴影', '光影', '叠层', 'CSS', 'box-shadow'],
+  related: [
+    { id: 'chroma-still', reason: '把配色和层叠阴影放在两种实时预览里参照' },
+  ],
 } satisfies DesignMeta

@@ -10,4 +10,7 @@ export default {
   interactionPatterns: ['live-preview'],
   styles: ['连续打印纸', '复写印章'],
   keywords: ['工作交接', '值班', '工单', '摘要', 'Markdown', 'handoff'],
+  related: [
+    { id: 'cron-calendar', reason: '对照班次交接和日历触发记录的紧凑编排' },
+  ],
 } satisfies DesignMeta

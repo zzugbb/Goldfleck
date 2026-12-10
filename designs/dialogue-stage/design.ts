@@ -9,4 +9,8 @@ export default {
   styleFamilies: ['stage', 'image'],
   styles: ['剧场舞美', '台本排印'],
   keywords: ['对话', '剧本', '字幕', '剧情', 'dialogue'],
+  interactionPatterns: ['part-locate'],
+  related: [
+    { id: 'fold-stage', reason: '对照纸片层次和舞台构图在可操作场景里的用法' },
+  ],
 } satisfies DesignMeta

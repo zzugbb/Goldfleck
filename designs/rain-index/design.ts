@@ -9,4 +9,7 @@ export default {
   styleFamilies: ['image'],
   styles: ['电影感', '唱片封套'],
   keywords: ['氛围', '播放器', '白噪音', '沉浸', 'ambient', 'audio'],
+  related: [
+    { id: 'punch-tune', reason: '从切换环境声场转到可操作的提示音试听' },
+  ],
 } satisfies DesignMeta

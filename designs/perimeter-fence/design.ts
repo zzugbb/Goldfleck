@@ -3,11 +3,16 @@ import type { DesignMeta } from '../types'
 export default {
   title: '围界',
   category: 'topology-digital-twins',
-  scene: '园区设备区围栏拼装与开门净空核对',
-  caption: '拖动检修门，核对柱间净宽、门扇会碰到的设备和扫过的通道',
+  topologyScene: 'campus',
+  scene: '围栏检修门净空核对',
+  caption: '拖动门扇，核对柱间净宽和开门会扫过的空间',
   kind: 'page',
-  styleFamilies: ['object', 'diagram'],
+  styleFamilies: ['industrial', 'diagram'],
   styles: ['工业围栏', '五金近景', '扫掠范围'],
-  interactionPatterns: ['live-preview', 'source-locate'],
+  interactionPatterns: ['clearance', 'live-preview'],
   keywords: ['园区资产', '围栏', '围界', '检修门', '开门净宽', '扫掠', 'Nylofor', 'Robusta', 'GLB'],
+  related: [
+    { id: 'site-access', reason: '把设备区检修门净空放回园区进场路线' },
+    { id: 'filter-access', reason: '对照门扇扫掠和抽芯包络的呈现方式' },
+  ],
 } satisfies DesignMeta

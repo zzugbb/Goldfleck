@@ -9,4 +9,7 @@ export default {
   styleFamilies: ['stage', 'print'],
   styles: ['纸雕', '微型剧场'],
   keywords: ['游戏', '拼图', '舞台', '立体书', '纸艺', 'puzzle'],
+  related: [
+    { id: 'dialogue-stage', reason: '对照以纸艺分层组织舞台和操作区的方式' },
+  ],
 } satisfies DesignMeta
