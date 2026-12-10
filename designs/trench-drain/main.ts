@@ -18,9 +18,9 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-asset]'))
 
 const labels: Record<View,[string,string]> = {
   installed: ['安装总览','拖动观察铺面、护边与沟盖的接合。'],
-  grate: ['沟盖与锁扣','放大看通槽、铸铁护边和沟盖上的两处弹簧锁扣。'],
+  grate: ['沟盖与锁扣','近侧两处凹口内是弹簧锁扣，远侧缺口卡入护边凸耳。'],
   body: ['沟体剖视','移开沟盖和两侧铺面后可查看槽壁、圆弧沟底和外壁锚固键。'],
-  outlet: ['端排出水口','端板开口与 4 英寸接管同轴，接管有贯通内孔。'],
+  outlet: ['端排出水口','4 英寸短管插进端盖承口，内孔下沿与沟底齐平。'],
   wheel: ['小轮过沟','拖动滚轮位置，琥珀色承载轮沿标记的中心线行进。'],
 }
 let state: ModelState = { view:'installed',pattern:'transverse',direction:'across',step:0,position:50 }

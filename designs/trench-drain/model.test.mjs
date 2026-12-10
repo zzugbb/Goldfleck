@@ -48,8 +48,13 @@ for (const [index, scene] of [transverse,longitudinal].entries()) {
     close(outletBox.max.x,d.outlet.end)
     const ray = (origin,direction) => new Raycaster(new Vector3(...origin),new Vector3(...direction))
     const bore = outlet.getWorldPosition(new Vector3()).y
+    close(bore-d.outlet.bore/2,-d.channel.invert)
     assert.equal(ray([.75,bore,0],[-1,0,0]).intersectObject(outlet,true).length,0)
     assert.ok(ray([.75,bore+.055,0],[-1,0,0]).intersectObject(outlet,true).length>0)
+    const pipeWall = ray([.59,bore,.17],[0,0,-1]).intersectObject(outlet,true)[0]
+    const bellWall = ray([.525,bore,.17],[0,0,-1]).intersectObject(outlet,true)[0]
+    close(pipeWall.point.z,d.outlet.pipeDiameter/2)
+    assert.ok(bellWall.point.z > pipeWall.point.z+.004,'承口应包在短管外')
     const probe = d.patterns[pattern].probeX
     const probes = pattern === 'transverse' ? [[probe,0],[-.25,-.079],[-.25,.079]] : [[probe,.010],[probe,.090],[probe,-.090]]
     for (const [x,z] of probes) {
@@ -60,6 +65,23 @@ for (const [index, scene] of [transverse,longitudinal].entries()) {
     }
     const [web] = ray([probe+.023,.1,pattern==='longitudinal' ? .010 : 0],[0,-1,0]).intersectObject(root,true)
     assert.ok(web && web.point.y > -.002,'两条孔之间应有顶面承托')
+  })
+
+  test(`${pattern} 锁扣位于凹口内，支承不遮住外排槽孔`, () => {
+    const grate = scene.getObjectByName('GRATE_01')
+    const down = (x,z) => new Raycaster(new Vector3(x,.02,z),new Vector3(0,-1,0))
+    for (const x of [-.375,-.125]) {
+      const [release] = down(x+.0065,.105).intersectObject(grate,true)
+      assert.ok(release && release.point.y < -.005 && release.point.y > -.009,'释放片应在凹口内')
+      assert.equal(down(x,-.115).intersectObject(grate,true).length,0,'对边应为护边凸耳留口')
+      const [lug] = down(x,-.115).intersectObject(scene.getObjectByName('EDGE_RAILS'),true)
+      close(lug.point.y,-.016,.001)
+    }
+    const [x,z] = pattern === 'transverse' ? [-.25,.101] : [-.225,.093]
+    assert.equal(down(x,z).intersectObject(grate,true).length,0)
+    const side = new Raycaster(new Vector3(-.3,-.031,.18),new Vector3(0,0,-1))
+    assert.equal(side.intersectObject(scene.getObjectByName('CHANNEL_BODY'),true).length,0,
+      '铸铁护边外表面应高于槽体，避免同面闪烁')
   })
 }
 

@@ -108,17 +108,17 @@ def capsule(x,y,length,width):
     return coords
 
 
-def channel(parent, concrete, iron, stainless, pvc, rubber):
+def channel(parent, concrete, iron, abs_plastic, pvc):
     shell = node("CHANNEL_BODY",parent,clear_width_m=C["opening"],invert_depth_m=C["invert"])
     w,t,depth = C["width"]/2,C["opening"]/2,C["depth"]
     outline = [
-        (-w,-.025),(-w,-.057),(-.121,-.061),(-.121,-.075),(-.130,-.081),
+        (-.129,-.038),(-.129,-.057),(-.121,-.061),(-.121,-.075),(-w,-.081),
         (-.128,-.130),(-.118,-.137),(-.118,-.161),(-.109,-.187),(-.086,-.215),
         (-.060,-depth),(.060,-depth),(.086,-.215),(.109,-.187),(.118,-.161),
-        (.118,-.137),(.128,-.130),(.130,-.081),(.121,-.075),(.121,-.061),
-        (w,-.057),(w,-.025),(t,-.025),(t,-.150),(.093,-.169),(.078,-.184),
+        (.118,-.137),(.128,-.130),(w,-.081),(.121,-.075),(.121,-.061),
+        (.129,-.057),(.129,-.038),(.102,-.038),(t,-.052),(t,-.150),(.093,-.169),(.078,-.184),
         (.051,-.196),(.031,-C["invert"]),(-.031,-C["invert"]),
-        (-.051,-.196),(-.078,-.184),(-.093,-.169),(-t,-.150),(-t,-.025),
+        (-.051,-.196),(-.078,-.184),(-.093,-.169),(-t,-.150),(-t,-.052),(-.102,-.038),
     ]
     profile("Polymer concrete trough with radiused invert and bedding keys",shell,outline,
             -C["length"]/2,C["length"]/2,concrete,.0022)
@@ -126,45 +126,48 @@ def channel(parent, concrete, iron, stainless, pvc, rubber):
     for side in (-1,1):
         profile("Cast iron edge rail with inset grate seat",frame,
                 [(side*y,z) for y,z in [(.100,-.034),(.100,-.025),(.1195,-.025),(.1195,0),
-                                        (.130,0),(.130,-.039),(.112,-.047),(.107,-.038)]],
-                -.5,.5,iron,.0012)
+                                        (w,0),(w,-.039),(.112,-.047),(.107,-.038)]],
+                -.4995,.4995,iron,.0012)
         for x in (-.375,-.125,.125,.375):
-            box("Rail-side locking lug",frame,(x,side*.114,-.032),(.038,.029,.012),iron,.0016)
+            box("Rail-side locking lug",frame,(x,side*.118,-.019),(.014,.010,.006),iron,.0007)
     end = node("END_STOP",parent)
-    profile("Closed polymer concrete end cap",end,
-            [(-.129,-.026),(.129,-.026),(.126,-.108),(.112,-.180),(.068,-.222),
-             (-.068,-.222),(-.112,-.180),(-.126,-.108)],-.510,-.5,concrete,.001)
+    cap_outline = [(-.128,-.002),(.128,-.002),(.128,-.093),(.113,-.163),
+                   (.091,-.207),(.069,-.223),(-.069,-.223),(-.091,-.207),
+                   (-.113,-.163),(-.128,-.093)]
+    profile("Trimmed grey ABS closing end cap",end,cap_outline,-.505,-.5,abs_plastic,.0009)
     outlet_y = -C["invert"]+O["bore"]/2
     drain = node("END_OUTLET",parent,(.5,0,outlet_y),pipe_bore_m=O["bore"])
-    cap_outline = [(y,z-outlet_y) for y,z in [(-.128,-.024),(.128,-.024),(.124,-.115),(.109,-.179),
-                                             (.080,-.221),(-.080,-.221),(-.109,-.179),(-.124,-.115)]]
-    cap = profile("Sealed outlet end plate",drain,cap_outline,0,.022,iron)
-    circle = lambda radius:[(math.cos(i*math.tau/72)*radius,math.sin(i*math.tau/72)*radius) for i in range(72)]
-    hole = profile("Pipe aperture tool",drain,circle(O["bore"]/2),-.004,.036,None)
+    bore, outer = O["bore"]/2,O["pipeDiameter"]/2
+    cap = profile("Trimmed ABS outlet end cap",drain,[(y,z-outlet_y) for y,z in cap_outline],0,.005,abs_plastic)
+    hole = profile("Pipe aperture tool",drain,circle(bore),-.004,.009,None)
     subtract(cap,hole)
-    finish_edges(cap,.0014)
-    # Pipe, socket and seal share the same through bore and outlet axis.
-    rings = [(.014,.067),(.036,.067),(.043,.064),(.053,.064),(.060,O["pipeDiameter"]/2),
-             (.132,O["pipeDiameter"]/2),(.142,.056),(.144,.054),(.144,O["bore"]/2),
-             (.040,O["bore"]/2),(.014,O["bore"]/2)]
-    n = 72
-    points = [(x,y,z) for x,r in rings for y,z in circle(r)]
-    faces = [(k*n+i,k*n+(i+1)%n,((k+1)%len(rings))*n+(i+1)%n,((k+1)%len(rings))*n+i)
-              for k in range(len(rings)) for i in range(n)]
-    pipe = mesh("Short 4-inch outlet socket with open bore",drain,points,faces,pvc)
-    pipe.data.materials.append(rubber)
+    finish_edges(cap,.0008)
+    # The plain pipe seats against a stop inside the molded bell, with its bore
+    # flush with the channel invert. The two exterior lips remain distinct.
+    tube("Molded ABS bell with pipe stop",drain,[
+        (.004,.067),(.008,.066),(.012,.063),(.035,.063),(.037,.061),
+        (.037,outer+.00035),(.021,outer+.00035),(.021,bore),(.005,bore),
+    ],abs_plastic)
+    tube("Inserted 4-inch PVC pipe",drain,[
+        (.0215,outer),(.142,outer),(.144,outer-.001),(.144,bore+.0006),
+        (.143,bore),(.0215,bore),
+    ],pvc)
+
+
+def circle(radius, segments=96):
+    return [(math.cos(i*math.tau/segments)*radius,math.sin(i*math.tau/segments)*radius) for i in range(segments)]
+
+
+def tube(name, parent, rings, material):
+    sides = 96
+    points = [(x,y,z) for x,r in rings for y,z in circle(r,sides)]
+    faces = [(k*sides+i,k*sides+(i+1)%sides,((k+1)%len(rings))*sides+(i+1)%sides,((k+1)%len(rings))*sides+i)
+             for k in range(len(rings)) for i in range(sides)]
+    pipe = mesh(name,parent,points,faces,material)
     for face in pipe.data.polygons:
-        face.use_smooth = True
-        if face.index >= 8*n:
-            face.material_index = 1
-    for x,r,material in [(.019,.068,rubber),(.050,.065,stainless)]:
-        outline = circle(r)
-        inner = circle(r-.0035)
-        verts = [(xx,y,z) for xx,ring in [(x-.002,outline),(x+.002,outline),(x+.002,inner),(x-.002,inner)] for y,z in ring]
-        faces = [(k*n+i,k*n+(i+1)%n,((k+1)%4)*n+(i+1)%n,((k+1)%4)*n+i) for k in range(4) for i in range(n)]
-        band = mesh("Sealing ring" if material==rubber else "Socket retention band",drain,verts,faces,material)
-        for face in band.data.polygons:
-            face.use_smooth = True
+        a,b = rings[face.index//sides],rings[(face.index//sides+1)%len(rings)]
+        face.use_smooth = a[0] != b[0]
+    return pipe
 
 
 def slot_layout(kind):
@@ -176,7 +179,8 @@ def slot_layout(kind):
                 x = i*.034
                 if side < 0 and min(abs(x-.125),abs(x+.125)) < .018:
                     continue
-                slots.append((x,side*.079,spec["slotX"],.048 if side<0 else .037))
+                center,width = (.078,.050) if side < 0 else (.081,.037)
+                slots.append((x,side*center,spec["slotX"],width))
     else:
         slots = []
         for x in [i*.05+.025 for i in range(-5,5)]:
@@ -190,16 +194,24 @@ def slot_layout(kind):
 def grate(parent,kind,iron,steel):
     slots = slot_layout(kind)
     spec=D["patterns"][kind]
-    top = box("Slotted ductile iron top",parent,(0,0,-.0095),(G["length"]-.001,G["width"],.019),iron)
+    half_length,half_width = (G["length"]-.001)/2,G["width"]/2
+    seat = -G["seatDepth"]
+    top = profile("Slotted ductile iron deck with integral bearing shoulders",parent,[
+        (-half_width,0),(half_width,0),(half_width,seat),(.099,seat),(.099,-.019),
+        (-.099,-.019),(-.099,seat),(-half_width,seat),
+    ],-half_length,half_length,iron)
     verts,faces = [],[]
     for x,y,l,w in slots:
-        points,polys = prism_buffers(capsule(x,y,l,w),-.024,.010)
+        points,polys = prism_buffers(capsule(x,y,l,w),-.031,.010)
         faces.extend(tuple(i+len(verts) for i in face) for face in polys)
         verts.extend(points)
     subtract(top,mesh("Open slot tool",parent,verts,faces))
+    for x in (-.125,.125):
+        recess = [(x-.012,-.123),(x+.012,-.123),(x+.012,-.081),(x+.008,-.072),
+                  (x-.008,-.072),(x-.012,-.081)]
+        subtract(top,mesh("PowerLok access pocket tool",parent,*prism_buffers(recess,-.030,.010)))
+        subtract(top,box("Rail lug recess tool",parent,(x,.119,-.012),(.022,.017,.038),None))
     finish_edges(top,.00075,2)
-    for side in (-1,1):
-        box("Grate bearing skirt",parent,(0,side*.108,-.022),(.493,.020,.006),iron,.001)
     # Deep stiffening ribs lie directly below the webs between adjacent holes.
     rib_xs = [i*.034 for i in range(-7,8)] if kind=="transverse" else [i*.05 for i in range(-4,5)]
     for x in rib_xs:
@@ -209,13 +221,18 @@ def grate(parent,kind,iron,steel):
                 [(-outer,-.015),(outer,-.015),(outer*.88,-.027),(bottom,-spec["depth"]),
                  (-bottom,-spec["depth"]),(-outer*.88,-.027)],x-.0028,x+.0028,iron,.001)
     for x in (-.125,.125):
-        box("Boltless lock body",parent,(x,-.094,-.026),(.029,.035,.022),iron,.0022)
-        profile("PowerLok-style curved spring clip",parent,
-                [(-.1189,-.029),(-.114,-.023),(-.104,-.027),(-.096,-.038),
-                 (-.086,-.040),(-.087,-.044),(-.099,-.043),(-.108,-.033)],
-                x-.007,x+.007,steel,.00075)
-        tab_outline = [(x-.004,-.109),(x+.004,-.109),(x+.006,-.093),(x,-.084),(x-.006,-.093)]
-        mesh("Recessed lock release plate",parent,*prism_buffers(tab_outline,-.004,.0007),steel,.0007)
+        box("Boltless lock carrier below the access pocket",parent,(x,-.093,-.028),(.027,.038,.008),iron,.0012)
+        profile("PowerLok spring engaging below rail lug",parent,
+                [(-.119,-.0255),(-.114,-.024),(-.110,-.025),(-.105,-.018),
+                 (-.098,-.016),(-.096,-.018),(-.103,-.020),(-.109,-.029),
+                 (-.115,-.028),(-.119,-.0285)],x-.0065,x+.0065,steel,.0006)
+        profile("Folded release lever leg",parent,
+                [(-.102,-.020),(-.097,-.012),(-.090,-.009),(-.089,-.010),
+                 (-.095,-.014),(-.099,-.020)],x-.003,x+.003,steel,.0004)
+        release = [(x-.008,-.111),(x-.006,-.092),(x,-.085),(x+.006,-.092),
+                   (x+.008,-.111),(x+.0045,-.111),(x+.003,-.094),(x,-.091),
+                   (x-.003,-.094),(x-.0045,-.111)]
+        mesh("Recessed V-shaped PowerLok release",parent,*prism_buffers(release,-.011,-.006),steel,.00065)
     for x in (-.213,-.170,-.069,-.023,.023,.069,.170,.213):
         if kind=="longitudinal":
             y = .109
@@ -241,13 +258,13 @@ def build(kind):
     textured.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = "METRIC"
-    concrete = finish("Polymer concrete warm fine aggregate","938472",.88,.02,359)
-    iron = finish("Fine sand-cast coated ductile iron","4d5353",.58,.47,246)
-    stainless = finish("Satin spring and retaining steel","8f9a96",.42,.73)
-    pvc = finish("Dark blue grey PVC outlet","3a5153",.46,.04,541)
-    rubber = finish("Black EPDM socket gasket","292e2b",.82)
+    concrete = finish("Polymer concrete warm fine aggregate","8c8170",.89,0,359)
+    iron = finish("Fine sand-cast coated ductile iron","3d3e3b",.64,.44,246)
+    stainless = finish("Dark satin spring steel","686d67",.53,.72)
+    abs_plastic = finish("Molded grey ABS end cap and bell","3b403d",.64)
+    pvc = finish("Extruded grey PVC pipe","555b5a",.58)
     root = node("TRENCH_DRAIN_S200K",pattern=kind,metres=True,top_datum="Y=0",outlet_axis="+X")
-    channel(root,concrete,iron,stainless,pvc,rubber)
+    channel(root,concrete,iron,abs_plastic,pvc)
     properties = {"pattern":kind,"part_number":D["patterns"][kind]["part"]}
     first = node("GRATE_01",root,(-.25,0,0),**properties)
     second = node("GRATE_02",root,(.25,0,0),**properties)

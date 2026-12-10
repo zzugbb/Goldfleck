@@ -19,9 +19,9 @@ type Frame = { eye: Point; target: Point; width: number; height: number }
 
 const frames: Record<Exclude<View,'wheel'>, Frame> = {
   installed: { eye: [1.45,.96,1.43], target: [.04,-.047,0], width: 1.76, height: 1.00 },
-  grate: { eye: [-.62,1.14,.60], target: [-.19,-.007,0], width: 1.09, height: .69 },
-  body: { eye: [1.2,.76,1.26], target: [.009,-.077,0], width: 1.44, height: .95 },
-  outlet: { eye: [1.59,.075,.31], target: [.46,-.124,.009], width: .66, height: .48 },
+  grate: { eye: [-.55,.87,.56], target: [-.27,-.01,.039], width: .73, height: .51 },
+  body: { eye: [1.06,1.16,1.02], target: [.035,-.068,0], width: 1.43, height: .95 },
+  outlet: { eye: [1.47,.09,.66], target: [.48,-.115,.015], width: .65, height: .46 },
 }
 
 function texture(base: Point, amplitude: number) {
@@ -135,7 +135,7 @@ export async function createScene(host: HTMLElement, assets: Record<Pattern,stri
     const width = maximum-edge
     const z = side*(edge+width/2)
     member(group,[1.19,.094,width],[.025,-.047,z],side === 1 ? cement : outside)
-    member(group,[1.19,.124,width],[.025,-.156,z],fill)
+    member(group,[1.19,.216,width],[.025,-.202,z],fill)
     // Saw-cut joints open at the top instead of adding two coplanar faces.
     for (const x of [-.271,.284]) {
       const line = tracedLine([[x,.00032,side*(edge+.004)],[x,.00032,side*(maximum-.001)]],'#454944')
@@ -145,7 +145,7 @@ export async function createScene(host: HTMLElement, assets: Record<Pattern,stri
     return group
   })
   const bedding = new Group()
-  member(bedding,[1.17,.061,.32],[-.001,-.256,0],cement)
+  member(bedding,[1.17,.084,.266],[-.001,-.268,0],cement)
   support.add(bedding)
   const ground = new Mesh(new PlaneGeometry(24,24).rotateX(-Math.PI/2),base)
   ground.position.y = -.310

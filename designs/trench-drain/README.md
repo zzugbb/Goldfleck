@@ -6,7 +6,7 @@
 
 [横槽 GLB](drain-transverse.glb)及[纵槽 GLB](drain-longitudinal.glb)均可独立使用。各含一段 1,000 mm 中性槽、两块 500 × 238 mm 铸铁沟盖、护边、端板与 4 英寸端排短接。槽体外宽 260 mm，净开口 200 mm，总深 225 mm。单位为米，Y 向上，沟盖顶面 Y=0，原点在沟盖拼缝中心，+X 指向出水端。 `CHANNEL_BODY`、`EDGE_RAILS`、`GRATE_01`、`GRATE_02`、`END_STOP`、`END_OUTLET` 为独立节点。页面里的铺面、滚轮和轨迹由查看器生成。
 
-模型按 ACO PowerDrain S200K 原厂尺寸、02449 横槽和 72263 纵槽原厂图制作。横槽中央长孔按图示最大开口 99 × 18 mm，纵槽按 35 × 12 mm。外壁锚固键、底部圆弧、锁扣背部及端排短接依据原厂构造图估建。 [原厂 S200K 总成](https://www.acousa.com/products/stormwater-management/commercial-trench-drains/heavy-duty-drains/powerdrain-s200k/) · [横槽原厂图](https://www.acousa.com/wp-content/uploads/2025/08/spec_sheet_17-jJW6dDv-UfZi-KdskU4UUDPMOc8Kg_.pdf) · [纵槽原厂图](https://www.acousa.com/wp-content/uploads/2025/08/2180-PowerDrain-S200K-Ductile-Iron-Longitudinal-Grate-Spec-Sheet.pdf)
+模型按 ACO PowerDrain S200K 原厂尺寸、02449 横槽和 72263 纵槽原厂图制作。横槽中央长孔按图示最大开口 99 × 18 mm，纵槽按 35 × 12 mm。PowerLok 锁扣从沟盖边缘的凹口操作，另一侧缺口与护边凸耳相配。端部使用灰色 ABS 盖板，PVC 短管插入出水端盖的承口。沟体锚固键、锁扣内部和端盖细部按公开图与照片估建。 [原厂 S200K 总成](https://www.acousa.com/products/stormwater-management/commercial-trench-drains/heavy-duty-drains/powerdrain-s200k/) · [横槽原厂图](https://www.acousa.com/wp-content/uploads/2025/08/spec_sheet_17-jJW6dDv-UfZi-KdskU4UUDPMOc8Kg_.pdf) · [纵槽原厂图](https://www.acousa.com/wp-content/uploads/2025/08/2180-PowerDrain-S200K-Ductile-Iron-Longitudinal-Grate-Spec-Sheet.pdf) · [原厂端盖资料](https://www.acodrain.co.nz/powerdrain/accessories.htm)
 
 ## 轮迹核对
 
