@@ -19,7 +19,7 @@ export const limits: Record<Limit, number> = { site: d.rearWorkLength, short: d.
 
 const frames: Record<View, Frame> = {
   overview: { eye: [5.52, 2.47, 5.92], target: [-1.68, .91, .010], width: 6.38, height: 3.38 },
-  front: { eye: [-8.4, 2.58, 5.6], target: [-2.49, .98, .02], width: 5.92, height: 3.17 },
+  front: { eye: [-8.90, 2.76, 4.18], target: [-2.63, 1.0, .022], width: 5.92, height: 3.17 },
   platform: { eye: [2.94, 1.62, 2.38], target: [.56, .32, .07], width: 2.48, height: 1.82 },
   hydraulics: { eye: [1.40, -.59, 1.59], target: [.26, .33, .06], width: 2.76, height: 1.69 },
   bridge: { eye: [1.72, 1.62, 1.48], target: [.097, .70, .009], width: 1.94, height: 1.42 },
@@ -52,6 +52,22 @@ function concrete() {
   return new MeshStandardMaterial({ map: texture, roughness: .94 })
 }
 
+function tireShadow() {
+  const size = 32
+  const bytes = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const radius = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1)
+      const alpha = Math.max(0, 1 - radius ** 2) ** 2
+      bytes.set([0, 0, 0, Math.round(110 * alpha)], 4 * (y * size + x))
+    }
+  }
+  const map = new DataTexture(bytes, size, size)
+  map.magFilter = map.minFilter = LinearFilter
+  map.needsUpdate = true
+  return new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })
+}
+
 function line(color: string, dash?: number) {
   const style = dash
     ? new LineDashedMaterial({ color, toneMapped: false, dashSize: dash, gapSize: dash * .62 })
@@ -79,7 +95,8 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     if (!object) throw Error(`模型中缺少 ${name}`)
     return object
   }
-  const vehicle = [node('VAN_BODY'), node('REAR_DOOR_L'), node('REAR_DOOR_R')]
+  const body = node('VAN_BODY')
+  const vehicle = [body, node('REAR_DOOR_L'), node('REAR_DOOR_R')]
   const lift = node('TAIL_LIFT_DH_LSP_TYPE_04')
   const sill = node('CARGO_THRESHOLD')
   const nearEdge = node('DECK_EDGE_TOP')
@@ -159,6 +176,15 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
   slab.position.y = -.004
   slab.receiveShadow = true
   scene.add(slab)
+  const contactMaterial = tireShadow()
+  const contactGeometry = new PlaneGeometry(.36, .33).rotateX(-Math.PI / 2)
+  const contactShadows = body.children.filter(child => child.name.startsWith('Commercial_road_wheel')).map(wheel => {
+    const contact = new Mesh(contactGeometry, contactMaterial)
+    const { x, z } = wheel.getWorldPosition(new Vector3())
+    contact.position.set(x, -.003, z)
+    scene.add(contact)
+    return contact
+  })
   const planGround = new Mesh(new PlaneGeometry(20, 20).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: '#333d38', toneMapped: false }))
   planGround.position.y = -.002
@@ -320,6 +346,7 @@ export async function createScene(host: HTMLElement, label: HTMLElement, url: st
     underlight.visible = next === 'hydraulics'
     scene.background = new Color(underlight.visible ? '#48534e' : '#8f9695')
     slab.visible = seam.visible = seamCross.visible = !plan && !underlight.visible
+    for (const contact of contactShadows) contact.visible = slab.visible
     resize()
   }
 

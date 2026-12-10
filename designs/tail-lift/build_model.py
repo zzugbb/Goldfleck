@@ -51,8 +51,10 @@ paint = finish("Metallic blue-grey automotive basecoat", "465761", .31, .62)
 paint.node_tree.nodes.get("Principled BSDF").inputs["Coat Weight"].default_value = .31
 paint.node_tree.nodes.get("Principled BSDF").inputs["Coat Roughness"].default_value = .21
 paint_dark = finish("Stamped blue-grey painted inner panels", "475664", .43, .43)
-glass = finish("Blue-green laminated automotive glazing", "283e49", .18, .08)
-glass.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .67
+window_seal = finish("Black EPDM glazing surrounds and wipers", "191d1f", .67)
+glass = finish("Blue-green laminated automotive glazing", "21353c", .245, .02)
+glass.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .58
+glass.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value = .34
 glass.surface_render_method = "BLENDED"
 lamp_clear = finish("Clear automotive polycarbonate", "a8b4b6", .18, .12)
 lamp_clear.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .36
@@ -184,7 +186,7 @@ def studs(name,parent,pos,sizes,mat):
 
 def build_van(root):
     """Standard-roof 2013 Vivaro SWB, with the rear sill as assembly datum."""
-    van = node("VAN_BODY",root,vehicle="Vivaro A SWB standard roof",wheelbase_m=D["wheelbase"])
+    van = node("VAN_BODY",root,vehicle="Opel Vivaro A SWB standard roof",wheelbase_m=D["wheelbase"],drive="left-hand")
     rear_axle = -D["rearOverhang"]
     front_axle = rear_axle - D["wheelbase"]
     tire_radius = D["tireRadius"]
@@ -258,19 +260,11 @@ def build_van(root):
                 return w*(a+(b-a)*t)-relief(x,z)
         return .79*w
 
-    def roof_at(x,y):
-        w,base,roof = section_at(x)
-        ratio = min(.978,abs(y)/w)
-        for (a,ta),(b,tb) in zip(half_section[8:],half_section[9:]):
-            if b <= ratio <= a and a>b:
-                f = ta+(tb-ta)*(a-ratio)/(a-b)
-                return base + (roof-base)*f
-        return roof
-
     # Draw the full shell in cross-sections, leaving a separate rear portal, lamps and glazing.
     stations = []
     for a,b in zip(sections,sections[1:]):
-        samples = max(1,math.ceil((b[0]-a[0])/.039))
+        spacing = .020 if a[0] < -2.75 else .039
+        samples = max(1,math.ceil((b[0]-a[0])/spacing))
         stations.extend(a[0]+(b[0]-a[0])*i/samples for i in range(samples))
     stations.append(sections[-1][0])
     coords = [(-half_section[0][0],half_section[0][1]),*half_section,
@@ -287,7 +281,10 @@ def build_van(root):
         a,b = k*n,(k+1)*n
         faces.extend((a+i,a+(i+1)%n,b+(i+1)%n,b+i) for i in range(n))
     faces.append(tuple(reversed(range(n))))
+    cab_skin = BVHTree.FromPolygons(verts,faces)
     shell = mesh("Rounded steel body and pressed cargo panels",van,verts,faces,paint)
+    for face in shell.data.polygons[:-1]:
+        face.use_smooth = True
     solidify = shell.modifiers.new("Stamped body sheet edge","SOLIDIFY")
     solidify.thickness,solidify.offset = .009,-1
     bpy.context.view_layer.objects.active = shell
@@ -297,17 +294,7 @@ def build_van(root):
         cut(shell,axle("Wheel opening die",van,(x,-1.12,tire_radius),(x,1.12,tire_radius),
                       [(0,.380),(1,.380)],black,64))
 
-    window = [(-3.909,1.210),(-3.868,1.354),(-3.630,1.559),(-3.314,1.791),
-              (-3.194,1.852),(-3.001,1.842),(-2.960,1.791),(-2.958,1.466),
-              (-2.988,1.387),(-3.063,1.361),(-3.722,1.204)]
-    for side in (-1,1):
-        cut(shell,profile("Side window opening die",van,window,side*.92,.36,black,.006))
-    wind = [(-4.021,-.642),(-4.011,-.688),(-3.889,-.732),(-3.289,-.724),
-            (-3.068,-.681),(-3.015,-.636),(-3.007,.635),(-3.074,.684),
-            (-3.285,.723),(-3.889,.732),(-4.011,.688),(-4.021,.642)]
-    cut(shell,extrude("Windscreen opening die",van,wind,1.09,2.06,black,.004))
-    for face in shell.data.polygons:
-        face.use_smooth = len(face.vertices)==4
+    wind_point = fit_cab_glazing(van,shell,cab_skin)
     bevel = shell.modifiers.new("Slight radius at panel cut-outs","BEVEL")
     bevel.limit_method,bevel.width,bevel.segments = "ANGLE",.003,2
     bevel.harden_normals = True
@@ -339,49 +326,16 @@ def build_van(root):
             face.use_smooth = True
         return item
 
-    # Shape glazing to the body and give both the windscreen and windows dark rubber surrounds.
-    wind_verts,wind_faces = [],[]
-    steps = 20
-    for i in range(steps+1):
-        t = i/steps
-        x = -4.024+1.024*t
-        width = .692+.048*math.sin(math.pi*t)
-        if i in (0,steps):
-            width -= .037
-        for j in range(19):
-            y = (j/18*2-1)*width
-            wind_verts.append((x,y,roof_at(x,y)-.004))
-    for i in range(steps):
-        a,b = i*19,(i+1)*19
-        wind_faces.extend((a+j,b+j,b+j+1,a+j+1) for j in range(18))
-    glass_mesh = mesh("Compound-curved laminated windscreen",van,wind_verts,wind_faces,glass)
-    for face in glass_mesh.data.polygons:
-        face.use_smooth = True
-    wind_seal = [(x,y,roof_at(x,y)+.002) for x,y in wind]
-    tube("Windscreen perimeter bead",van,[*wind_seal,wind_seal[0]],.009,black)
-    for y in (-.42,.16):
-        blade = [(-3.960,y,roof_at(-3.960,y)+.013),
-                 (-3.942,y+.19,roof_at(-3.942,y+.19)+.013),
-                 (-3.927,y+.41,roof_at(-3.927,y+.41)+.013)]
-        tube("Long windscreen wiper blade",van,blade,.0075,rubber)
-        tube("Windscreen wiper articulated arm",van,[(-4.026,y-.012,roof_at(-4.026,y-.012)+.016),
-             (-3.977,y+.073,roof_at(-3.977,y+.073)+.015),blade[1]],.0052,black)
-    vent_x, vent_y = -4.195, .218
-    intake = [(x,y,roof_at(x,y)+.003)
-              for x,y in [(vent_x-.045,vent_y-.165),(vent_x+.045,vent_y-.165),
-                          (vent_x+.045,vent_y+.165),(vent_x-.045,vent_y+.165)]]
-    mesh("Recessed offset cowl intake",van,intake,[(0,1,2,3)],panel_gap)
+    vent_x, vent_y = -4.245, -.205
+    intake = [wind_point(x,y,.003)
+              for x,y in [(vent_x-.041,vent_y-.149),(vent_x+.041,vent_y-.149),
+                          (vent_x+.041,vent_y+.149),(vent_x-.041,vent_y+.149)]]
+    mesh("Recessed offset hood intake",van,intake,[(0,1,2,3)],panel_gap)
     for i in range(12):
-        y = vent_y-.142+i*.026
-        tube("Flush louvre in offset cowl intake",van,
-             [(x,y,roof_at(x,y)+.006) for x in (vent_x-.034,vent_x,vent_x+.034)],.0025,bumper,8)
+        y = vent_y-.132+i*.024
+        tube("Flush louvre in offset hood intake",van,
+             [wind_point(x,y,.006) for x in (vent_x-.030,vent_x,vent_x+.030)],.0022,bumper,8)
     for side in (-1,1):
-        seal = [(x,side*(side_at(x,z)+.003),z) for x,z in window]
-        tube("Inset cab side window gasket",van,[*seal,seal[0]],.0095,black)
-        panel = [(x,side*(side_at(x,z)-.004),z) for x,z in window]
-        ring_fan("Translucent cabin side glass",panel,van,glass,side<0)
-        stitch_side("Vertical fixed quarterlight divider",side,[(-3.550,1.280),(-3.507,1.670)],black,.011)
-
         stitch_side("Cab door shut line",side,[(-3.914,1.209),(-3.995,1.084),(-4.067,.955),
                     (-4.061,.829),(-3.557,.724),(-3.444,.498),(-3.407,.367),(-2.611,.353),
                     (-2.561,.400),(-2.546,1.855),(-2.606,1.884),(-2.994,1.884)],panel_gap,.0038)
@@ -399,10 +353,11 @@ def build_van(root):
             body_side = side*(side_at(x,.431)+.005)
             box("Lower grey door rub panel",van,(x,body_side,.430),(width,.027,.185),bumper,.012)
 
-        arm_base = (-3.826,side*.946,1.289)
-        tube("Folding mirror arms",van,[arm_base,(-3.776,side*1.019,1.255),(-3.734,side*1.056,1.279)],
+        arm_base = (-3.829,side*.882,1.197)
+        box("Fixed mirror mounting foot",van,arm_base,(.117,.062,.121),bumper,.023,6)
+        tube("Folding mirror arms",van,[arm_base,(-3.799,side*.997,1.222),(-3.741,side*1.055,1.275)],
              .028,black,16)
-        box("Moulded mirror shell",van,(-3.747,side*1.052,1.352),(.167,.102,.224),bumper,.047)
+        box("Moulded mirror shell",van,(-3.747,side*1.052,1.352),(.167,.102,.224),bumper,.047,7)
         box("Inset reflective mirror glass",van,(-3.658,side*1.052,1.355),(.011,.076,.163),machined,.027)
 
         for x in (front_axle,rear_axle):
@@ -476,7 +431,7 @@ def build_van(root):
                 box("Fine rear lens prism",van,(rear_face(z)+.008,side*(.785+index*.014),z),
                     (.003,.0015,.043),material,.0005)
 
-    build_van_cab(van)
+    build_van_cab(van,wind_point)
     build_van_nose(van,body_surface)
 
     # Outer door skins receive the same metallic paint, and the inner skins
@@ -519,6 +474,146 @@ def build_van(root):
     return doors
 
 
+def rounded_outline(corners, corner_fraction=.18, spacing=.018):
+    """Sample straight edges and rounded corners of an aperture in its projection plane."""
+    corners = [Vector(point) for point in corners]
+    starts = [point.lerp(corners[i-1],corner_fraction) for i,point in enumerate(corners)]
+    ends = [point.lerp(corners[(i+1)%len(corners)],corner_fraction) for i,point in enumerate(corners)]
+    outline = []
+    for i,corner in enumerate(corners):
+        start,end = starts[i],ends[i]
+        samples = max(3,math.ceil(((corner-start).length+(end-corner).length)/spacing))
+        for j in range(samples):
+            t = j/samples
+            outline.append(start.lerp(corner,t).lerp(corner.lerp(end,t),t))
+        next_start = starts[(i+1)%len(corners)]
+        samples = max(1,math.ceil((next_start-end).length/spacing))
+        outline.extend(end.lerp(next_start,j/samples) for j in range(samples))
+    return outline
+
+
+def fit_cab_glazing(van,shell,skin):
+    # Windows, paint cut-outs and seals all come from the same projected
+    # aperture. Sampling the uncut shell keeps the curved A pillars continuous.
+    def wind_point(x,y,offset=0):
+        hit = skin.ray_cast((x,y,2.3),(0,0,-1),1.35)[0]
+        if hit is None:
+            raise ValueError(f"Windscreen projection outside cab: {x:.3f}, {y:.3f}")
+        return (x,y,hit.z+offset)
+
+    def side_point(x,z,offset=0):
+        hit = skin.ray_cast((x,1.18,z),(0,-1,0),.65)[0]
+        if hit is None:
+            raise ValueError(f"Side window projection outside cab: {x:.3f}, {z:.3f}")
+        return (x,hit.y+offset,z)
+
+    def install(name,outline,project,cutter,reverse=False):
+        center = sum(outline,Vector((0,0)))/len(outline)
+        n = len(outline)
+        # The cut is between the outer rubber lip and the glass-bearing flange.
+        # Both faces include the cut contour so interpolated triangles stay flush.
+        def ring(scale,offset):
+            return [project(*center.lerp(point,scale),offset) for point in outline]
+
+        cut(shell,cutter([tuple(center.lerp(point,.987)) for point in outline]))
+
+        def surface(part,verts,faces,mat):
+            if reverse:
+                faces = [tuple(reversed(face)) for face in faces]
+            item = mesh(f"{name} {part}",van,verts,faces,mat)
+            for polygon in item.data.polygons:
+                polygon.use_smooth = True
+            return item
+
+        def strips(inner,outer):
+            return [(i+inner,(i+1)%n+inner,(i+1)%n+outer,i+outer) for i in range(n)]
+
+        scales = [i*.953/16 for i in range(1,17)]
+        pane = [project(*center,-.0055)]
+        for scale in scales:
+            pane.extend(ring(scale,-.0055))
+        pane_faces = [(0,1+i,1+(i+1)%n) for i in range(n)]
+        for i in range(len(scales)-1):
+            pane_faces.extend(strips(1+(i+1)*n,1+i*n))
+        surface("curved glass",pane,pane_faces,glass)
+        surface("bonded black edge seal",ring(1.007,.0033)+ring(.987,.0034)+ring(.949,-.0045),
+                strips(0,n)+strips(n,2*n),window_seal)
+
+    wind = rounded_outline([
+        (-4.075,-.688),(-4.075,.688),(-3.940,.722),(-3.414,.710),
+        (-3.085,.654),(-3.033,.615),(-3.033,-.615),(-3.085,-.654),
+        (-3.414,-.710),(-3.940,-.722),
+    ])
+    install("Windscreen", wind, wind_point,
+            lambda shape: extrude("Windscreen opening die",van,shape,1.069,2.10,black),
+            reverse=True)
+
+    side_window = rounded_outline([
+        (-3.906,1.226),(-3.875,1.332),(-3.630,1.506),(-3.339,1.697),
+        (-3.148,1.797),(-3.047,1.805),(-2.985,1.734),(-2.980,1.417),
+        (-3.033,1.341),(-3.732,1.199),
+    ])
+    for side,label in ((-1,"Left"),(1,"Right")):
+        def on_side(x,z,offset):
+            _,y,_ = side_point(x,z,offset)
+            return (x,side*y,z)
+
+        install(f"{label} cab door window",side_window,on_side,
+                lambda shape: profile("Cab door window opening die",van,shape,side*.88,.32,black),
+                reverse=side<0)
+        divider = []
+        for i in range(25):
+            t = i/24
+            divider.append(on_side(-3.575+.038*t,1.222+.350*t,.002))
+        tube("Quarterlight division bar",van,divider,.0095,window_seal,12)
+
+        # Paint and glass free-space both need to be clear at the roof shoulder.
+        # Fail the build if a later aperture edit brings the two edges together.
+        outer_wind = [Vector(wind_point(*point)) for point in wind if side*point.y>0]
+        outer_side = [Vector(on_side(*point,0)) for point in side_window]
+        separation = min((a-b).length for a in outer_wind for b in outer_side)
+        if separation < .041:
+            raise ValueError(f"{label} A-pillar clearance is {separation*1000:.0f} mm")
+
+    cowl = rounded_outline([
+        (-4.145,-.697),(-4.145,.697),(-4.076,.713),(-4.047,.682),(-4.055,-.682),(-4.076,-.713),
+    ], .22)
+    center = Vector((-4.100,0))
+    verts = [wind_point(*center,.005)]
+    verts.extend(wind_point(*center.lerp(point,.5),.005) for point in cowl)
+    verts.extend(wind_point(*point,.004) for point in cowl)
+    n = len(cowl)
+    faces = [(0,1+(i+1)%n,1+i) for i in range(n)]
+    faces.extend((1+i,1+(i+1)%n,1+n+(i+1)%n,1+n+i) for i in range(n))
+    mesh("Moulded cowl and concealed wiper linkage",van,verts,faces,window_seal)
+
+    # Both blades park along the base at rest. The arm pivots are set in the
+    # cowl and each curved blade is sampled over the actual windshield skin.
+    for name,pivot,start,end in [
+        ("Driver",(-4.103,-.539),(-4.022,-.646),(-3.963,-.053)),
+        ("Passenger",(-4.103,.139),(-4.034,.005),(-3.988,.573)),
+    ]:
+        blade = []
+        for i in range(25):
+            t = i/24
+            x = start[0]+(end[0]-start[0])*t + .009*math.sin(t*math.pi)
+            y = start[1]+(end[1]-start[1])*t
+            blade.append(wind_point(x,y,.006))
+        tube(f"{name} wiper parked blade",van,blade,.0058,window_seal,12)
+        pivot_base = wind_point(*pivot,.005)
+        pivot_top = wind_point(*pivot,.023)
+        cylinder(f"{name} wiper pivot at cowl",van,pivot_base,pivot_top,.014,window_seal,20)
+        coupling = Vector(blade[12])
+        coupling.z += .004
+        arm = [pivot_top]
+        arm.append(tuple(Vector(pivot_top).lerp(coupling,.32)+Vector((0,0,.016))))
+        arm.append(tuple(Vector(pivot_top).lerp(coupling,.72)+Vector((0,0,.013))))
+        arm.append(coupling)
+        tube(f"{name} wiper articulated arm",van,arm,.005,window_seal,12)
+
+    return wind_point
+
+
 def build_van_wheel(parent,x,side,radius):
     wheel = node("Commercial road wheel",parent,(x,side*.807,radius))
     width = D["tireWidth"]
@@ -544,7 +639,7 @@ def build_van_wheel(parent,x,side,radius):
             v.append((r*math.cos(angle),outer+side*offset,r*math.sin(angle)))
     for ring in range(6):
         for i in range(n):
-            if ring in (3,) and 2 <= i%10 <= 6:
+            if ring == 3 and 2 <= i%10 <= 6:
                 continue
             a,b = ring*n,(ring+1)*n
             f.append((a+i,a+(i+1)%n,b+(i+1)%n,b+i))
@@ -561,32 +656,96 @@ def build_van_wheel(parent,x,side,radius):
         cylinder("Wheel fastening bolts",wheel,(x,outer+side*.015,z),(x,outer+side*.024,z),.0091,machined,6)
 
 
-def build_van_cab(parent):
+def build_van_cab(parent,wind_point):
     cockpit = node("CAB_INTERIOR",parent)
-    box("Broad textured dashboard",cockpit,(-3.449,0,1.095),(.503,1.616,.153),bumper,.060)
-    box("Raised speedometer hood",cockpit,(-3.342,.434,1.183),(.202,.366,.107),black,.049)
-    box("Center audio and heating stack",cockpit,(-3.210,0,1.055),(.142,.310,.270),black,.039)
-    box("Inset stereo control face",cockpit,(-3.130,0,1.117),(.019,.218,.081),steel,.011)
+    driver_y = -.432
+    # One moulded dashboard with a low, swept top and the cluster brow
+    # blended in above the steering column.
+    dash_sections = [(-3.842,1.230),(-3.737,1.247),(-3.615,1.234),
+                     (-3.468,1.201),(-3.338,1.155),(-3.296,1.067),
+                     (-3.305,.954),(-3.356,.888)]
+    verts = []
+    for x,z in dash_sections:
+        for i in range(35):
+            y = (i/34*2-1)*.827
+            arch = math.exp(-((y-driver_y)/.159)**4)
+            raised = .058*arch*math.exp(-((x+3.488)/.185)**2)
+            end_roll = (abs(y)/.827)**8
+            verts.append((x+.045*end_roll,y,z+raised-.059*end_roll))
+    faces = []
+    for j in range(len(dash_sections)-1):
+        a,b = j*35,(j+1)*35
+        faces.extend((a+i,b+i,b+i+1,a+i+1) for i in range(34))
+    dash = mesh("One-piece curved molded dashboard",cockpit,verts,faces,bumper)
+    for face in dash.data.polygons:
+        face.use_smooth = True
+
+    # The defroster tray closes the gap under the base of the glass and
+    # merges into the curved dashboard. Vent openings stay on this interior surface.
+    def defroster(x,y):
+        _,_,z = wind_point(x,y)
+        return (x,y,1.215+(z-1.215)*.20-.038*(abs(y)/.70)**6)
+
+    verts = [defroster(-4.077+i*.036,-.70+j*.035) for i in range(9) for j in range(41)]
+    faces = []
+    for i in range(8):
+        a,b = i*41,(i+1)*41
+        faces.extend((a+j,b+j,b+j+1,a+j+1) for j in range(40))
+    panel = mesh("Dash demister tray below windscreen",cockpit,verts,faces,window_seal)
+    for face in panel.data.polygons:
+        face.use_smooth = True
+    for y in (-.51,-.42,-.33,-.24,-.15,.15,.24,.33,.42,.51):
+        x,_,z = defroster(-3.916,y)
+        box("Recessed defroster grille slit",cockpit,(x,y,z+.001),(.043,.054,.002),panel_gap,.0008)
+
+    cluster = node("INSTRUMENT_CLUSTER",cockpit,(-3.316,driver_y,1.123))
+    box("Inset instrument cluster housing",cluster,(-.027,0,0),(.077,.282,.097),window_seal,.024,6)
+    for y in (-.076,.073):
+        cylinder("Recessed instrument dial",cluster,(.011,y,.004),(.016,y,.004),.041,steel,36)
+        tube("Instrument dial needle",cluster,[(.017,y,.004),(.017,y+.012,.027)],.0019,cream,6)
+    box("Central instrument information display",cluster,(.014,0,-.018),(.007,.041,.022),paint_dark,.004)
+    box("Center audio and heating console",cockpit,(-3.286,0,1.009),(.139,.309,.312),bumper,.047,7)
+    box("Inset radio control face",cockpit,(-3.213,0,1.074),(.014,.173,.081),panel_gap,.011)
+    box("Radio recessed display",cockpit,(-3.205,0,1.092),(.003,.107,.024),paint_dark,.004)
+    for y in (-.061,0,.061):
+        cylinder("Cab climate control knob",cockpit,(-3.209,y,.995),(-3.195,y,.995),.017,black,20)
+    for y in (-.727,-.128,.128,.727):
+        x,z = -3.313 if abs(y)>.5 else -3.212,1.111
+        box("Recessed vertical dash vent",cockpit,(x,y,z),(.028,.049,.110),window_seal,.012)
+        for j in range(5):
+            box("Vent vane",cockpit,(x+.016,y,z-.034+j*.017),(.007,.035,.005),steel,.0014)
+    box("Passenger glovebox and pull",cockpit,(-3.317,.463,1.004),(.036,.400,.174),bumper,.031)
+    box("Passenger glovebox pull recess",cockpit,(-3.297,.462,1.026),(.008,.065,.022),window_seal,.008)
+    tube("Gear shift lever",cockpit,[(-3.212,-.055,.941),(-3.165,-.063,.997),(-3.140,-.061,1.036)],.008,steel)
+    box("Gear shift handle",cockpit,(-3.139,-.061,1.048),(.045,.059,.062),window_seal,.022,6)
+
     for side in (-1,1):
-        box("Seat lower pedestal",cockpit,(-2.846,side*.469,.622),(.350,.382,.147),black,.044)
-        base = box("Fabric seat cushion",cockpit,(-2.929,side*.469,.752),(.479,.464,.164),seat_fabric,.065)
+        y = side*.469
+        box("Seat lower pedestal",cockpit,(-2.846,y,.622),(.350,.382,.147),black,.044)
+        base = box("Fabric seat cushion",cockpit,(-2.929,y,.752),(.479,.464,.164),seat_fabric,.065,7)
         base.rotation_euler.y = -.09
-        back = box("Tall sculpted seatback",cockpit,(-2.672,side*.469,1.026),(.171,.467,.465),seat_fabric,.071)
+        back = box("Tall sculpted seatback",cockpit,(-2.672,y,1.026),(.171,.467,.465),seat_fabric,.071,7)
         back.rotation_euler.y = .11
         for bias in (-.147,.147):
-            box("Upholstered seat side bolster",cockpit,(-2.738,side*.469+bias,.987),(.060,.107,.357),bumper,.030)
+            box("Upholstered seat side bolster",cockpit,(-2.738,y+bias,.987),(.060,.107,.357),seat_fabric,.030,6)
         for bias in (-.066,.066):
-            cylinder("Headrest mounting rods",cockpit,(-2.638,side*.469+bias,1.21),
-                     (-2.633,side*.469+bias,1.359),.008,machined,12)
-        box("Upholstered head restraint",cockpit,(-2.635,side*.469,1.401),(.146,.245,.152),seat_fabric,.047)
-    center = Vector((-3.165,.414,1.141))
-    ring = [center+Vector((.092*math.sin(i*math.tau/49),.171*math.cos(i*math.tau/49),.148*math.sin(i*math.tau/49))) for i in range(50)]
-    tube("Driver steering wheel rim",cockpit,ring,.015,black,14)
-    box("Steering wheel airbag and spokes",cockpit,center,(.077,.212,.102),bumper,.028)
-    for y in (-.655,-.192,.196,.658):
-        box("Dashboard ventilation outlet",cockpit,(-3.229,y,1.177),(.102,.093,.032),black,.014)
-    tube("Gear shift lever",cockpit,[(-3.125,0,.922),(-3.099,0,1.002),(-3.067,0,1.049)],.008,steel)
-    box("Gear shift handle",cockpit,(-3.067,0,1.059),(.039,.044,.046),black,.017)
+            cylinder("Headrest mounting rods",cockpit,(-2.638,y+bias,1.21),
+                     (-2.633,y+bias,1.359),.008,machined,12)
+        box("Upholstered head restraint",cockpit,(-2.635,y,1.401),(.146,.245,.144),seat_fabric,.056,8)
+
+    steering = node("STEERING_WHEEL",cockpit,(-3.190,driver_y,1.085))
+    ring = [( .068*math.sin(t*math.tau/72), .176*math.cos(t*math.tau/72), .163*math.sin(t*math.tau/72))
+            for t in range(73)]
+    tube("Driver steering wheel rim",steering,ring,.014,window_seal,16)
+    cylinder("Steering column to dash",steering,(-.138,0,-.031),(.015,0,0),.036,window_seal)
+    box("Steering wheel airbag",steering,(.014,0,-.004),(.053,.148,.112),bumper,.039,8)
+    for side in (-1,1):
+        tube("Steering wheel side spoke",steering,[(.008,side*.048,.014),(.004,side*.103,.037),
+             (.009,side*.158,.043)],.021,window_seal,14)
+    tube("Steering wheel lower spoke",steering,[(.009,0,-.040),(-.024,0,-.091),
+         (-.058,0,-.145)],.018,window_seal,14)
+    for y in (driver_y-.053,driver_y+.052,driver_y+.145):
+        box("Driver pedal",cockpit,(-3.603,y,.569),(.070,.048,.026),window_seal,.009)
 
 
 def build_van_nose(van, body):
@@ -647,21 +806,31 @@ def build_van_nose(van, body):
               (.405,.590),(-.405,.590),(-.518,.594),(-.482,.437)]
     skin("Black lower cooling air inlet",intake,panel_gap,.013,.005)
     for z,half in [(.738,.381),(.767,.458),(.797,.480),(.828,.484),(.322,.388),(.355,.419),
-                   (.390,.445),(.435,.452),(.541,.480),(.571,.494)]:
+                   (.390,.445),(.421,.452),(.571,.494)]:
         bar("Grille louvre slat",(-half,z),(half,z),.007,bumper,.022)
-    for y in (-.410,-.27,-.14,0,.14,.27,.41):
+    for side in (-1,1):
+        bar("Upper grille slit at number plate recess",(side*.247,.536),(side*.473,.536),.006,bumper,.022)
+    for y in (-.410,-.27,.27,.41):
         bar("Dark vertical lower grille support",(y,.357),(y,.566),.0045,black,.020)
+    for y in (-.14,0,.14):
+        bar("Lower grille support below licence plinth",(y,.357),(y,.429),.0045,black,.020)
+        bar("Lower grille support above licence plinth",(y,.551),(y,.566),.0045,black,.020)
     for y in (-.776,.776):
         ellipse("Recessed fog lamp pocket",y,.364,.076,.057,panel_gap,.014,.002)
         ellipse("Fog lamp silver rim",y,.365,.053,.046,machined,.019,.002)
         ellipse("Fog lamp glass",y,.365,.043,.037,lamp_clear,.025,.007)
 
-    # The chrome bar follows the grille; the center sweeps down into the V.
-    for side in (-1,1):
-        bar("Satin upper grille crossbar",(side*.475,.865),(side*.105,.848),.014,machined,.024)
-        bar("Chromed V badge surround",(side*.106,.848),(0,.758),.014,machined,.027)
-    ellipse("Circular inset badge bezel",0,.820,.043,.040,light,.032,.002)
-    ellipse("Round dark badge center",0,.820,.030,.028,bumper,.036,.002)
+    # The continental Opel fascia carries one broad chrome crossbar
+    # and a round inset badge over the same horizontal radiator grille.
+    crossbar = [(-.492,.850),(-.476,.820),(-.358,.811),(0,.805),
+                (.358,.811),(.476,.820),(.492,.850),(.465,.872),
+                (.325,.861),(0,.853),(-.325,.861),(-.465,.872)]
+    skin("Continental Opel satin grille crossbar",crossbar,machined,.021,.003)
+    ellipse("Round grille badge surround",0,.829,.057,.055,machined,.028,.007)
+    ellipse("Recess in grille badge",0,.829,.038,.037,panel_gap,.031,.004)
+    skin("Grille badge raised lightning stroke",
+         [(-.049,.833),(-.008,.842),(.017,.841),(.010,.831),(.049,.836),
+          (.008,.814),(-.016,.813),(-.009,.825),(-.051,.823)],machined,.038,.002)
     skin("Dark licence mounting plinth",[(-.230,.437),(.230,.437),(.230,.546),(-.230,.546)],bumper,.024,.002)
     skin("Inset plate face",[(-.189,.455),(.189,.455),(.189,.523),(-.189,.523)],cream,.028)
 

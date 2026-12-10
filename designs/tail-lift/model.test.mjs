@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { AnimationMixer, Box3, LoopOnce, Texture, Vector3 } from 'three'
+import { AnimationMixer, Box3, LoopOnce, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 globalThis.self = globalThis
@@ -82,6 +82,47 @@ test('两份米制 GLB 的安装基准、主要尺寸和动画同步', () => {
   close(van.point('DECK_TIP_BOTTOM').distanceTo(van.point('LIFT_PLATFORM')), Math.hypot(d.platformDepth, d.toeBottom))
   const deck = van.node('LIFT_PLATFORM').children.find(item => item.name.startsWith('Extruded_aluminium_platform'))
   close(new Box3().setFromObject(deck, true).getSize(new Vector3()).z, d.platformWidth, .001)
+})
+
+test('左舵驾驶位置、前挡和两侧车窗有连续玻璃，雨刷贴近前挡', () => {
+  van.at(0)
+  assert.equal(van.node('VAN_BODY').userData.drive, 'left-hand')
+  const wheel = van.point('STEERING_WHEEL')
+  const cluster = van.point('INSTRUMENT_CLUSTER')
+  // +X points to the rear, so the vehicle's left is +Z in the exported GLB.
+  assert.ok(wheel.z > .30 && cluster.z > .30)
+  close(wheel.z, cluster.z)
+  assert.ok(cluster.x < wheel.x)
+
+  const shell = van.node('Rounded_steel_body_and_pressed_cargo_panels')
+  const windscreen = van.node('Windscreen_curved_glass')
+  const topRay = (x, z) => new Raycaster(new Vector3(x, 2.1, z), new Vector3(0,-1,0))
+  for (const x of [-4, -3.62, -3.14]) {
+    for (const z of [-.56, 0, .56]) {
+      const [hit] = topRay(x, z).intersectObjects([windscreen, shell])
+      assert.equal(hit?.object, windscreen, `前挡 ${x}, ${z}`)
+    }
+  }
+  for (const [name, side] of [['Left', 1], ['Right', -1]]) {
+    const glass = van.node(`${name}_cab_door_window_curved_glass`)
+    const ray = new Raycaster(new Vector3(-3.40,1.43,side*1.1),new Vector3(0,0,-side))
+    assert.equal(ray.intersectObjects([glass, shell])[0]?.object, glass)
+  }
+  for (const name of ['Driver', 'Passenger']) {
+    const blade = van.node(`${name}_wiper_parked_blade`)
+    const middle = new Box3().setFromObject(blade, true).getCenter(new Vector3())
+    const point = new Vector3()
+    let samples = 0
+    for (let i = 0; i < blade.geometry.attributes.position.count; i++) {
+      blade.localToWorld(blade.getVertexPosition(i,point))
+      if (Math.abs(point.z - middle.z) > .030) continue
+      const [glass] = topRay(point.x, point.z).intersectObject(windscreen)
+      assert.ok(glass, `${name} wiper misses the windscreen`)
+      assert.ok(point.y - glass.point.y > 0 && point.y - glass.point.y < .028)
+      samples++
+    }
+    assert.ok(samples > 0)
+  }
 })
 
 test('搭接板齐平、落地接触与三个油缸的两端始终到位', () => {
