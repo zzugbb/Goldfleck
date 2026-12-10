@@ -24,5 +24,12 @@
 
 轴向为 Y 朝上、Z 为进深。各设备底面中心使用 `Device_*` 节点，下面的 `CAD_*` 节点保留原厂设备。水路、送风管和桥架各有独立组。运行 `node designs/hybrid-room/build-model.mjs` 可重建整房 GLB，运行 `node designs/cdu-loop/build-rack-overview.mjs --front-wiring` 可重建柜前近景。这两个命令需 Node.js 22.18 或更新版本。
 
+重建后可合并重复的几何缓冲区，保留设备分组、端口位置和原有网格。
+
+```sh
+node scripts/pack-glb.mjs designs/hybrid-room/room.glb
+node scripts/pack-glb.mjs designs/hybrid-room/rack-wiring-inspection.glb
+```
+
 - DGX GB300 NVL72 © NVIDIA Corporation，CC BY 4.0。[《液架》固定版本与模型说明](../liquid-rack/README.md)
 - XDU2300 Top © Vertiv，版本 `2026.10.14_02`，CC BY 4.0。[《供回》模型与接口说明](../cdu-loop/README.md) · [原厂固定版本 USD](https://huggingface.co/datasets/Vertiv/simready-assets/tree/3d05077747b7867ab998f55bfc6ac92fec41e356/XDU2300_Top)

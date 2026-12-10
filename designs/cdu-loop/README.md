@@ -35,6 +35,7 @@
 ```sh
 blender -b --factory-startup --python-exit-code 1 \
   --python designs/cdu-loop/convert_model.py -- /path/to/XDU2300_Top_main.usd designs/cdu-loop/cdu.glb
+node scripts/pack-glb.mjs designs/cdu-loop/cdu.glb
 ```
 
 从完整机柜资产更新概览和接管近景时，安装仓库依赖后在根目录运行。
@@ -42,4 +43,5 @@ blender -b --factory-startup --python-exit-code 1 \
 ```sh
 node designs/cdu-loop/build-rack-overview.mjs
 node designs/cdu-loop/build-rack-overview.mjs --inspection
+node scripts/pack-glb.mjs designs/cdu-loop/rack-inspection.glb
 ```

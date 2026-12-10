@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { packGlb, readGlb } from './pack-glb.mjs'
+
+function fixture(gltf, binary) {
+  const json = Buffer.from(JSON.stringify(gltf))
+  const metadata = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)])
+  const header = Buffer.alloc(20)
+  header.write('glTF')
+  header.writeUInt32LE(2, 4)
+  header.writeUInt32LE(28 + metadata.length + binary.length, 8)
+  header.writeUInt32LE(metadata.length, 12)
+  header.write('JSON', 16)
+  const binHeader = Buffer.alloc(8)
+  binHeader.writeUInt32LE(binary.length)
+  binHeader.write('BIN\0', 4)
+  return Buffer.concat([header, metadata, binHeader, binary])
+}
+
+test('合并重复几何时保留动画、实例和内嵌图像的引用', () => {
+  const position = Buffer.alloc(12)
+  position.writeFloatLE(1)
+  const time = Buffer.alloc(4)
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64')
+  const binary = Buffer.concat([position, position, time, image, Buffer.alloc((4 - image.length % 4) % 4)])
+  const source = fixture({
+    asset: { version: '2.0' },
+    extensionsUsed: ['EXT_mesh_gpu_instancing'],
+    buffers: [{ byteLength: binary.length }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 12 },
+      { buffer: 0, byteOffset: 12, byteLength: 12 },
+      { buffer: 0, byteOffset: 24, byteLength: 4 },
+      { buffer: 0, byteOffset: 28, byteLength: image.length },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 1, type: 'VEC3', min: [1, 0, 0], max: [1, 0, 0] },
+      { bufferView: 1, componentType: 5126, count: 1, type: 'VEC3', min: [1, 0, 0], max: [1, 0, 0] },
+      { bufferView: 2, componentType: 5126, count: 1, type: 'SCALAR', min: [0], max: [0] },
+    ],
+    scene: 0,
+    scenes: [{ nodes: [0, 1] }],
+    nodes: [
+      { mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 1 } } } },
+      {},
+    ],
+    meshes: [{ primitives: [{ mode: 0, attributes: { POSITION: 1 } }] }],
+    animations: [{
+      channels: [{ sampler: 0, target: { node: 1, path: 'translation' } }],
+      samplers: [{ input: 2, output: 1 }],
+    }],
+    images: [{ mimeType: 'image/png', bufferView: 3 }],
+  }, binary)
+
+  const packed = packGlb(source)
+  const { gltf, binary: payload } = readGlb(packed)
+  assert.equal(gltf.bufferViews.length, 3)
+  assert.equal(gltf.accessors.length, 2)
+  assert.equal(gltf.meshes[0].primitives[0].attributes.POSITION, 0)
+  assert.equal(gltf.nodes[0].extensions.EXT_mesh_gpu_instancing.attributes.TRANSLATION, 0)
+  assert.deepEqual(gltf.animations[0].samplers[0], { input: 1, output: 0 })
+  assert.deepEqual(gltf.animations[0].channels[0].target, { node: 1, path: 'translation' })
+  const view = gltf.bufferViews[gltf.images[0].bufferView]
+  assert.deepEqual(payload.subarray(view.byteOffset, view.byteOffset + view.byteLength), image)
+  assert.deepEqual(packGlb(packed), packed)
+})
