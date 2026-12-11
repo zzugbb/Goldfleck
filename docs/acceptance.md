@@ -1,5 +1,17 @@
 # 验收记录
 
+## 2026-12-11 · 开源仓库复核
+
+本次核对的是 `d085990` 对应的公开仓库和线上站点。当时本地与远程 `main` 一致，工作区干净。[对应提交](https://github.com/zzugbb/Goldfleck/commit/d0859900b80e0b6c03c88e5201b6a87ce749ec1c) · [CI 与部署记录](https://github.com/zzugbb/Goldfleck/actions/runs/48712318547)
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| GitHub 仓库 | 公开状态、项目简介、演示网址和 6 个 Topics 正常。基线包含 219 条归属 `zzugbb` 的提交。GitHub 问题选择页显示三个 Issue 模板和私密漏洞报告入口。 |
+| README | 桌面主图宽 700 像素，在 390 像素视口下缩至 309 像素。两个代表作链接正常显示。演示、CI 和许可证三个徽章均可访问。 |
+| 文档与授权 | 41 份 Markdown 中的 54 个仓库内链接和锚点有效。GitHub 正确识别 Apache-2.0，NVIDIA 和 Vertiv 的固定版本来源链接可访问。 |
+| CI 与 GitHub Pages | 75 项测试通过，构建和部署成功。线上 56 个页面入口均可访问，25 个 GLB 下载资源返回的文件头均为 `glTF`。 |
+| 浏览器交互 | 在 Chrome 实测筛选、打开《快接》、切换三维近景、下载模型和返回目录。返回后保留关键词、GLB 筛选和卡片定位。390 × 844 窄屏模拟中，作品深链接和三维近景正常。 |
+
 ## 2026-12-11 · 公开演示基线
 
 以 `c46bc25` 发布的站点为基线。本次同时检查本地 Pages 构建和线上体验。[构建与发布记录](https://github.com/zzugbb/Goldfleck/actions/runs/48706324724) · [线上演示](https://zzugbb.github.io/Goldfleck/)
