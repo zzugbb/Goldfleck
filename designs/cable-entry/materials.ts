@@ -17,7 +17,7 @@ export const material = {
   steel: finish('Galvanized steel', '#a6aca6', .43, .52),
   dark: finish('Dark graphite powder coat', '#3e514c', .55, .25), gasket: finish('EPDM gasket', '#293230', .91),
   duct: finish('Graphite buried conduit', '#303335', .5), ductCut: finish('Graphite conduit cut edge', '#686b65', .62),
-  copper: finish('Tinned copper', '#b17b52', .47, .57), gray: finish('Cable jacket graphite', '#373b3e', .62),
+  copper: finish('Copper compression terminal', '#b17b52', .47, .57), gray: finish('Cable jacket graphite', '#373b3e', .62),
   rubber: finish('Cable jacket black', '#25272a', .66), bands: [
     finish('Brown index sleeve', '#99614b'), finish('Black index sleeve', '#2a2e32'),
     finish('Grey index sleeve', '#a0a29b'), finish('Blue index sleeve', '#63859b'),

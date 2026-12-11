@@ -12,8 +12,8 @@ const surround = .008
 function cutDepth(x: number, y: number) {
   const long = Math.sin(x * 10.4 + y * 14.2) * .008 + Math.sin(x * 21.7 - y * 9.0) * .006
   const clods = Math.sin(x * 60.3 + y * 21.0) * Math.cos(y * 51.4 - x * 11.3) * .009
-  const distance = Math.min(x - site.left, site.right - x, Math.abs(Math.abs(x) - vaultOuterX), y - site.bottom, beddingBottom - y)
-  return (long + clods) * Math.min(Math.max(distance / .05, 0), 1) - .013
+  const distance = Math.min(x - site.left, site.right - x, Math.abs(Math.abs(x) - vaultOuterX - surround), y - site.bottom, beddingBottom - y)
+  return (long + clods - .013) * Math.min(Math.max(distance / .05, 0), 1)
 }
 
 function earth(parent: Group, name: string, x1: number, x2: number, back: number, front: number, isCutFace = false, top = beddingBottom) {

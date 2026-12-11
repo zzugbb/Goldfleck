@@ -47,7 +47,9 @@ button:focus-visible, a:focus-visible, canvas:focus-visible {
 .view-controls button, #back-overview { min-height: 39px; padding: 5px 13px; border: 0; background: transparent; font-size: 13px; color: #423e34; white-space: nowrap; }
 .view-controls button { border-radius: 4px; }
 .view-controls button + button { border-left: 1px solid #c3bbac; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.view-controls button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.view-controls button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.view-controls button:has(+ #turn-view[hidden]) { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.view-controls button:disabled { color: #746d60; }
 .view-controls button[aria-pressed="true"] { background: var(--amber); color: white; }
 #back-overview { border: 1px solid #a39d90; border-radius: 5px; background: #f5f3ed; pointer-events: auto; }
 .model-marks { pointer-events: none; z-index: 1; }

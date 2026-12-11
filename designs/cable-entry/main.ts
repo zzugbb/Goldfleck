@@ -7,11 +7,13 @@ const markLayer = document.querySelector<HTMLElement>('#model-marks')!
 const list = document.querySelector<HTMLOListElement>('#stations')!
 const viewNote = document.querySelector<HTMLElement>('#view-note')!
 const backOverview = document.querySelector<HTMLButtonElement>('#back-overview')!
+const turnView = document.querySelector<HTMLButtonElement>('#turn-view')!
 const backList = document.querySelector<HTMLButtonElement>('#back-list')!
 const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')]
 const stacked = matchMedia('(max-width: 720px)')
 let view: View = 'surface'
 let active: StationId | null = null
+let rear = false
 let show: Awaited<ReturnType<typeof mountScene>> | undefined
 
 const rows = stations.map(station => {
@@ -58,6 +60,9 @@ const rows = stations.map(station => {
 function update() {
   canvasHost.dataset.view = view
   canvasHost.dataset.station = active ?? 'overview'
+  canvasHost.dataset.angle = rear ? 'rear' : 'front'
+  turnView.setAttribute('aria-pressed', String(rear))
+  turnView.hidden = active === 'vault'
   for (const entry of rows) {
     const open = entry.station.id === active
     entry.row.dataset.active = String(open)
@@ -67,7 +72,8 @@ function update() {
   }
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.view === view))
   const station = stations.find(entry => entry.id === active)
-  viewNote.textContent = station ? `${station.code} · ${station.name}` : 'FE-01 · 备用电源接入'
+  const label = station ? `${station.code} · ${station.name}` : 'FE-01 · 备用电源接入'
+  viewNote.textContent = rear ? `${label} · 背面` : label
   backOverview.hidden = active === null
   backList.hidden = !active || !stacked.matches
 }
@@ -75,19 +81,29 @@ function update() {
 function select(id: StationId) {
   active = id
   view = 'section'
+  if (id === 'vault') rear = false
   update()
-  show?.(view, active)
+  show?.(view, active, rear)
 }
 
 function overview(nextView: View, restoreFocus = false) {
   view = nextView
   active = null
+  if (!restoreFocus) rear = false
   update()
-  show?.(view, active)
-  if (restoreFocus) viewButtons.find(button => button.dataset.view === view)?.focus()
+  show?.(view, active, rear)
+  if (restoreFocus) {
+    const focus = rear ? turnView : viewButtons.find(button => button.dataset.view === view)
+    focus?.focus()
+  }
 }
 
 for (const button of viewButtons) button.addEventListener('click', () => overview(button.dataset.view as View))
+turnView.addEventListener('click', () => {
+  rear = !rear
+  update()
+  show?.(view, active, rear)
+})
 backOverview.addEventListener('click', () => overview(view, true))
 backList.addEventListener('click', () => {
   const button = rows.find(entry => entry.station.id === active)?.button
@@ -108,7 +124,8 @@ function moveMarkers(markers: Marker[]) {
 update()
 mountScene(canvasHost, moveMarkers, select).then(changeView => {
   show = changeView
-  show(view, active, false)
+  show(view, active, rear, false)
+  turnView.disabled = false
   canvasHost.dataset.renderState = 'ready'
   canvasHost.removeAttribute('aria-busy')
   sceneStatus.hidden = true

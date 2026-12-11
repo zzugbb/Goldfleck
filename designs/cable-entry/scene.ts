@@ -1,12 +1,12 @@
 import {
-  ACESFilmicToneMapping, CanvasTexture, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, Object3D,
+  ACESFilmicToneMapping, CanvasTexture, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, Object3D,
   PerspectiveCamera, PCFSoftShadowMap, PlaneGeometry, PMREMGenerator, Raycaster, Scene,
-  ShadowMaterial, Spherical, Vector2, Vector3, WebGLRenderer,
+  Spherical, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { site, stations, vaultOuterZ, type StationId, type View } from './data'
+import { rearSleeveAnchor, site, stations, vaultOuterZ, type StationId, type View } from './data'
 
 type Pose = { target: Vector3; position: Vector3; size: number }
 export type Marker = { id: StationId; left: number; top: number; visible: boolean }
@@ -19,7 +19,16 @@ const stationName = new Map(stations.map(station => [station.node as string, sta
 const isVisible = (node: Object3D): boolean => node.visible && (!node.parent || isVisible(node.parent))
 const modelUrl = new URL('./cable-entry.glb', import.meta.url)
 
-function poseFor(view: View, station: StationId | null): Pose {
+function poseFor(view: View, station: StationId | null, rear: boolean): Pose {
+  if (rear && station === 'wall') {
+    const target = new Vector3(...rearSleeveAnchor)
+    target.y -= .12
+    return { target, position: target.clone().add(new Vector3(-.07, .23, -2.39)), size: 1.60 }
+  }
+  if (rear && station === 'generator') {
+    const target = new Vector3(-3.10, .84, -.98)
+    return { target, position: target.clone().add(new Vector3(-.52, .49, -3.75)), size: 3.02 }
+  }
   const detail = stations.find(entry => entry.id === station)
   if (detail) {
     const target = new Vector3(...detail.target)
@@ -27,6 +36,7 @@ function poseFor(view: View, station: StationId | null): Pose {
   }
   const target = new Vector3((site.left + site.right) / 2, .25, -.16)
   const offset = view === 'surface' ? new Vector3(2.88, 3.47, 14.0) : new Vector3(1.44, 2.27, 14.0)
+  if (rear) offset.set(-.50, 2.98, -14.0)
   return { target, position: target.clone().add(offset), size: 8.96 }
 }
 
@@ -71,24 +81,23 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   model.traverse(node => {
     if (node instanceof Mesh) node.castShadow = node.receiveShadow = true
   })
-  const floor = new Mesh(new PlaneGeometry(50, 50), new ShadowMaterial({ color: new Color('#484039'), opacity: .115 }))
-  floor.rotation.x = -Math.PI / 2
-  floor.position.y = site.bottom - .014
-  floor.receiveShadow = true
-  scene.add(floor)
+  // The display pedestal casts a soft contact shadow. Directional shadows remain on the physical parts.
   const contactArt = document.createElement('canvas')
-  contactArt.width = contactArt.height = 256
+  contactArt.width = 384
+  contactArt.height = 128
   const context = contactArt.getContext('2d')!
-  const fade = context.createRadialGradient(128, 128, 46, 128, 128, 125)
-  fade.addColorStop(0, 'rgba(62,43,24,0.34)')
-  fade.addColorStop(.55, 'rgba(62,43,24,0.18)')
-  fade.addColorStop(1, 'rgba(62,43,24,0)')
-  context.fillStyle = fade
-  context.fillRect(0, 0, 256, 256)
-  const contact = new Mesh(new PlaneGeometry(11.2, 4.35), new MeshBasicMaterial({
+  const pixels = context.createImageData(contactArt.width, contactArt.height)
+  for (let y = 0; y < contactArt.height; y++) for (let x = 0; x < contactArt.width; x++) {
+    const dx = Math.max(0, Math.abs(x - 192) - 139)
+    const dy = Math.max(0, Math.abs(y - 64) - 30)
+    const strength = Math.max(0, 1 - Math.hypot(dx / 44, dy / 31)) ** 2
+    const index = (y * contactArt.width + x) * 4
+    pixels.data.set([48, 36, 23, Math.round(strength * 118)], index)
+  }
+  context.putImageData(pixels, 0, 0)
+  const contact = new Mesh(new PlaneGeometry(10.34, 4.46), new MeshBasicMaterial({
     map: new CanvasTexture(contactArt), transparent: true, depthWrite: false, toneMapped: false,
   }))
-  contact.position.set((site.left + site.right) / 2, site.bottom - .010, 0)
   contact.rotation.x = -Math.PI / 2
   scene.add(contact)
 
@@ -98,7 +107,7 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   controls.minPolarAngle = .22
   controls.maxPolarAngle = 1.60
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  let view: View = 'surface', current: StationId | null = null
+  let view: View = 'surface', current: StationId | null = null, rear = false
   let width = 1, height = 1, frame = 0
   let animation: number | undefined
   let size = 8.96, distance = 14
@@ -112,6 +121,7 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
     id: station.id,
     surface: model.getObjectByName(`${station.node}_Surface_Anchor`),
     section: model.getObjectByName(`${station.node}_Section_Anchor`),
+    rear: model.getObjectByName(`${station.node}_Rear_Anchor`),
   }))
 
   function render() {
@@ -136,7 +146,7 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
     renderer.render(scene, camera)
     onMarkers(anchors.map(anchor => {
       const anchorView = view === 'section' && (anchor.id === 'vault' || current === anchor.id) ? 'section' : 'surface'
-      const point = anchor[anchorView]
+      const point = rear && anchor.rear ? anchor.rear : anchor[anchorView]
       const visible = !!point && (!current || anchor.id === current)
       if (visible) point.getWorldPosition(anchorPosition)
       projected.copy(anchorPosition).project(camera)
@@ -165,29 +175,39 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   controls.addEventListener('change', queueRender)
-  controls.addEventListener('start', () => {
-    if (animation !== undefined) cancelAnimationFrame(animation)
+  controls.addEventListener('start', stopMotion)
+
+  function limitZoom(reference: number) {
+    controls.minDistance = reference * .39
+    controls.maxDistance = reference * 1.5
+  }
+
+  function stopMotion() {
+    if (animation === undefined) return
+    cancelAnimationFrame(animation)
     animation = undefined
-  })
+    limitZoom(distance)
+  }
 
   function move(pose: Pose, animate: boolean) {
-    if (animation !== undefined) cancelAnimationFrame(animation)
+    stopMotion()
     const nextDistance = pose.position.distanceTo(pose.target)
-    const limitZoom = () => {
-      controls.minDistance = nextDistance * .39
-      controls.maxDistance = nextDistance * 1.5
-    }
     if (!animate || reduceMotion.matches) {
       camera.position.copy(pose.position)
       controls.target.copy(pose.target)
       size = pose.size
       distance = nextDistance
-      limitZoom()
+      limitZoom(nextDistance)
       controls.update()
       queueRender()
       return
     }
-    const origin = camera.position.clone(), target = controls.target.clone()
+    const target = controls.target.clone()
+    const origin = new Spherical().setFromVector3(camera.position.clone().sub(target))
+    const destination = new Spherical().setFromVector3(pose.position.clone().sub(pose.target))
+    const angle = destination.theta - origin.theta
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+    const orbit = new Spherical()
     const startSize = size, startDistance = distance
     controls.minDistance = 0
     controls.maxDistance = Infinity
@@ -195,11 +215,13 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
     const tick = (now: number) => {
       const time = Math.min(1, (now - started) / 360)
       const eased = 1 - (1 - time) ** 3
-      camera.position.lerpVectors(origin, pose.position, eased)
       controls.target.lerpVectors(target, pose.target, eased)
+      orbit.set(origin.radius + (destination.radius - origin.radius) * eased,
+        origin.phi + (destination.phi - origin.phi) * eased, origin.theta + turn * eased)
+      camera.position.setFromSpherical(orbit).add(controls.target)
       size = startSize + (pose.size - startSize) * eased
       distance = startDistance + (nextDistance - startDistance) * eased
-      if (time === 1) limitZoom()
+      if (time === 1) limitZoom(nextDistance)
       controls.update()
       queueRender()
       animation = time < 1 ? requestAnimationFrame(tick) : undefined
@@ -228,8 +250,7 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
     const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-']
     if (!keys.includes(event.key)) return
     event.preventDefault()
-    if (animation !== undefined) cancelAnimationFrame(animation)
-    animation = undefined
+    stopMotion()
     const orb = new Spherical().setFromVector3(camera.position.clone().sub(controls.target))
     if (event.key === 'ArrowLeft') orb.theta -= .10
     if (event.key === 'ArrowRight') orb.theta += .10
@@ -242,24 +263,27 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
     queueRender()
   })
 
-  function show(nextView: View, station: StationId | null, animate = true) {
+  function show(nextView: View, station: StationId | null, fromRear: boolean, animate = true) {
     view = nextView
     current = station
+    rear = fromRear
+    contact.position.set((site.left + site.right) / 2, site.bottom - .009, view === 'surface' ? 0 : -.51)
+    contact.scale.y = view === 'surface' ? 1 : .71
     model.traverse(node => {
       if (sectionHidden.has(node.name)) node.visible = view === 'surface'
     })
-    const cutRisers = station === 'generator' || station === 'wall'
+    const cutRisers = !rear && (station === 'generator' || station === 'wall')
     const inlet = model.getObjectByName('Duct_inlet_Front')
     const outlet = model.getObjectByName('Duct_outlet_Front')
     if (inlet) inlet.visible = !cutRisers || station !== 'generator'
     if (outlet) outlet.visible = !cutRisers || station !== 'wall'
     const generatorCover = model.getObjectByName('Generator_Cabinet_Cover')
     const buildingCover = model.getObjectByName('Building_Cabinet_Cover')
-    if (generatorCover) generatorCover.visible = station !== 'generator'
-    if (buildingCover) buildingCover.visible = station !== 'wall'
-    move(poseFor(view, station), animate)
+    if (generatorCover) generatorCover.visible = station !== 'generator' || rear
+    if (buildingCover) buildingCover.visible = station !== 'wall' || rear
+    move(poseFor(view, station, rear), animate)
   }
   resize()
-  show(view, current, false)
+  show(view, current, false, false)
   return show
 }

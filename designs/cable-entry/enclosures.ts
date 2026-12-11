@@ -1,5 +1,6 @@
-import { CylinderGeometry, Group, Shape, TorusGeometry } from 'three'
-import { generator, wall, type Point } from './data.ts'
+import { BoxGeometry, CylinderGeometry, Group, Path, Shape, TorusGeometry } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { buildingShell, generator, wall, type Point } from './data.ts'
 import { bolt, box, collar, extrude, group, hole, mesh, rect } from './geometry.ts'
 import { material as mat } from './materials.ts'
 
@@ -12,21 +13,59 @@ function foldedPanels(parent: Group, left: number, right: number, bottom: number
   }
 }
 
-function generatorDoor(parent: Group, left: number, right: number, z: number, facing: 1 | -1, louvered = false) {
+type Door = { left: number; right: number; vent?: boolean }
+const doorY = .948
+const ventY = doorY + .025
+const doorVentHeight = .812
+const endVentHeight = .449
+const endVentWidth = .655
+const endVentY = 1.065
+
+function portal(outline: Shape, x: number, y: number, width: number, height: number) {
+  const cutout = new Path()
+  rect(cutout, x, y, width, height)
+  outline.holes.push(cutout)
+}
+
+function ventFrame(parent: Group, at: Point, rotation: number, width: number, height: number, blades: number) {
+  const vent = group(parent, 'Louvre and recessed plenum', at)
+  vent.rotation.y = rotation
+  for (const sign of [-1, 1]) {
+    box(vent, 'Folded louvre side jamb', [sign * (width / 2 - .010), 0, -.004], [.020, height, .084], mat.steelLight, .003)
+    box(vent, 'Louvre head and sill return', [0, sign * (height / 2 - .012), -.005], [width - .020, .023, .086], mat.ivory, .004)
+  }
+  const pitch = (height - .045) / blades
+  for (let i = 0; i < blades; i++) {
+    const y = height / 2 - .0225 - (i + .5) * pitch
+    box(vent, 'Sloping sheet metal louvre blade', [0, y, -.006], [width - .039, .006, .054], mat.ivory, .0014).rotation.x = .53
+    box(vent, 'Folded louvre blade hem', [0, y - .014, .015], [width - .039, .008, .010], mat.cladding, .002).rotation.x = .53
+  }
+  const wires = []
+  const gauge = .0022, cell = .022
+  for (let x = -width / 2 + .024; x < width / 2 - .020; x += cell) {
+    wires.push(new BoxGeometry(gauge, height - .052, gauge).translate(x, 0, -.053))
+  }
+  for (let y = -height / 2 + .035; y < height / 2 - .026; y += cell) {
+    wires.push(new BoxGeometry(width - .044, gauge, gauge).translate(0, y, -.053))
+  }
+  const meshScreen = mergeGeometries(wires)
+  wires.forEach(wire => wire.dispose())
+  if (meshScreen) mesh(vent, 'Open wire screen behind louvre blades', meshScreen, mat.frameShade)
+  box(vent, 'Recessed acoustic baffle', [0, 0, -.139], [width - .049, height - .061, .023], mat.lid, .005)
+}
+
+function generatorDoor(parent: Group, { left, right, vent }: Door, z: number, facing: 1 | -1) {
   const panel = group(parent, facing === -1 ? 'Rear service door assembly' : 'Front service door assembly')
-  const x = (left + right) / 2, width = right - left, y = .948
-  box(panel, 'Weather seal around door rebate', [x, y, z + facing * .004], [width, 1.109, .027], mat.gasket, .011)
-  box(panel, 'Folded door panel', [x, y, z + facing * .023], [width - .020, 1.087, .036], mat.ivory, .009)
-  if (louvered) {
-    box(panel, 'Recessed dark acoustic grille', [x, y + .025, z + facing * .044], [width - .092, .828, .017], mat.lid, .014)
-    for (let i = 0; i < 15; i++) {
-      const top = y + .395 - i * .052
-      box(panel, 'Formed angled louvre', [x, top, z + facing * .051], [width - .109, .023, .050], mat.ivory, .004).rotation.x = facing * .36
-    }
-    for (const side of [-1, 1]) {
-      box(panel, 'Louvre frame return', [x + side * (width / 2 - .057), y + .024, z + facing * .053], [.020, .823, .032], mat.steelLight, .003)
-    }
+  const x = (left + right) / 2, width = right - left
+  if (vent) {
+    const door = new Shape()
+    rect(door, 0, 0, width - .020, 1.087)
+    portal(door, 0, ventY - doorY, width - .116, doorVentHeight)
+    extrude(panel, 'Folded door with louvre aperture', door, .033, [x, doorY, z + (facing === 1 ? .008 : -.041)], mat.ivory)
+    ventFrame(panel, [x, ventY, z + facing * .046], facing === 1 ? 0 : Math.PI, width - .107, doorVentHeight, 15)
   } else {
+    box(panel, 'Weather seal around door rebate', [x, doorY, z + facing * .004], [width, 1.109, .027], mat.gasket, .011)
+    box(panel, 'Folded door panel', [x, doorY, z + facing * .023], [width - .020, 1.087, .036], mat.ivory, .009)
     foldedPanels(panel, left + .040, right - .045, .438, 1.439, z + facing * .042, facing)
   }
   for (const top of [.554, 1.345]) {
@@ -36,11 +75,9 @@ function generatorDoor(parent: Group, left: number, right: number, z: number, fa
       [hingeX - facing * .002, top, z + facing * .064])
     for (const dx of [-.022, .023]) bolt(panel, [hingeX + dx, top, z + facing * .063], .0053).rotation.x = Math.PI / 2
   }
-  if (!louvered) {
-    const handleX = facing > 0 ? right - .049 : left + .049
-    box(panel, 'Flush lock bezel', [handleX, y, z + facing * .061], [.039, .096, .013], mat.gasket, .005)
-    box(panel, 'Lock paddle', [handleX, y + .008, z + facing * .070], [.020, .067, .014], mat.steelLight, .004)
-  }
+  const lockX = facing > 0 ? right - .046 : left + .046
+  box(panel, 'Flush lock bezel', [lockX, doorY, z + facing * .050], [.030, .083, .015], mat.gasket, .006)
+  box(panel, 'Lock paddle', [lockX, doorY + .008, z + facing * .059], [.018, .054, .012], mat.steelLight, .003)
 }
 
 export function buildGeneratorContext(parent: Group) {
@@ -60,7 +97,17 @@ export function buildGeneratorContext(parent: Group) {
   }
   box(enclosure, 'Cast concrete riser upstand', [generator.x, .098, -.219], [.448, .196, .220], mat.concrete, .012)
   box(enclosure, 'Acoustic enclosure lower rail', [x, .339, z], [length, .074, depth], mat.ivory, .007)
-  box(enclosure, 'Acoustic enclosure shell', [x, 1.003, z], [length - .044, 1.318, depth - .026], mat.ivory, .016)
+  const frontDoors: Door[] = [{ left: left + .094, right: left + .970 }, { left: left + .994, right: right - .733, vent: true }]
+  const rearDoors: Door[] = [{ left: left + .084, right: left + 1.23, vent: true }, { left: left + 1.269, right: right - .078 }]
+  for (const [facing, skinZ, doors] of [[1, front, frontDoors], [-1, rear, rearDoors]] as const) {
+    const skin = new Shape()
+    rect(skin, 0, 0, length - .034, 1.288)
+    for (const door of doors) {
+      if (door.vent) portal(skin, (door.left + door.right) / 2 - x, ventY - 1.003, door.right - door.left - .121, doorVentHeight - .013)
+    }
+    extrude(enclosure, 'Enclosure side skin with louvre opening', skin, .027, [x, 1.003, skinZ + (facing === 1 ? -.029 : .002)], mat.ivory)
+    for (const door of doors) generatorDoor(enclosure, door, skinZ, facing)
+  }
   for (const edgeZ of [rear, front]) {
     for (const edgeX of [left + .027, right - .026]) {
       box(enclosure, 'Folded corner upright', [edgeX, .992, edgeZ], [.056, 1.268, .045], mat.ivory, .008)
@@ -68,18 +115,14 @@ export function buildGeneratorContext(parent: Group) {
     box(enclosure, 'Continuous lower edge flashing', [x, .398, edgeZ], [length, .038, .061], mat.ivory, .005)
     box(enclosure, 'Drip edge above service panels', [x, 1.540, edgeZ], [length + .030, .044, .070], mat.ivory, .007)
   }
-  generatorDoor(enclosure, left + .094, left + .970, front, 1)
-  generatorDoor(enclosure, left + .994, right - .733, front, 1, true)
-  generatorDoor(enclosure, left + .084, left + 1.23, rear, -1, true)
-  generatorDoor(enclosure, left + 1.269, right - .078, rear, -1)
-
   for (const side of [-1, 1]) {
     const edgeX = side < 0 ? left : right
-    box(enclosure, 'Rebated end panel', [edgeX, .955, z], [.032, 1.107, depth - .107], mat.ivory, .009)
-    box(enclosure, 'Shadow line behind end vent', [edgeX + side * .018, 1.065, z], [.025, .449, .655], mat.lid, .009)
-    for (let i = 0; i < 9; i++) {
-      box(enclosure, 'Pressed end-wall louvre', [edgeX + side * .033, 1.247 - i * .045, z], [.048, .022, .624], mat.ivory, .003).rotation.z = side * .34
-    }
+    const endPanel = new Shape()
+    rect(endPanel, 0, 0, depth - .014, 1.257)
+    portal(endPanel, 0, endVentY - .955, endVentWidth - .008, endVentHeight - .008)
+    extrude(enclosure, 'Capped end panel with open vent aperture', endPanel, .029,
+      [edgeX + (side === 1 ? -.017 : -.012), .955, z], mat.ivory).rotation.y = Math.PI / 2
+    ventFrame(enclosure, [edgeX + side * .026, endVentY, z], side * Math.PI / 2, endVentWidth, endVentHeight, 8)
     for (const localZ of [z - .365, z + .365]) {
       for (const height of [.465, 1.426]) bolt(enclosure, [edgeX + side * .021, height, localZ], .008).rotation.z = Math.PI / 2
     }
@@ -88,11 +131,6 @@ export function buildGeneratorContext(parent: Group) {
   for (const seam of [left + .63, right - .61]) {
     box(enclosure, 'Seamed roof panel overlap', [seam, 1.723, z], [.019, .010, depth + .046], mat.ivory, .004)
   }
-}
-
-export const buildingShell = {
-  x: 2.480, width: 1.61, back: -.548, front: -.221, base: .253, top: 2.046,
-  sleeveX: wall.x + .15, sleeveY: wall.terminalY + .182,
 }
 
 export function buildBuildingContext(parent: Group) {

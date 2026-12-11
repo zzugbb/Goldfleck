@@ -24,9 +24,10 @@
           <div class="viewport">
             <div class="canvas-host" id="scene" data-render-state="loading" aria-busy="true"></div>
             <div class="model-tools">
-              <div class="view-controls" role="group" aria-label="模型剖切方式">
+              <div class="view-controls" role="group" aria-label="模型视图">
                 <button type="button" data-view="surface" aria-pressed="true">地表</button>
                 <button type="button" data-view="section" aria-pressed="false">地下剖面</button>
+                <button type="button" id="turn-view" aria-pressed="false" disabled>背面</button>
               </div>
               <button type="button" id="back-overview" hidden>回到全线 <span aria-hidden="true">↗</span></button>
             </div>

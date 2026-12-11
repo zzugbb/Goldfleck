@@ -13,6 +13,13 @@ export const duct = { y: -0.670, outer: 0.080, inner: 0.068, bend: 0.360 }
 export const cable = { radius: 0.014, lanes: [-0.0465, -0.0155, 0.0155, 0.0465] }
 export const generator = { x: -2.180, floor: 0.445, terminalY: 0.820 }
 export const wall = { x: 2.100, floor: 0.565, terminalY: 0.975 }
+export const buildingShell = {
+  x: 2.480, width: 1.61, back: -.548, front: -.221, base: .253, top: 2.046,
+  sleeveX: wall.x + .15, sleeveY: wall.terminalY + .182,
+}
+
+export const rearSleeveAnchor: Point = [buildingShell.sleeveX, buildingShell.sleeveY, buildingShell.back - .063]
+
 export const chamberHalfWidth = vault.clear.width / 2
 export const chamberHalfDepth = vault.clear.depth / 2
 export const vaultOuterX = chamberHalfWidth + vault.wall
@@ -29,7 +36,7 @@ export const stations = [
   },
   {
     id: 'vault', number: '02', name: '电缆井', code: 'EP-01', node: 'Pull_Box',
-    surface: [0, 0, 0.21], section: [0, duct.y, 0.04],
+    surface: [0, 0, 0.21], section: [0, duct.y - .020, .062],
     target: [0, -0.54, 0], offset: [0.025, 1.045, 1.53], size: 1.60,
     summary: '井壁两侧的管口',
     detail: '打开井盖，沿同一组线缆核对两侧管口。线缆在井内连续通过。',
@@ -40,7 +47,7 @@ export const stations = [
     surface: [wall.x, 1.135, 0.221], section: [wall.x, wall.terminalY, 0.035],
     target: [wall.x, 0.669, 0.05], offset: [-0.54, 0.58, 3.12], size: 1.96,
     summary: '接线排与入楼套管',
-    detail: '保护管从地坪升至箱底，线缆端头落在接线排。转到墙后可看入楼套管与收口。',
+    detail: '保护管从地坪升至箱底，线缆端头落在接线排。点「背面」可近看入楼套管与法兰。',
     reading: '接线盒底板下沿标高', value: `${Math.round(wall.floor * 1000)} mm`,
   },
 ] as const satisfies readonly {
@@ -84,5 +91,12 @@ function fanout(station: typeof generator | typeof wall, lane: number): Point[] 
 export function cablePath(lane: number): Point[] {
   const { inlet, outlet } = ductPaths()
   const withLane = ([x, y]: Point): Point => [x, y, lane]
-  return [...fanout(generator, lane).reverse(), ...inlet.map(withLane), ...outlet.map(withLane), ...fanout(wall, lane)]
+  const belly = .020 + (.0465 - lane) * .079
+  const insideVault = Array.from({ length: 15 }, (_, index): Point => {
+    const fraction = (index + 1) / 16
+    const sag = belly * Math.sin(Math.PI * fraction) ** 2
+    return [chamberHalfWidth * (2 * fraction - 1), duct.y - sag, lane]
+  })
+  return [...fanout(generator, lane).reverse(), ...inlet.map(withLane), ...insideVault,
+    ...outlet.map(withLane), ...fanout(wall, lane)]
 }

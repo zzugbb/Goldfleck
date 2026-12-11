@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { cable, cablePath, chamberHalfWidth, duct, ductPaths, generator, stations, terminalPoint, vaultOuterX, wall } from './data.ts'
+import { cable, cablePath, chamberHalfWidth, duct, ductPaths, generator, rearSleeveAnchor, stations, terminalPoint, vaultOuterX, wall } from './data.ts'
 import { buildModel } from './model.ts'
 
 const distance = (a, b) => new Vector3(...a).distanceTo(new Vector3(...b))
@@ -46,6 +46,32 @@ test('vault, riser plates and exterior wall have open bores at the registered ax
   assert.ok(pick.intersectObject(cover).length)
 })
 
+test('louvres admit light into their recesses and the well lid rests on its bearing strips', () => {
+  const model = buildModel()
+  model.updateMatrixWorld(true)
+  const shell = model.getObjectByName('Generator_Context')
+  const vents = []
+  shell.traverse(node => { if (node.name === 'Louvre and recessed plenum') vents.push(node) })
+  assert.equal(vents.length, 4)
+  for (const vent of vents) {
+    const inward = new Vector3(0, 0, -1).transformDirection(vent.matrixWorld)
+    const ventilated = Array.from({ length: 33 }, (_, i) => -.085 + i * .0053).some(y => {
+      const origin = vent.localToWorld(new Vector3(.019, y, .078))
+      const hits = new Raycaster(origin, inward, 0, .28).intersectObject(shell, true)
+      return hits[0]?.object.name === 'Recessed acoustic baffle'
+    })
+    assert.ok(ventilated, 'each vent has a clear line through its frame, blades and wire screen')
+  }
+  const well = model.getObjectByName('Pull_Box')
+  const frame = well.getObjectByName('Pull_Box_Frame')
+  const seat = frame.getObjectByName('Elastomer cover seat strip')
+  const lid = well.getObjectByName('Cast iron traffic lid with real lifting pockets')
+  const contact = new Raycaster(new Vector3(seat.position.x, -.028, seat.position.z), new Vector3(0, -1, 0), 0, .03)
+  const [bearing] = contact.intersectObject(seat)
+  assert.ok(bearing)
+  assert.ok(Math.abs(bearing.point.y - lid.position.y) < 1e-6)
+})
+
 test('four cable paths share the conduit axis through the vault and reach separate terminals', () => {
   const { inlet, outlet } = ductPaths()
   assert.deepEqual(inlet.at(-1), [-chamberHalfWidth, duct.y, 0])
@@ -57,6 +83,8 @@ test('four cable paths share the conduit axis through the vault and reach separa
     assert.deepEqual(paths[index].at(-1), terminalPoint(wall, lane))
     assert.ok(paths[index].some(point => distance(point, [-chamberHalfWidth, duct.y, lane]) < 1e-9))
     assert.ok(paths[index].some(point => distance(point, [chamberHalfWidth, duct.y, lane]) < 1e-9))
+    const midpoint = paths[index].find(point => point[0] === 0 && point[2] === lane)
+    assert.ok(midpoint && duct.y - midpoint[1] >= .019 && duct.y - midpoint[1] <= .028)
     if (index > 0) {
       assert.ok(paths[index].every((point, i) => distance(point, paths[index - 1][i]) > cable.radius * 2))
     }
@@ -85,6 +113,8 @@ test('packaged GLB preserves location anchors, removable parts, and connected ca
     'Building_Interior_Face', 'Rear_sleeve_compression_flange', 'Rear_service_door_assembly']) {
     assert.ok(model.getObjectByName(name)?.visible, name)
   }
+  const rear = model.getObjectByName('Building_Inlet_Rear_Anchor')
+  assert.ok(distance(rear.getWorldPosition(new Vector3()).toArray(), rearSleeveAnchor) < 1e-6)
   const groundTextures = model.getObjectByName('Retained_rough_earth_bank').material
   for (const kind of ['map', 'normalMap', 'roughnessMap', 'aoMap']) assert.ok(groundTextures[kind]?.isTexture, kind)
   assert.ok(model.getObjectByName('Precast_concrete_invert').material.normalMap?.isTexture)

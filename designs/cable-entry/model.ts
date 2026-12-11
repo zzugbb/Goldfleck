@@ -2,13 +2,13 @@ import {
   BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Path, Shape, TorusGeometry, Vector3,
 } from 'three'
 import {
-  cable, cablePath, chamberHalfDepth, chamberHalfWidth, duct, ductPaths, generator, site,
-  stations, terminalPoint, vault, vaultOuterX, vaultOuterZ, wall, type Point,
+  buildingShell, cable, cablePath, chamberHalfDepth, chamberHalfWidth, duct, ductPaths, generator, site,
+  rearSleeveAnchor, stations, terminalPoint, vault, vaultOuterX, vaultOuterZ, wall, type Point,
 } from './data.ts'
 import { bolt, box, collar, extrude, group, hole, mesh, rect } from './geometry.ts'
 import { material as mat } from './materials.ts'
 import { buildTerrain } from './terrain.ts'
-import { buildBuildingContext, buildGeneratorContext, buildRiserSupports, buildingShell } from './enclosures.ts'
+import { buildBuildingContext, buildGeneratorContext, buildRiserSupports } from './enclosures.ts'
 
 function well(root: Group) {
   const node = group(root, 'Pull_Box')
@@ -41,13 +41,19 @@ function well(root: Group) {
   const frame = group(node, 'Pull_Box_Frame')
   const removable = group(frame, 'Pull_Box_Front_Frame')
   const lx = vaultOuterX - .004, lz = vaultOuterZ - .004
+  const coverWidth = (lx - .073) * 2, coverDepth = (lz - .073) * 2
   for (const side of [-1, 1]) {
-    box(frame, 'Rebated steel frame end', [side * (lx - .034), -.048, 0], [.068, .066, lz * 2], mat.lid, .004)
-    box(side === 1 ? removable : frame, 'Rebated steel frame rail', [0, -.048, side * (lz - .034)],
-      [(lx - .068) * 2, .066, .068], mat.lid, .004)
+    const longRail = side === 1 ? removable : frame
+    box(frame, 'Flush perimeter frame end', [side * (lx - .034), -.039, 0], [.068, .078, lz * 2], mat.lid, .004)
+    box(longRail, 'Flush perimeter frame rail', [0, -.039, side * (lz - .034)],
+      [(lx - .068) * 2, .078, .068], mat.lid, .004)
+    box(frame, 'Cast bearing seat at cover end', [side * (lx - .079), -.052, 0], [.049, .022, (lz - .068) * 2], mat.lid, .002)
+    box(longRail, 'Cast bearing seat along cover', [0, -.052, side * (lz - .079)],
+      [coverWidth - .049, .022, .049], mat.lid, .002)
+    box(frame, 'Elastomer cover seat strip', [side * (lx - .083), -.039, 0], [.027, .004, coverDepth], mat.gasket)
+    box(longRail, 'Elastomer cover seat strip', [0, -.039, side * (lz - .083)], [coverWidth - .049, .004, .027], mat.gasket)
   }
   const lid = group(node, 'Pull_Box_Cover')
-  const coverWidth = (lx - .073) * 2, coverDepth = (lz - .073) * 2
   const hatch = new Shape()
   rect(hatch, 0, 0, coverWidth, coverDepth)
   for (const x of [-.368, .368]) {
@@ -67,8 +73,7 @@ function well(root: Group) {
   }
   box(lid, 'Recessed cast identifier field', [0, -.001, 0], [.176, .004, .054], mat.frameShade, .002)
   for (const z of [-.282, .282]) box(lid, 'Cover underside stiffener edge', [0, -.048, z], [coverWidth - .031, .024, .025], mat.lid, .003)
-  for (const x of [-.212, .212]) box(lid, 'Cover underside cross rib', [x, -.047, 0], [.023, .023, coverDepth - .032], mat.lid, .003)
-
+  for (const x of [-.212, .212]) box(lid, 'Cover underside cross rib', [x, -.047, 0], [.023, .023, coverDepth - .055], mat.lid, .003)
 }
 
 function enclosure(root: Group, station: typeof generator | typeof wall, side: 'Generator' | 'Building') {
@@ -119,7 +124,12 @@ function enclosure(root: Group, station: typeof generator | typeof wall, side: '
     box(node, 'Cabinet backing flange', [x + side * (width / 2 + .012), mid, -.166], [.024, height - .096, .022], mat.steelLight, .004)
   }
   const cover = group(node, `${side}_Cabinet_Cover`)
-  box(cover, 'Rubber gasket at folded door rebate', [x, mid, .186], [width - .016, height - .040, .024], mat.gasket, .008)
+  const doorSeal = new Shape()
+  rect(doorSeal, 0, 0, width - .016, height - .040)
+  const sealOpening = new Path()
+  rect(sealOpening, 0, 0, width - .046, height - .067)
+  doorSeal.holes.push(sealOpening)
+  extrude(cover, 'Hollow perimeter gasket in the folded rebate', doorSeal, .013, [x, mid, .187], mat.gasket)
   box(cover, 'Gasketed removable panel', [x, mid, .205], [width - .021, height - .047, .026], shell, .008)
   box(cover, 'Recessed latch escutcheon', [x + width / 2 - .071, mid, .221], [.051, .111, .010], mat.gasket, .009)
   box(cover, 'Brushed lift handle', [x + width / 2 - .071, mid + .018, .229], [.028, .048, .010], mat.steel, .006)
@@ -129,6 +139,10 @@ function enclosure(root: Group, station: typeof generator | typeof wall, side: '
   for (const h of [.103, .112, .122]) box(cover, 'Etched legend on nameplate', [plaqueX, floor + h, .226], [.039, .0014, .001], mat.frameShade)
   for (const h of [.15, .48]) {
     const hingeX = x - width / 2 + .021
+    box(node, 'Fixed hinge leaf at enclosure jamb', [hingeX - .014, floor + h, .188], [.026, .042, .023], mat.frameShade, .003)
+    for (const rise of [-.015, .015]) {
+      box(node, 'Fixed hinge knuckle bridge', [hingeX - .015, floor + h + rise, .214], [.018, .012, .042], mat.frameShade, .002)
+    }
     box(cover, 'Door hinge leaf', [hingeX, floor + h, .225], [.037, .042, .009], mat.frameShade, .003)
     mesh(cover, 'Door hinge pin', new CylinderGeometry(.008, .008, .046, 14), mat.steelLight, [hingeX - .015, floor + h, .231])
   }
@@ -231,6 +245,7 @@ export function buildModel() {
     const part = root.getObjectByName(station.node) as Group
     group(part, `${station.node}_Surface_Anchor`, [...station.surface])
     group(part, `${station.node}_Section_Anchor`, [...station.section])
+    if (station.id === 'wall') group(part, `${station.node}_Rear_Anchor`, rearSleeveAnchor)
   }
   return root
 }
