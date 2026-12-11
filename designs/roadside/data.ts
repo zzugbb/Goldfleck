@@ -38,7 +38,7 @@ export const parts = {
     name: '路灯',
     node: 'Lamp-main',
     size: '整体高 4.10 m',
-    note: '锥形灯杆接弯臂和下照灯头。近看可核对检修盖、法兰、锚栓和电缆通孔。',
+    note: '锥形灯杆接弯臂和下照灯头。近看可核对灯头光学组件、检修盖、法兰和锚栓。',
     offset: [2.0, 1.5, 5],
   },
   bollard: {
@@ -51,6 +51,12 @@ export const parts = {
 } as const
 
 export type Part = keyof typeof parts
-export type View = Part | 'overview' | 'plan' | 'lamp-base'
+export type View = Part | 'overview' | 'plan' | 'ramp' | 'lamp-base' | 'lamp-head'
 
 export const isPart = (view: View): view is Part => Object.hasOwn(parts, view)
+
+export function selectedPart(view: View): Part | undefined {
+  if (view === 'lamp-base' || view === 'lamp-head') return 'lamp'
+  if (view === 'ramp') return 'sidewalk'
+  return isPart(view) ? view : undefined
+}

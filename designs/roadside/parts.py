@@ -135,12 +135,24 @@ def lamp(mats):
     tube('Swept lamp arm', root, [(0, 0, 3.51), (0, 0, 3.72), (0, -.035, 3.85), (0, -.13, 3.96),
                                   (0, -.27, 4.03), (0, -.46, 4.049), (0, -.76, 4.05)],
          [.044, .044, .042, .04, .037, .035, .034], coat, sides=28)
-    box('Luminaire cast body', root, (0, -.935, 4.055), (.263, .478, .09), coat, .027)
-    box('Lower lens gasket', root, (0, -.946, 4.011), (.216, .363, .025), mats['rubber'], .010)
-    box('Recessed diffuser', root, (0, -.963, 3.997), (.190, .310, .011), mats['lens'], .004)
-    for x in (-.092, .092):
-        for y in (-.773, -1.138):
-            revolved('Lens fastener', root, (x, y), [(4.004, .006), (4.008, .006)], zinc, sides=16)
+    head = group('Luminaire-head', root)
+    box('Luminaire mounting collar', head, (0, -.716, 4.047), (.111, .152, .085), mats['post_face'], .017)
+    housing = box('Luminaire cast body', head, (0, -.947, 4.060), (.263, .455, .080), coat, .019)
+    recess = box('Temporary optic recess', head, (0, -.983, 4.014), (.202, .298, .054), zinc, .012)
+    punch(housing, recess)
+    gasket = box('Lower lens gasket', head, (0, -.983, 4.022), (.205, .303, .015), mats['rubber'], .010)
+    opening = box('Temporary optical opening', head, (0, -.983, 4.020), (.181, .275, .027), zinc, .009)
+    punch(gasket, opening)
+    box('Recessed frosted optic carrier', head, (0, -.983, 4.027), (.184, .278, .011), mats['lens'], .005)
+    for x in (-.052, 0, .052):
+        for y in (-1.080, -1.032, -.983, -.934, -.886):
+            box('Prismatic optic cell', head, (x, y, 4.019), (.035, .033, .006), mats['optic'], .005)
+    for x in (-.103, .103):
+        for y in (-1.098, -.867):
+            revolved('Retained lens fastener', head, (x, y), [(4.013, .0044), (4.015, .0058),
+                                                            (4.022, .0058)], zinc, sides=20)
+    for x in (-.038, .038):
+        box('Cast cooling rib', head, (x, -.787, 4.092), (.009, .087, .014), mats['post_face'], .002)
     return root
 
 
@@ -152,8 +164,11 @@ def bollard(mats):
     revolved('Powder-coated tube', root, (0, 0), [(.014, .057), (.98, .057), (.987, .055)], coat)
     revolved('Pressed cap', root, (0, 0), [(.983, .057), (.99, .057), (.997, .054), (1, .047)], mats['post_face'])
     for index, level in enumerate((.775, .884), 1):
-        revolved(f'Reflective yellow band {index}', root, (0, 0), [(level, .0575), (level + .044, .0575)],
+        revolved(f'Reflective yellow band {index}', root, (0, 0), [(level, .05715), (level + .0007, .05755),
+                                                                 (level + .0433, .05755), (level + .044, .05715)],
                  mats['reflective'], sides=48)
+        box(f'Film overlap seam {index}', root, (0, .05748, level + .022), (.0028, .0007, .0431),
+            mats['reflective'], .0002)
     return root
 
 

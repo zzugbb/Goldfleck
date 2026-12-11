@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 
+from approach import RAMP_END, RAMP_LEFT, RAMP_RIGHT, RAMP_START, ROAD_LIP, WING_LEFT, WING_RIGHT, approach  # noqa: E402
 from geometry import color, box, group, instance, material, mesh  # noqa: E402
 from parts import (CURB_LENGTH, CURB_RADIUS, WALK_LEVEL, bollard, curved_curb,
                    lamp, path_polygon, sidewalk, straight_curb, tile_field)  # noqa: E402
@@ -37,8 +38,8 @@ def textures(folder):
     asphalt_color, asphalt_normal = asphalt(folder)
     bark_color, bark_normal = bark(folder)
 
-    def make(name, tint, roughness, metal=0, diffuse=None, normal=None):
-        result = material(name, tint, roughness, metal, diffuse, normal)
+    def make(name, tint, roughness, metal=0, diffuse=None, normal=None, relief=.62):
+        result = material(name, tint, roughness, metal, diffuse, normal, relief=relief)
         if diffuse and tint != 'ffffff':
             result['Diffuse tint'] = color(tint)
         return result
@@ -46,21 +47,26 @@ def textures(folder):
     return {
         'paving': [make(f'Concrete slab · tone {i+1}', tint, .94, diffuse=concrete, normal=mineral)
                    for i, tint in enumerate(('e7e4d9', 'f0e8d9', 'faf7ee', 'dedfd9', 'edebdf'))],
-        'curb': make('Precast curb · dense concrete', 'e1ddd0', .92, diffuse=concrete, normal=mineral),
-        'base': make('Cast concrete · plinth and site edge', 'b7b0a0', .94, diffuse=concrete, normal=mineral),
+        'curb': make('Precast curb · dense concrete', 'ddd9cc', .92, diffuse=concrete, normal=mineral, relief=.27),
+        'base': make('Cast concrete · plinth and site edge', 'ada89a', .94, diffuse=concrete, normal=mineral, relief=.32),
+        'subsoil': make('Subsoil · compacted planting mix', 'aca18c', .98, diffuse=earth, normal=earth_normal, relief=.38),
         'soil': make('Planting bed · exposed loam', 'd3cbc0', .99, diffuse=earth, normal=earth_normal),
         'bark': make('Bark · longitudinal relief', 'ffffff', .96, diffuse=bark_color, normal=bark_normal),
         'asphalt': make('Asphalt · fine aggregate', 'ffffff', .96, diffuse=asphalt_color, normal=asphalt_normal),
         'joint': material('Paving joints', '766e60', .98),
-        'line': make('Road marking · granular white paint', 'faf2dc', .83, normal=mineral),
+        'line': make('Road marking · granular white paint', 'ede9dd', .87, normal=mineral, relief=.22),
+        'warning': make('Textured warning pavers · oxide beige', 'd5b78a', .87, diffuse=concrete, normal=mineral, relief=.31),
         'post': material('Powdercoat · deep green gray', '354245', .54, .41),
         'post_face': material('Powdercoat · exposed edges', '455356', .57, .34),
         'rubber': material('EPDM seal', '202727', .87),
         'zinc': material('Anchor hardware · zinc', 'b0b6b2', .51, .71),
         'lens': material('Luminaire · frosted glass', 'd5dfd7', .32, .12),
+        'optic': material('Luminaire · prismatic lens', 'b4c6bb', .36, .19),
+        'ceiling': material('Entrance · soffit liner', 'c1bca7', .69, .13),
+        'interior': make('Vestibule · porcelain floor', '9d9a89', .82, diffuse=concrete, normal=mineral, relief=.16),
         'reflective': material('Retroreflective film · ochre', 'dfad44', .39, .30),
         'cladding': material('Facade · warm anodised panel', 'b7b9a9', .58, .34),
-        'glass': material('Entrance · tinted glazing', '587074', .23, .48),
+        'glass': material('Entrance · tinted glazing', '637777', .18, .23),
         'frame': material('Entrance · anodised frame', '3a4848', .46, .55),
     }
 
@@ -86,15 +92,19 @@ def facade(root, mats):
     entry = group('Building entrance', root, (4.17, 4.26, .15))
     frame, glass = mats['frame'], mats['glass']
     box('Floor and threshold support', entry, (0, .103, -.08), (3.56, .54, .16), mats['base'], .009, .9)
-    box('Recessed entrance back', entry, (0, .27, 1.40), (3.54, .21, 2.82), frame, .008)
+    box('Recessed entrance back wall', entry, (0, .313, 1.40), (3.53, .13, 2.80), mats['cladding'], .008)
+    box('Vestibule floor inset', entry, (0, .125, .011), (3.17, .30, .022), mats['interior'], .002, .68)
+    box('Interior perimeter kick trim', entry, (0, .244, .065), (3.19, .022, .091), frame, .003)
     for x in (-1.04, 0, 1.04):
-        box('Entrance glass leaf' if abs(x) < .01 else 'Glazed sidelight', entry, (x, -.018, 1.27),
-            (1.00, .063, 2.42), glass, .008)
-        box('Kick plate', entry, (x, -.056, .108), (.99, .018, .17), frame, .004)
+        sash = 'Entrance door' if abs(x) < .01 else 'Glazed sidelight'
+        box(sash + ' · tinted glass pane', entry, (x, -.023, 1.328), (.971, .014, 2.353), glass, .002)
+        for jamb in (x - .49, x + .49):
+            box(sash + ' · gasket bead', entry, (jamb, -.037, 1.36), (.024, .027, 2.31), mats['rubber'], .003)
+        box(sash + ' · kick plate', entry, (x, -.056, .106), (.994, .057, .168), frame, .005)
     for x in (-1.58, -.52, .52, 1.58):
-        box('Mullion', entry, (x, -.055, 1.30), (.055, .11, 2.60), frame, .005)
-    for z in (.022, 2.53):
-        box('Horizontal entrance trim', entry, (0, -.061, z), (3.22, .14, .041), frame, .004)
+        box('Mullion', entry, (x, -.053, 1.30), (.053, .12, 2.60), frame, .005)
+    for z in (.022, 2.528):
+        box('Horizontal entrance trim', entry, (0, -.06, z), (3.22, .14, .064), frame, .004)
     for x in (-1.70, 1.70):
         box('Facade return and splash panel', entry, (x, .045, 1.42), (.24, .41, 2.84), mats['cladding'], .008)
         box('Facade stone plinth', entry, (x, -.123, .174), (.24, .17, .348), mats['base'], .007, .7)
@@ -105,10 +115,22 @@ def facade(root, mats):
     box('Insulated top spandrel', entry, (0, .028, 2.72), (3.36, .38, .26), mats['cladding'], .014)
     box('Entrance canopy', entry, (0, -.555, 2.86), (3.72, 1.13, .115), frame, .015)
     box('Folded canopy coping', entry, (0, -.558, 2.931), (3.74, 1.16, .032), mats['cladding'], .007)
+    box('Canopy front drip edge', entry, (0, -1.109, 2.906), (3.72, .036, .063), mats['ceiling'], .004)
+    box('Soffit liner', entry, (0, -.585, 2.802), (3.45, .982, .023), mats['ceiling'], .004)
+    for x in (-1.48, 1.48):
+        box('Canopy structural channel', entry, (x, -.545, 2.769), (.065, 1.003, .073), frame, .004)
+        box('Channel backplate', entry, (x, -.02, 2.745), (.11, .031, .182), frame, .005)
     for x in (-.92, .92):
-        box('Recessed canopy light', entry, (x, -.69, 2.797), (.37, .044, .015), mats['lens'], .004)
-    for x in (-1.17, -.39, .39, 1.17):
-        box('Rear wall panel', entry, (x, .398, 1.42), (.773, .043, 2.83), mats['cladding'], .005)
+        box('Recessed canopy light trim', entry, (x, -.69, 2.791), (.39, .058, .016), frame, .005)
+        box('Recessed canopy lens', entry, (x, -.69, 2.781), (.357, .036, .008), mats['lens'], .002)
+    box('Rear panel lower flashing', entry, (0, .391, .135), (3.55, .074, .270), mats['base'], .006, .72)
+    box('Rear panel upper flashing', entry, (0, .393, 2.837), (3.61, .085, .052), frame, .006)
+    for row, (z, height) in enumerate([(0.425, .29), (1.168, 1.18), (2.321, 1.111)]):
+        for col, x in enumerate((-1.22, -.407, .407, 1.22)):
+            box(f'Rear rainscreen panel {row + 1}-{col + 1}', entry, (x, .405, z), (.805, .049, height),
+                mats['cladding'], .004)
+    for x in (-1.69, 1.69):
+        box('Rainscreen return flashing', entry, (x, .391, 1.52), (.065, .065, 2.51), frame, .005)
     return entry
 
 
@@ -118,7 +140,8 @@ def landscape(root, mats):
     edge = [(1.10 + (CURB_RADIUS - .128) * math.cos(a), 2.20 + (CURB_RADIUS - .128) * math.sin(a))
             for a in angles]
     points = [(-6, 1.128), *edge, (2.172, 4.69), (-6, 4.69)]
-    path_polygon('Loam finish inside rounded edge', bed, points, -.03, .206, mats['soil'], 1.80)
+    path_polygon('Compacted planting layer', bed, points, -.135, .092, mats['subsoil'], .99)
+    path_polygon('Loam finish inside rounded edge', bed, points, .09, .206, mats['soil'], 1.80)
     # Irregular organic chips lie on top of the macro surface, clear of pavement.
     rng = Random(380)
     vertices, faces = [], []
@@ -153,12 +176,14 @@ def site(mats, models):
         box('Painted parking bay divider', root, (x, -3.59, .0015), (.082, 4.65, .002), mats['line'], .001, .6)
     for i in range(6):
         box('Pedestrian lead-in · white marking', root, (2.54, -1.32 - i * .47, .0015), (1.31, .22, .002), mats['line'], .001, .55)
-    curb_run(root, mats['curb'], -6, -1, 7.685, tag='Parking curb')
-    for index, (a, b, za, zb) in enumerate([(1.685, 1.82, .15, .012), (1.82, 2.54, .012, .012),
-                                           (2.54, 3.26, .012, .012), (3.26, 3.395, .012, .15)]):
+    curb_run(root, mats['curb'], -6, -1, 6 + WING_LEFT, tag='Parking curb')
+    for index, (a, b, za, zb) in enumerate([(WING_LEFT, RAMP_LEFT, WALK_LEVEL, ROAD_LIP),
+                                           (RAMP_LEFT, 2.54, ROAD_LIP, ROAD_LIP),
+                                           (2.54, RAMP_RIGHT, ROAD_LIP, ROAD_LIP),
+                                           (RAMP_RIGHT, WING_RIGHT, ROAD_LIP, WALK_LEVEL)]):
         piece, _ = straight_curb(mats['curb'], f'Dropped curb segment {index + 1}', b - a - .004, (za, zb))
         attach(piece, root, (a, -1, 0))
-    curb_run(root, mats['curb'], 3.395, -1, 2.605, tag='Parking curb east')
+    curb_run(root, mats['curb'], WING_RIGHT, -1, 6 - WING_RIGHT, tag='Parking curb east')
     curb_run(root, mats['curb'], -6, 1.0, 7.10, tag='Plant bed curb')
     # The plant bed is above the walk. Shift these curb pieces one exposed course up.
     for child in root.children:
@@ -170,16 +195,17 @@ def site(mats, models):
         if child.name.startswith('Plant bed return'):
             child.location.z += WALK_LEVEL
 
-    box('Grout field west', root, (-2.158, .065, .097), (7.684, 1.871, .063), mats['joint'], .001, 1)
-    box('Grout field east', root, (4.698, 1.912, .100), (2.604, 5.565, .060), mats['joint'], .001, 1)
-    for x, name in [(-4.8, 'Sidewalk-west'), (-2.4, 'Sidewalk-main'), (0, 'Sidewalk-east')]:
+    box('Grout field west', root, (-2.51, .0625, .097), (6.98, 1.875, .063), mats['joint'], .001, 1)
+    box('Grout field east', root, (5.05, 1.91, .100), (1.90, 5.58, .060), mats['joint'], .001, 1)
+    for x, name in [(-4.8, 'Sidewalk-west'), (-2.4, 'Sidewalk-main')]:
         instance(models['sidewalk'], root, name, (x, .025, .15))
-    tile_field(root, 'Parking sidewalk edge', -6, .925, 1.685, 1.0, .15, mats['paving'], 12)
-    tile_field(root, 'Parking sidewalk transition', 1.2, -.875, 1.685, .925, .15, mats['paving'], 16)
-    tile_field(root, 'Entry court east', 3.395, -.875, 6, 4.7, .15, mats['paving'], 15)
-    box('Paving foundation below entrance court', root, (4.6975, 1.9125, -.066), (2.605, 5.575, .298), mats['base'], .002, 1.0)
-    box('Paving foundation below parking walk', root, (-2.1575, .063, -.066), (7.685, 1.875, .298), mats['base'], .002, 1.0)
-    box('Foundation below planting bed', root, (-1.946, 2.835, -.093), (8.106, 3.702, .151), mats['base'], .002, 1.0)
+    tile_field(root, 'Parking sidewalk edge', -6, .925, WING_LEFT, 1.0, .15, mats['paving'], 12)
+    tile_field(root, 'Parking sidewalk transition', -1.2, RAMP_START, WING_LEFT, .925, .15, mats['paving'], 16)
+    tile_field(root, 'Entry court east edge', WING_RIGHT, RAMP_START, 6, RAMP_END, .15, mats['paving'], 15)
+    tile_field(root, 'Entry court east', RAMP_RIGHT, RAMP_END, 6, 4.7, .15, mats['paving'], 33)
+    box('Paving foundation below parking walk', root, (-2.51, .0625, -.066), (6.98, 1.875, .298), mats['base'], .002, 1.0)
+    box('Paving foundation below entrance apron', root, (5.05, -.035, -.066), (1.90, 1.68, .298), mats['base'], .002, 1.0)
+    box('Paving foundation below entrance court', root, (4.63, 2.75, -.066), (2.74, 3.89, .298), mats['base'], .002, 1.0)
 
     # Form the continuous paved route around the kerb, with each tile field
     # clipped at the east-facing outer radius by a short ring of cut slabs.
@@ -187,7 +213,7 @@ def site(mats, models):
         y0 = 1 + index * .4
         y1 = y0 + .4
         xx = 1.10 + math.sqrt(max(0, CURB_RADIUS**2 - (y1 - 2.20)**2))
-        tile_field(root, 'Paving beside curved bed', xx, y0, 3.395, y1, .15, mats['paving'], 50 + index)
+        tile_field(root, 'Paving beside curved bed', xx, y0, RAMP_RIGHT, y1, .15, mats['paving'], 50 + index)
         arc = [(1.10 + math.sqrt(max(0, CURB_RADIUS**2 - (y - 2.20)**2)), y)
                for y in [y0 + (y1 - y0) * i / 18 for i in range(19)]]
         arc = [(x + .004, y) for x, y in arc]
@@ -195,21 +221,12 @@ def site(mats, models):
         wedge.extend((x, y) for x, y in reversed(arc[1:-1]))
         if len(wedge) >= 3:
             path_polygon('Scribed paver along curb', root, wedge, .078, .149, mats['paving'][index], 1.25)
-    tile_field(root, 'Entry court west', 2.3, 2.2, 3.395, 4.7, .15, mats['paving'], 70)
-    tile_field(root, 'Approach landing', 1.685, .175, 3.395, 1.0, .15, mats['paving'], 29)
-
-    path_polygon('Approach base', root, [(1.685, .175), (3.395, .175), (3.395, 4.70),
-                                         (2.17, 4.70), (1.10, 1.00), (1.685, 1.00)],
-                 -.24, .077, mats['base'], 1.5)
-    ramp_mesh = [(1.685, -.875), (3.395, -.875), (3.395, .175), (1.685, .175)]
-    ramp_z = (.012, .012, .15, .15)
-    vertices = [(x, y, -.182) for x, y in ramp_mesh] + [(x, y, z) for (x, y), z in zip(ramp_mesh, ramp_z)]
-    mesh('Continuous textured ramp', root, vertices,
-         [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)],
-         mats['paving'][1], uv_scale=.8)
-    for x in (1.699, 3.381):
-        mesh('Ramp side transition', root, [(x, -.875, .012), (x, -.875, .15), (x, .174, .15)],
-             [(0, 1, 2)] if x > 3 else [(2, 1, 0)], mats['curb'], uv_scale=.75)
+    tile_field(root, 'Entry court west', 2.3, 2.2, RAMP_RIGHT, 4.7, .15, mats['paving'], 70)
+    tile_field(root, 'Approach landing', WING_LEFT, RAMP_END, RAMP_RIGHT, 1.0, .15, mats['paving'], 29)
+    path_polygon('Approach base', root, [(WING_LEFT, RAMP_END), (RAMP_RIGHT, RAMP_END),
+                                         (RAMP_RIGHT, 4.70), (2.17, 4.70), (1.10, 1.00),
+                                         (WING_LEFT, 1.00)], -.24, .077, mats['base'], 1.5)
+    approach(group('Dropped approach', root), mats)
 
     landscape(root, mats)
     instance(models['tree'], root, 'Tree-main', (-2.54, 2.93, .206))
@@ -247,6 +264,9 @@ def record_material_tints(path):
         tint = mat.get('extras', {}).pop('Diffuse tint', None)
         if tint:
             mat['pbrMetallicRoughness']['baseColorFactor'] = tint
+        if mat['name'] == 'Entrance · tinted glazing':
+            mat['alphaMode'] = 'BLEND'
+            mat['pbrMetallicRoughness']['baseColorFactor'][3] = .66
         if mat.get('extras') == {}:
             del mat['extras']
     encoded = json.dumps(document, separators=(',', ':')).encode()

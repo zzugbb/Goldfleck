@@ -61,8 +61,9 @@ def asphalt(folder):
     fine = noise(rng, 357, 351)
     large = noise(rng, 11, 12) * .65 + noise(rng, 4, 5) * .35
     granules = np.maximum(stone - .56, 0) ** .75
-    albedo = .247 + (large - .5) * .078 + (fine - .5) * .083 + granules * .36
-    return maps(folder, 'Asphalt', albedo, stone * .56 + fine * .18, 1.21)
+    binder = noise(rng, 103, 96)
+    albedo = .252 + (large - .5) * .063 + (binder - .5) * .027 + (fine - .5) * .048 + granules * .17
+    return maps(folder, 'Asphalt', albedo, stone * .56 + fine * .17, .73)
 
 
 def bark(folder):
@@ -74,5 +75,6 @@ def bark(folder):
     narrow = noise(rng, 90, 14)
     dust = noise(rng, 169, 174)
     banks = np.clip(ridges * 1.35 + narrow * .35 - .18, 0, 1)
-    albedo = .21 + banks * .22 + dust * .065 + (noise(rng, 5, 10) - .5) * .09
-    return maps(folder, 'Bark', albedo, banks * .84 + dust * .12, 2.5)
+    lenticels = np.clip(noise(rng, 89, 172) * .9 + dust * .36 - .62, 0, .48)
+    albedo = .22 + banks * .139 + dust * .060 + (noise(rng, 7, 16) - .5) * .076 - lenticels * .060
+    return maps(folder, 'Bark', albedo, banks * .79 + dust * .13 - lenticels * .23, 1.8)

@@ -48,7 +48,7 @@ class Plant:
         self.wood_faces.extend((tuple(range(start + sides - 1, start - 1, -1)), tuple(range(end, end + sides))))
         self.bark_uvs.extend(([(0, 0)] * sides, [(0, 0)] * sides))
 
-    def leaf(self, center, length, yaw, tilt, roll, variation):
+    def leaf(self, center, length, yaw, tilt, roll, variation, shoot, lite):
         axis = radial(yaw, math.cos(tilt), math.sin(tilt))
         tangential = radial(yaw + math.pi / 2, 1, 0)
         across = tangential * math.cos(roll) + axis.cross(tangential) * math.sin(roll)
@@ -63,6 +63,24 @@ class Plant:
         self.leaf_faces.extend((start + i, start + (i + 1) % 8, start + 8) for i in range(8))
         tint = self.leaf_colors[variation % len(self.leaf_colors)]
         self.leaf_tints.extend([tint] * 8 + [tuple(min(1, x * 1.12) for x in tint[:3]) + (1,)])
+        if lite:
+            return
+        # A tapered side shoot brings the petiole into the blade on the midrib.
+        base = self.leaves[start]
+        direction = base - shoot
+        if direction.length < .003:
+            return
+        width = max(.00115, length * .0139)
+        tangent = direction.normalized()
+        across = tangent.cross(axis.cross(across)).normalized() * width
+        if across.length < .0002:
+            across = Vector((width, 0, 0))
+        twig = len(self.leaves)
+        tip = base + axis * (length * .055)
+        elbow = shoot.lerp(tip, .67) - Vector((0, 0, length * .065))
+        self.leaves.extend((shoot - across, shoot + across, elbow + across * .58, elbow - across * .58, tip))
+        self.leaf_faces.extend(((twig, twig + 1, twig + 2, twig + 3), (twig + 3, twig + 2, twig + 4)))
+        self.leaf_tints.extend([color('525c37')] * 2 + [color('687847')] * 2 + [color('7d8753')])
 
     def spray(self, seed, start, tip, width, count, leaf_size, lite):
         rng = random.Random(seed)
@@ -72,13 +90,14 @@ class Plant:
             fan = t * math.pi / 2
             side = -1 if i % 2 else 1
             leaf_angle = angle + side * rng.uniform(.62, 1.77)
-            center = start.lerp(tip, t) + radial(leaf_angle, width * math.sin(fan) * rng.uniform(.38, 1.20),
-                                                rng.uniform(-.13, .15) * width * 2)
+            shoot = start.lerp(tip, min(1, t))
+            center = shoot + radial(leaf_angle, width * math.sin(fan) * rng.uniform(.32, 1.10),
+                                    rng.uniform(-.13, .15) * width * 2)
             length = leaf_size * rng.uniform(.71, 1.31)
             tilt, roll = rng.uniform(-.76, .45), rng.uniform(-1.06, .96)
             variation = rng.randrange(7)
             if not lite or i % 3 == 0:
-                self.leaf(center, length * (1.29 if lite else 1), leaf_angle, tilt, roll, variation)
+                self.leaf(center, length * (1.25 if lite else 1), leaf_angle, tilt, roll, variation, shoot, lite)
 
     def finish(self, leaf_mat):
         mesh('Trunk and branches', self.root, self.wood, self.wood_faces, self.bark,

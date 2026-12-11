@@ -96,6 +96,7 @@ h1 span { font: italic 400 clamp(1.32rem, 2.5vw, 2.4rem)/1 Georgia, serif; lette
 .inspection { padding: 14px 10px 10px; min-height: 112px; }
 .inspection p:first-child { font-size: .90rem; font-weight: 650; }
 .inspection p + p { color: var(--muted); font-size: .83rem; margin-top: 6px; }
+.inspection-actions { display: flex; flex-wrap: wrap; column-gap: 16px; }
 .inspection button { min-height: 44px; background: none; border: 0; padding: 0; color: #384932; font-size: .84rem; text-underline-offset: 4px; text-decoration: underline; }
 .assets { margin-top: clamp(29px, 4vw, 53px); border-top: 2px solid #67705d; scroll-margin-top: 16px; }
 .assets-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px 0 14px; }

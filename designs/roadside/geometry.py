@@ -11,7 +11,7 @@ def color(value):
     return tuple(v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb) + (1,)
 
 
-def material(name, tint, roughness, metal=0, diffuse=None, normal=None):
+def material(name, tint, roughness, metal=0, diffuse=None, normal=None, *, relief=.62):
     item = bpy.data.materials.new(name)
     item.use_nodes = True
     nodes = item.node_tree.nodes
@@ -28,7 +28,7 @@ def material(name, tint, roughness, metal=0, diffuse=None, normal=None):
         texture = nodes.new('ShaderNodeTexImage')
         texture.image = normal
         reader = nodes.new('ShaderNodeNormalMap')
-        reader.inputs['Strength'].default_value = .62
+        reader.inputs['Strength'].default_value = relief
         links.new(texture.outputs['Color'], reader.inputs['Color'])
         links.new(reader.outputs['Normal'], shader.inputs['Normal'])
     return item

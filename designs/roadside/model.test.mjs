@@ -102,3 +102,53 @@ test('roadside: anchor plates have open bores and the lamp shaft is hollow', () 
   assert.equal(crosses(lamp, 'Tapered steel shaft', 0, 0), false)
   assert.equal(crosses(lamp, 'Tapered steel shaft', .076, 0), true)
 })
+
+function surfaceHeight(asset, name, x, z) {
+  const ray = new Ray(new Vector3(x, .32, z), new Vector3(0, -1, 0))
+  let top = -Infinity
+  for (const primitive of asset.gltf.meshes[node(asset.gltf, name).mesh].primitives) {
+    const positions = accessor(asset, primitive.attributes.POSITION)
+    const indices = accessor(asset, primitive.indices)
+    const intersection = new Vector3()
+    for (let i = 0; i < indices.length; i += 3) {
+      if (ray.intersectTriangle(positions[indices[i]], positions[indices[i + 1]],
+        positions[indices[i + 2]], false, intersection)) top = Math.max(top, intersection.y)
+    }
+  }
+  return top
+}
+
+test('roadside: ramp and side flares share the same gradient along both seams', () => {
+  const site = load('roadside')
+  const run = bounds(site.gltf, node(site.gltf, 'Continuous ramp surface'))
+  run.union(bounds(site.gltf, node(site.gltf, 'Ramp supporting slab under warning panel')))
+  const dimensions = run.getSize(new Vector3())
+  close(dimensions.x, 1.44)
+  close(dimensions.z, 1.68)
+  for (const z of [.343, 0, -.45, -.80]) {
+    const height = .012 + (.875 - z) * (.15 - .012) / 1.68
+    close(surfaceHeight(site, 'Continuous ramp surface', 2.54, z), height)
+    close(surfaceHeight(site, 'Left sloped flare', 1.82 - .00006, z), height)
+    close(surfaceHeight(site, 'Right sloped flare', 3.26 + .00006, z), height)
+  }
+  const panel = node(site.gltf, 'Tinted tactile panel')
+  const panelBounds = bounds(site.gltf, panel)
+  const { x, z } = panelBounds.getCenter(new Vector3())
+  const height = .012 + (.875 - z) * (.15 - .012) / 1.68
+  close(surfaceHeight(site, 'Tinted tactile panel', x, z), height)
+  assert.ok(bounds(site.gltf, node(site.gltf, 'Raised tactile studs')).max.y > panelBounds.max.y)
+})
+
+test('roadside: display geometry retains a roof edge, glazing and recessed lamp optics', () => {
+  const { gltf } = load('roadside')
+  for (const name of ['Rear panel lower flashing', 'Canopy front drip edge', 'Recessed entrance back wall',
+    'Loam finish inside rounded edge', 'Compacted planting layer']) {
+    assert.ok(!bounds(gltf, node(gltf, name)).isEmpty())
+  }
+  const glazing = gltf.materials.find(mat => mat.name === 'Entrance · tinted glazing')
+  assert.equal(glazing.alphaMode, 'BLEND')
+  close(glazing.pbrMetallicRoughness.baseColorFactor[3], .66)
+  const { gltf: lamp } = load('lamp')
+  assert.equal(node(lamp, 'Luminaire-head').children
+    .filter(index => lamp.nodes[index].name.startsWith('Prismatic optic cell')).length, 15)
+})

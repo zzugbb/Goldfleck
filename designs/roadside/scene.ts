@@ -25,10 +25,17 @@ export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds:
     nodes.set(node, part)
     bounds.set(part, new Box3().setFromObject(node))
   }
+  const lamp = root.getObjectByName(parts.lamp.node)!
+  const head = lamp.children.find(child => child.name.startsWith('Luminaire-head'))
+  const ramp = root.getObjectByName(PropertyBinding.sanitizeNodeName('Dropped approach'))
+  if (!head || !ramp) throw new Error('Missing lamp head or dropped approach')
+  const detailBounds = { 'lamp-head': new Box3().setFromObject(head), ramp: new Box3().setFromObject(ramp) }
   const extents: Vector3[] = []
   root.traverse(node => {
     if (!(node instanceof Mesh)) return
-    node.castShadow = node.receiveShadow = true
+    const materials = Array.isArray(node.material) ? node.material : [node.material]
+    node.castShadow = !materials.some(mat => mat.transparent)
+    node.receiveShadow = true
     node.geometry.computeBoundingBox()
     extents.push(...corners(node.geometry.boundingBox!).map(point => point.applyMatrix4(node.matrixWorld)))
     if (/^Parking_curb_(block|east)/.test(node.parent?.name ?? '')) nodes.set(node.parent!, 'straight')
@@ -129,6 +136,7 @@ export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds:
     transition = 0
     active = view
     const target = new Vector3(0, .45, .45)
+    controls.maxPolarAngle = view === 'lamp-head' ? 2.12 : 1.57
     let offset = new Vector3(7.3, 7.9, 12.2)
     pickables = extents
     if (view === 'plan') offset = new Vector3(0, 18, .008)
@@ -138,6 +146,11 @@ export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds:
       offset = new Vector3(.66, .32, .95)
       pickables = corners(new Box3(target.clone().add(new Vector3(-.32, -.35, -.34)),
         target.clone().add(new Vector3(.32, .37, .34))))
+    } else if (view === 'ramp' || view === 'lamp-head') {
+      const box = detailBounds[view]
+      box.getCenter(target)
+      offset = view === 'ramp' ? new Vector3(1.48, 1.92, 3.0) : new Vector3(.67, -.58, .83)
+      pickables = corners(box)
     } else if (isPart(view)) {
       const box = picked ?? bounds.get(view)!
       box.getCenter(target)
@@ -233,7 +246,7 @@ export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds:
     transition = 0
     const local = camera.position.clone().sub(controls.target)
     const angle = Math.atan2(local.x, local.z) + (azimuth < 0 ? 0 : azimuth === 0 ? -.10 : .10)
-    const tilt = Math.min(1.55, Math.max(.04, Math.acos(local.y / local.length()) + (elevation < 0 ? 0 : elevation === 0 ? -.08 : .08)))
+    const tilt = Math.min(controls.maxPolarAngle - .02, Math.max(.04, Math.acos(local.y / local.length()) + (elevation < 0 ? 0 : elevation === 0 ? -.08 : .08)))
     const radius = local.length()
     camera.position.setFromSphericalCoords(radius, tilt, angle).add(controls.target)
     controls.update()

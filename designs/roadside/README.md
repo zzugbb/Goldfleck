@@ -2,7 +2,7 @@
 
 布置数据中心、厂区或办公园区的停车区、步行入口和设备场坪外侧时，可以把这里的步道、路缘、绿化和小型设施直接放进场景。整段沙盘宽 12.00 m、深 10.70 m，串起三个停车位、带降缘的步行接入口、转角花池和楼栋门前铺装。
 
-全景可绕看正背面和底部边缘。俯视适合检查车位标线、路缘开口和连续步道。右侧点选构件可定位到沙盘中的实际模型，点模型也可切换说明。路灯提供底板与检修盖近景。在手机上，点选列表会把模型带回视口，随后可以返回原构件。沙盘里的尺寸用于样板落位。
+全景可绕看正背面和场地边缘。俯视适合检查车位标线、路缘开口和连续步道。右侧点选构件可定位到沙盘中的模型，点模型也可切换说明。人行道提供降缘近景，坡段长 1.68 m、中央净宽 1.44 m，两侧以斜翼接步道，坡面内嵌提示铺装。路灯提供灯头光学组件及底板与检修盖近景。在手机上，点选列表会把模型带回视口，随后可以返回原构件。沙盘里的尺寸用于样板落位。
 
 ## 模型复用
 
@@ -25,7 +25,7 @@
 - 路灯的锥形杆、手孔和锚板参考 Holophane RTS，灯头、灯杆高度和配件尺寸为原创样板。 [Holophane RTS](https://www.acuitybrands.com/products/detail/1314174/holophane/rts-hlp-pole/round-tapered-steel-pole)
 - 护柱参照 Marshalls RB101 的 114 mm × 1.00 m 地面安装形式，底板、锚栓和反光带采用本作品的几何。 [Marshalls RB101](https://www.marshalls.co.uk/landscaping/landscape-protection/products/rb101-bollard)
 - 铺装和花池沿用《入线》已登记的 Poly Haven 贴图。使用 Rob Tuytel 的 Brown Mud 颜色与法线，以及 Dimitrios Savva 的 Rough Concrete 颜色与法线，均按 CC0 1.0 免费公开。本作品改变了贴图的平铺比例，并用材质色调系数区分土壤、路缘和各组铺装。 [Brown Mud](https://polyhaven.com/a/brown_mud) · [Rough Concrete](https://polyhaven.com/a/rough_concrete) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-- 乔木与灌木为原创的阔叶植被示意。叶片用实际几何表达，树皮、沥青由脚本生成。
+- 乔木与灌木为原创的阔叶植被示意。精细版用网格连接细枝与叶柄，轻量版沿用相同树干和冠形。树皮与沥青由脚本生成。
 
 在仓库根目录运行下列命令可重新导出 GLB。
 
