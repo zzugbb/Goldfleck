@@ -4,15 +4,16 @@
 [![检查与发布](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml/badge.svg?event=push&branch=main)](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml)
 [![Apache-2.0 许可证](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-碎金是一个面向产品开发的设计参考集，收录可实际体验的页面、界面组件和交互细节，涵盖日常产品场景与数字孪生样板。部分作品提供可下载复用的三维模型。
+碎金是面向产品开发的设计参考集，收录可实际体验的页面、组件和交互细节，涵盖日常产品场景与数字孪生样板。部分作品提供可下载复用的三维模型。项目仍在开发中。
 
-[![碎金目录首页，展示场景分类、界面作品和三维样板](docs/assets/overview.jpg)](https://zzugbb.github.io/Goldfleck/)
+<p align="center">
+  <a href="https://zzugbb.github.io/Goldfleck/"><img src="docs/assets/overview.jpg" width="700" alt="碎金目录首页，展示场景分类、界面作品和三维样板"></a>
+  <br>
+  <a href="https://zzugbb.github.io/Goldfleck/designs/image-weight/">轻片</a>（图片压缩对照） ·
+  <a href="https://zzugbb.github.io/Goldfleck/designs/hybrid-room/">风液机房</a>（三维设备与管线）
+</p>
 
-[轻片 · 图片压缩对照](https://zzugbb.github.io/Goldfleck/designs/image-weight/) · [风液机房 · 三维设备与管线](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)
-
-项目仍在开发中，作品持续更新。
-
-[本地运行](#本地运行) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md) · [验收记录](docs/acceptance.md)
+[参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md) · [验收记录](docs/acceptance.md)
 
 ## 本地运行
 
