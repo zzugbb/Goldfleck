@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2e9">
+  <meta name="description" content="可拆分复用的米制园区道路与室外模型，从停车区到楼栋入口，含路缘、乔木、低灌木、路灯和护柱。">
+  <link rel="stylesheet" href="./style.css">
+  <title>路侧 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="nav" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="jump" href="#assets">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>路侧 <span lang="en">Roadside</span></h1>
+      <p>从停车区到楼栋入口，查看路缘、绿化和沿路设施。</p>
+    </header>
+    <div class="workbench">
+      <section class="specimen" aria-label="园区路侧三维沙盘">
+        <div class="stage" id="stage" data-state="loading" data-view="overview">
+          <div id="model" class="model" aria-busy="true"></div>
+          <p class="notice" id="notice" role="status">正在加载园区沙盘…</p>
+          <div class="stage-top">
+            <div class="segmented" role="group" aria-label="沙盘视图">
+              <button type="button" data-view="overview" aria-pressed="true" disabled>全景</button>
+              <button type="button" data-view="plan" aria-pressed="false" disabled>俯视</button>
+            </div>
+            <button class="return-list" type="button" id="return-list" hidden>回到构件 <span aria-hidden="true">↓</span></button>
+          </div>
+          <div class="stage-bottom">
+            <span class="view-name" id="view-name" aria-live="polite" tabindex="-1">停车区与楼栋入口</span>
+            <div class="zoom" role="group" aria-label="镜头缩放">
+              <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+              <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            </div>
+          </div>
+        </div>
+        <div class="stage-caption">
+          <span>场地 12.00 × 10.70 m</span>
+          <span class="gestures"><span>拖动旋转 · 滚动缩放</span><span class="touch-gesture">拖动旋转 · 双指缩放</span></span>
+        </div>
+      </section>
+      <aside class="parts" aria-labelledby="parts-title">
+        <h2 id="parts-title">查看构件</h2>
+        <div class="parts-list" aria-label="选中后在模型中定位">
+          <button type="button" data-view="sidewalk" aria-pressed="false"><span>人行道</span><small>错缝铺装</small></button>
+          <button type="button" data-view="straight" aria-pressed="false"><span>直线路缘</span><small>预制混凝土</small></button>
+          <button type="button" data-view="corner" aria-pressed="false"><span>转角路缘</span><small>90° 弧段</small></button>
+          <button type="button" data-view="tree" aria-pressed="false"><span>乔木</span><small>树冠与分枝</small></button>
+          <button type="button" data-view="shrub" aria-pressed="false"><span>低灌木</span><small>多枝丛生</small></button>
+          <button type="button" data-view="lamp" aria-pressed="false"><span>路灯</span><small>灯头与灯杆</small></button>
+          <button type="button" data-view="bollard" aria-pressed="false"><span>护柱</span><small>反光带与底板</small></button>
+        </div>
+        <div class="inspection" id="inspection">
+          <p id="size">停车区 · 步道 · 楼栋入口</p>
+          <p id="detail">从停车位沿标线经过降低的路缘，接上步道，再沿绿化带转向入口。</p>
+          <button type="button" id="lamp-base" hidden>近看灯杆底座 <span aria-hidden="true">↗</span></button>
+        </div>
+      </aside>
+    </div>
+    <section class="assets" id="assets" aria-labelledby="assets-title">
+      <div class="assets-heading">
+        <div>
+          <h2 id="assets-title">模型下载</h2>
+          <p>GLB · 米制 · Y 轴朝上</p>
+        </div>
+        <a class="download-site" href="./roadside.glb" download="roadside.glb">整段沙盘 <span aria-hidden="true">↓</span></a>
+      </div>
+      <ul class="download-list">
+        <li><a href="./sidewalk.glb" download="sidewalk.glb">人行道 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./curb-straight.glb" download="curb-straight.glb">直线路缘 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./curb-corner.glb" download="curb-corner.glb">转角路缘 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./tree.glb" download="tree.glb">乔木 · 精细 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./tree-lite.glb" download="tree-lite.glb">乔木 · 轻量 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./shrub.glb" download="shrub.glb">低灌木 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./lamp.glb" download="lamp.glb">路灯 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./bollard.glb" download="bollard.glb">护柱 <span aria-hidden="true">↓</span></a></li>
+      </ul>
+      <p class="assembly-note">路缘以道路完成面为零点。步道、绿化、路灯和护柱以各自落地面为零点。</p>
+    </section>
+    <footer class="sources" aria-label="构造参考">
+      <a href="https://www.marshalls.co.uk/landscaping/kerb/products/british-standard-kerb">路缘构造 ↗</a>
+      <a href="https://www.acuitybrands.com/products/detail/1314174/holophane/rts-hlp-pole/round-tapered-steel-pole">灯杆构造 ↗</a>
+      <a href="https://www.marshalls.co.uk/landscaping/landscape-protection/products/rb101-bollard">护柱构造 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
