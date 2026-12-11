@@ -38,9 +38,9 @@ h1 span { margin-left: .24em; font: italic 400 clamp(1.35rem, 2.6vw, 2.45rem)/1 
 .notice { position: absolute; z-index: 1; top: 50%; left: 50%; translate: -50% -50%; width: max-content; max-width: calc(100% - 30px); padding: 8px 12px; border: 1px solid #aeb9ac; background: var(--paper); color: var(--muted); text-align: center; font-size: .87rem; }
 .stage-top, .stage-bottom { position: absolute; z-index: 2; inset-inline: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 8px; }
 .stage-top { top: 12px; }
-.stage-bottom { bottom: 12px; }
+.stage-bottom { bottom: 12px; justify-content: flex-end; }
 .stage-top button, .stage-bottom button { pointer-events: auto; }
-.controls, .back-list, .caption-label { background: var(--paper); border: 1px solid #a4afa2; border-radius: 4px; }
+.controls, .back-list { background: var(--paper); border: 1px solid #a4afa2; border-radius: 4px; }
 .controls { display: flex; overflow: clip; }
 .controls button, .back-list { padding: 0 12px; min-width: 44px; min-height: 44px; font-size: .83rem; white-space: nowrap; }
 .controls button { border: 0; background: none; }
@@ -49,8 +49,8 @@ h1 span { margin-left: .24em; font: italic 400 clamp(1.35rem, 2.6vw, 2.45rem)/1 
 .controls button:hover:not(:disabled):not([aria-pressed="true"]), .back-list:hover { background: #e3e9df; }
 .controls button:focus-visible { outline-offset: -4px; }
 .zoom button { padding: 0 8px; font-size: 1.17rem; }
-.caption-label { padding: 5px 8px; font-size: .79rem; line-height: 1.42; }
-.caption-label:focus-visible { outline: 2px solid #28716c; }
+.caption-label { color: var(--ink); font-weight: 600; }
+.caption-label:focus-visible { outline: 2px solid #28716c; outline-offset: 3px; }
 figcaption { display: flex; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .79rem; }
 .gestures span:nth-child(2) { display: none; }
 .inspection { border-top: 2px solid var(--blue); padding-top: 16px; }

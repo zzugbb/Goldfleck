@@ -5,7 +5,6 @@ const stage = document.querySelector<HTMLElement>('#stage')!
 const host = document.querySelector<HTMLElement>('#scene')!
 const notice = document.querySelector<HTMLElement>('#notice')!
 const caption = document.querySelector<HTMLElement>('#caption-label')!
-const captionRoute = document.querySelector<HTMLElement>('#caption-route')!
 const routeNote = document.querySelector<HTMLElement>('#route-note')!
 const detail = document.querySelector<HTMLElement>('#detail')!
 const size = document.querySelector<HTMLElement>('#size')!
@@ -37,9 +36,9 @@ function update() {
     clamp: ' · 牌盒和立柱抱箍',
     'base-plate': ' · 底板和锚栓',
   } as Partial<Record<View, string>>)[view] ?? ''
-  caption.textContent = part ? signs[part].name + suffix : view === 'plan' ? 'A 栋门前与岔口 · 俯视' : 'A 栋门前与岔口'
+  const viewLabel = part ? signs[part].name + suffix : view === 'plan' ? 'A 栋门前与岔口 · 俯视' : 'A 栋门前与岔口'
   const visibleRoute = isolated ? null : route
-  captionRoute.textContent = visibleRoute ? '岔口 → ' + routes[visibleRoute].name : '园区岔口 · 人行入口 · 设备入口'
+  caption.textContent = visibleRoute ? viewLabel + ' · 岔口 → ' + routes[visibleRoute].name : viewLabel
   routeNote.textContent = route ? routes[route].detail : '选择入口，在同一张沙盘上查看从岔口到门前的路线。'
   for (const button of routeButtons) button.setAttribute('aria-pressed', String(button.dataset.route === route))
   for (const button of partButtons) button.setAttribute('aria-pressed', String(button.dataset.part === part))
@@ -65,8 +64,9 @@ function show(fromList = false) {
   update()
   viewer?.show(view, part, route)
   if (!viewer || !fromList || !mobile.matches) return
-  const bounds = stage.getBoundingClientRect()
-  if (bounds.top < 0 || bounds.bottom > innerHeight) stage.scrollIntoView({ block: 'start' })
+  if (stage.getBoundingClientRect().top < 0 || caption.getBoundingClientRect().bottom > innerHeight) {
+    stage.scrollIntoView({ block: 'start' })
+  }
   caption.focus({ preventScroll: true })
 }
 
