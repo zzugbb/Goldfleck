@@ -44,10 +44,12 @@ def mount(root, width, height, mats):
                          [(-.029, .012), (-.027, .014), (-.001, .014), (0, .012)], mats['steel'])
         bore = lathe_y('Temporary spacer drill', frame, x, z, [(-.035, .0056), (.006, .0056)], mats['steel'])
         punch(spacer, bore)
-        screw(frame, x, -.031, z, .0081, mats)
+        lathe_y('Wall fastener shank', frame, x, z,
+                [(-.029, .0045), (-.004, .0045), (-.002, .0038)], mats['steel'], sides=20)
+        screw(frame, x, -.0284, z, .0081, mats)
     for z in (-height*.30, height*.30):
-        box('Wall cleat rail', frame, (0, -.019, z), (width*.62, .013, .017), mats['rail'], .0013)
-        box('Cleat return flange', frame, (0, -.026, z + .007), (width*.62, .005, .014), mats['steel'], .001)
+        box('Wall cleat rail', frame, (0, -.0166, z), (width*.62, .014, .020), mats['rail'], .0013)
+        box('Cleat return flange', frame, (0, -.0250, z + .006), (width*.62, .006, .016), mats['steel'], .001)
 
 
 def cassette(root, name, width, height, x, y, z, mats, art):
@@ -60,8 +62,6 @@ def cassette(root, name, width, height, x, y, z, mats, art):
     for edge in (-1, 1):
         offset = edge * (width / 2 - .006)
         box('Serviceable end cap', panel, (offset, -.0004, 0), (.012, .032, height - .010), mats['coat_edge'], .003)
-    for offset in (-width*.38, width*.38):
-        box('Upper cassette return bracket', panel, (offset, .017, height*.31), (.065, .008, .018), mats['rail'], .001)
     return panel
 
 
@@ -69,7 +69,9 @@ def wall_sign(spec, mats, art):
     root = group(spec['node'])
     width, height = spec['width'], spec['height']
     mount(root, width, height, mats)
-    cassette(root, 'Removable face cassette', width, height, 0, -.045, 0, mats, art)
+    panel = cassette(root, 'Removable face cassette', width, height, 0, -.045, 0, mats, art)
+    for z in (-height*.30, height*.30):
+        box('Cassette mating cleat', panel, (0, .0154, z + .009), (width*.57, .006, .017), mats['rail'], .001)
     return root
 
 
@@ -85,12 +87,19 @@ def post_sign(spec, mats, arts):
     for row, (copy, art) in enumerate(zip(spec['faces'], arts)):
         z = copy['slot']
         bracket = group('Mechanical saddle for panel ' + str(row + 1), root, (0, 0, z))
-        box('Back cross rail', bracket, (.115, -.047, 0), (.78, .030, .066), mats['rail'], .004)
-        for x in (-.063, .063):
-            box('Saddle side flange', bracket, (x, .001, 0), (.014, .109, .101), mats['coat'], .002)
+        box('Back cross rail', bracket, (.115, -.061, 0), (.78, .027, .066), mats['rail'], .003)
+        box('Front EPDM isolator', bracket, (0, -.0473, 0), (.090, .0043, .059), mats['rubber'], .001)
+        for side in (-1, 1):
+            box('Saddle side flange', bracket, (side*.063, -.004, 0), (.014, .129, .101), mats['coat'], .002)
+            box('Side EPDM isolator', bracket, (side*.051, .002, 0), (.012, .094, .086), mats['rubber'], .001)
+        box('Rear EPDM isolator', bracket, (0, .047, 0), (.094, .004, .078), mats['rubber'], .001)
         box('Removable rear strap', bracket, (0, .058, 0), (.14, .022, .091), mats['rail'], .003)
         for x in (-.048, .048):
             for dz in (-.027, .027):
                 screw(bracket, x, .067, dz, .0072, mats, rear=True)
-        cassette(root, 'Direction cassette ' + str(row + 1), spec['width'], spec['height'], .115, -.090, z, mats, art)
+        panel = cassette(root, 'Direction cassette ' + str(row + 1), spec['width'], spec['height'], .115, -.090, z, mats, art)
+        for x in (-spec['width']*.282, spec['width']*.282):
+            box('Cassette hanger shoe', panel, (x, .0206, 0), (.068, .0143, .043), mats['rail'], .002)
+            for dz in (-.013, .013):
+                screw(bracket, x + .115, -.0489, dz, .0054, mats, rear=True)
     return root

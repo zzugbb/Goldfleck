@@ -16,7 +16,7 @@
     "width": 1.19,
     "height": 0.25,
     "postHeight": 2.38,
-    "placement": [-1.72, -1.59, 0.145],
+    "placement": [-1.14, -1.40, 0.145],
     "rotation": 0,
     "faces": [
       { "slot": 2.12, "label": "人行入口", "english": "PEDESTRIAN", "arrow": "right", "background": "#294852", "ink": "#f0f5ed", "band": "#9acbba" },
@@ -29,7 +29,7 @@
     "name": "人行门牌",
     "width": 0.46,
     "height": 0.16,
-    "placement": [3.68, -0.153, 1.50],
+    "placement": [3.85, -0.153, 1.50],
     "rotation": 0,
     "face": { "label": "人行入口", "english": "PEDESTRIAN", "icon": "person", "background": "#294852", "ink": "#f1f6ee", "band": "#9acbba" }
   },

@@ -1,12 +1,13 @@
 import {
   ACESFilmicToneMapping, Box3, BufferGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute,
-  Group, HemisphereLight, Mesh, MeshBasicMaterial, Object3D, OrthographicCamera, PCFSoftShadowMap,
+  Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OrthographicCamera, PCFSoftShadowMap,
   PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { routes, signs, type Part, type Point, type Route, type View } from './data'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { isIsolated, routes, signs, type Part, type Point, type Route, type View } from './data'
 
 const ids = Object.keys(signs) as Part[]
 const toWorld = ([x, y, height]: Point) => new Vector3(x, height, -y)
@@ -59,14 +60,17 @@ function lane(route: Route) {
 }
 
 export async function mount(host: HTMLElement, onPick: (part: Part) => void) {
-  const model = (await new GLTFLoader().loadAsync(modelUrl.href)).scene
+  const model = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl.href)).scene
   model.updateMatrixWorld(true)
   const anchors = new Map<Part, Object3D>()
   const all: Vector3[] = []
   model.traverse(node => {
     if (ids.includes(node.userData.part)) anchors.set(node.userData.part, node)
     if (!(node instanceof Mesh)) return
-    node.castShadow = node.receiveShadow = true
+    const face = node.userData.name?.startsWith('Replaceable face')
+    const materials = Array.isArray(node.material) ? node.material : [node.material]
+    node.castShadow = !face && materials.every(mat => !mat.transparent)
+    node.receiveShadow = true
     node.geometry.computeBoundingBox()
     all.push(...corners(node.geometry.boundingBox!).map(point => point.applyMatrix4(node.matrixWorld)))
   })
@@ -79,6 +83,14 @@ export async function mount(host: HTMLElement, onPick: (part: Part) => void) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap
   renderer.setClearAlpha(0)
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  model.traverse(node => {
+    if (!(node instanceof Mesh) || !node.userData.name?.startsWith('Replaceable face')) return
+    if (node.material instanceof MeshStandardMaterial && node.material.map) {
+      node.material.map.anisotropy = anisotropy
+      node.material.map.needsUpdate = true
+    }
+  })
   const canvas = renderer.domElement
   canvas.tabIndex = 0
   canvas.setAttribute('aria-label', '园区导视模型。方向键旋转，加号和减号缩放。')
@@ -134,7 +146,7 @@ export async function mount(host: HTMLElement, onPick: (part: Part) => void) {
     framing.makeEmpty()
     for (const point of fitPoints) framing.expandByPoint(projected.copy(point).applyMatrix4(camera.matrixWorldInverse))
     const aspect = width / height
-    const isolatedView = view === 'front' || view === 'rear'
+    const isolatedView = isIsolated(view)
     const padding = width < 560 ? (isolatedView ? 1.29 : 1.18) : 1.12
     const halfWidth = Math.max(.25, (framing.max.x - framing.min.x) / 2 * padding,
       (framing.max.y - framing.min.y) / 2 * padding * aspect)
@@ -149,7 +161,7 @@ export async function mount(host: HTMLElement, onPick: (part: Part) => void) {
 
   function show(next: View, selected: Part | null, activeRoute: Route | null) {
     view = next
-    const detached = view === 'front' || view === 'rear'
+    const detached = isIsolated(view)
     model.visible = !detached
     floor.visible = !detached
     floor.position.y = -.411
@@ -181,10 +193,18 @@ export async function mount(host: HTMLElement, onPick: (part: Part) => void) {
       part.quaternion.identity()
       isolated.add(part)
       part.updateMatrixWorld(true)
-      bounds.setFromObject(part)
+      let focus = part
+      if (view === 'clamp' || view === 'base-plate') {
+        const name = view === 'clamp' ? 'Mechanical saddle for panel 1' : 'Four-hole flanged mounting plate'
+        part.traverse(node => { if (node.userData.name?.startsWith(name)) focus = node })
+      }
+      bounds.setFromObject(focus)
       bounds.getCenter(target)
       fitPoints = corners(bounds)
-      offset = new Vector3(view === 'rear' ? -.40 : .28, .27, view === 'rear' ? -1.72 : 1.72)
+      const behind = view !== 'front'
+      offset = new Vector3(behind ? -.40 : .28, .27, behind ? -1.72 : 1.72)
+      if (view === 'clamp') offset.set(-.47, .28, -1.07)
+      if (view === 'base-plate') offset.set(-.20, .78, -.73)
     }
     controls.target.copy(target)
     camera.position.copy(target).add(offset)

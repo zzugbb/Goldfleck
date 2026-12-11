@@ -32,6 +32,9 @@ def finishes(folder):
     concrete = raster('Rough Concrete colour', scans / 'concrete-color.jpg')
     concrete_n = raster('Rough Concrete normal', scans / 'concrete-normal.jpg', True)
     road, road_n = asphalt(folder)
+    glazing = material('Laminated solar-control glazing', '75978f', .22, .21)
+    glazing.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = .66
+    glazing.surface_render_method = 'BLENDED'
     return {
         'steel': material('Satin stainless hardware', 'a0adab', .35, .82),
         'coat': material('Powder coated aluminium · deep blue graphite', '243b44', .47, .43),
@@ -40,7 +43,10 @@ def finishes(folder):
         'dark': material('Window, roof and joinery metal', '3d4949', .47, .56),
         'cap': material('Roof fascia', '66776f', .55, .45),
         'panel': material('Factory-finished precast wall panels', 'c4c9bf', .76, .07),
-        'glazing': material('Neutral solar-control glazing', '466469', .24, .46),
+        'glazing': glazing,
+        'rubber': material('EPDM · glazing seals and isolators', '293333', .86),
+        'interior': material('Vestibule · warm gray acoustic finish', '979c90', .80),
+        'interior_floor': material('Vestibule · matte porcelain', 'b5b4a6', .69, normal=concrete_n, relief=.13),
         'door': material('Coated aluminium shutter', '85918c', .52, .32),
         'concrete': material('Pavement · brushed concrete', 'ffffff', .92, diffuse=concrete, normal=concrete_n, relief=.32),
         'stone': material('Concrete · compact mineral finish', 'ffffff', .92, diffuse=concrete, normal=concrete_n, relief=.25),
@@ -94,7 +100,7 @@ def main():
             models[id_]['mountOrigin'] = 'ground-contact' if id_ == 'junction' else 'centre-back-of-wall'
             export(models[id_], config.out / (item['file'] + '.glb'))
 
-        diorama = site(mats)
+        diorama = site(mats, signed['junction']['placement'])
         for id_, item in signed.items():
             group = instance(models[id_], diorama, item['node'] + '-mounted', item['placement'],
                              radians(item['rotation']))

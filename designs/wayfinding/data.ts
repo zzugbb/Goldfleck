@@ -3,7 +3,8 @@ import signs from './signs.json'
 export { signs }
 export type Part = keyof typeof signs
 export type Route = 'walk' | 'service'
-export type View = 'overview' | 'plan' | 'mounted' | 'front' | 'rear'
+export type View = 'overview' | 'plan' | 'mounted' | 'front' | 'rear' | 'clamp' | 'base-plate'
+export const isIsolated = (view: View) => view !== 'overview' && view !== 'plan' && view !== 'mounted'
 export type Point = readonly [x: number, y: number, height: number]
 
 export const routes = {
@@ -25,7 +26,7 @@ export const routes = {
 
 export const partNotes: Record<Part, string> = {
   building: 'A 栋的识别牌在正立面上方。铝制托板和四个安装孔留在背面，牌面可换楼号。',
-  junction: '上片指向人行入口，下片指向设备入口。每张牌面嵌在独立卡槽中，背侧抱箍固定在同一根方立柱上。',
-  walk: '带步行图标的门牌在玻璃门旁。牌面和背板分开，安装时以墙后面的中心点落位。',
+  junction: '上片指向人行入口，下片指向设备入口。每张牌面嵌在独立卡槽中，背轨通过挂座接到牌盒，抱箍内的胶垫贴合方立柱。',
+  walk: '带步行图标的门牌在玻璃门旁。牌面和背板分开，安装时以贴墙安装面的中心落位。',
   service: '带箱体图标的门牌贴在设备卷帘门旁，色带与指向牌的设备入口一栏对应。',
 }

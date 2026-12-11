@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Box3, DoubleSide, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 const signs = JSON.parse(await readFile(new URL('./signs.json', import.meta.url), 'utf8'))
 globalThis.self = globalThis
@@ -16,7 +17,7 @@ globalThis.createImageBitmap = async blob => {
 
 async function load(file) {
   const buffer = await readFile(new URL(file + '.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength), '',
   )
   scene.updateMatrixWorld(true)
@@ -31,6 +32,15 @@ function faces(model) {
   const result = []
   model.traverse(node => { if (node.name.startsWith('Replaceable_face')) result.push(node) })
   return result
+}
+
+function boundsFor(root, role) {
+  const boxes = []
+  root.traverse(node => {
+    if (node.userData.name?.startsWith(role)) boxes.push(new Box3().setFromObject(node))
+  })
+  assert.ok(boxes.length, role)
+  return boxes
 }
 
 test('导向：四件独立模型的牌面、安装原点和实际尺寸一致', async () => {
@@ -83,6 +93,71 @@ test('导向：立柱底板的四个锚孔贯穿，底板中心闭合承托立�
       assert.equal(ray.intersectObject(plate).length, 0)
     }
   }
+})
+
+test('导向：背挂件把墙面、牌盒与立柱接成连续装配', async () => {
+  for (const id of ['building', 'walk', 'service']) {
+    const scene = await load(signs[id].file)
+    const [back] = boundsFor(scene, 'Drilled aluminium wall backplate')
+    const [tray] = boundsFor(scene, 'Folded aluminium tray')
+    const rails = boundsFor(scene, 'Wall cleat rail')
+    const flanges = boundsFor(scene, 'Cleat return flange')
+    const cleats = boundsFor(scene, 'Cassette mating cleat')
+    assert.equal(rails.length, 2)
+    assert.equal(flanges.length, 2)
+    assert.equal(cleats.length, 2)
+    for (const rail of rails) {
+      assert.ok(rail.intersectsBox(back), id)
+      const flange = flanges.find(flange => flange.intersectsBox(rail))
+      assert.ok(flange, id)
+      assert.ok(cleats.some(cleat => cleat.intersectsBox(flange) && cleat.intersectsBox(tray)), id)
+    }
+  }
+
+  const post = await load(signs.junction.file)
+  const [extrusion] = boundsFor(post, 'Square hollow extrusion')
+  const crossRails = boundsFor(post, 'Back cross rail')
+  const trays = boundsFor(post, 'Folded aluminium tray')
+  const shoes = boundsFor(post, 'Cassette hanger shoe')
+  assert.equal(crossRails.length, 2)
+  assert.equal(shoes.length, 4)
+  for (const rail of crossRails) assert.equal(shoes.filter(shoe => shoe.intersectsBox(rail)).length, 2)
+  for (const tray of trays) assert.equal(shoes.filter(shoe => shoe.intersectsBox(tray)).length, 2)
+  for (const [id, attachment] of [['Front', 'Back cross rail'], ['Side', 'Saddle side flange'], ['Rear', 'Removable rear strap']]) {
+    const supports = boundsFor(post, attachment)
+    for (const isolator of boundsFor(post, id + ' EPDM isolator')) {
+      assert.ok(extrusion.intersectsBox(isolator), id)
+      assert.ok(supports.some(support => support.intersectsBox(isolator)), id)
+    }
+  }
+})
+
+test('导向：底座承托立柱，门槛与各自入口路面衔接', async () => {
+  const scene = await load('wayfinding')
+  const [kerb] = boundsFor(scene, 'Raised kerb build-out')
+  const [cap] = boundsFor(scene, 'Granite mounting cap')
+  const mounted = scene.getObjectByName('Direction-post-mounted').getWorldPosition(new Vector3())
+  assert.ok(kerb.intersectsBox(cap))
+  close(cap.max.y, mounted.y)
+
+  const [staff] = boundsFor(scene, 'Staff entry stone threshold')
+  const [service] = boundsFor(scene, 'Threshold steel angle')
+  const [apron] = boundsFor(scene, 'Maintenance door apron')
+  close(staff.max.y - .12, .0145)
+  close(service.max.y - apron.max.y, .0165)
+  const staffOpening = staff.clone()
+  staffOpening.min.x = 1.56
+  staffOpening.max.x = 3.46
+  const serviceOpening = service.clone()
+  serviceOpening.min.z += .075
+  serviceOpening.max.z -= .075
+  assert.ok(boundsFor(scene, 'Front perimeter upstand').every(box => !box.intersectsBox(staffOpening)))
+  assert.ok(boundsFor(scene, 'West perimeter upstand').every(box => !box.intersectsBox(serviceOpening)))
+  const glass = scene.getObjectByName('Staff_door_glass').material
+  assert.equal(glass.transparent, true)
+  close(glass.opacity, .66)
+  const plaque = new Box3().setFromObject(scene.getObjectByName(signs.walk.node + '-mounted'))
+  assert.ok(boundsFor(scene, 'Entry aluminium upright').every(box => !box.intersectsBox(plaque)))
 })
 
 test('导向：场景保留四个实际安装点，两款门牌各朝向入口的外侧', async () => {

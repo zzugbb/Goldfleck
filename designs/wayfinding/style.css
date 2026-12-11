@@ -72,6 +72,7 @@ h2 { font: 700 1.53rem/1.18 var(--serif); }
 #size { font-size: .86rem; font-weight: 650; }
 .inspection-actions { display: flex; flex-wrap: wrap; gap: 0 15px; }
 .inspection-actions button { min-height: 44px; padding: 0; border: 0; background: transparent; font-size: .82rem; color: #30594f; text-decoration: underline; text-underline-offset: 4px; }
+.inspection-actions button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
 .assets { margin-top: clamp(31px,4vw,49px); border-top: 2px solid var(--blue); scroll-margin-top: 14px; }
 .assets-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 17px 0 14px; }
 .assets-head p, .asset-note { font-size: .82rem; color: var(--muted); margin-top: 6px; }
