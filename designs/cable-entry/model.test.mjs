@@ -35,6 +35,15 @@ test('vault, riser plates and exterior wall have open bores at the registered ax
   assert.equal(trace.intersectObjects(walls).length, 0, 'no solid plate blocks the wall sleeve bore')
   trace.ray.origin.x += .083
   assert.ok(trace.intersectObjects(walls).length)
+  const reverse = new Raycaster(axis.clone().add(new Vector3(0, 0, -.18)), new Vector3(0, 0, 1), 0, .68)
+  assert.equal(reverse.intersectObjects(walls).length, 0, 'the structure and rear flange leave a continuous opening')
+  reverse.ray.origin.x += .091
+  assert.ok(reverse.intersectObjects(walls).some(hit => hit.object.name.startsWith('Rear sleeve compression flange')))
+  const cover = well.getObjectByName('Pull_Box_Cover').getObjectByName('Cast iron traffic lid with real lifting pockets')
+  const pick = new Raycaster(new Vector3(.368, .08, .013), new Vector3(0, -1, 0), 0, .13)
+  assert.equal(pick.intersectObject(cover).length, 0)
+  pick.ray.origin.x -= .090
+  assert.ok(pick.intersectObject(cover).length)
 })
 
 test('four cable paths share the conduit axis through the vault and reach separate terminals', () => {
@@ -58,8 +67,12 @@ test('packaged GLB preserves location anchors, removable parts, and connected ca
   const bytes = await readFile(new URL('./cable-entry.glb', import.meta.url))
   globalThis.self = globalThis
   globalThis.createImageBitmap = async blob => {
-    const png = Buffer.from(await blob.arrayBuffer())
-    return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
+    const jpeg = Buffer.from(await blob.arrayBuffer())
+    assert.equal(blob.type, 'image/jpeg')
+    assert.equal(jpeg.readUInt16BE(0), 0xffd8)
+    const last = jpeg.findLastIndex(byte => byte !== 0)
+    assert.equal(jpeg.readUInt16BE(last - 1), 0xffd9)
+    return { width: 1, height: 1 }
   }
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
   const { scene } = await new GLTFLoader().parseAsync(buffer, '')
@@ -68,9 +81,13 @@ test('packaged GLB preserves location anchors, removable parts, and connected ca
   assert.equal(model.userData.units, 'metres')
   assert.equal(model.userData.gradeY, 0)
   for (const name of ['Terrain_Foreground', 'Terrain_Service_Strip', 'Pull_Box_Front_Wall', 'Pull_Box_Front_Frame',
-    'Pull_Box_Cover', 'Generator_Cabinet_Cover', 'Building_Cabinet_Cover', 'Duct_inlet_Front', 'Duct_outlet_Front']) {
+    'Pull_Box_Cover', 'Generator_Cabinet_Cover', 'Building_Cabinet_Cover', 'Duct_inlet_Front', 'Duct_outlet_Front',
+    'Building_Interior_Face', 'Rear_sleeve_compression_flange', 'Rear_service_door_assembly']) {
     assert.ok(model.getObjectByName(name)?.visible, name)
   }
+  const groundTextures = model.getObjectByName('Retained_rough_earth_bank').material
+  for (const kind of ['map', 'normalMap', 'roughnessMap', 'aoMap']) assert.ok(groundTextures[kind]?.isTexture, kind)
+  assert.ok(model.getObjectByName('Precast_concrete_invert').material.normalMap?.isTexture)
   for (const station of stations) {
     const group = model.getObjectByName(station.node)
     for (const [key, position] of [['Surface', station.surface], ['Section', station.section]]) {

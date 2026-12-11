@@ -6,7 +6,7 @@
   --rule: #cec9bb;
   --amber: #89501b;
   --amber-wash: #eee3d1;
-  --canvas: #e8e3d8;
+  --canvas: #e2d8cc;
   --serif: Georgia, 'Songti SC', 'Noto Serif SC', SimSun, serif;
   --sans: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   background: var(--paper);
@@ -17,6 +17,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
+button, a { -webkit-tap-highlight-color: #89501b25; }
 button, a { color: inherit; }
 button { font: inherit; }
 button:not(:disabled) { cursor: pointer; }

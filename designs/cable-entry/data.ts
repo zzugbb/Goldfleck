@@ -8,6 +8,7 @@ export const vault = {
   rimY: -0.080,
 }
 
+export const site = { left: -4.50, right: 3.32, depth: 1.43, bottom: -1.17, cut: -.087 }
 export const duct = { y: -0.670, outer: 0.080, inner: 0.068, bend: 0.360 }
 export const cable = { radius: 0.014, lanes: [-0.0465, -0.0155, 0.0155, 0.0465] }
 export const generator = { x: -2.180, floor: 0.445, terminalY: 0.820 }
@@ -39,7 +40,7 @@ export const stations = [
     surface: [wall.x, 1.135, 0.221], section: [wall.x, wall.terminalY, 0.035],
     target: [wall.x, 0.669, 0.05], offset: [-0.54, 0.58, 3.12], size: 1.96,
     summary: '接线排与入楼套管',
-    detail: '保护管从地坪升至箱底，线缆端头落在接线排。盒背保留入楼套管。',
+    detail: '保护管从地坪升至箱底，线缆端头落在接线排。转到墙后可看入楼套管与收口。',
     reading: '接线盒底板下沿标高', value: `${Math.round(wall.floor * 1000)} mm`,
   },
 ] as const satisfies readonly {

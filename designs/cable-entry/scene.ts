@@ -1,19 +1,19 @@
 import {
-  ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, Object3D,
+  ACESFilmicToneMapping, CanvasTexture, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, Object3D,
   PerspectiveCamera, PCFSoftShadowMap, PlaneGeometry, PMREMGenerator, Raycaster, Scene,
   ShadowMaterial, Spherical, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { stations, type StationId, type View } from './data'
+import { site, stations, vaultOuterZ, type StationId, type View } from './data'
 
 type Pose = { target: Vector3; position: Vector3; size: number }
 export type Marker = { id: StationId; left: number; top: number; visible: boolean }
 
 const sectionHidden = new Set([
   'Terrain_Foreground', 'Terrain_Service_Strip', 'Pull_Box_Cover', 'Pull_Box_Front_Wall',
-  'Pull_Box_Front_Frame', 'Duct_inlet_Front', 'Duct_outlet_Front',
+  'Pull_Box_Front_Frame',
 ])
 const stationName = new Map(stations.map(station => [station.node as string, station.id]))
 const isVisible = (node: Object3D): boolean => node.visible && (!node.parent || isVisible(node.parent))
@@ -25,9 +25,9 @@ function poseFor(view: View, station: StationId | null): Pose {
     const target = new Vector3(...detail.target)
     return { target, position: target.clone().add(new Vector3(...detail.offset)), size: detail.size }
   }
-  const target = new Vector3(0, view === 'surface' ? .15 : -.01, -.10)
-  const offset = view === 'surface' ? new Vector3(3.75, 3.75, 13.5) : new Vector3(2.83, 2.95, 13.5)
-  return { target, position: target.clone().add(offset), size: 7.72 }
+  const target = new Vector3((site.left + site.right) / 2, .25, -.16)
+  const offset = view === 'surface' ? new Vector3(2.88, 3.47, 14.0) : new Vector3(1.44, 2.27, 14.0)
+  return { target, position: target.clone().add(offset), size: 8.96 }
 }
 
 export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[]) => void, selectStation: (id: StationId) => void) {
@@ -50,29 +50,47 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   const studio = new RoomEnvironment()
   const environment = generator.fromScene(studio, .018)
   scene.environment = environment.texture
-  scene.environmentIntensity = .57
+  scene.environmentIntensity = .83
   studio.dispose()
   generator.dispose()
-  scene.add(new HemisphereLight('#fff9ee', '#a8a596', 1.25))
-  const sun = new DirectionalLight('#fff3dd', 2.32)
-  sun.position.set(-4.5, 7.0, 5.3)
+  scene.add(new HemisphereLight('#f9f9f4', '#a59684', 1.05))
+  const fill = new DirectionalLight('#deebff', .91)
+  fill.position.set(4.3, 3.2, -5.1)
+  scene.add(fill)
+  const sun = new DirectionalLight('#fff2df', 2.63)
+  sun.position.set(-4.2, 7.8, 4.8)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -5
   sun.shadow.camera.right = sun.shadow.camera.top = 5
   sun.shadow.camera.far = 24
-  sun.shadow.normalBias = .012
-  sun.shadow.bias = -.0003
+  sun.shadow.normalBias = .0045
+  sun.shadow.bias = -.00022
   scene.add(sun)
   scene.add(model)
   model.traverse(node => {
     if (node instanceof Mesh) node.castShadow = node.receiveShadow = true
   })
-  const floor = new Mesh(new PlaneGeometry(50, 50), new ShadowMaterial({ color: new Color('#484039'), opacity: .16 }))
+  const floor = new Mesh(new PlaneGeometry(50, 50), new ShadowMaterial({ color: new Color('#484039'), opacity: .115 }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.y = -1.36
+  floor.position.y = site.bottom - .014
   floor.receiveShadow = true
   scene.add(floor)
+  const contactArt = document.createElement('canvas')
+  contactArt.width = contactArt.height = 256
+  const context = contactArt.getContext('2d')!
+  const fade = context.createRadialGradient(128, 128, 46, 128, 128, 125)
+  fade.addColorStop(0, 'rgba(62,43,24,0.34)')
+  fade.addColorStop(.55, 'rgba(62,43,24,0.18)')
+  fade.addColorStop(1, 'rgba(62,43,24,0)')
+  context.fillStyle = fade
+  context.fillRect(0, 0, 256, 256)
+  const contact = new Mesh(new PlaneGeometry(11.2, 4.35), new MeshBasicMaterial({
+    map: new CanvasTexture(contactArt), transparent: true, depthWrite: false, toneMapped: false,
+  }))
+  contact.position.set((site.left + site.right) / 2, site.bottom - .010, 0)
+  contact.rotation.x = -Math.PI / 2
+  scene.add(contact)
 
   const camera = new PerspectiveCamera(28, 1, .02, 60)
   const controls = new OrbitControls(camera, canvas)
@@ -83,8 +101,11 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   let view: View = 'surface', current: StationId | null = null
   let width = 1, height = 1, frame = 0
   let animation: number | undefined
-  let size = 7.72, distance = 14
-  const projected = new Vector3(), anchorPosition = new Vector3()
+  let size = 8.96, distance = 14
+  const projected = new Vector3(), anchorPosition = new Vector3(), fitPoint = new Vector3()
+  const extents = [site.left - .04, site.right + .04].flatMap(x =>
+    [site.bottom, 2.16].flatMap(y => [[x, y, -site.depth], [x, y, site.depth]] as const),
+  )
   const markerRay = new Raycaster()
   const markerCursor = new Vector2()
   const anchors = stations.map(station => ({
@@ -95,9 +116,22 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
 
   function render() {
     // Size is the field width on mobile; desktop gets enough height for the section and the toolbar.
-    const halfH = Math.max(size * .56, size * height / width) / 2
-    camera.fov = 2 * Math.atan(halfH / distance) * 180 / Math.PI
-    camera.aspect = width / height
+    const aspect = width / height
+    let tangent = Math.max(size * .56, size / aspect) / (2 * distance)
+    if (!current && animation === undefined) {
+      // Keep the whole specimen visible at its default zoom when orbiting toward a corner or roof.
+      // Intentional zoom still lets the user crop the subject to inspect a detail.
+      const magnification = Math.min(1, camera.position.distanceTo(controls.target) / distance)
+      camera.updateMatrixWorld()
+      for (const [x, y, z] of extents) {
+        const front = view === 'surface' ? z : Math.min(z, vaultOuterZ + .022)
+        fitPoint.set(x, y, front).applyMatrix4(camera.matrixWorldInverse)
+        const reach = Math.max(Math.abs(fitPoint.y) / .88, Math.abs(fitPoint.x) / (.91 * aspect))
+        tangent = Math.max(tangent, reach * magnification / -fitPoint.z)
+      }
+    }
+    camera.fov = 2 * Math.atan(tangent) * 180 / Math.PI
+    camera.aspect = aspect
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
     onMarkers(anchors.map(anchor => {
@@ -214,6 +248,11 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
     model.traverse(node => {
       if (sectionHidden.has(node.name)) node.visible = view === 'surface'
     })
+    const cutRisers = station === 'generator' || station === 'wall'
+    const inlet = model.getObjectByName('Duct_inlet_Front')
+    const outlet = model.getObjectByName('Duct_outlet_Front')
+    if (inlet) inlet.visible = !cutRisers || station !== 'generator'
+    if (outlet) outlet.visible = !cutRisers || station !== 'wall'
     const generatorCover = model.getObjectByName('Generator_Cabinet_Cover')
     const buildingCover = model.getObjectByName('Building_Cabinet_Cover')
     if (generatorCover) generatorCover.visible = station !== 'generator'

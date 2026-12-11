@@ -13,6 +13,13 @@
 
 下载并再发布上述模型或其衍生文件时，请随文件保留原作者、来源、许可链接和改动说明。混合场景中的外部模型沿用对应许可。各作品的 README 记载具体模型版本、复用关系和建模参考。
 
+## 随模型发布的第三方材质
+
+| 原始资产 | 作者与许可 | 项目中的处理 |
+| --- | --- | --- |
+| [Brown Mud](https://polyhaven.com/a/brown_mud) | Rob Tuytel · Poly Haven · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 调整分辨率并重新编码颜色、法线和组合贴图，用于《入线》的土层剖面。 |
+| [Rough Concrete](https://polyhaven.com/a/rough_concrete) | Dimitrios Savva · Poly Haven · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 调整分辨率与颜色，用于《入线》的预制井、铺装和基础。[作品说明](designs/cable-entry/README.md#材质与许可) |
+
 ## 作品配图与参考资料
 
 项目的独立配图包括以文字提示生成的 ImageGen 图片，以及用脚本生成的噪点纹理。作品封面用于展示页面实景。
