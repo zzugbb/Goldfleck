@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1e7">
+  <meta name="description" content="在园区岔口沿牌面找到人行入口和设备入口。近看导视安装与牌面，下载四款米制 GLB。">
+  <link rel="stylesheet" href="./style.css">
+  <title>导向 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="site-nav" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a href="#assets" class="asset-jump">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="mast">
+      <h1>导向 <span lang="en">Wayfinding</span></h1>
+      <p>从园区岔口找到楼栋、人行入口和设备门。</p>
+    </header>
+    <div class="workbench">
+      <figure class="visual">
+        <div class="stage" id="stage" data-state="loading" data-view="overview">
+          <div class="scene" id="scene" aria-busy="true"></div>
+          <p class="notice" id="notice" role="status">正在加载园区模型…</p>
+          <div class="stage-top">
+            <div class="controls" aria-label="沙盘视图" role="group">
+              <button type="button" data-view="overview" aria-pressed="true" disabled>全景</button>
+              <button type="button" data-view="plan" aria-pressed="false" disabled>俯视</button>
+            </div>
+            <button type="button" class="back-list" id="back-list" hidden>回到清单 <span aria-hidden="true">↓</span></button>
+          </div>
+          <div class="stage-bottom">
+            <span class="caption-label" id="caption-label" aria-live="polite" tabindex="-1">A 栋门前与岔口</span>
+            <div class="controls zoom" role="group" aria-label="镜头缩放">
+              <button type="button" id="zoom-out" aria-label="缩小" disabled>−</button>
+              <button type="button" id="zoom-in" aria-label="放大" disabled>+</button>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <span id="caption-route">停车区 · 人行入口 · 设备入口</span>
+          <span class="gestures"><span>拖动旋转 · 滚动缩放</span><span>拖动旋转 · 双指缩放</span></span>
+        </figcaption>
+      </figure>
+      <aside class="inspection" aria-label="导视检查">
+        <section aria-labelledby="route-title">
+          <h2 id="route-title">入口路线</h2>
+          <div class="routes">
+            <button type="button" data-route="walk" aria-pressed="false">人行入口</button>
+            <button type="button" data-route="service" aria-pressed="false">设备入口</button>
+          </div>
+          <p id="route-note">选择入口，在同一张沙盘上查看从岔口到门前的路线。</p>
+        </section>
+        <section class="inspection-parts" aria-labelledby="parts-title">
+          <h2 id="parts-title">导视构件</h2>
+          <div class="part-list">
+            <button type="button" data-part="building" aria-pressed="false"><span>楼栋号牌</span><small>正立面</small></button>
+            <button type="button" data-part="junction" aria-pressed="false"><span>分岔指向牌</span><small>立柱双牌面</small></button>
+            <button type="button" data-part="walk" aria-pressed="false"><span>人行门牌</span><small>玻璃门旁</small></button>
+            <button type="button" data-part="service" aria-pressed="false"><span>设备门牌</span><small>卷帘门旁</small></button>
+          </div>
+          <div class="detail" id="detail" hidden>
+            <p id="size"></p>
+            <p id="note"></p>
+            <div class="inspection-actions">
+              <button type="button" id="detach">查看单件</button>
+              <button type="button" id="back-view" hidden>查看背面</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section id="assets" class="assets" aria-labelledby="assets-title">
+      <div class="assets-head">
+        <div><h2 id="assets-title">模型下载</h2><p>GLB · 米制 · Y 轴朝上</p></div>
+        <a class="download-site" href="./wayfinding.glb" download="wayfinding.glb">整段布置 <span aria-hidden="true">↓</span></a>
+      </div>
+      <ul class="downloads">
+        <li><a href="./building-id.glb" download="building-id.glb">楼栋号牌 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./direction-post.glb" download="direction-post.glb">分岔指向牌 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./pedestrian-plaque.glb" download="pedestrian-plaque.glb">人行门牌 <span aria-hidden="true">↓</span></a></li>
+        <li><a href="./equipment-plaque.glb" download="equipment-plaque.glb">设备门牌 <span aria-hidden="true">↓</span></a></li>
+      </ul>
+      <p class="asset-note">墙牌以背部安装面中心为原点，指向牌以底板中心落地。牌面可单独替换。</p>
+    </section>
+    <footer class="sources" aria-label="构造参考">
+      <a href="https://www.apcosigns.com/alutek.html">户外铝制导视 ↗</a>
+      <a href="https://asisignage.com/compass/">立柱与换牌结构 ↗</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+"""Fabricate interchangeable sign cassettes and their installation hardware."""
+
+from math import cos, pi, sin, tau
+
+from geometry import box, group, mesh, punch, revolved, sweep
+from parts import plate
+
+
+def front_graphic(name, root, width, height, at, mat):
+    x, y, z = at
+    hw, hh = width / 2, height / 2
+    return mesh(name, root, [(x - hw, y, z - hh), (x + hw, y, z - hh),
+                             (x + hw, y, z + hh), (x - hw, y, z + hh)],
+                [(0, 1, 2, 3)], mat, uv_faces=[[(0, 0), (1, 0), (1, 1), (0, 1)]])
+
+
+def lathe_y(name, root, x, z, profile, mat, sides=28):
+    """Build a bore or a circular fastener along the wall normal."""
+    rings = [[(x + radius * cos(i * tau / sides), y, z - radius * sin(i * tau / sides))
+              for i in range(sides)] for y, radius in profile]
+    return sweep(name, root, rings, mat, smooth=sides > 12)
+
+
+def screw(root, x, y, z, radius, mats, *, rear=False):
+    turning = 1 if rear else -1
+    head = group('Recessed pin security screw', root, (x, y, z))
+    head.rotation_euler.x = pi / 2 if turning < 0 else -pi / 2
+    body = revolved('Countersunk head', head, (0, 0), [(0, radius * .72), (.003, radius), (.0048, radius * .73)], mats['steel'])
+    tool = revolved('Temporary driver recess', head, (0, 0), [(.0031, radius*.42), (.008, radius*.42)],
+                     mats['steel'], sides=6, smooth=False)
+    punch(body, tool)
+    revolved('Security pin', head, (0, 0), [(.0032, radius * .145), (.00415, radius*.145)], mats['steel'], sides=14)
+
+
+def mount(root, width, height, mats):
+    """Backplate at the wall. Four drilled positions match the spacer sleeves."""
+    frame = group('Detachable wall mounting', root)
+    cx, cz = width * .335, height * .305
+    back = box('Drilled aluminium wall backplate', frame, (0, -.007, 0), (width*.91, .0075, height*.88), mats['rail'], .002)
+    for x, z in [(-cx, -cz), (-cx, cz), (cx, -cz), (cx, cz)]:
+        bore = lathe_y('Temporary backplate drill', frame, x, z, [(-.017, .0055), (.008, .0055)], mats['steel'])
+        punch(back, bore)
+        spacer = lathe_y('Machined spacer sleeve', frame, x, z,
+                         [(-.029, .012), (-.027, .014), (-.001, .014), (0, .012)], mats['steel'])
+        bore = lathe_y('Temporary spacer drill', frame, x, z, [(-.035, .0056), (.006, .0056)], mats['steel'])
+        punch(spacer, bore)
+        screw(frame, x, -.031, z, .0081, mats)
+    for z in (-height*.30, height*.30):
+        box('Wall cleat rail', frame, (0, -.019, z), (width*.62, .013, .017), mats['rail'], .0013)
+        box('Cleat return flange', frame, (0, -.026, z + .007), (width*.62, .005, .014), mats['steel'], .001)
+
+
+def cassette(root, name, width, height, x, y, z, mats, art):
+    panel = group(name, root, (x, y, z))
+    box('Folded aluminium tray', panel, (0, 0, 0), (width, .028, height), mats['coat'], .007)
+    box('Inlaid aluminium graphic sheet', panel, (0, -.015, 0), (width - .019, .004, height - .019), mats['rail'], .003)
+    front_graphic('Replaceable face - assign artwork here', panel, width - .022, height - .022, (0, -.0172, 0), art)
+    for h in (-height / 2 + .0035, height / 2 - .0035):
+        box('Extruded capture rail', panel, (0, -.0117, h), (width - .014, .015, .006), mats['rail'], .002)
+    for edge in (-1, 1):
+        offset = edge * (width / 2 - .006)
+        box('Serviceable end cap', panel, (offset, -.0004, 0), (.012, .032, height - .010), mats['coat_edge'], .003)
+    for offset in (-width*.38, width*.38):
+        box('Upper cassette return bracket', panel, (offset, .017, height*.31), (.065, .008, .018), mats['rail'], .001)
+    return panel
+
+
+def wall_sign(spec, mats, art):
+    root = group(spec['node'])
+    width, height = spec['width'], spec['height']
+    mount(root, width, height, mats)
+    cassette(root, 'Removable face cassette', width, height, 0, -.045, 0, mats, art)
+    return root
+
+
+def post_sign(spec, mats, arts):
+    root = group(spec['node'])
+    height = spec['postHeight']
+    plate(root, 'Four-hole flanged mounting plate', .275, .018, .095, .011, mats['coat'], mats['steel'])
+    pole = box('Square hollow extrusion', root, (0, 0, height/2 + .005), (.093, .093, height - .026), mats['coat'], .005)
+    tool = box('Temporary extrusion core', root, (0, 0, height/2), (.075, .075, height + .1), mats['steel'], .003)
+    punch(pole, tool)
+    box('Formed extrusion root collar', root, (0, 0, .025), (.104, .104, .014), mats['coat_edge'], .005)
+    box('Weather cap on post', root, (0, 0, height - .006), (.100, .100, .012), mats['coat_edge'], .004)
+    for row, (copy, art) in enumerate(zip(spec['faces'], arts)):
+        z = copy['slot']
+        bracket = group('Mechanical saddle for panel ' + str(row + 1), root, (0, 0, z))
+        box('Back cross rail', bracket, (.115, -.047, 0), (.78, .030, .066), mats['rail'], .004)
+        for x in (-.063, .063):
+            box('Saddle side flange', bracket, (x, .001, 0), (.014, .109, .101), mats['coat'], .002)
+        box('Removable rear strap', bracket, (0, .058, 0), (.14, .022, .091), mats['rail'], .003)
+        for x in (-.048, .048):
+            for dz in (-.027, .027):
+                screw(bracket, x, .067, dz, .0072, mats, rear=True)
+        cassette(root, 'Direction cassette ' + str(row + 1), spec['width'], spec['height'], .115, -.090, z, mats, art)
+    return root

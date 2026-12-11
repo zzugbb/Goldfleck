@@ -1,0 +1,46 @@
+{
+  "building": {
+    "file": "building-id",
+    "node": "Building-ID",
+    "name": "楼栋号牌",
+    "width": 0.67,
+    "height": 0.56,
+    "placement": [2.52, -0.153, 3.18],
+    "rotation": 0,
+    "face": { "number": "A", "label": "数据中心", "english": "DATA CENTER", "background": "#24414b", "ink": "#f1f4ed" }
+  },
+  "junction": {
+    "file": "direction-post",
+    "node": "Direction-post",
+    "name": "分岔指向牌",
+    "width": 1.19,
+    "height": 0.25,
+    "postHeight": 2.38,
+    "placement": [-1.72, -1.59, 0.145],
+    "rotation": 0,
+    "faces": [
+      { "slot": 2.12, "label": "人行入口", "english": "PEDESTRIAN", "arrow": "right", "background": "#294852", "ink": "#f0f5ed", "band": "#9acbba" },
+      { "slot": 1.78, "label": "设备入口", "english": "EQUIPMENT", "arrow": "up", "background": "#294852", "ink": "#f0f5ed", "band": "#dfb26e" }
+    ]
+  },
+  "walk": {
+    "file": "pedestrian-plaque",
+    "node": "Pedestrian-plaque",
+    "name": "人行门牌",
+    "width": 0.46,
+    "height": 0.16,
+    "placement": [3.68, -0.153, 1.50],
+    "rotation": 0,
+    "face": { "label": "人行入口", "english": "PEDESTRIAN", "icon": "person", "background": "#294852", "ink": "#f1f6ee", "band": "#9acbba" }
+  },
+  "service": {
+    "file": "equipment-plaque",
+    "node": "Equipment-plaque",
+    "name": "设备门牌",
+    "width": 0.46,
+    "height": 0.16,
+    "placement": [0.377, 0.26, 1.50],
+    "rotation": -90,
+    "face": { "label": "设备入口", "english": "EQUIPMENT", "icon": "crate", "background": "#4b3c30", "ink": "#f8f1e1", "band": "#dfb26e" }
+  }
+}
