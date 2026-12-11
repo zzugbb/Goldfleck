@@ -17,10 +17,10 @@ export const routes = {
   },
   service: {
     name: '设备入口',
-    detail: '沿岔口牌的直行箭头走服务路，再转向 A 栋侧面的设备卷帘门。',
+    detail: '沿岔口牌直行，在缓坡处转入设备前坪，到达 A 栋侧面的卷帘门。',
     color: '#914815',
-    points: [[-2.45, -2.47, .019], [-2.45, 1.50, .019], [-1.27, 1.50, .019],
-      [-1.16, 1.50, .069], [.15, 1.50, .069]],
+    points: [[-2.45, -2.47, .012], [-2.45, 1.50, .012], [-1.915, 1.50, .012],
+      [-1.226, 1.50, .068], [.15, 1.50, .068]],
   },
 } as const satisfies Record<Route, { name: string; detail: string; color: string; points: readonly Point[] }>
 

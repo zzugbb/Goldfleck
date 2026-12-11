@@ -18,13 +18,13 @@
 
 在 Blender 中选择 `Replaceable face - assign artwork here`，在材质图里换对应的牌面贴图。换版时保留原有长宽比。也可以改 `signs.json` 中的文字、图标和箭头，再运行牌面生成脚本。`data.ts` 中的路线点用样板坐标登记，调整整个沙盘时可与新的入口位置一起更新。
 
-沙盘里的立柱通过拓宽的路缘接入步道，避开人行横道的降缘。正面玻璃门有人行门槛与内门厅，侧面卷帘门接设备前坪。拆用构件时，可从整段模型参考安装面、道路和入口的相对位置。
+沙盘里的立柱通过拓宽的路缘接入步道，避开人行横道的降缘。正面玻璃门有人行门槛与内门厅，侧面卷帘门的前坪以缓坡接到服务路，两侧收坡。屋面汇水口连到立面的矩形落水管。拆用构件时，可从整段模型参考安装面、道路和入口的相对位置。
 
 ## 构造与素材
 
 - 铝框、换牌卡槽、立柱和表面安装底板参考 APCO AluTek 与 ASI Compass 的公开图示。尺寸、孔位、外形、牌面和安装组合为本作品原创样板。 [APCO AluTek](https://www.apcosigns.com/alutek.html) · [ASI Compass](https://asisignage.com/compass/)
 - 牌面文字由 Noto Sans SC 渲染，随 GLB 嵌入的是牌面栅格图。字库由 Google 与 Adobe 的 Noto CJK 项目提供，按 SIL Open Font License 1.1 发布。 [Noto Sans SC 来源](https://github.com/google/fonts/blob/main/ofl/notosanssc/upstream_info.md) · [OFL 1.1](https://github.com/google/fonts/blob/main/ofl/notosanssc/OFL.txt)
-- 场地铺装和混凝土底座沿用《入线》保存的 Rough Concrete 颜色、法线图，作者 Dimitrios Savva，Poly Haven，CC0 1.0。此处调整平铺比例及法线强度。沥青由《路侧》的原创脚本生成。 [Rough Concrete](https://polyhaven.com/a/rough_concrete) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- 场地铺装和混凝土底座沿用《入线》保存的 Rough Concrete 颜色、法线图，作者 Dimitrios Savva，Poly Haven，CC0 1.0。预制墙板和屋面卷材沿用法线图，并分别调整平铺比例及法线强度。沥青由《路侧》的原创脚本生成。 [Rough Concrete](https://polyhaven.com/a/rough_concrete) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 在有 Pillow 的 Python 环境中，用 Noto Sans SC 的本地可变字体文件运行牌面脚本，再用 Blender 导出模型。五个发布 GLB 合并相同数据引用，并用 Meshopt 无损压缩几何。需要普通 GLB 时，可用同一脚本的 `unpack` 命令解包，例如 `node scripts/meshopt-glb.mjs unpack designs/wayfinding/wayfinding.glb /tmp/wayfinding.glb`。
 

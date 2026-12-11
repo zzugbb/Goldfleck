@@ -42,7 +42,7 @@ def finishes(folder):
         'rail': material('Anodized capture rails and frames', '657174', .41, .61),
         'dark': material('Window, roof and joinery metal', '3d4949', .47, .56),
         'cap': material('Roof fascia', '66776f', .55, .45),
-        'panel': material('Factory-finished precast wall panels', 'c4c9bf', .76, .07),
+        'panel': material('Factory-finished precast wall panels', 'b8bcb2', .83, normal=concrete_n, relief=.16),
         'glazing': glazing,
         'rubber': material('EPDM · glazing seals and isolators', '293333', .86),
         'interior': material('Vestibule · warm gray acoustic finish', '979c90', .80),
@@ -55,7 +55,7 @@ def finishes(folder):
         'asphalt': material('Asphalt · fine aggregate', 'ffffff', .95, diffuse=road, normal=road_n, relief=.29),
         'paint': material('Dry pavement marking', 'e3e0c9', .87),
         'seam': material('Joint and roof lap', '797d72', .96),
-        'roof': material('Roof membrane and rolled edges', 'a5a9a0', .83, normal=concrete_n, relief=.13),
+        'roof': material('Roof membrane and rolled edges', '8e968c', .92, normal=concrete_n, relief=.16),
         'lens': material('Recessed soffit diffuser', 'dee9de', .30, .12),
     }
 

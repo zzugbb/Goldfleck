@@ -3,7 +3,7 @@
 from math import pi
 
 from approach import slab
-from geometry import box, group
+from geometry import bevel, box, group, punch
 from parts import path_polygon, straight_curb, tile_field
 
 
@@ -49,8 +49,16 @@ def site(mats, post_position):
             shoulder.reverse()
         slab(root, 'Paving beside curb flare', shoulder, mats['pavers'][1])
 
-    box('Maintenance door apron', root, (-.424, 1.69, .028), (1.61, 2.97, .056), mats['concrete'], .007, 1.12)
-    box('Apron continuation at the back', root, (-.435, 3.10, .026), (1.595, .338, .052), mats['concrete'], .005, 1.12)
+    # Blend the equipment apron into the road, including the two exposed edges.
+    start, landing, front, back = -1.915, -1.226, .205, 3.175
+    slab(root, 'Equipment apron ramp', [(start, front, 0), (landing, front, APRON),
+                                        (landing, back, APRON), (start, back, 0)], mats['concrete'])
+    slab(root, 'Equipment apron south flare', [(start, front, 0), (landing, .005, 0),
+                                              (landing, front, APRON)], mats['concrete'])
+    slab(root, 'Equipment apron north flare', [(start, back, 0), (landing, back, APRON),
+                                              (landing, 3.375, 0)], mats['concrete'])
+    box('Maintenance door apron', root, (-.424, 1.69, APRON / 2), (1.61, 2.97, APRON), mats['concrete'], .003, 1.12)
+    box('Apron continuation at the back', root, (-.435, 3.228, .026), (1.595, .106, .052), mats['concrete'], .003, 1.12)
     sign_island(root, *post_position[:2], mats)
     # A dropped section and two graded kerb pieces follow the crossing surface.
     curbs = [(-3.95, .686, (.12, .12)), (-3.26, .176, (.12, .012)),
@@ -104,17 +112,35 @@ def facade(root, mats):
     box('Standing-seam top deck', body, (2.475, 1.588, 3.49), (4.25, 3.52, .084), mats['cap'], .014)
     for y in (-.165, 3.347):
         box('Parapet coping', body, (2.476, y, 3.555), (4.29, .095, .088), frame, .009)
-    for x in (.351, 4.601):
-        box('Coping return', body, (x, 1.588, 3.555), (.085, 3.49, .088), frame, .009)
+    box('West coping return', body, (.351, 1.588, 3.555), (.085, 3.49, .088), frame, .009)
+    for start, end in ((-.157, 3.149), (3.263, 3.333)):
+        box('East coping return', body, (4.601, (start + end) / 2, 3.555), (.085, end - start, .088), frame, .009)
     box('Roof membrane', body, (2.476, 1.592, 3.535), (4.14, 3.38, .017), mats['roof'], .006, 1.1)
     for x in (1.12, 1.77, 2.42, 3.07, 3.72):
         box('Roof membrane lap', body, (x, 1.588, 3.545), (.024, 3.29, .004), mats['seam'], .001)
-    box('Roof scupper through the parapet', body, (4.615, 3.206, 3.54), (.146, .109, .075), mats['cap'], .007)
-    box('Scupper downpipe inlet neck', body, (4.653, 3.212, 3.462), (.072, .086, .118), frame, .007)
-    box('Rectangular rain downpipe', body, (4.653, 3.212, 1.791), (.057, .072, 3.237), frame, .008)
-    box('Downpipe sleeve into plinth', body, (4.653, 3.212, .133), (.066, .077, .102), frame, .007)
+    collector = box('Roof scupper through the parapet', body, (4.615, 3.206, 3.547), (.152, .117, .081), mats['cap'])
+    mouth = box('Temporary scupper mouth', body, (4.600, 3.206, 3.559), (.160, .083, .047), frame)
+    punch(collector, mouth)
+    neck = box('Scupper downpipe inlet neck', body, (4.653, 3.206, 3.459), (.072, .086, .106), frame)
+    bore = box('Temporary outlet bore', body, (4.653, 3.206, 3.459), (.041, .056, .135), frame)
+    punch(neck, bore)
+    bore = box('Temporary collector bore', body, (4.653, 3.206, 3.523), (.041, .056, .057), frame)
+    punch(collector, bore)
+    bevel(collector, .002)
+    bevel(neck, .002)
+    downpipe = box('Rectangular rain downpipe', body, (4.653, 3.206, 1.791), (.057, .072, 3.237), frame)
+    bore = box('Temporary downpipe bore', body, (4.653, 3.206, 1.791), (.041, .056, 3.27), frame)
+    punch(downpipe, bore)
+    bevel(downpipe, .002)
+    sleeve = box('Downpipe sleeve into plinth', body, (4.653, 3.206, .133), (.066, .077, .102), frame)
+    bore = box('Temporary sleeve bore', body, (4.653, 3.206, .133), (.058, .073, .124), frame)
+    punch(sleeve, bore)
+    bevel(sleeve, .001)
     for z in (.69, 1.61, 2.56):
-        box('Downpipe folded clamp', body, (4.641, 3.212, z), (.09, .089, .025), mats['cap'], .006)
+        clamp = box('Downpipe folded clamp', body, (4.641, 3.206, z), (.09, .089, .025), mats['cap'])
+        opening = box('Temporary clamp opening', body, (4.653, 3.206, z), (.057, .072, .055), frame)
+        punch(clamp, opening)
+        bevel(clamp, .001)
 
     # Model the recessed foyer as a closed enclosure behind the two glazed door leaves.
     foyer = group('Staff entrance vestibule', body)
@@ -135,15 +161,16 @@ def facade(root, mats):
     for x in (2.015, 3.005):
         box('Staff door glass', body, (x, FRONT + .020, 1.424), (.925, .015, 2.338), mats['glazing'], .004)
         box('Door kick plate', body, (x, FRONT - .009, .238), (.934, .040, .172), frame, .004)
-        for jamb in (x - .471, x + .471):
+        for jamb in (x - .467, x + .467):
             box('Glazing compression seal', body, (jamb, FRONT + .017, 1.461), (.015, .022, 2.29), mats['rubber'], .002)
     for z in (.188, 2.618, 2.738):
         box('Entry aluminium transom', body, (2.51, FRONT - .012, z), (2.075, .122, .059), frame, .004)
     for x in (2.387, 2.633):
         box('Stainless door pull', body, (x, FRONT - .087, 1.215), (.031, .025, .57), mats['steel'], .009)
         for z in (.974, 1.456):
-            box('Door handle stand-off', body, (x, FRONT - .064, z), (.025, .047, .026), mats['steel'], .005)
-    box('Entrance glass canopy backing', body, (2.52, -.411, 2.822), (2.61, .65, .059), frame, .012)
+            box('Door handle stand-off', body, (x, -.184, z), (.025, .091, .026), mats['steel'], .005)
+            box('Door pull glass-side pad', body, (x, -.141, z), (.038, .008, .038), mats['rubber'], .006)
+    box('Entrance canopy backing', body, (2.52, -.411, 2.822), (2.61, .65, .059), frame, .012)
     box('Canopy folded coping', body, (2.52, -.414, 2.864), (2.66, .665, .024), mats['cap'], .005)
     box('Canopy front drip lip', body, (2.52, -.738, 2.833), (2.61, .021, .048), frame, .004)
     for x in (1.51, 3.51):

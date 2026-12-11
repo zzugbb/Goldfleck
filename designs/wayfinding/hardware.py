@@ -79,6 +79,11 @@ def post_sign(spec, mats, arts):
     root = group(spec['node'])
     height = spec['postHeight']
     plate(root, 'Four-hole flanged mounting plate', .275, .018, .095, .011, mats['coat'], mats['steel'])
+    for x in (-.095, .095):
+        for y in (-.095, .095):
+            shank = group('Anchor rod through the base', root, (x, y, 0))
+            revolved('Continuous anchor shank', shank, (0, 0), [(.0005, .0089), (.0295, .0089)],
+                     mats['steel'], sides=16)
     pole = box('Square hollow extrusion', root, (0, 0, height/2 + .005), (.093, .093, height - .026), mats['coat'], .005)
     tool = box('Temporary extrusion core', root, (0, 0, height/2), (.075, .075, height + .1), mats['steel'], .003)
     punch(pole, tool)

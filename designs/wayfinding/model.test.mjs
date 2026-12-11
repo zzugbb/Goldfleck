@@ -34,13 +34,17 @@ function faces(model) {
   return result
 }
 
-function boundsFor(root, role) {
-  const boxes = []
+function nodesFor(root, role) {
+  const nodes = []
   root.traverse(node => {
-    if (node.userData.name?.startsWith(role)) boxes.push(new Box3().setFromObject(node))
+    if (node.userData.name?.startsWith(role)) nodes.push(node)
   })
-  assert.ok(boxes.length, role)
-  return boxes
+  assert.ok(nodes.length, role)
+  return nodes
+}
+
+function boundsFor(root, role) {
+  return nodesFor(root, role).map(node => new Box3().setFromObject(node))
 }
 
 test('导向：四件独立模型的牌面、安装原点和实际尺寸一致', async () => {
@@ -85,12 +89,15 @@ test('导向：立柱底板的四个锚孔贯穿，底板中心闭合承托立�
   const scene = await load(signs.junction.file)
   const plate = scene.getObjectByName('Four-hole_flanged_mounting_plate')
   assert.ok(plate)
+  const anchorRods = nodesFor(scene, 'Continuous anchor shank')
+  assert.equal(anchorRods.length, 4)
   const ray = new Raycaster(new Vector3(0, -.06, 0), new Vector3(0, 1, 0), 0, .11)
   assert.ok(ray.intersectObject(plate).length)
   for (const x of [-.095, .095]) {
     for (const z of [-.095, .095]) {
       ray.ray.origin.set(x, -.06, z)
       assert.equal(ray.intersectObject(plate).length, 0)
+      close(ray.intersectObjects(anchorRods)[0].point.y, .0005)
     }
   }
 })
@@ -158,6 +165,44 @@ test('导向：底座承托立柱，门槛与各自入口路面衔接', async ()
   close(glass.opacity, .66)
   const plaque = new Box3().setFromObject(scene.getObjectByName(signs.walk.node + '-mounted'))
   assert.ok(boundsFor(scene, 'Entry aluminium upright').every(box => !box.intersectsBox(plaque)))
+})
+
+test('导向：设备前坪缓坡连续接路，两侧收坡，人行拉手和玻璃接实', async () => {
+  const scene = await load('wayfinding')
+  const ground = ['Bitumen service road', 'Equipment apron ramp', 'Maintenance door apron',
+    'Equipment apron south flare', 'Equipment apron north flare'].flatMap(role => nodesFor(scene, role))
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, .35)
+  for (const [x, y, height] of [[-1.92, 1.5, 0], [-1.5705, 1.5, .028], [-1.22, 1.5, .056],
+    [-1.230, .105, .028], [-1.230, 3.275, .028]]) {
+    down.ray.origin.set(x, .3, -y)
+    close(down.intersectObjects(ground)[0].point.y, height)
+  }
+  const fittings = boundsFor(scene, 'Door handle stand-off')
+  const pulls = boundsFor(scene, 'Stainless door pull')
+  const panes = boundsFor(scene, 'Staff door glass')
+  const gaskets = boundsFor(scene, 'Door pull glass-side pad')
+  assert.equal(fittings.length, 4)
+  for (const fitting of fittings) {
+    assert.ok(pulls.some(pull => pull.intersectsBox(fitting)))
+    assert.ok(gaskets.some(pad => pad.intersectsBox(fitting) && panes.some(pane => pane.intersectsBox(pad))))
+  }
+})
+
+test('导向：从屋面汇水口可进入落水管，固定件不挡住管腔', async () => {
+  const scene = await load('wayfinding')
+  const [scupper] = nodesFor(scene, 'Roof scupper through the parapet')
+  const outlet = [scupper, ...['Scupper downpipe inlet neck', 'Rectangular rain downpipe',
+    'Downpipe sleeve into plinth', 'Downpipe folded clamp'].flatMap(role => nodesFor(scene, role))]
+  for (const segment of outlet) {
+    segment.traverse(node => { if (node.isMesh) node.material.side = DoubleSide })
+  }
+  const inlet = new Raycaster(new Vector3(4.51, 3.559, -3.206), new Vector3(1, 0, 0), 0, .16)
+  assert.equal(inlet.intersectObject(scupper).length, 0, 'rooftop mouth is open up to the back of the collector')
+  inlet.ray.origin.z = -3.253
+  assert.ok(inlet.intersectObject(scupper).length > 0, 'metal flange remains beside the aperture')
+
+  const down = new Raycaster(new Vector3(4.653, 3.559, -3.206), new Vector3(0, -1, 0), 0, 3.49)
+  assert.equal(down.intersectObjects(outlet).length, 0)
 })
 
 test('导向：场景保留四个实际安装点，两款门牌各朝向入口的外侧', async () => {
