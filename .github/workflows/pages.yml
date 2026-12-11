@@ -1,4 +1,4 @@
-name: 检查与发布
+name: CI / Pages
 
 on:
   push:

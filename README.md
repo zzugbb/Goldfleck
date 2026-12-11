@@ -1,10 +1,12 @@
 # 碎金 · Goldfleck
 
-[![检查与发布](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml/badge.svg?branch=main&event=push)](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml) [![Apache-2.0 许可证](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![在线体验](https://img.shields.io/badge/Demo-Online-b58532.svg)](https://zzugbb.github.io/Goldfleck/)
+[![检查与发布](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml/badge.svg?event=push&branch=main)](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml)
+[![Apache-2.0 许可证](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 碎金是一个面向产品开发的设计参考集，收录可实际体验的页面、界面组件和交互细节，涵盖日常产品场景与数字孪生样板。部分作品提供可下载复用的三维模型。
 
-[在线体验](https://zzugbb.github.io/Goldfleck/) · [本地运行](#本地运行) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md)
+[本地运行](#本地运行) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md)
 
 项目仍在开发中，作品和目录会持续更新。每件作品都有独立的体验页，可以观察布局、试用交互，也可以从一个具体的使用场景出发，找出值得带回自己项目的细节。
 
