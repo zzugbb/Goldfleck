@@ -1,0 +1,17 @@
+name: 改进建议
+description: 建议调整目录、已有作品、资料或开发流程。
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: 使用场景与当前问题
+      description: 说明你想完成的任务，以及现在遇到的阻碍。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的变化
+      description: 可以附上作品链接、参考资料或示意图。
+    validations:
+      required: true

@@ -1,0 +1,28 @@
+name: 缺陷报告
+description: 报告作品、目录或模型下载中可复现的问题。
+body:
+  - type: input
+    id: affected
+    attributes:
+      label: 受影响的页面或作品
+      placeholder: 贴上页面链接，或填写作品名。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤与实际结果
+      description: 从打开页面开始记录操作，说明在哪一步出现了什么问题。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境与补充资料
+      description: 可填写浏览器、系统、屏幕尺寸、提交版本或附截图。

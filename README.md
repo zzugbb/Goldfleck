@@ -1,62 +1,37 @@
 # 碎金 · Goldfleck
 
-碎金是一个面向日常产品开发的设计参考集，按使用场景收录有个性的页面、界面局部和交互细节。每件作品都有独立展示页，可以看构图，也可以亲手试一段交互。回到自己的项目里，可以借整页的排版思路，也可以只借一个细节，再用产品自己的内容和视觉风格来表达。
+[![检查与发布](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml/badge.svg?branch=main&event=push)](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml) [![Apache-2.0 许可证](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-## 怎样的设计值得收
+碎金是一个面向产品开发的设计参考集，收录可实际体验的页面、界面组件和交互细节，涵盖日常产品场景与数字孪生样板。部分作品提供可下载复用的三维模型。
 
-作品的大小由设计本身决定。一张展览首页，可以凭一幅裁切大胆的主视觉和几行排得恰到好处的展讯入选。一个音乐播放器，也可以只凭拖动进度时唱片刻度与曲目时间的配合，让人想把它单独留下来。
+[在线体验](https://zzugbb.github.io/Goldfleck/) · [本地运行](#本地运行) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md)
 
-选题时可以先问自己：下次做到哪个界面，我会想回来再看这一件？比如做录像回放时，一条时间轴怎样让人看出哪里缺了几秒。换到任务历史里，同样的留白和时长标注也能让人读懂记录的中断。这样的细节值得收，能定下整页气质的字体、配色和构图也一样。
+项目仍在开发中，作品和目录会持续更新。每件作品都有独立的体验页，可以观察布局、试用交互，也可以从一个具体的使用场景出发，找出值得带回自己项目的细节。
 
-## 怎样组织和展示
+## 作品选览
 
-- **首页目录**按精选顺序陈列作品。点击封面或标题可以打开作品。卡片右上角标明作品类型和 GLB 资源，底部可切换对应的场景或风格，同时保留其余筛选。卡片说明写清一个值得借鉴的操作或表现方式。
-- **场景分类**按使用者想做的事组织作品。「拓扑与数字孪生」下面有机柜与布线、机房与液冷、供配电、园区与室外设备、进场与搬运五个细分场景，可同时选中多个，也可逐个清除。比如在「进场与搬运」里，可以连着看路线净空、尾板落地和滚轮过沟。
-- **视觉风格**用当前筛选范围里的作品实景来认风格。「图纸与仪表」可参考《柜尺》的机位刻度；「工业写实」可参考《液架》的柜身、层位和接头。也可以搜索更具体的处理方式，例如「氰版工程图」。
-- **搜索**支持作品名、设备型号、场景和风格细节。搜「机柜」按作品中实际提及的内容匹配，搜「园区排水」可以找到《截水》，搜「GB300 NVL72」可以找到《液架》和《接线簿》。作品名和具体场景优先，同等相关时沿用精选顺序。筛选范围内无结果时，可以保留有匹配项的关键词，扩大到整个目录。
-- **模型资源**可在目录右侧勾选「可下载 GLB」，并与作品类型、场景、风格、交互手法和关键词组合。勾选后统一显示可移除的筛选标签。作品页的模型资源说明下载内容，并定位到当前作品的下载入口。
-- **交互手法**可以在搜索框旁选，和关键词一起使用。「来源定位」包含《页边有据》从结论跳到原句的方式，「局部定位」包含《到柜》从告警定位到柜门的方式，「路径追踪」包含《接线簿》从端口找到对端的方式。
-- **独立作品页**给每件设计一个固定地址。从筛选结果进入，点「← 返回目录」会恢复筛选并回到原卡片；直接打开作品链接则返回完整目录。页底的「作品标签」汇集作品说明、类型、场景、风格和交互，点标签可继续浏览。「相关作品」说明下一件可以参考哪处界面或接着看哪段流程。已登记的英文作品名也可在目录检索，例如搜「Cable Register」可找到《接线簿》。
-
-站点采用 Vite + TypeScript 多页构建。
-
-## 目录
-
-```
-Goldfleck/
-  index.html          总览入口
-  src/
-    catalog.ts        自动汇集各作品目录中的展示资料
-    gallery/          总览首页
-      main.ts         展示、搜索和筛选作品
-      styles.css      总览专用样式
-  designs/            每一条设计一个子目录
-    types.ts          作品资料的字段定义
-    <id>/
-      index.html      该设计的独立入口，也是它在站点上的地址
-      design.ts       收录分类、场景、卡片说明、风格、交互手法与检索词
-      cover.jpg       在总览中显示的作品实景，建议 16:9
-  vite.config.ts      总览，以及 designs 里各入口的多页构建
-```
-
-## 加一条设计
-
-在 `designs/<id>/` 中完成作品页和所需资源。准备收录时，在同目录添加 `design.ts`，首页便会收录它。目录名决定作品地址，修改标题、场景或风格标签都不会改变链接。只放 `index.html` 的作品也可以独立打开和构建。字段和示例见[作品目录说明](designs/README.md)。
-
-每完成一件作品或一项可独立验证的结构调整，就验证并提交一次，方便按作品或功能回看改动。
+| 界面与交互 | 三维样板 |
+| --- | --- |
+| [![轻片：拖动分界线比较图片压缩效果](designs/image-weight/cover-small.webp)](https://zzugbb.github.io/Goldfleck/designs/image-weight/) | [![风液机房：在三维场景中查看设备与连接](designs/hybrid-room/cover-small.webp)](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/) |
+| [轻片](https://zzugbb.github.io/Goldfleck/designs/image-weight/)展示图片压缩的对比与取舍。[页边有据](https://zzugbb.github.io/Goldfleck/designs/margin-notes/)展示如何从结论跳到引文。 | [风液机房](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)把设备与连接放回同一个空间。[供回](https://zzugbb.github.io/Goldfleck/designs/cdu-loop/)用二维示意和三维视图对照液路。 |
 
 ## 本地运行
 
-需要 Node.js 20.19.0 至 20.x，或 22.12.0 及以上版本。
+开发与 CI 使用 Node.js 24。用 nvm 管理版本时，可在项目根目录运行 `nvm use`。
 
 ```bash
-npm install
+git clone https://github.com/zzugbb/Goldfleck.git
+cd Goldfleck
+npm ci
 npm run dev
 ```
 
-浏览器打开提示的本地地址，即可看到总览。预览构建结果：
+`npm test` 运行目录检索、交互逻辑与部分模型的测试。`npm run build` 生成 `dist/`，`npm run preview` 可以预览构建结果。
 
-```bash
-npm run build
-npm run preview
-```
+站点采用 Vite 和 TypeScript 多页构建，三维作品使用 Three.js。作品位于 `designs/<id>/`，目录页代码位于 `src/gallery/`。[作品收录说明](designs/README.md)
+
+## 参与与许可
+
+欢迎[报告问题或提出作品建议](https://github.com/zzugbb/Goldfleck/issues/new/choose)。提交前请阅读[贡献指南](CONTRIBUTING.md)和[行为准则](CODE_OF_CONDUCT.md)，安全问题请按[安全政策](SECURITY.md)私密报告。
+
+项目原创代码与文档采用 [Apache-2.0](LICENSE)。第三方模型沿用各自的许可，详见[素材与授权](ASSETS.md)。

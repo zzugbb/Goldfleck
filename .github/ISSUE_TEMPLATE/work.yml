@@ -1,0 +1,22 @@
+name: 作品提案
+description: 提议收录新的页面、交互细节或三维样板。
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 谁会在什么情况下使用这个界面或样板？他们需要完成什么任务？
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: 值得参考的设计
+      description: 说明最有代表性的界面状态、交互步骤或空间关系。
+    validations:
+      required: true
+  - type: textarea
+    id: assets
+    attributes:
+      label: 参考资料与素材
+      description: 涉及第三方图片或模型时，请附来源、许可和预计的处理方式。
