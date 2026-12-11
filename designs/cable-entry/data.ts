@@ -47,7 +47,7 @@ export const stations = [
     surface: [wall.x, 1.135, 0.221], section: [wall.x, wall.terminalY, 0.035],
     target: [wall.x, 0.669, 0.05], offset: [-0.54, 0.58, 3.12], size: 1.96,
     summary: '接线排与入楼套管',
-    detail: '保护管从地坪升至箱底，线缆端头落在接线排。点「背面」可近看入楼套管与法兰。',
+    detail: '保护管从地坪升至箱底，线缆端头落在接线排。点「背面」可近看预留的入楼套管与法兰。',
     reading: '接线盒底板下沿标高', value: `${Math.round(wall.floor * 1000)} mm`,
   },
 ] as const satisfies readonly {

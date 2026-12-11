@@ -178,7 +178,7 @@ function sleeve(parent: Group, name: string, points: Point[], from: number, to: 
   }
   const part = group(parent, name)
   mesh(part, 'Conduit outer wall', shellSurface(duct.outer, false), mat.duct)
-  mesh(part, 'Conduit bore', shellSurface(duct.inner, true), mat.duct)
+  mesh(part, 'Conduit bore', shellSurface(duct.inner, true), mat.ductBore)
   for (const [angle, reverse] of [[from, false], [to, true]] as const) {
     const edge: number[] = [], indices: number[] = []
     points.forEach(([x, y, z], i) => {

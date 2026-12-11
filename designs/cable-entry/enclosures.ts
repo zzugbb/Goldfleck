@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Path, Shape, TorusGeometry } from 'three'
+import { BoxGeometry, CylinderGeometry, Group, Path, Shape } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildingShell, generator, wall, type Point } from './data.ts'
 import { bolt, box, collar, extrude, group, hole, mesh, rect } from './geometry.ts'
@@ -52,6 +52,10 @@ function ventFrame(parent: Group, at: Point, rotation: number, width: number, he
   wires.forEach(wire => wire.dispose())
   if (meshScreen) mesh(vent, 'Open wire screen behind louvre blades', meshScreen, mat.frameShade)
   box(vent, 'Recessed acoustic baffle', [0, 0, -.139], [width - .049, height - .061, .023], mat.lid, .005)
+  for (const sign of [-1, 1]) {
+    box(vent, 'Folded plenum support behind side jamb', [sign * (width / 2 - .025), 0, -.093],
+      [.023, height - .045, .101], mat.lid, .004)
+  }
 }
 
 function generatorDoor(parent: Group, { left, right, vent }: Door, z: number, facing: 1 | -1) {
@@ -207,11 +211,15 @@ export function buildBuildingContext(parent: Group) {
 
 export function buildRiserSupports(parent: Group, x: number, floor: number) {
   for (const y of [floor - .104, .136]) {
-    mesh(parent, 'Two-bolt galvanized riser saddle', new TorusGeometry(.083, .007, 10, 44), mat.steelLight, [x, y, 0]).rotation.x = Math.PI / 2
+    collar(parent, 'Rolled galvanized pipe band', [x, y - .012, 0], .085, .0807, .024, mat.steelLight).rotation.x = -Math.PI / 2
+    collar(parent, 'EPDM liner under pipe band', [x, y - .013, 0], .081, .080, .026, mat.gasket).rotation.x = -Math.PI / 2
     for (const side of [-1, 1]) {
       const mountZ = y < .20 ? -.110 : -.221
       const foot: Point = [x + side * .089, y, mountZ / 2]
-      box(parent, 'Riser saddle return bracket', foot, [.033, .039, -mountZ], mat.frameShade, .004)
+      box(parent, 'Flattened fixing ear on the pipe band', [x + side * .097, y, -.003], [.035, .024, .026], mat.steelLight, .003)
+      box(parent, 'Riser saddle return bracket', [foot[0] + side * .010, y - .014, foot[2]],
+        [.033, .022, -mountZ], mat.frameShade, .004)
+      bolt(parent, [x + side * .101, y + .016, -.003], .007)
       box(parent, 'Rear wall fixing plate', [foot[0], y, mountZ], [.061, .069, .018], mat.steelLight, .003)
       bolt(parent, [foot[0], y + .020, mountZ + .012], .008).rotation.x = Math.PI / 2
       bolt(parent, [foot[0], y - .020, mountZ + .012], .008).rotation.x = Math.PI / 2

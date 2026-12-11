@@ -95,11 +95,17 @@ test('packaged GLB preserves location anchors, removable parts, and connected ca
   const bytes = await readFile(new URL('./cable-entry.glb', import.meta.url))
   globalThis.self = globalThis
   globalThis.createImageBitmap = async blob => {
-    const jpeg = Buffer.from(await blob.arrayBuffer())
+    const image = Buffer.from(await blob.arrayBuffer())
+    if (blob.type === 'image/png') {
+      assert.equal(image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+      assert.equal(image.readUInt32BE(16), 256)
+      assert.equal(image.readUInt32BE(20), 256)
+      return { width: 256, height: 256 }
+    }
     assert.equal(blob.type, 'image/jpeg')
-    assert.equal(jpeg.readUInt16BE(0), 0xffd8)
-    const last = jpeg.findLastIndex(byte => byte !== 0)
-    assert.equal(jpeg.readUInt16BE(last - 1), 0xffd9)
+    assert.equal(image.readUInt16BE(0), 0xffd8)
+    const last = image.findLastIndex(byte => byte !== 0)
+    assert.equal(image.readUInt16BE(last - 1), 0xffd9)
     return { width: 1, height: 1 }
   }
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
@@ -118,6 +124,13 @@ test('packaged GLB preserves location anchors, removable parts, and connected ca
   const groundTextures = model.getObjectByName('Retained_rough_earth_bank').material
   for (const kind of ['map', 'normalMap', 'roughnessMap', 'aoMap']) assert.ok(groundTextures[kind]?.isTexture, kind)
   assert.ok(model.getObjectByName('Precast_concrete_invert').material.normalMap?.isTexture)
+  for (const [part, profile] of [['Gasketed_removable_panel', 'powder'], ['Rolled_galvanized_pipe_band', 'zinc'],
+    ['Cast_iron_traffic_lid_with_real_lifting_pockets', 'iron']]) {
+    const finish = model.getObjectByName(part).material
+    for (const [kind, map] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'roughness']]) {
+      assert.equal(finish[kind]?.name, `${profile}-${map}`)
+    }
+  }
   for (const station of stations) {
     const group = model.getObjectByName(station.node)
     for (const [key, position] of [['Surface', station.surface], ['Section', station.section]]) {

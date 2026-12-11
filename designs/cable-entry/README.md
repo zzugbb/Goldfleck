@@ -23,7 +23,7 @@
 | Brown Mud | Rob Tuytel · [Poly Haven](https://polyhaven.com/a/brown_mud) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 将颜色和法线图降采样至 1536 像素，AO、粗糙度及金属度组合图降采样至 768 像素并重新编码。按米制坐标贴合局部起伏的剖面，埋入碎石和分层颜色由原创建模补充。 |
 | Rough Concrete | Dimitrios Savva · [Poly Haven](https://polyhaven.com/a/rough_concrete) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 将颜色和法线图降采样至 896 像素，微调颜色饱和度和对比度后重新编码，用于铺面、井室和基础。铺面接缝、井壁孔位及台基边缘采用独立几何。 |
 
-`materials/` 保存参与生成的贴图，导出的 GLB 已嵌入这些贴图。设备、管线、井体和场地几何为原创。
+`materials/` 保存参与生成的贴图，导出的 GLB 已嵌入这些贴图。设备、管线、井体和场地几何为原创。漆面、镀锌件和铸铁的微表面由 `finish-maps.mjs` 生成，随 GLB 内嵌颜色、法线和粗糙度贴图。两端立管用带橡胶衬垫的抱箍和螺栓固定。
 
 ## 下载与复用
 

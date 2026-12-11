@@ -45,7 +45,7 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
+  renderer.toneMappingExposure = 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap
   renderer.setClearAlpha(0)
@@ -60,14 +60,14 @@ export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[
   const studio = new RoomEnvironment()
   const environment = generator.fromScene(studio, .018)
   scene.environment = environment.texture
-  scene.environmentIntensity = .83
+  scene.environmentIntensity = .77
   studio.dispose()
   generator.dispose()
-  scene.add(new HemisphereLight('#f9f9f4', '#a59684', 1.05))
-  const fill = new DirectionalLight('#deebff', .91)
+  scene.add(new HemisphereLight('#f9f9f4', '#a59684', .90))
+  const fill = new DirectionalLight('#deebff', .89)
   fill.position.set(4.3, 3.2, -5.1)
   scene.add(fill)
-  const sun = new DirectionalLight('#fff2df', 2.63)
+  const sun = new DirectionalLight('#fff2df', 2.24)
   sun.position.set(-4.2, 7.8, 4.8)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
