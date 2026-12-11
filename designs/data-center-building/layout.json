@@ -1,0 +1,24 @@
+{
+  "size": [31.2, 10.6, 19.2],
+  "levels": [0.18, 5.2],
+  "entries": {
+    "walk": {
+      "node": "ENTRY_PEDESTRIAN",
+      "title": "人行入口",
+      "face": "南立面",
+      "position": [-8.45, 0.18, 9.6],
+      "direction": [0, 0, 1],
+      "opening": [1.8, 2.45],
+      "note": "玻璃门接门厅，门槛中心可与园区步道对齐。"
+    },
+    "service": {
+      "node": "ENTRY_EQUIPMENT",
+      "title": "设备入口",
+      "face": "东立面",
+      "position": [15.6, 0.18, 4.65],
+      "direction": [1, 0, 0],
+      "opening": [3.6, 3.85],
+      "note": "两侧导轨让出设备门洞。卷帘停在 2.75 m 高处，外侧可接装卸前坪。"
+    }
+  }
+}

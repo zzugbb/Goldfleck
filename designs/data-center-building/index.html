@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edece2">
+  <meta name="description" content="可复用的两层数据中心机房楼。查看四面立面、两处入口、楼层和屋面，下载米制 GLB。">
+  <link rel="stylesheet" href="./style.css">
+  <title>机房楼 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="shortcut" href="#model-download">模型下载 <span aria-hidden="true">↘</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>机房楼</h1>
+      <p>在园区总览放置楼栋，对齐人行入口、设备门和楼层。</p>
+    </header>
+
+    <div class="workbench">
+      <figure id="visual" class="visual">
+        <div id="stage" class="stage" data-state="loading" data-view="whole">
+          <div id="scene" class="scene" aria-busy="true"></div>
+          <p id="status" class="status" role="status">正在加载机房楼…</p>
+        </div>
+        <figcaption class="figure-bar">
+          <span id="view-label" aria-live="polite" tabindex="-1">整栋 · 园区落位</span>
+          <div class="figure-controls">
+            <button type="button" id="back-inspection" hidden>返回当前条目 ↓</button>
+            <button type="button" class="zoom" id="zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" class="zoom" id="zoom-in" aria-label="放大" disabled>+</button>
+          </div>
+        </figcaption>
+      </figure>
+
+      <aside class="inspection" aria-label="楼栋查看">
+        <section aria-labelledby="levels-title">
+          <h2 id="levels-title">楼栋与楼层</h2>
+          <div class="levels" role="group" aria-label="查看楼层">
+            <button data-view="whole" type="button" aria-pressed="true">整栋</button>
+            <button data-view="upper" type="button" aria-pressed="false">二层</button>
+            <button data-view="ground" type="button" aria-pressed="false">首层</button>
+          </div>
+          <p id="level-note">外墙主体 31.20 × 19.20 m，女儿墙压顶高 10.60 m。</p>
+        </section>
+
+        <section class="features" aria-labelledby="features-title">
+          <h2 id="features-title">入口与屋面</h2>
+          <div class="feature-list">
+            <button data-view="walk" type="button" aria-pressed="false"><span>人行入口</span><small>南立面</small><span aria-hidden="true">↗</span></button>
+            <button data-view="service" type="button" aria-pressed="false"><span>设备入口</span><small>东立面</small><span aria-hidden="true">↗</span></button>
+            <button data-view="roof" type="button" aria-pressed="false"><span>屋面</span><small>后侧排水</small><span aria-hidden="true">↗</span></button>
+          </div>
+          <div id="feature-readout" class="readout" hidden>
+            <p id="feature-size"></p>
+            <p id="feature-note"></p>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section id="model-download" class="download" aria-labelledby="download-title">
+      <div>
+        <h2 id="download-title">整栋模型</h2>
+        <p>米制 GLB · 包含独立楼层、屋面和两处入口基准</p>
+      </div>
+      <a href="./building.glb" download="building.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
