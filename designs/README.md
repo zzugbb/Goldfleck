@@ -8,6 +8,7 @@ designs/
   <id>/
     index.html    作品页，对应 /designs/<id>/
     design.ts     随作品放在一起的收录资料
+    README.md     作品说明、复用方法及适用的素材来源
     cover.jpg          可选，作品实景原图（建议 16:9）
     cover-small.webp   从原图生成的目录缩略图
     # 样式、脚本、资源都放在这个目录里
