@@ -16,5 +16,4 @@ AL-226 对应 B-201 的 R06，最近读数列出 U38 和 31 号端口。柜前�
 ```sh
 node --experimental-transform-types --no-warnings designs/asset-locator/build-model.mjs
 node --experimental-transform-types --no-warnings --test designs/asset-locator/asset-locator.test.mjs
-npm run build
 ```

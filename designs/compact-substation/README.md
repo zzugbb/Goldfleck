@@ -7,7 +7,6 @@
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/compact-substation/build_model.py
 node --test designs/compact-substation/model.test.mjs
-npm run build
 ```
 
 若需继续在 Blender 中编辑，可在生成命令末尾添加 `-- --blend`，同目录会生成压缩后的 `terra-6c.blend`。

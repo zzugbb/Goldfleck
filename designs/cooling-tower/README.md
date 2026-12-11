@@ -9,7 +9,6 @@
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/cooling-tower/build_model.py
 node --test designs/cooling-tower/model.test.mjs
-npm run build
 ```
 
 在 Blender 命令末尾加 `-- --blend` 可同时输出可编辑源文件。

@@ -22,5 +22,4 @@
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/perimeter-fence/build_model.py
 node --test designs/perimeter-fence/model.test.mjs
-npm run build
 ```

@@ -11,7 +11,6 @@
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/standby-power/build_model.py
 node --test designs/standby-power/model.test.mjs
-npm run build
 ```
 
 在 Blender 命令末尾加 `-- --blend` 可同时生成未合并网格的可编辑源文件。
