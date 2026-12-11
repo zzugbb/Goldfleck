@@ -6,6 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { rearSleeveAnchor, site, stations, vaultOuterZ, type StationId, type View } from './data'
 
 type Pose = { target: Vector3; position: Vector3; size: number }
@@ -41,7 +42,7 @@ function poseFor(view: View, station: StationId | null, rear: boolean): Pose {
 }
 
 export async function mountScene(host: HTMLElement, onMarkers: (markers: Marker[]) => void, selectStation: (id: StationId) => void) {
-  const model = (await new GLTFLoader().loadAsync(modelUrl.href)).scene
+  const model = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl.href)).scene
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   renderer.toneMapping = ACESFilmicToneMapping

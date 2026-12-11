@@ -6,6 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { isPart, parts, type Part, type View } from './data'
 
 const partIds = Object.keys(parts) as Part[]
@@ -15,7 +16,7 @@ const corners = (box: Box3) => [box.min.x, box.max.x].flatMap(x =>
 )
 
 export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds: Box3) => void) {
-  const root = (await new GLTFLoader().loadAsync(modelUrl.href)).scene
+  const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl.href)).scene
   root.updateMatrixWorld()
   const nodes = new Map<Object3D, Part>()
   const bounds = new Map<Part, Box3>()

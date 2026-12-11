@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { packGlb, readGlb } from './pack-glb.mjs'
+import { compressGeometry, unpackGeometry } from './meshopt-glb.mjs'
 
 function fixture(gltf, binary) {
   const json = Buffer.from(JSON.stringify(gltf))
@@ -63,4 +64,48 @@ test('合并重复几何时保留动画、实例和内嵌图像的引用', () =>
   const view = gltf.bufferViews[gltf.images[0].bufferView]
   assert.deepEqual(payload.subarray(view.byteOffset, view.byteOffset + view.byteLength), image)
   assert.deepEqual(packGlb(packed), packed)
+})
+
+test('Meshopt 压缩后可逐字节恢复顶点、索引顺序和内嵌图片', async () => {
+  const count = 128
+  const positions = Buffer.alloc(count * 12)
+  const indices = Buffer.alloc(count * 6)
+  for (let i = 0; i < count; i++) {
+    positions.writeFloatLE(i % 4 * 1.5, i * 12)
+    positions.writeFloatLE(i % 8 / 3, i * 12 + 4)
+    positions.writeFloatLE(i % 2 ? -0 : .13, i * 12 + 8)
+    indices.writeUInt16LE(i, i * 6)
+    indices.writeUInt16LE((i + 4) % count, i * 6 + 2)
+    indices.writeUInt16LE((i + 1) % count, i * 6 + 4)
+  }
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64')
+  const binary = Buffer.concat([positions, indices, image, Buffer.alloc((4 - image.length % 4) % 4)])
+  const original = fixture({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: binary.length }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positions.length, target: 34962 },
+      { buffer: 0, byteOffset: positions.length, byteLength: indices.length, target: 34963 },
+      { buffer: 0, byteOffset: positions.length + indices.length, byteLength: image.length },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count, type: 'VEC3' },
+      { bufferView: 1, componentType: 5123, count: count * 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+    nodes: [{ name: 'Mounting point', mesh: 0, extras: { anchor: true } }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ mimeType: 'image/png', bufferView: 2 }],
+  }, binary)
+  const packed = await compressGeometry(original)
+  assert.ok(packed.length < original.length)
+  const { gltf, binary: compressed } = readGlb(packed)
+  assert.deepEqual(gltf.extensionsRequired, ['EXT_meshopt_compression'])
+  assert.equal(gltf.bufferViews[1].extensions.EXT_meshopt_compression.mode, 'INDICES')
+  const texture = gltf.bufferViews[2]
+  assert.equal(texture.buffer, 0)
+  assert.deepEqual(compressed.subarray(texture.byteOffset, texture.byteOffset + texture.byteLength), image)
+  assert.deepEqual(await unpackGeometry(packed), original)
+  assert.equal(await compressGeometry(packed), packed)
 })

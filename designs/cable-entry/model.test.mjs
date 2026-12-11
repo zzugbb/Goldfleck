@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { cable, cablePath, chamberHalfWidth, duct, ductPaths, generator, rearSleeveAnchor, stations, terminalPoint, vaultOuterX, wall } from './data.ts'
 import { buildModel } from './model.ts'
 
@@ -109,7 +110,7 @@ test('packaged GLB preserves location anchors, removable parts, and connected ca
     return { width: 1, height: 1 }
   }
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-  const { scene } = await new GLTFLoader().parseAsync(buffer, '')
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '')
   scene.updateMatrixWorld(true)
   const model = scene.getObjectByName('Cable_Entry')
   assert.equal(model.userData.units, 'metres')

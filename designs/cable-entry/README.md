@@ -33,8 +33,17 @@
 - 每个主节点包含 `*_Surface_Anchor` 和 `*_Section_Anchor` 供标注与取景定位，`Building_Inlet_Rear_Anchor` 对准墙后压紧法兰。`FE01_Cable_1` 至 `FE01_Cable_4` 的 GLB 额外属性记录 `from` 和 `to`，指向两端同号的 `Terminal_*`。
 - `data.ts` 包含节点编号、标高、取景和线缆路径。换成项目台账中的数据时，可沿用清单与三维的联动方式。
 
+下载的 GLB 用 Meshopt 无损打包几何，网页和 Blender 5.2.3 已实测。其他工具可使用下列还原命令生成普通 GLB。
+
+```sh
+node scripts/meshopt-glb.mjs unpack designs/cable-entry/cable-entry.glb /tmp/cable-entry-unpacked.glb
+```
+
+重新生成发布模型时，先去重，再进行无损压缩。
+
 ```sh
 node --experimental-transform-types designs/cable-entry/build-model.mjs
 node scripts/pack-glb.mjs designs/cable-entry/cable-entry.glb
+node scripts/meshopt-glb.mjs compress designs/cable-entry/cable-entry.glb
 node --experimental-transform-types --test designs/cable-entry/model.test.mjs
 ```

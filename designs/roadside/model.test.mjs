@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Box3, Matrix4, Quaternion, Ray, Vector3 } from 'three'
 import { readGlb } from '../../scripts/pack-glb.mjs'
+import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
 
-const load = name => readGlb(readFileSync(new URL(`./${name}.glb`, import.meta.url)))
+const load = async name => readGlb(await unpackGeometry(readFileSync(new URL(`./${name}.glb`, import.meta.url))))
 const node = (gltf, name) => {
   const match = gltf.nodes.find(entry => entry.name === name || entry.name?.startsWith(name + '.'))
   assert.ok(match, name)
@@ -28,7 +29,7 @@ function bounds(gltf, entry, parent = new Matrix4()) {
   return result
 }
 
-test('roadside: individual pieces keep their installation origins and dimensions', () => {
+test('roadside: individual pieces keep their installation origins and dimensions', async () => {
   const models = [
     ['sidewalk', 'Sidewalk', [2.4, .064, 1.8], 0, 'top'],
     ['curb-straight', 'Curb-straight', [.78, .255, .125], -.105, 'bottom'],
@@ -37,7 +38,7 @@ test('roadside: individual pieces keep their installation origins and dimensions
     ['bollard', 'Bollard', [.19, 1, .19], 0, 'bottom'],
   ]
   for (const [file, name, dimensions, grade, side] of models) {
-    const { gltf } = load(file)
+    const { gltf } = await load(file)
     const box = bounds(gltf, node(gltf, name))
     const size = box.getSize(new Vector3()).toArray()
     dimensions.forEach((expected, i) => { if (expected !== null) close(size[i], expected) })
@@ -45,15 +46,15 @@ test('roadside: individual pieces keep their installation origins and dimensions
   }
 })
 
-test('roadside: the field model keeps locator parts and plant alternatives', () => {
-  const { gltf } = load('roadside')
+test('roadside: the field model keeps locator parts and plant alternatives', async () => {
+  const { gltf } = await load('roadside')
   for (const name of ['Sidewalk-main', 'Parking curb block 05', 'Corner curb', 'Tree-main', 'Shrub-main', 'Lamp-main', 'Bollard-main']) {
     assert.ok(!bounds(gltf, node(gltf, name)).isEmpty())
   }
   assert.ok(gltf.images.length >= 8)
   assert.ok(gltf.images.every(image => image.bufferView !== undefined && !image.uri))
-  const { gltf: detailed } = load('tree')
-  const { gltf: light } = load('tree-lite')
+  const { gltf: detailed } = await load('tree')
+  const { gltf: light } = await load('tree-lite')
   const membership = data => data.meshes[node(data, 'Individual leaves').mesh].primitives[0]
   assert.ok(light.accessors[membership(light).attributes.POSITION].count < detailed.accessors[membership(detailed).attributes.POSITION].count / 2)
   const trunk = data => bounds(data, node(data, 'Trunk and branches')).getSize(new Vector3()).toArray()
@@ -87,9 +88,9 @@ function crosses(asset, name, x, z) {
   return false
 }
 
-test('roadside: anchor plates have open bores and the lamp shaft is hollow', () => {
-  const lamp = load('lamp')
-  const bollard = load('bollard')
+test('roadside: anchor plates have open bores and the lamp shaft is hollow', async () => {
+  const lamp = await load('lamp')
+  const bollard = await load('bollard')
   for (const [asset, name, bolt, middle] of [
     [lamp, 'Anchor plate with four bores and cable opening', .10, false],
     [bollard, 'Base plate with four bores', .068, true],
@@ -118,8 +119,8 @@ function surfaceHeight(asset, name, x, z) {
   return top
 }
 
-test('roadside: ramp and side flares share the same gradient along both seams', () => {
-  const site = load('roadside')
+test('roadside: ramp and side flares share the same gradient along both seams', async () => {
+  const site = await load('roadside')
   const run = bounds(site.gltf, node(site.gltf, 'Continuous ramp surface'))
   run.union(bounds(site.gltf, node(site.gltf, 'Ramp supporting slab under warning panel')))
   const dimensions = run.getSize(new Vector3())
@@ -139,8 +140,8 @@ test('roadside: ramp and side flares share the same gradient along both seams', 
   assert.ok(bounds(site.gltf, node(site.gltf, 'Raised tactile studs')).max.y > panelBounds.max.y)
 })
 
-test('roadside: display geometry retains a roof edge, glazing and recessed lamp optics', () => {
-  const { gltf } = load('roadside')
+test('roadside: display geometry retains a roof edge, glazing and recessed lamp optics', async () => {
+  const { gltf } = await load('roadside')
   for (const name of ['Rear panel lower flashing', 'Canopy front drip edge', 'Recessed entrance back wall',
     'Loam finish inside rounded edge', 'Compacted planting layer']) {
     assert.ok(!bounds(gltf, node(gltf, name)).isEmpty())
@@ -148,7 +149,7 @@ test('roadside: display geometry retains a roof edge, glazing and recessed lamp 
   const glazing = gltf.materials.find(mat => mat.name === 'Entrance · tinted glazing')
   assert.equal(glazing.alphaMode, 'BLEND')
   close(glazing.pbrMetallicRoughness.baseColorFactor[3], .66)
-  const { gltf: lamp } = load('lamp')
+  const { gltf: lamp } = await load('lamp')
   assert.equal(node(lamp, 'Luminaire-head').children
     .filter(index => lamp.nodes[index].name.startsWith('Prismatic optic cell')).length, 15)
 })

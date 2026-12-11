@@ -24,7 +24,7 @@ export function readGlb(source) {
   return { gltf, binary }
 }
 
-function writeGlb(gltf, chunks, packedSize) {
+export function writeGlb(gltf, chunks, packedSize) {
   const json = Buffer.from(JSON.stringify(gltf))
   const header = Buffer.alloc(20)
   header.write('glTF')
@@ -141,20 +141,22 @@ export function packGlb(source) {
   return writeGlb(gltf, chunks, packedSize)
 }
 
+export function writeAtomic(output, bytes) {
+  const temporary = output + '.' + randomUUID() + '.tmp'
+  try {
+    writeFileSync(temporary, bytes, { flag: 'wx' })
+    renameSync(temporary, output)
+  } finally {
+    rmSync(temporary, { force: true })
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [input, output = input] = process.argv.slice(2)
   if (!input) throw new Error('Usage: node scripts/pack-glb.mjs <input.glb> [output.glb]')
   const source = readFileSync(input)
   const packed = packGlb(source)
   const result = packed.length < source.length ? packed : source
-  if (resolve(input) !== resolve(output) || result !== source) {
-    const temporary = output + '.' + randomUUID() + '.tmp'
-    try {
-      writeFileSync(temporary, result, { flag: 'wx' })
-      renameSync(temporary, output)
-    } finally {
-      rmSync(temporary, { force: true })
-    }
-  }
+  if (resolve(input) !== resolve(output) || result !== source) writeAtomic(output, result)
   console.log(`${input} · ${source.length} → ${result.length} bytes`)
 }

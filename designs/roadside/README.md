@@ -33,4 +33,16 @@
 blender --background --factory-startup --python-exit-code 1 --python designs/roadside/build-model.py
 ```
 
-发布文件用仓库的 GLB 打包脚本合并重复数据，可对每个导出文件单独执行。
+导出后，先对各文件执行 `node scripts/pack-glb.mjs 文件.glb`。发布版的整段、两种乔木、灌木、路灯和护柱再执行 Meshopt 无损压缩。步道和路缘的贴图占体积的大部分，继续使用普通 GLB。
+
+```sh
+for asset in roadside tree tree-lite shrub lamp bollard; do
+  node scripts/meshopt-glb.mjs compress "designs/roadside/${asset}.glb"
+done
+```
+
+压缩版可在网页和 Blender 5.2.3 直接打开。其他工具可先还原为普通 GLB。
+
+```sh
+node scripts/meshopt-glb.mjs unpack designs/roadside/roadside.glb /tmp/roadside-unpacked.glb
+```
