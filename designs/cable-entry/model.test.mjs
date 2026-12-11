@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { Raycaster, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { cable, cablePath, chamberHalfWidth, duct, ductPaths, generator, stations, terminalPoint, vaultOuterX, wall } from './data.ts'
+import { buildModel } from './model.ts'
+
+const distance = (a, b) => new Vector3(...a).distanceTo(new Vector3(...b))
+
+test('vault, riser plates and exterior wall have open bores at the registered axes', () => {
+  const model = buildModel()
+  model.updateMatrixWorld(true)
+  const well = model.getObjectByName('Pull_Box')
+  for (const direction of [-1, 1]) {
+    const trace = new Raycaster(new Vector3(direction * (vaultOuterX + .03), duct.y, 0), new Vector3(-direction, 0, 0), 0, .18)
+    const walls = well.children.filter(node => node.name.includes('round duct penetration'))
+    assert.equal(trace.intersectObjects(walls).length, 0)
+    trace.ray.origin.y += .15
+    assert.ok(trace.intersectObjects(walls).length)
+  }
+  for (const [station, name] of [[generator, 'Generator_Outlet'], [wall, 'Building_Inlet']]) {
+    const plate = model.getObjectByName(name).getObjectByName('Bottom plate with round cable aperture')
+    const trace = new Raycaster(new Vector3(station.x, station.floor + .1, 0), new Vector3(0, -1, 0), 0, .15)
+    assert.equal(trace.intersectObject(plate).length, 0)
+    trace.ray.origin.x += .13
+    assert.ok(trace.intersectObject(plate).length)
+  }
+  const inlet = model.getObjectByName('Building_Inlet')
+  const sleeve = inlet.getObjectByName('Building-side sweep sleeve')
+  const axis = sleeve.getWorldPosition(new Vector3())
+  const walls = [inlet.getObjectByName('Powder-coated back panel'), sleeve,
+    ...inlet.getObjectByName('Building_Context').children.filter(node => !node.name.includes('foundation'))]
+  const trace = new Raycaster(axis.clone().add(new Vector3(0, 0, .65)), new Vector3(0, 0, -1), 0, .78)
+  assert.equal(trace.intersectObjects(walls).length, 0, 'no solid plate blocks the wall sleeve bore')
+  trace.ray.origin.x += .083
+  assert.ok(trace.intersectObjects(walls).length)
+})
+
+test('four cable paths share the conduit axis through the vault and reach separate terminals', () => {
+  const { inlet, outlet } = ductPaths()
+  assert.deepEqual(inlet.at(-1), [-chamberHalfWidth, duct.y, 0])
+  assert.deepEqual(outlet[0], [chamberHalfWidth, duct.y, 0])
+  const paths = cable.lanes.map(cablePath)
+  for (const [index, lane] of cable.lanes.entries()) {
+    assert.ok(Math.abs(lane) + cable.radius < duct.inner)
+    assert.deepEqual(paths[index][0], terminalPoint(generator, lane))
+    assert.deepEqual(paths[index].at(-1), terminalPoint(wall, lane))
+    assert.ok(paths[index].some(point => distance(point, [-chamberHalfWidth, duct.y, lane]) < 1e-9))
+    assert.ok(paths[index].some(point => distance(point, [chamberHalfWidth, duct.y, lane]) < 1e-9))
+    if (index > 0) {
+      assert.ok(paths[index].every((point, i) => distance(point, paths[index - 1][i]) > cable.radius * 2))
+    }
+  }
+})
+
+test('packaged GLB preserves location anchors, removable parts, and connected cable ends', async () => {
+  const bytes = await readFile(new URL('./cable-entry.glb', import.meta.url))
+  globalThis.self = globalThis
+  globalThis.createImageBitmap = async blob => {
+    const png = Buffer.from(await blob.arrayBuffer())
+    return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
+  }
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  const { scene } = await new GLTFLoader().parseAsync(buffer, '')
+  scene.updateMatrixWorld(true)
+  const model = scene.getObjectByName('Cable_Entry')
+  assert.equal(model.userData.units, 'metres')
+  assert.equal(model.userData.gradeY, 0)
+  for (const name of ['Terrain_Foreground', 'Terrain_Service_Strip', 'Pull_Box_Front_Wall', 'Pull_Box_Front_Frame',
+    'Pull_Box_Cover', 'Generator_Cabinet_Cover', 'Building_Cabinet_Cover', 'Duct_inlet_Front', 'Duct_outlet_Front']) {
+    assert.ok(model.getObjectByName(name)?.visible, name)
+  }
+  for (const station of stations) {
+    const group = model.getObjectByName(station.node)
+    for (const [key, position] of [['Surface', station.surface], ['Section', station.section]]) {
+      const anchor = group.getObjectByName(`${station.node}_${key}_Anchor`)
+      assert.ok(distance(anchor.getWorldPosition(new Vector3()).toArray(), position) < 1e-6)
+    }
+  }
+  for (const [index, lane] of cable.lanes.entries()) {
+    const path = model.getObjectByName(`FE01_Cable_${index + 1}`)
+    const positions = path.geometry.attributes.position
+    for (const [edge, node, offset] of [['from', generator, 0], ['to', wall, positions.count - 13]]) {
+      const [parent, terminalName] = path.userData[edge].split('/')
+      const terminal = model.getObjectByName(parent).children.find(part => part.userData.cable === index + 1)
+      assert.ok(terminalName === `Terminal_${index + 1}` && terminal)
+      const exportedEnd = new Vector3().fromBufferAttribute(positions, offset)
+      exportedEnd.add(new Vector3(0, 0, -cable.radius))
+      assert.ok(distance(exportedEnd.toArray(), terminalPoint(node, lane)) < 1e-6)
+      assert.ok(exportedEnd.distanceTo(terminal.getWorldPosition(new Vector3())) < .016)
+    }
+  }
+})

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f3ed" />
+    <meta name="description" content="沿园区备用电源电缆找到电缆井和建筑接线盒，剖开地面核对两端的接口。" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>入线 · 碎金</title>
+  </head>
+  <body>
+    <main class="sheet">
+      <nav class="work-nav" aria-label="作品导航">
+        <a class="gallery-return" href="../../"><span aria-hidden="true">←</span> 返回目录</a>
+        <a class="download" id="download" href="./cable-entry.glb" download="cable-entry.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+      </nav>
+      <header class="masthead">
+        <h1>入线 <span lang="en">Cable Entry</span></h1>
+        <p>沿备用电源电缆，从柴发出线口追到建筑接线盒。</p>
+      </header>
+
+      <div class="workbench">
+        <section class="viewer" aria-label="备用电源线三维模型">
+          <div class="viewport">
+            <div class="canvas-host" id="scene" data-render-state="loading" aria-busy="true"></div>
+            <div class="model-tools">
+              <div class="view-controls" role="group" aria-label="模型剖切方式">
+                <button type="button" data-view="surface" aria-pressed="true">地表</button>
+                <button type="button" data-view="section" aria-pressed="false">地下剖面</button>
+              </div>
+              <button type="button" id="back-overview" hidden>回到全线 <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="model-marks" id="model-marks"></div>
+            <p class="scene-status" id="scene-status" role="status">正在加载模型…</p>
+          </div>
+          <div class="caption">
+            <p id="view-note" aria-live="polite">FE-01 · 备用电源接入</p>
+            <button type="button" id="back-list" hidden>回到核对清单 <span aria-hidden="true">↓</span></button>
+            <span class="gesture" aria-hidden="true">拖动旋转 · 滚动缩放</span>
+          </div>
+        </section>
+        <section class="inspection" aria-labelledby="inspection-title">
+          <h2 id="inspection-title">沿线核对</h2>
+          <ol class="station-list" id="stations"></ol>
+          <p class="sample-note">标高以样板地坪为零点。</p>
+        </section>
+      </div>
+      <footer class="sources" aria-label="构造依据">
+        <span>构造依据</span>
+        <a href="https://mart.cummins.com/imagelibrary/data/assetfiles/0056636.pdf#page=2">柴发底部出线 ↗</a>
+        <a href="https://oldcastleinfrastructure.com/wp-content/uploads/2018/11/8723_TX_HOU_2x3_EPB.pdf">预制电缆井 ↗</a>
+        <a href="https://www.eaton.com/ca/en-gb/catalog/environmental-seals-fire-seals/thru-wall-barrier-cable-and-conduit-sealing-device.html">入墙密封 ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
