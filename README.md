@@ -6,16 +6,13 @@
 
 碎金是一个面向产品开发的设计参考集，收录可实际体验的页面、界面组件和交互细节，涵盖日常产品场景与数字孪生样板。部分作品提供可下载复用的三维模型。
 
-[本地运行](#本地运行) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md)
+[![碎金目录首页，展示场景分类、界面作品和三维样板](docs/assets/overview.jpg)](https://zzugbb.github.io/Goldfleck/)
+
+[轻片 · 图片压缩对照](https://zzugbb.github.io/Goldfleck/designs/image-weight/) · [风液机房 · 三维设备与管线](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)
 
 项目仍在开发中，作品持续更新。
 
-## 作品选览
-
-| 界面与交互 | 三维样板 |
-| --- | --- |
-| [![轻片：拖动分界线比较图片压缩效果](designs/image-weight/cover-small.webp)](https://zzugbb.github.io/Goldfleck/designs/image-weight/) | [![风液机房：在三维场景中查看设备与连接](designs/hybrid-room/cover-small.webp)](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/) |
-| [轻片](https://zzugbb.github.io/Goldfleck/designs/image-weight/)展示图片压缩的对比与取舍。[页边有据](https://zzugbb.github.io/Goldfleck/designs/margin-notes/)展示如何从结论跳到引文。 | [风液机房](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)把设备与连接放回同一个空间。[供回](https://zzugbb.github.io/Goldfleck/designs/cdu-loop/)用二维示意和三维视图对照液路。 |
+[本地运行](#本地运行) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md) · [验收记录](docs/acceptance.md)
 
 ## 本地运行
 
