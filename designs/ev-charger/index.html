@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>充电桩 · 碎金</title>
+    <meta
+      name="description"
+      content="查看园区立式交流充电桩、Type 2 充电枪和五米枪线。横移样板车辆，核对线缆是否进入通行带。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        ><a href="#model-download">单件下载　↓</a>
+      </nav>
+      <header>
+        <h1>充电桩 <i lang="en">AC Charger</i></h1>
+        <p>车停好后，五米枪线会伸进步道吗？</p>
+      </header>
+      <div class="bench">
+        <figure id="visual">
+          <div id="stage" data-state="loading">
+            <div id="scene"></div>
+            <div id="marks"></div>
+            <div class="views">
+              <button data-view="home">整桩</button><button data-view="rear">背面</button>
+              <button data-view="bay">车位</button><button data-view="plan">俯视</button>
+            </div>
+            <p id="status" role="status">正在载入充电桩…</p>
+          </div>
+          <figcaption>
+            <div>
+              <strong id="caption" tabindex="-1" aria-live="polite">收枪待机</strong
+              ><span class="help">拖动旋转 · 滚轮缩放</span>
+            </div>
+            <div class="tools">
+              <button id="back" hidden>返回选项</button><button id="reset">归位</button
+              ><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button>
+            </div>
+          </figcaption>
+        </figure>
+        <aside>
+          <div class="tabs">
+            <button data-mode="idle">收枪待机</button><button data-mode="charge">接车充电</button>
+          </div>
+          <section id="inspect">
+            <button data-part="display"><b>01</b>状态面板<small>指示灯与读卡区</small></button>
+            <button data-part="plug"><b>02</b>充电枪<small>Type 2</small></button>
+            <button data-part="coil"><b>03</b>枪线与挂架<small>5.00 m</small></button>
+            <button data-part="service"><b>04</b>检修盖<small>立柱背面</small></button>
+            <button data-part="base"><b>05</b>锚固底座<small>四点固定</small></button>
+            <p id="info"></p>
+            <div class="choices" id="plug-options" hidden>
+              <button data-view="face">看七孔端面</button><button data-view="holder">看空枪座</button>
+            </div>
+          </section>
+          <section id="charging" hidden>
+            <div class="line">
+              <label for="shift">车辆横移</label><output id="offset" for="shift"></output> mm
+            </div>
+            <input id="shift" type="range" min="-200" max="200" step="10" value="0" />
+            <div class="ends">
+              <button data-x="-200">靠步道</button><button data-x="0">居中</button
+              ><button data-x="200">远离步道</button>
+            </div>
+            <dl>
+              <div>
+                <dt>边线余量</dt>
+                <dd id="margin"></dd>
+              </div>
+              <div>
+                <dt>最低离地</dt>
+                <dd id="height"></dd>
+              </div>
+              <div>
+                <dt>车头退距</dt>
+                <dd id="gap"></dd>
+              </div>
+            </dl>
+            <p id="result" role="status"></p>
+            <div class="choices">
+              <button data-view="edge">查看最外侧</button><button data-view="port">查看接车口</button>
+            </div>
+            <p>
+              车位 2.80 × 5.10 m。车头距前边线 160 mm，距空枪座前沿的纵向间隔为
+              <span id="spacing"></span> mm。橙线外是通行带。
+            </p>
+            <p>按固定 5 m 线长拟合垂弧，读数随停车位置变化。仅供布置示意，未模拟线缆受力和现场充电。</p>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download">
+        <div>
+          <h2>立式单枪充电桩</h2>
+          <p>米制 GLB · 收枪姿态，含立柱、底座、枪头与枪线。车辆和铺装仅在页面展示。</p>
+        </div>
+        <a href="./ev-charger.glb" download="ev-charger.glb">下载充电桩　↓</a>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

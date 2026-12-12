@@ -1,0 +1,124 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { Box3, Vector3, Raycaster } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { parked, pose, contacts, readings, length, gland, dock, socket, vehicle } from './layout.ts'
+import { parking } from './parking.ts'
+import { cableGeometry } from './cable.ts'
+
+const file = await readFile(new URL('./ev-charger.glb', import.meta.url))
+const { scene } = await new GLTFLoader()
+  .setMeshoptDecoder(MeshoptDecoder)
+  .parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '')
+scene.scale.setScalar(1000)
+scene.updateMatrixWorld(true)
+const part = (name) => scene.getObjectByName(name)
+function near(actual, expected, tolerance = 0.01) {
+  assert.ok(Math.abs(actual - expected) <= tolerance, actual + ' vs ' + expected)
+}
+function hit(node, from, dir) {
+  const h = new Raycaster(new Vector3(...from), new Vector3(...dir)).intersectObject(node, true)[0]
+  assert.ok(h, node.name + ' at ' + from)
+  return h.point
+}
+test('充电桩 · 米制底座落地，四角螺柱与检修盖、挂座位置一致', () => {
+  assert.equal(part('EV_CHARGER').children.length, 10)
+  const base = part('BASE'),
+    b = new Box3().setFromObject(base, true)
+  near(b.min.y, 0)
+  near(b.max.x - b.min.x, 300)
+  near(b.max.z - b.min.z, 246)
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) {
+      near(hit(base, [115 * x, 100, 91 * y], [0, -1, 0]).y, 36.5)
+      near(hit(part('HOLSTER'), [dock.x + 30 * x, dock.y + 30 * y, 300], [0, 0, -1]).z, 257.48, 0.05)
+      near(hit(part('SERVICE'), [41 * x, 434 + y * 257, -100], [0, 0, 1]).z, -62.48, 0.05)
+    }
+  near(hit(part('HOLSTER'), [87, 1275, 400], [0, 0, -1]).z, 250.5)
+  near(hit(part('HOLSTER'), [121, 1275, 400], [0, 0, -1]).z, 286)
+  near(hit(part('GLAND'), [-140, 940, 162], [0, 1, 0]).y, 1018.5)
+})
+test('充电桩 · 七孔端面有孔深，平边向上，枪头进入挂座 34.5 mm', () => {
+  const head = part('PLUG')
+  const b = new Box3().setFromObject(head, true)
+  near(b.min.z, dock.z - 34.5, 0.01)
+  near(b.max.x - b.min.x, 70)
+  near(b.max.z - b.min.z, 215.9, 1)
+  near(b.max.y - b.min.y, 137, 1.5)
+  assert.deepEqual(
+    contacts.map((c) => c[2]),
+    [4.5, 4.5, 6.5, 6.5, 6.5, 6.5, 6.5],
+  )
+  for (const [x, y, r] of contacts) {
+    const z = hit(head, [dock.x - x, dock.y + y, 215], [0, 0, 1]).z
+    near(z, 264)
+    near(hit(head, [87 - x, 1275 + y, 255], [1, 0, 0]).x, 87 - x + r, 0.02)
+  }
+  near(hit(head, [87, 1296, 215], [0, 0, 1]).z, 251.5)
+})
+function checkBend(path) {
+  near(length(path), 5000)
+  for (let i = 2; i < path.length; i++) {
+    const a = path[i - 2],
+      b = path[i - 1],
+      c = path[i]
+    const r =
+      (a.distanceTo(b) * b.distanceTo(c) * a.distanceTo(c)) /
+      (2 * b.clone().sub(a).cross(c.clone().sub(b)).length())
+    assert.ok(r >= 127.5, 'bend ' + i + ' = ' + r)
+  }
+}
+test('充电桩 · 收纳枪线与交付网格对应，盘线无互穿，接在两端护套上', () => {
+  const path = parked()
+  checkBend(path)
+  const mesh = part('CABLE').isMesh ? part('CABLE') : part('CABLE').children[0]
+  const p = mesh.geometry.attributes.position
+  assert.equal(p.count, path.length * 16)
+  for (let i = 0; i < path.length; i++) {
+    const center = new Vector3()
+    for (let j = 0; j < 16; j++) {
+      const point = new Vector3().fromBufferAttribute(p, 16 * i + j).applyMatrix4(mesh.matrixWorld)
+      near(point.distanceTo(path[i]), 8.5)
+      center.add(point)
+    }
+    near(center.divideScalar(16).distanceTo(path[i]), 0)
+    for (let j = i + 6; j < path.length; j++) assert.ok(path[i].distanceTo(path[j]) > 17)
+  }
+  near(path[0].distanceTo(gland), 0)
+  near(path.at(-1).distanceTo(pose(null).end), 0)
+  near(hit(part('SADDLE'), [0, 1100, 182], [0, -1, 0]).y, 1006.5)
+})
+test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线长、离地与越线', () => {
+  const { car } = parking()
+  const bounds = new Box3().setFromObject(car, true)
+  near(bounds.min.z, 660)
+  near(bounds.max.z - bounds.min.z, vehicle.length)
+  near(bounds.min.y, 0)
+  let previous = -Infinity
+  for (let x = -200; x <= 200; x += 10) {
+    const r = readings(x),
+      port = socket(x)
+    car.position.x = 1000 + x
+    car.updateMatrixWorld(true)
+    near(hit(car, [-600, port.y, port.z], [1, 0, 0]).x, port.x)
+    near(pose(x).root.x - 34.5, port.x)
+    near(r.points.at(-1).distanceTo(pose(x).end), 0)
+    near(r.points[0].distanceTo(gland), 0)
+    checkBend(r.points)
+    const tube = cableGeometry(r.points)
+    tube.computeBoundingBox()
+    near(tube.boundingBox.min.x + 400, r.margin, 0.2)
+    near(tube.boundingBox.min.y, r.height, 0.2)
+    near(r.gap, bounds.min.z - 500)
+    near(r.spacing, bounds.min.z - hit(part('HOLSTER'), [121, 1275, 400], [0, 0, -1]).z)
+    assert.ok(r.margin > previous && r.height > 0 && r.straight < 5000)
+    previous = r.margin
+    tube.dispose()
+  }
+  assert.deepEqual(
+    [-200, 0, 200].map((x) => Math.round(readings(x).margin)),
+    [-118, 29, 155],
+  )
+})
