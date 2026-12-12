@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4ed">
+  <meta name="description" content="查看园区收货区的木制围板箱，切换裸托、单层与双层，近看入叉面与角铰链，下载米制 GLB。">
+  <link rel="stylesheet" href="./style.css">
+  <title>围板箱 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a href="#model-download">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="masthead">
+      <h1>围板箱</h1>
+      <p>在收货前坪落位一件待转运的货物，核对托盘朝向、入叉面和叠放高度。</p>
+    </header>
+
+    <div class="workbench">
+      <figure id="visual">
+        <div id="stage" class="stage" data-state="loading" data-stack="double" data-view="whole">
+          <div id="scene" aria-busy="true"></div>
+          <p id="status" role="status">正在加载围板箱…</p>
+        </div>
+        <figcaption>
+          <div class="view-heading">
+            <strong id="view-label" aria-live="polite" tabindex="-1">双层围板 · 总览</strong>
+            <span class="desktop-help">拖动旋转 · 滚轮缩放</span>
+            <span class="touch-help">单指旋转 · 双指缩放与平移</span>
+          </div>
+          <div class="tools">
+            <button type="button" id="back-inspection" hidden>返回条目 ↓</button>
+            <button type="button" id="zoom-out" aria-label="缩小模型" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大模型" disabled>+</button>
+          </div>
+        </figcaption>
+      </figure>
+
+      <aside class="inspection" aria-label="围板箱检查">
+        <section aria-labelledby="stack-title">
+          <h2 id="stack-title">叠放方式</h2>
+          <div class="stack-switch" role="group" aria-label="叠放方式">
+            <button type="button" data-stack="bare" aria-pressed="false">裸托</button>
+            <button type="button" data-stack="single" aria-pressed="false">单层</button>
+            <button type="button" data-stack="double" aria-pressed="true">双层</button>
+          </div>
+          <dl class="dimensions">
+            <div><dt>组装高度</dt><dd><strong id="assembly-height">534</strong> mm</dd></div>
+            <div><dt>底托名义占地</dt><dd>1,200 × 800 mm</dd></div>
+          </dl>
+        </section>
+        <section class="details" aria-labelledby="inspection-title">
+          <h2 id="inspection-title">查看部位</h2>
+          <div class="detail-list" role="group" aria-label="模型观察角度">
+            <button type="button" data-view="whole" aria-pressed="true"><span>整箱</span><small>总览</small><span aria-hidden="true">↗</span></button>
+            <button type="button" data-view="fork" aria-pressed="false"><span>入叉面</span><small>托盘短端</small><span aria-hidden="true">↗</span></button>
+            <button type="button" data-view="hinge" aria-pressed="false"><span>转角铰链</span><small>下层前右角</small><span aria-hidden="true">↗</span></button>
+          </div>
+          <p id="detail-note">两道围板沿托盘向上叠放，可切换层数核对总高。</p>
+        </section>
+      </aside>
+    </div>
+
+    <section id="model-download" class="download" aria-labelledby="download-title">
+      <div><h2 id="download-title">完整模型</h2><p>米制 GLB，包含托盘与两道可独立显隐的围板。</p></div>
+      <a href="./case.glb" download="case.glb">下载 GLB <span aria-hidden="true">↓</span></a>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
