@@ -118,7 +118,8 @@ export async function mount(pick: (key: View) => void) {
       const pt = pos.clone().project(camera)
       const x = ((pt.x + 1) * w) / 2,
         y = ((1 - pt.y) * h) / 2
-      const dist = Math.min(w < 550 ? 89 : 130, sign > 0 ? w - x - 42 : x - 42)
+      // On short landscape screens keep the top callout clear of the view switch.
+      const dist = Math.min(w < 550 || (h < 380 && w < 700) ? 89 : 130, sign > 0 ? w - x - 42 : x - 42)
       if (y < 50 || y > h - (id ? 18 : 44) || x < 10 || x > w - 10 || (id && dist < 36)) return
       const dot = document.createElement('div')
       dot.className =
@@ -193,7 +194,7 @@ export async function mount(pick: (key: View) => void) {
       rear: [v(0, 815, 68), v(-0.62, 0.32, -1), 890, 1960],
       display: [v(0, 1486, 228), v(0.25, 0.09, 1), 398, 377],
       plug: [v(87, 1242, 337), v(1, 0.26, 0.56), 382, 348],
-      face: [v(0, -26, 72), v(0.6, 0.15, -1), 232, 184],
+      face: [v(0, -36, 104), v(0.6, 0.15, -1), 266, 184],
       holder: [dock, v(0.46, 0.21, 1), 211, 161],
       coil: [v(0, 743, 198), v(-0.54, 0.34, 1), 660, 1005],
       gland: [gland.clone().setY(1076), v(-1, -0.45, 0.66), 268, 223],

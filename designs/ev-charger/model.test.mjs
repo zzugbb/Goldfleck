@@ -45,8 +45,8 @@ test('充电桩 · 七孔端面有孔深，平边向上，枪头进入挂座 34.
   const b = new Box3().setFromObject(head, true)
   near(b.min.z, dock.z - 34.5, 0.01)
   near(b.max.x - b.min.x, 70)
-  near(b.max.z - b.min.z, 215.9, 1)
-  near(b.max.y - b.min.y, 137, 1.5)
+  near(b.max.z - b.min.z, 215.9, 0.02)
+  near(b.max.y - b.min.y, 137, 0.02)
   assert.deepEqual(
     contacts.map((c) => c[2]),
     [4.5, 4.5, 6.5, 6.5, 6.5, 6.5, 6.5],
@@ -204,4 +204,60 @@ test('充电桩 · 两侧轮拱有内衬，车轮落地，车顶沿窗框弧线�
       near(y(s * 700), y(0), 0.1)
     }
   }
+})
+
+test('充电桩 · 量取插入段的平顶截面、三处凹槽与握柄尾宽', () => {
+  const head = part('PLUG')
+  const root = head.getWorldPosition(new Vector3())
+  function span(z, y = 0) {
+    const level = root.y + y
+    const side = (sign) => hit(head, [root.x + 100 * sign, level, root.z + z], [-sign, 0, 0]).x
+    const vertical = (sign) => hit(head, [root.x, level + 100 * sign, root.z + z], [0, -sign, 0]).y - level
+    return { width: side(1) - side(-1), top: vertical(1), bottom: vertical(-1) }
+  }
+  for (const z of [3, 25, 34]) {
+    const { width, top, bottom } = span(z)
+    near(width, 63)
+    near(top, 24.5)
+    near(top - bottom, 56)
+  }
+  near(span(10).width, 63 - 2 * 1.6)
+  near(span(10).bottom, -31.5 + 1.6)
+  near(span(181.4, -68.6).width, 46.4)
+})
+
+test('充电桩 · 挂座安装板、内衬和车端腔壁均让开枪头', () => {
+  const head = part('PLUG')
+  const origin = head.getWorldPosition(new Vector3())
+  let radius = 0
+  head.traverse((node) => {
+    if (!node.isMesh) return
+    const p = node.geometry.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const v = new Vector3().fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld).sub(origin)
+      if (v.z < 34.5) radius = Math.max(radius, Math.hypot(v.x, v.y))
+    }
+  })
+  near(radius, 31.5)
+  const { car, inlet } = parking()
+  car.position.x = 1000
+  car.updateMatrixWorld(true)
+  const port = socket(0)
+  // Sample radially between as well as at the vertices of the liner facets.
+  let parkedGap = Infinity,
+    connectedGap = Infinity
+  for (const depth of [1, 3, 6, 14, 26, 33]) {
+    const a = dock.clone().setZ(dock.z - depth),
+      b = port.clone().setX(port.x + depth)
+    for (let i = 0; i < 192; i++) {
+      const angle = (i * Math.PI) / 96,
+        c = Math.cos(angle),
+        s = Math.sin(angle)
+      const seat = hit(part('HOLSTER'), a.toArray(), [c, s, 0])
+      const vehicleSide = hit(inlet, b.toArray(), [0, s, c])
+      parkedGap = Math.min(parkedGap, seat.distanceTo(a) - radius)
+      connectedGap = Math.min(connectedGap, vehicleSide.distanceTo(b) - radius)
+    }
+  }
+  assert.ok(parkedGap > 0.35 && connectedGap > 0.45)
 })

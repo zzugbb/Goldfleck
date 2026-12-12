@@ -1,6 +1,16 @@
 // Node 24. Author rigid parts in millimetres, bake in metres, share mirrored assemblies.
 import { writeFileSync } from 'node:fs'
-import { BoxGeometry, CylinderGeometry, Color, Euler, Vector3, Shape, Path, ExtrudeGeometry } from 'three'
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  Color,
+  Euler,
+  Vector3,
+  Shape,
+  ShapeGeometry,
+  Path,
+  ExtrudeGeometry,
+} from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { packGlb, writeGlb } from '../../scripts/pack-glb.mjs'
@@ -375,17 +385,18 @@ finish('DISPLAY')
 // Socket cup bore and four 6 mm fixes on 60 mm centres.
 plate(black, dock.x, dock.y, 248, 79, 79, 4, 9)
 const holes = sides.flatMap((s) => sides.map((t) => [s * 30, t * 30, 3]))
-plate(ink, dock.x, dock.y, 253, 75, 75, 6, 7, 1, [...holes, [0, 0, 31]])
+plate(ink, dock.x, dock.y, 253, 75, 75, 6, 7, 1, [...holes, [0, 0, 32.5]])
 for (const [x, y] of holes) screw(dock.x + x, dock.y + y, 256)
+function invert(g) {
+  const ix = g.index.array
+  for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 2]] = [ix[i + 2], ix[i]]
+  const normals = g.attributes.normal.array
+  for (let i = 0; i < normals.length; i++) normals[i] *= -1
+  return g
+}
 function sleeve(m, z, r, d, x, y, inward = false) {
   const g = new CylinderGeometry(r, r, d, 48, 1, true)
-  if (inward) {
-    const ix = g.index.array
-    for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 2]] = [ix[i + 2], ix[i]]
-    const normals = g.attributes.normal.array
-    for (let i = 0; i < normals.length; i++) normals[i] *= -1
-  }
-  add(m, g, x, y, z, pi / 2)
+  add(m, inward ? invert(g) : g, x, y, z, pi / 2)
 }
 sleeve(polymer, 270, 36, 28, dock.x, dock.y)
 sleeve(black, 266, 32, 36, dock.x, dock.y, true)
@@ -425,25 +436,83 @@ ring(steel, gland.x, 1066, gland.z, 15, 0.8, pi / 2)
 for (let i = 0; i < 5; i++) disc(ink, gland.x, 1023 + i * 6, gland.z, 12, 2, 24, 0)
 finish('GLAND')
 // Type 2 connector. Local -Z is insertion, flat edge uppermost.
-const face = new Shape()
-face.moveTo(-12, 26)
-face.lineTo(12, 26)
-face.quadraticCurveTo(28, 26, 28, 2)
-face.absarc(0, 2, 28, 0, -pi, true)
-face.quadraticCurveTo(-28, 26, -12, 26)
+// Drawing 1351037, p. 4. The flat cuts 7 mm off a 63 mm circle.
+// Keep the large contact row at y=0 rather than centring the cut profile.
+function barrelSection(inset, recess = 0) {
+  const r = 31.5 - inset
+  const top = r - 7
+  const pts = []
+  // Add a short ramp on either side of the three latch pockets.
+  // Each step is 7.5° and the arc runs from -210° to +30°.
+  for (let i = -28; i <= 4; i++) {
+    const angles = [(i * pi) / 24]
+    const step = i - 12 * Math.round(i / 12)
+    if (step === -2) angles.push(((i + 0.8) * pi) / 24)
+    if (step === 1) angles.push(((i + 0.2) * pi) / 24)
+    for (const a of angles) {
+      const pocket = Math.abs(a - (Math.round(a / (pi / 2)) * pi) / 2) <= pi / 24 + 1e-6
+      const radius = pocket ? r - recess : r
+      pts.push(new Vector2(radius * Math.cos(a), radius * Math.sin(a)))
+    }
+  }
+  // Round both shoulders tangentially from 30 degrees to the top flat.
+  const x = r * Math.cos(pi / 6)
+  const shoulder = new Path()
+  shoulder.moveTo(x, r / 2)
+  const tangent = x - (top - r / 2) / Math.sqrt(3)
+  shoulder.quadraticCurveTo(tangent, top, 12, top)
+  const edge = shoulder.getPoints(9).slice(1)
+  return pts.concat(
+    edge,
+    edge
+      .slice()
+      .reverse()
+      .map((p) => new Vector2(-p.x, p.y)),
+  )
+}
+// [axial coordinate, radial inset, pocket depth] in millimetres.
+const rimSections = [
+  [0.8, 5.4],
+  [0, 4.7],
+  [0, 2],
+  [2, 0],
+  [4.8, 0],
+  [5.6, 0, 1.6],
+  [16.5, 0, 1.6],
+  [17.3, 0],
+  [34.5, 0],
+]
+const barrel = new BufferGeometry()
+const walls = [],
+  faces = []
+for (const [j, [z, inset, depth]] of rimSections.entries()) {
+  const row = barrelSection(inset, depth)
+  const n = row.length
+  row.forEach(({ x, y }, i) => {
+    walls.push(x, y, z)
+    if (!j) return
+    const a = j * n + i,
+      b = j * n + ((i + 1) % n)
+    faces.push(a - n, b - n, a, a, b - n, b)
+  })
+}
+barrel.setAttribute('position', new Float32BufferAttribute(walls, 3))
+barrel.setIndex(faces)
+add(black, toCreasedNormals(barrel, pi / 6))
+const face = new Shape(barrelSection(5.4))
 for (const [x, y, r] of contacts) {
   const bore = new Path()
   bore.absarc(-x, y, r, 0, 2 * pi, false)
   face.holes.push(bore)
 }
-add(black, new ExtrudeGeometry(face, { depth: 34.5, curveSegments: 12, bevelEnabled: false }))
+add(tpe, invert(new ShapeGeometry(face, 24)), 0, 0, 0.8)
 for (const [x, y, r] of contacts) {
-  ring(polymer, -x, y, 0.5, r + 0.5, 0.5)
+  ring(polymer, -x, y, 0.85, r + 0.45, 0.45)
+  sleeve(black, 6.9, r, 12.2, -x, y, true)
   disc(tpe, -x, y, 13, r, 1)
   ring(nickel, -x, y, 7, r - 0.85, 0.86)
   sleeve(nickel, 10, r - 1.7, 6, -x, y, true)
 }
-for (const s of sides) box(polymer, s * 27.9, 3, 12, 1, 7, 11, 0.4)
 disc(black, 0, 0, 36, 31.5, 3, 48)
 // Elliptical sections follow the angled handle, with a smaller waist below.
 function loft(m, stations, start = 0, end = 2 * pi, segments = 40) {
@@ -472,24 +541,30 @@ function loft(m, stations, start = 0, end = 2 * pi, segments = 40) {
   add(m, g)
 }
 const handle = [
-  [37, 0, 31, 31, 0],
-  [40, 0, 35, 32, 0],
-  [50, 0, 35, 32, 0],
-  [82, 0, 32, 29, 0.06],
-  [86, 0, 31.6, 28.6, 0.08],
-  [100, 0, 30, 27, 0.16],
-  [114, -1, 28, 26, 0.37],
-  [129, -12, 25, 25, 0.65],
-  [150, -37, 23, 23, 0.77],
-  [176, -65, 24, 24, 0.785],
-  [181.4, -68.6, 23, 23, pi / 4],
+  [37, 0, 31.2, 31.2, 0],
+  [39, 0, 35, 31.5, 0],
+  [43, 0, 35, 31.5, 0],
+  [51, -0.4, 34, 30.8, 0],
+  [81, -1, 30.5, 27.9, 0.06],
+  [90.1, -0.6, 29.5, 26.5, 0.08],
+  [95, -0.4, 29.1, 25.8, 0.11],
+  [105, -0.6, 28.3, 24.9, 0.18],
+  [116, -3, 26.5, 24.5, 0.39],
+  [129, -13, 24, 24, 0.65],
+  [150, -37, 22.4, 23, 0.77],
+  [176, -65, 22.4, 24, pi / 4],
+  [181.4, -68.6, 23.2, 23, pi / 4],
 ]
-loft(white, handle)
+const collar = sectionAt(44, 0)
+const shellStart = sectionAt(45.25, 0)
+loft(white, [...handle.slice(0, 3), collar])
+loft(polymer, [collar, shellStart])
+loft(white, [shellStart, ...handle.slice(3)])
 // Match the white shell's 9° intervals at both ends and along the parting line.
-const grip = handle.slice(3)
+const grip = handle.slice(5)
 loft(
   polymer,
-  grip.map((section, i) => [...section, i === 0 || i === grip.length - 1 ? 0 : 0.85]),
+  grip.map((section, i) => [...section, i === 0 || i === grip.length - 1 ? 0 : 0.8]),
   pi - pi / 20,
   2 * pi + pi / 20,
   22,
@@ -500,52 +575,51 @@ function sectionAt(z, lift) {
     b = handle[i]
   return [...a.map((v, j) => v + ((b[j] - v) * (z - a[0])) / (b[0] - a[0])), lift]
 }
-for (let i = 0; i < 8; i++) {
-  const z = 133 + i * 5.3
-  loft(
-    tpe,
-    [
-      sectionAt(z - 1.65, 0.35),
-      sectionAt(z - 0.8, 1.88),
-      sectionAt(z + 0.8, 1.88),
-      sectionAt(z + 1.65, 0.35),
-    ],
-    pi + 0.09,
-    2 * pi - 0.09,
-    24,
-  )
+// Leave a smooth central strip between each pair of ribs.
+for (let i = 0; i < 7; i++) {
+  const z = 133 + i * 5.8
+  const rib = [
+    sectionAt(z - 1.65, 0.35),
+    sectionAt(z - 0.8, 1.88),
+    sectionAt(z + 0.8, 1.88),
+    sectionAt(z + 1.65, 0.35),
+  ]
+  loft(tpe, rib, pi + 0.16, 1.5 * pi - 0.1, 12)
+  loft(tpe, rib, 1.5 * pi + 0.1, 2 * pi - 0.16, 12)
 }
 // The strain relief and cable share a centre and axis. Form the bellows
 // with a continuous tapered profile, including the return at the cable.
+// Keep the cable socket centred and offset the outer lip towards the
+// underside, as in the side elevation. The shoulder is 46.4 mm wide.
 const profile = [
   [0, -0.7],
   [8.5, -0.7],
-  [9, -1.6],
-  [10.7, -1.6],
-  [11.5, -0.8],
-  [11.5, 1],
+  [9, -1.2],
+  [11.2, -1.2],
+  [14.3, 0],
+  [14.6, 1.2],
 ]
 for (let i = 0; i < 6; i++) {
   const d = 2 + i * 5,
-    r = 12 + i * 1.6
+    r = 14.7 + i * 1.1
   profile.push([r - 1, d], [r, d + 0.6], [r + 0.25, d + 2.6], [r - 0.9, d + 3.2])
 }
-profile.push([19, 32], [22.5, 33], [23.5, 34], [23.5, 36], [22.8, 38], [0, 38])
+profile.push([19.5, 32], [22.5, 33], [23.2, 34], [23.2, 36], [22.8, 38], [0, 38])
 const relief = new LatheGeometry(
   profile.map(([r, d]) => new Vector2(r, d)),
   40,
 )
+const pos = relief.attributes.position
+for (let i = 0; i < pos.count; i++) {
+  const [r, d] = profile[i % profile.length]
+  if (r > 9 && d < 32) {
+    pos.setZ(i, pos.getZ(i) - 1.7 * (1 - Math.max(d, 0) / 32))
+    const normal = relief.attributes.normal
+    if (d > 0) normal.setY(i, normal.getY(i) - (normal.getZ(i) * 1.7) / 32)
+  }
+}
 relief.normalizeNormals()
 add(black, relief, 0, tail.y, tail.z, -pi / 4)
-for (const s of sides) {
-  disc(polymer, s * 33, 0, 65, 4.8, 2.2, 28, 0, pi / 2)
-  disc(grey, s * 34, 0, 65, 3.7, 0.8, 24, 0, pi / 2)
-  disc(black, s * 34.4, 0, 65, 1.7, 0.35, 6, 0, pi / 2)
-}
-// Recess the switch skirt into the crown on both sides of the curve.
-box(polymer, 0, 29, 62, 22, 7, 35, 3, 0.085)
-box(accent, 0, 32, 61, 14, 2.6, 25, 1.2, 0.085)
-for (let i = -2; i <= 2; i++) box(accent, 0, 33.24 - i * 0.28, 61 + i * 3.3, 11, 0.85, 1.1, 0.4, 0.085)
 finish('PLUG', pose(null).root)
 add(tpe, cableGeometry(parked()))
 finish('CABLE')

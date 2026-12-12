@@ -34,6 +34,6 @@
 
 ## 构造与素材
 
-- 枪头参照 Phoenix Contact [1351037 数据表](https://www.phoenixcontact.com/en-gb/products/ac-charging-cable-ev-t2g3c-3ac32a-50m60-o1o1-1351037?type=pdf)。第 2–4 页给出外廓 70 × 137 × 215.9 mm、5 m 线长、外径 17 mm、最小弯曲半径 127.5 mm 和端头长度 34.5 mm。按第 6 页端面图布置上排两个信号孔、中排三个和下排两个电力触点孔。孔径、孔距、孔深与握柄曲线按图近似，不作配合尺寸。
-- 空座参考 Phoenix Contact [1624148 挂座图](https://www.phoenixcontact.com/en-us/products/charging-connector-holder-ev-t2ac-park-1624148?type=pdf#page=3)，安装板 75 × 75 mm，四孔中心距 60 × 60 mm，安装孔直径 6 mm。杯口和挡边按样板枪头建模。
+- 枪头参照 Phoenix Contact [1351037 数据表](https://www.phoenixcontact.com/en-gb/products/ac-charging-cable-ev-t2g3c-3ac32a-50m60-o1o1-1351037?type=pdf)。第 2–4 页给出外廓 70 × 137 × 215.9 mm、5 m 线长、外径 17 mm、最小弯曲半径 127.5 mm 和端头长度 34.5 mm。第 4 页标出的插入段宽 63 mm、高 56 mm，握柄尾部宽 46.4 mm。平顶截面以中排触点为基准，上缘高出 24.5 mm，下缘低 31.5 mm。按第 6 页端面图布置上排两个信号孔、中排三个和下排两个电力触点孔。孔径、孔距、孔深、凹槽和握柄曲线按图近似，不作配合尺寸。
+- 空座参考 Phoenix Contact [1624148 挂座图](https://www.phoenixcontact.com/en-us/products/charging-connector-holder-ev-t2ac-park-1624148?type=pdf#page=3)，安装板 75 × 75 mm，四孔中心距 60 × 60 mm，安装孔直径 6 mm。杯口、内衬、安装板中心孔和挡边按样板枪头建模。验收时从网格采样挂座与车端的内壁，检查插入段的外廓能否通过。
 - 面板灯组与立柱形式参考 [ABB Terra AC 产品册](https://library.e.abb.com/public/05df174f5caf47388976d89d75ebeb96/9AKK107680A2257_en_H_Terra%20AC%20wallbox%20brochure.pdf#page=10)。机身、挂架、锚固和场地尺寸均为原创设定，未复刻特定整机。模型、界面、车辆和铺装由碎金原创，采用 [Apache-2.0](../../LICENSE)。封面取自页面实景，原厂图片和模型未打包。
