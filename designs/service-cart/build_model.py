@@ -208,7 +208,9 @@ def clamp_screw_mesh():
     head=[]
     for axial,r in [(0,5.7),(.8,6.2),(2.1,5.65),(3.4,4),(3.75,3)]:
         head.append([(axial,r*cos(2*pi*i/segments),r*sin(2*pi*i/segments)) for i in range(segments)])
-    for axial,flat in [(3.75,2.2),(3.35,1.9),(1.3,1.9)]:
+    # Seat at 17 mm from the post axis. Keep the socket floor outside
+    # the 18.6 mm collar even at the crown of its curved surface.
+    for axial,flat in [(3.75,2.2),(3.35,1.9),(1.7,1.9)]:
         ring=[]
         for i in range(segments):
             a=2*pi*i/segments
@@ -397,17 +399,35 @@ def rolling_assembly(parent):
     return rolling
 
 
+def hex_nut(name, parent, center, axis, height, radius, bore):
+    # Keep the bore circular through the flats, including the lead-in chamfers.
+    rings = []
+    for depth, outer, inner in [
+        (0, None, bore + .45), (0, radius - .9, None),
+        (.85, radius, None), (height - .85, radius, None),
+        (height, radius - .9, None), (height, None, bore + .45),
+        (height - .45, None, bore), (.45, None, bore),
+    ]:
+        ring = []
+        for i in range(24):
+            angle = 2*pi*i/24
+            r = inner if inner is not None else outer*cos(pi/6)/cos((angle + pi/6) % (pi/3) - pi/6)
+            x, y = r*cos(angle), r*sin(angle)
+            offset = (x, -depth, y) if axis == '-Y' else (x, y, depth)
+            ring.append(tuple(a+b for a,b in zip(center, offset)))
+        rings.append(ring)
+    loft(name, parent, rings, bright, smooth=True, closed=True)
+
+
 def axle_hardware(parent):
-    turn('Axle sleeve',parent,(0,0,0),[(-30,6),(31.5,6)],bright,'Y',32,False)
+    # One continuous shoulder bolt from the head to the exposed chamfer.
+    turn('Wheel axle',parent,(0,0,0),
+         [(-41,5.15),(-40.4,5.75),(-29.85,5.75),(-29.4,6),(29.85,6)],
+         zinc,'Y',32,False)
     for side in (-1,1):
         washer('Axle washer',parent,(0,side*28.1,0),12,6.25,1.75*side,'Y')
     hex_head(parent,(0,29.85,0),10.5,7,'Y')
-    # Nut has an actual open bore around the exposed end of the shaft.
-    turn('Axle nut', parent,(0,-29.85,0),
-         [(0,6.0),(0,9.4),(-1.0,10.5),(-7.5,10.5),(-8.7,9.2),(-8.7,6.0)],
-         bright,'Y',6,True,False,pi/6)
-    turn('Proud axle end',parent,(0,-37,0),[(0,5.75),(-3.4,5.75),(-4,5.15)],
-         zinc,'Y',24,False)
+    hex_nut('Axle nut', parent, (0,-29.85,0), '-Y', 8.7, 10.5, 5.92)
 
 
 def mounting_plate(parent, pivot):
@@ -436,9 +456,7 @@ def mounting_plate(parent, pivot):
     # The nut is captured above the saddle. The head and the washer remain
     # accessible from below. All sixteen fasteners instance the same mesh.
     turn('Mounting bolt shank',bolt,(0,0,0),[(129.6,4.95),(144.9,4.95),(145.6,4.35)],bright,'Z',32,False)
-    turn('Captive nut',bolt,(0,0,139.1),
-         [(0,4.85),(0,8.8),(.75,9.55),(4.65,9.55),(5.4,8.65),(5.4,4.85)],
-         bright,'Z',6,True,False,pi/6)
+    hex_nut('Captive nut', bolt, (0,0,139.1), 'Z', 5.4, 9.55, 5.08)
     combine(bolt,'Plate bolt, washer and captive nut')
     bolt.location=Vector((-52.5,-38.75,0))*MM
     for x,y in [(-52.5,38.75),(52.5,-38.75),(52.5,38.75)]:

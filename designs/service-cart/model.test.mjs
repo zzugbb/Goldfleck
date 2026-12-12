@@ -86,6 +86,18 @@ test('检修推车 · 双盘承载面、底面及其光照法线保持水平，�
   }
 })
 
+test('八颗抱箍螺钉的内六角槽底露出金属，夹座不穿出', () => {
+  for (const y of [.8657, .265]) {
+    for (const [post, sign] of [[.4645, 1], [-.56475, -1]]) {
+      for (const z of [-.3314, .3314]) {
+        const socket = hit(scene, [post + sign * .024, y, z], [-sign, 0, 0])
+        assert.match(socket.object.material.name, /Fastener/)
+        near((socket.point.x - post) * sign, .0187)
+      }
+    }
+  }
+})
+
 test('检修推车 · 从底板的实际网格量出安装高、双向孔距与贯通腰孔', () => {
   const caster = named('BRAKED_CASTER_NEAR')
   const mount = caster.children.find(child => child.name.startsWith('Caster_mount'))
@@ -162,6 +174,25 @@ test('两侧刹车销止于踏片耳板，释放的刹车件给轮胎留出间�
   }
 })
 
+test('四根轮轴连续穿出螺母，内孔沿圆周包住轴身', () => {
+  for (const kind of ['FIXED', 'BRAKED']) {
+    for (const side of ['NEAR', 'FAR']) {
+      const caster = named(kind + '_CASTER_' + side)
+      const axle = caster.children.find(child => child.name.startsWith('Axle_fasteners'))
+      const shaft = meshWith(axle, 'Zinc passivated')
+      const nut = meshWith(axle, 'Fastener')
+      const { x, y, z } = caster.getWorldPosition(new Vector3())
+      for (const offset of [.031, .034, .037, .039]) {
+        near(hit(shaft, [x + .008, y, z + offset], [-1, 0, 0]).distance, .008 - .00575)
+      }
+      for (let i = 0; i < 24; i++) {
+        const angle = i * Math.PI / 12
+        near(hit(nut, [x, y, z + .034], [Math.cos(angle), Math.sin(angle), 0]).distance, .00592)
+      }
+    }
+  }
+})
+
 test('十六颗安装螺栓穿过轮板和鞍座，螺杆两层都有孔壁间隙', () => {
   const hardware = new Set()
   for (const kind of ['FIXED','BRAKED']) {
@@ -181,6 +212,10 @@ test('十六颗安装螺栓穿过轮板和鞍座，螺杆两层都有孔壁间�
           near(hit(shaft,[x,y,z],[1,0,0]).distance,.00495)
         }
         near(hit(shaft,[x,.250,z],[0,-1,0]).point.y,.2456)
+        // Probe both surfaces from the annular gap in the assembled nut.
+        const gap = [x + .005, .242, z]
+        near(hit(shaft, gap, [-1,0,0]).distance, .00005)
+        near(hit(shaft, gap, [1,0,0]).distance, .00008)
       }
     }
   }

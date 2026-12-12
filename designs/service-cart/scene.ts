@@ -71,8 +71,16 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void, on
   rim.scale.setScalar(1.33)
   dot.add(rim)
   // Leave the middle clear in the close-up so the two touching silhouettes remain visible.
-  const loupe = new Mesh(new RingGeometry(0.009, 0.014, 40), ochre)
+  // The sightline to the contact decides whether to show the whole reticle.
+  // Depth testing separate pixels would clip half the ring against the door.
+  const loupe = new Mesh(new RingGeometry(0.009, 0.014, 40), ochre.clone())
   loupe.add(new Mesh(new RingGeometry(0.014, 0.017, 40), ivory))
+  loupe.traverse(node => {
+    if (node instanceof Mesh) {
+      node.material.depthTest = node.material.depthWrite = false
+      node.renderOrder = 1
+    }
+  })
   contact.add(dot, loupe)
   contact.visible = false
   scene.add(contact)
@@ -117,15 +125,17 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void, on
   let reading: BayReading | undefined
   let width = 1, height = 1, frame = 0
   let fittedWidth = 1, fittedHeight = 1
-  let selectedTray = 'UPPER_TRAY', selectedCaster = 'BRAKED_CASTER_NEAR'
-  let trayCornerX = -1, trayCornerZ = 1
-  let underTray = false
+  let selectedCaster = 'BRAKED_CASTER_NEAR'
+  const trayTarget = new Vector3()
+  const trayDirection = new Vector3()
+  const trayFrame = new Vector3()
+  let trayDetail = '上层托盘 · 折边'
   let handleSide = 1
   let contactNear = false
   let picked: { name: string; point: Vector3; below: boolean } | undefined
   const side = (positive: boolean) => positive ? '左侧' : '右侧'
   function getDetail() {
-    if (view === 'tray') return (selectedTray === 'UPPER_TRAY' ? '上层托盘' : '下层托盘') + (underTray ? ' · 底面' : ' · 折边')
+    if (view === 'tray') return trayDetail
     if (view === 'handle') return handleSide ? '推把焊口 · ' + side(handleSide > 0) : '水平推把 · 握杆'
     if (view === 'brake') return '带刹脚轮 · ' + side(selectedCaster.endsWith('NEAR'))
     if (contactNear) return '柜前检修 · 推把碰点'
@@ -229,26 +239,32 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void, on
       direction.set(0.15, 3.8, 1.9)
     } else if (view === 'tray') {
       if (picked) {
-        selectedTray = picked.name
-        underTray = picked.below
-        const bounds = partBounds.get(selectedTray)!
-        trayCornerX = picked.point.x > (bounds.min.x + bounds.max.x) / 2 ? 1 : -1
-        trayCornerZ = Math.sign(picked.point.z) || 1
+        // Keep the original sightline so a wheel or the other deck cannot
+        // cover the picked point when moving in underneath a tray.
+        trayTarget.copy(picked.point)
+        camera.getWorldDirection(trayDirection).negate()
+        const bounds = partBounds.get(picked.name)!
+        const label = picked.name === 'UPPER_TRAY' ? '上层托盘' : '下层托盘'
+        const aboveFloor = trayTarget.y - (bounds.max.y - 0.04)
+        let surface = '盘面'
+        if (aboveFloor > 0.001) surface = '折边'
+        else if (picked.below || aboveFloor < -0.001) surface = '底面'
+        trayDetail = label + ' · ' + surface
+        // A close crop of the centre is solid blue. Keep at least one edge
+        // or support in view without moving the point away from the centre.
+        const edgeDistance = Math.min(trayTarget.x - bounds.min.x, bounds.max.x - trayTarget.x,
+          trayTarget.z - bounds.min.z, bounds.max.z - trayTarget.z)
+        const span = 2 * (edgeDistance + 0.035)
+        trayFrame.set(Math.max(0.37, span), 0.12, Math.max(0.30, span))
       } else if (changed) {
-        selectedTray = 'UPPER_TRAY'
-        underTray = false
-        trayCornerX = -1
-        trayCornerZ = 1
+        const box = partBounds.get('UPPER_TRAY')!
+        trayTarget.set(box.min.x + 0.11, box.max.y - 0.021, box.max.z - 0.09)
+        trayDirection.set(-0.71, 0.69, 1.1)
+        trayFrame.set(0.37, 0.12, 0.30)
+        trayDetail = '上层托盘 · 折边'
       }
-      const box = partBounds.get(selectedTray)!
-      centre.set(
-        trayCornerX > 0 ? box.max.x - 0.11 : box.min.x + 0.11,
-        underTray ? box.min.y + 0.015 : box.max.y - 0.021,
-        trayCornerZ > 0 ? box.max.z - 0.09 : box.min.z + 0.09,
-      )
-      frameBox.setFromCenterAndSize(centre, size.set(0.37, 0.12, 0.30))
-      const elevation = selectedTray === 'UPPER_TRAY' ? 0.69 : 0.43
-      direction.set(trayCornerX * 0.71, underTray ? -0.77 : elevation, trayCornerZ * 1.1)
+      frameBox.setFromCenterAndSize(trayTarget, trayFrame)
+      direction.copy(trayDirection)
     } else if (view === 'handle') {
       const box = partBounds.get('PUSH_HANDLE')!
       box.getCenter(centre)
