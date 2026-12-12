@@ -1,7 +1,7 @@
 // Node 24. Author rigid parts in millimetres, bake in metres, share mirrored assemblies.
 import { writeFileSync } from 'node:fs'
 import { deflateSync, crc32 } from 'node:zlib'
-import { BoxGeometry, CylinderGeometry, Color, Euler, Vector3 } from 'three'
+import { BoxGeometry, CylinderGeometry, Color, Euler, Vector3, Shape, Path, ExtrudeGeometry } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { packGlb, writeGlb } from '../../scripts/pack-glb.mjs'
 import { compressGeometry, unpackGeometry } from '../../scripts/meshopt-glb.mjs'
@@ -60,12 +60,17 @@ function pngChunk(name, data) {
   const body = Buffer.concat([Buffer.from(name), data])
   return Buffer.concat([uint(data.length), body, uint(crc32(body))])
 }
-function texture(name, w, h, pixel) {
-  const raw = Buffer.alloc((1 + w * 3) * h)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(pixel(x, y), y * (1 + w * 3) + 1 + 3 * x)
+function texture(name, w, h, pixel, gray = false) {
+  const stride = gray ? 1 : 3
+  const raw = Buffer.alloc((1 + w * stride) * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const rgb = pixel(x, y)
+      raw.set(gray ? [rgb[0]] : rgb, y * (1 + w * stride) + 1 + stride * x)
+    }
   const png = Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),
-    pngChunk('IHDR', Buffer.concat([uint(w), uint(h), Buffer.from([8, 2, 0, 0, 0])])),
+    pngChunk('IHDR', Buffer.concat([uint(w), uint(h), Buffer.from([8, gray ? 0 : 2, 0, 0, 0])])),
     pngChunk('IDAT', deflateSync(raw, { level: 9 })),
     pngChunk('IEND', Buffer.alloc(0)),
   ])
@@ -73,15 +78,47 @@ function texture(name, w, h, pixel) {
   return { index: doc.textures.push({ source: doc.images.length - 1 }) - 1 }
 }
 const sin = Math.sin
-const grain = texture('Satin brush', 256, 64, (x, y) => {
-  const v = Math.round(232 + 6 * sin(x * 46) + 5 * sin(x * 77 + y * 0.13) + 3 * sin(x * 3 + y * 0.7))
-  return [v, v, v]
+// Brushing runs up the sheet. A long grain cycle keeps adjacent bumper boards
+// from repeating the same pores every few centimetres.
+const grain = texture(
+  'Satin brush',
+  512,
+  32,
+  (x, y) => {
+    const t = (y * Math.PI) / 16
+    const v = Math.round(232 + 4 * sin(x * 46) + 3 * sin(x * 77 + t) + 3 * sin(x * 3 + 3 * t))
+    return [v, v, v]
+  },
+  true,
+)
+const ash = texture('Ash grain', 128, 512, (x, y) => {
+  const phase = (y * Math.PI) / 256
+  const t = x + 1.9 * sin(2 * phase + x * 0.02) + 0.9 * sin(phase * 4 + x * 0.05)
+  const growth = (1 + sin(t * 0.56 + 1.4 * sin(t * 0.08))) / 2
+  const v = Math.round(222 - 33 * growth ** 5 + 6 * sin(t * 2.33) + 4 * sin(x * 26 + y))
+  return [v + 13, v - 6, v - 20]
 })
-const ash = texture('Ash grain', 128, 256, (x, y) => {
-  const t = x + 1.2 * sin((y * Math.PI) / 128) + 0.6 * sin((y * Math.PI) / 64 + x * 0.1)
-  const v = Math.round(210 + 12 * sin(t * 0.53) + 14 * sin(t * 2.3) + 7 * sin(t * 25 + y))
-  return [Math.min(255, v + 19), v - 7, v - 24]
-})
+// Light occlusion next to fixed rails, folds and the recessed kick plate.
+// The panel beside the car station only has a lower rail.
+function liningGrain(heights) {
+  return texture(
+    'Satin panel reveals',
+    128,
+    512,
+    (x, y) => {
+      const h = ((y + 0.5) * 2750) / 512
+      const edge = Math.min(x, 127 - x)
+      let v = 233 + 4 * sin(46 * x) + 3 * sin(x * 77 + y * 0.24) - 34 * Math.exp(-edge / 2)
+      v -= 48 * Math.exp(-(2750 - h) / 138) + 38 * Math.exp(-Math.abs(h - 238) / 56)
+      for (const rail of heights) {
+        v -= 64 * Math.exp(-Math.abs(h - rail + 14) / (h < rail ? 80 : 46))
+      }
+      const c = Math.round(v)
+      return [c, c, c]
+    },
+    true,
+  )
+}
 function tread(x, y) {
   const a = Math.floor(x / 64),
     b = Math.floor(y / 64)
@@ -94,10 +131,16 @@ const relief = texture('Raised lozenge', 128, 128, (x, y) => [
   128 + 85 * (tread(x, y + 1) - tread(x, y - 1)),
   248,
 ])
-const treadColour = texture('Tread plate', 128, 128, (x, y) => {
-  const c = 174 + 46 * tread(x, y) + 5 * sin(x * 55 + y * 13)
-  return [c, c, c]
-})
+const treadColour = texture(
+  'Tread plate',
+  128,
+  128,
+  (x, y) => {
+    const c = 174 + 46 * tread(x, y) + 5 * sin(x * 55 + y * 13)
+    return [c, c, c]
+  },
+  true,
+)
 function mat(name, colour, metallicFactor = 0.1, roughnessFactor = 0.42, baseColorTexture, lit = false) {
   const rgb = new Color(colour).toArray()
   return (
@@ -114,6 +157,9 @@ function mat(name, colour, metallicFactor = 0.1, roughnessFactor = 0.42, baseCol
   )
 }
 const steel = mat('Brushed stainless', '#c6ced0', 0.76, 0.31, grain)
+const rails = [396, 1030, 1830]
+const lined = mat('Satin liner', '#c6ced0', 0.66, 0.42, liningGrain(rails))
+const endLiner = mat('Station liner', '#c6ced0', 0.66, 0.42, liningGrain([rails[0]]))
 const satin = mat('Satin return', '#a4aeb0', 0.65, 0.42, grain)
 const bright = mat('Machined edges', '#e1e3e4', 0.82, 0.24)
 const zinc = mat('Galvanised framing', '#838b8c', 0.55, 0.54)
@@ -147,15 +193,23 @@ function add(g, material, x, y, z, rx = 0, ry = 0, rz = 0) {
       b = Math.abs(n.y)
     let u = a > 0.7 ? p.z : p.x,
       v = b > 0.7 ? p.z : p.y
-    if (material === wood) [u, v] = [p.y, a > 0.7 ? p.z : p.x]
-    const tile = material === plate ? 100 : material === wood ? 160 : 500
+    const tile = material === plate ? 100 : 500
+    u /= tile
+    v /= tile
+    if (material === wood) {
+      u = (b > 0.7 ? p.z : p.y) / 150 + 0.5
+      v = p.x / 1340 + y / 731
+    } else if (material === lined || material === endLiner) {
+      u = Math.max(0.004, Math.min(0.996, p.x / g.parameters.width + 0.5))
+      v = Math.max(0.001, Math.min(0.999, p.y / 2750 + 0.5))
+    }
     const xyz = [p.x + x, p.y + y, p.z + z].map((t) => t / 1000)
-    const key = [...xyz, ...n, u / tile, v / tile].join()
+    const key = [...xyz, ...n, u, v].join()
     if (!m.keys.has(key)) {
       m.keys.set(key, m.pos.length / 3)
       m.pos.push(...xyz)
       m.normal.push(...n)
-      m.uv.push(u / tile, v / tile)
+      m.uv.push(u, v)
     }
     m.indices.push(m.keys.get(key))
   }
@@ -166,11 +220,37 @@ function box(m, x, y, z, w, h, d, r = 0, rz = 0, ry = 0) {
 function disc(m, x, y, z, r, d, count = 24) {
   add(new CylinderGeometry(r, r, d, count), m, x, y, z, Math.PI / 2)
 }
+// Folded vent covers have an actual through slot with a dark plenum behind it.
+function grille(material, width, height, centres, radius, run, x, y, z, thickness) {
+  const profile = new Shape()
+  profile.moveTo(-width / 2, -height / 2)
+  profile.lineTo(width / 2, -height / 2)
+  profile.lineTo(width / 2, height / 2)
+  profile.lineTo(-width / 2, height / 2)
+  profile.closePath()
+  for (const [u, v] of centres) {
+    const hole = new Path()
+    if (run === 0) hole.absarc(u, v, radius, 0, Math.PI * 2, true)
+    else {
+      hole.absarc(u, v + run / 2, radius, Math.PI, 0, true)
+      hole.absarc(u, v - run / 2, radius, 0, -Math.PI, true)
+    }
+    hole.closePath()
+    profile.holes.push(hole)
+  }
+  add(
+    new ExtrudeGeometry(profile, { depth: thickness, curveSegments: 3, bevelEnabled: false }),
+    material,
+    x,
+    y,
+    z,
+  )
+}
 function screw(x, y, z) {
   disc(bright, x, y, z + 1, 5.4, 2)
   disc(graphite, x, y, z + 2.1, 2.45, 0.3, 6)
 }
-function finish(name) {
+function primitivesForBatch() {
   const primitives = []
   for (const [material, m] of batches) {
     primitives.push({
@@ -179,12 +259,18 @@ function finish(name) {
       attributes: {
         POSITION: array(m.pos, 3),
         NORMAL: array(m.normal, 3),
-        TEXCOORD_0: array(m.uv, 2),
+        // UVs have no consumer on solid finishes.
+        TEXCOORD_0: doc.materials[material].pbrMetallicRoughness.baseColorTexture
+          ? array(m.uv, 2)
+          : undefined,
       },
     })
   }
   batches = new Map()
-  return doc.meshes.push({ name, primitives }) - 1
+  return primitives
+}
+function finish(name) {
+  return doc.meshes.push({ name, primitives: primitivesForBatch() }) - 1
 }
 function part(name, mesh = finish(name), x = 0, y = 0, z = 0, angle = 0) {
   const node = { name, mesh, translation: [x / 1000, y / 1000, z / 1000] }
@@ -206,7 +292,7 @@ for (const [name, lo, paths] of [
   function land(a, b, grooves) {
     box(zinc, 0, -10.5, (a + b) / 2, 2820, 19, b - a, 0.25)
     let edge = a
-    for (const end of [...grooves.map(k => lo + k - 0.75), b]) {
+    for (const end of [...grooves.map((k) => lo + k - 0.75), b]) {
       box(bright, 0, -0.5, (edge + end) / 2, 2820, 1, end - edge, 0.2)
       edge = end + 1.5
     }
@@ -223,7 +309,7 @@ for (const [name, lo, paths] of [
 box(steel, 0, 1300, 0, door.leaf, 2588, door.thickness, 2)
 for (const sign of sides) {
   box(satin, sign * 231, 1300, 23.25, 10, 2578, 1, 0.3)
-  box(graphite, sign * 178, 2597, 0, 72, 8, 24, 1)
+  box(graphite, sign * 178, 2596, 0, 72, 8, 24, 1)
 }
 box(zinc, 0, 38, 23.5, 456, 55, 1)
 for (const x of [-195, 195]) {
@@ -240,21 +326,31 @@ for (const t of tracks)
 // Portal, pockets, head tracks and service covers.
 for (const side of sides) {
   const x = side * 1190
-  box(casing, side * 1443, 1340, 145, 66, 2680, 290, 4)
-  box(satin, side * 1170, 1300, 4, 540, 2600, 8, 1)
+  // Independent pocket closures. Do not bridge the 30 mm car/landing gap.
+  box(casing, side * 1443, 1300, 65, 66, 2600, 130, 3)
+  box(casing, side * 1443, 1300, 225, 66, 2600, 130, 3)
+  for (const z of [4, 126, 164]) box(satin, side * 1155, 1300, z, 510, 2600, 8, 1)
+  box(satin, side * 1155, 1300, 287.5, 510, 2600, 5, 1)
+  for (const z of [64, 226]) box(graphite, side * 1155, 1300, z, 510, 2600, 6, 1)
+  for (const z of [9, 284]) box(rubber, side * 903, 1300, z, 6, 2596, 2, 0.5)
   box(graphite, x, 1300, 365, 580, 2600, 150, 4)
   box(paint, side * 1230, 1300, 448.5, 486, 2600, 17, 4)
   box(steel, side * 942, 1300, 454, 84, 2600, 28, 3)
   box(bright, side * 909, 1300, 469, 15, 2597, 3, 1)
   box(satin, side * 1230, 85, 458, 484, 170, 8, 2)
   box(graphite, side * 1439, 1299, 460, 42, 2598, 10, 2)
-  for (const z of [60, 145, 230])
+  for (const z of [25, 103, 189, 265])
     for (const y of [105, 1260, 2500]) {
       add(new CylinderGeometry(9, 9, 6, 6), bright, side * 1478, y, z, 0, 0, Math.PI / 2)
     }
   for (const y of [34, 135, 2450])
     for (const dx of [-111, 165]) screw(side * (1230 + dx), y, y > 170 ? 457 : 462)
-  for (const y of [0, 1, 2, 3, 4, 5, 6]) box(rubber, side * 1208, 2170 + y * 23, 458, 255, 9, 3, 1)
+  box(graphite, side * 1208, 2239, 460, 285, 188, 6, 3)
+  for (let j = 0; j < 7; j++) {
+    const blade = new BoxGeometry(259, 13, 2.5)
+    add(blade, paint, side * 1208, 2170 + j * 23, 466, -0.45)
+  }
+  for (const dx of [-132, 132]) for (const y of [2157, 2321]) screw(side * 1208 + dx, y, 463)
   // Alternating diagonal bands on replaceable corner guards.
   box(graphite, side * 1028, 620, 473, 70, 900, 37, 7)
   box(yellow, side * 1028, 620, 492, 58, 870, 3)
@@ -265,19 +361,28 @@ for (const side of sides) {
     g.computeVertexNormals()
     add(g, rubber, side * 1028, 229 + i * 87, 494.5)
   }
-  for (const y of [201, 1038]) screw(side * 1028, y, 495)
+  for (const y of [201, 1038]) screw(side * 1028, y, 493.5)
 }
-box(graphite, 0, 2760, 220, 2952, 320, 440, 5)
+box(graphite, 0, 2760, 65, 2952, 320, 130, 3)
+box(graphite, 0, 2760, 300, 2952, 320, 280, 3)
 box(steel, 0, 2643, 455, 1970, 86, 30, 3)
 box(paint, 0, 2803, 452.5, 2950, 234, 25, 4)
-box(zinc, 0, 2926, 232, 2960, 12, 472, 3)
-for (const z of [39, 147, 249, 366]) box(casing, 0, 2940, z, 2830, 16, 21, 2)
+for (const [z, depth] of [
+  [65, 130],
+  [314, 308],
+]) {
+  box(zinc, 0, 2926, z, 2960, 12, depth, 3)
+  for (const x of [-1450, -912, 0, 912, 1450]) {
+    add(new CylinderGeometry(10, 10, 6, 6), bright, x, 2935, z)
+  }
+}
+for (const z of [23, 107, 190, 430]) box(casing, 0, 2940, z, 2830, 16, 21, 2)
 for (const x of [-1410, -1000, -440, 440, 1000, 1410]) {
   for (const y of [2720, 2892]) screw(x, y, 465)
   if (Math.abs(x) > 1100) box(zinc, x, 2755, -6, 52, 256, 12, 2)
 }
 for (const s of sides) {
-  box(casing, s * 1300, 2710, -18, 310, 208, 14, 2)
+  box(casing, s * 1309, 2710, -18, 292, 208, 14, 2)
   box(graphite, s * 1200, -105, 225, 202, 15, 106, 2)
   box(casing, s * 1400, -42, 339, 140, 84, 98, 3)
 }
@@ -313,8 +418,8 @@ function arrow(x, y, z, scale) {
 }
 box(bright, 0, 2802, 471, 370, 164, 12, 6)
 box(glass, 0, 2802, 480, 352, 148, 7, 3)
-digit(led, 64, 2802, 484.5, 1, 23)
-arrow(-46, 2805, 484.5, 39)
+digit(led, 44, 2802, 484.2, 1, 23)
+arrow(-57, 2805, 484.3, 39)
 part('FLOOR_DISPLAY')
 function station(interior) {
   const height = interior ? 886 : 412
@@ -323,9 +428,11 @@ function station(interior) {
   for (const s of sides) for (const t of sides) screw(66 * s, (height / 2 - 17) * t, 12)
   const head = height / 2 - 90
   box(glass, 0, head, 14, 131, 101, 5, 2)
-  digit(led, 3, head, 18, 1, 15)
-  for (let row = 0; row < 4; row++)
-    for (let i = -5; i <= 5; i++) disc(rubber, i * 8, head - 80 - row * 7, 12, 1.9, 1, 8)
+  digit(led, -15, head, 17.2, 1, 15)
+  const holes = []
+  for (let row = 0; row < 4; row++) for (let i = -5; i <= 5; i++) holes.push([i * 8, 10.5 - row * 7])
+  box(rubber, 0, head - 90.5, 12.7, 102, 40, 1.6, 2)
+  grille(satin, 99, 37, holes, 2, 0, 0, head - 90.5, 13.5, 2)
   const buttons = interior ? [2, 1] : [0]
   for (const i of buttons) {
     const y = interior ? -270 + i * 121 : -98
@@ -385,7 +492,7 @@ function lining(length, panels, stationSide) {
   box(casing, 0, 1375, -37, length, 2750, 54, 3)
   for (let i = 0; i < panels; i++) {
     const x = length * ((i + 0.5) / panels - 0.5)
-    box(steel, x, 1375, -5, length / panels - 3, 2748, 10, 2)
+    box(stationSide && i === panels - 1 ? endLiner : lined, x, 1375, -5, length / panels - 3, 2748, 10, 2)
     box(zinc, x, 1375, -81, 86, 2710, 34, 3)
     box(casing, x, 1375, -99, 56, 2700, 4)
     for (const y of [110, 720, 1375, 2030, 2640]) {
@@ -394,42 +501,60 @@ function lining(length, panels, stationSide) {
   }
   for (const y of [56, 1354, 2688]) box(satin, 0, y, -69, length - 4, 80, 10)
   box(graphite, 0, 123, 6, length - 28, 246, 12, 3)
-  box(satin, 0, 124, 14, length - 32, 227, 7, 2)
+  const slots = []
   for (let i = 0; i < panels; i++)
     for (let j = -3; j <= 3; j++) {
-      box(rubber, length * ((i + 0.5) / panels - 0.5) + j * 36, 120, 18, 12, 94, 2, 1)
+      slots.push([length * ((i + 0.5) / panels - 0.5) + j * 36, 0])
     }
-  for (const y of [396, 1030, 1830]) {
+  for (const s of sides) box(zinc, 0, 123 + s * 109, 14, length - 36, 8, 4, 1)
+  grille(satin, length - 36, 226, slots, 6, 82, 0, 123, 16, 2.5)
+  for (const y of [33, 213])
+    for (let i = 0; i <= panels; i++) screw((i / panels - 0.5) * (length - 80), y, 18.5)
+  // Flush the fixed ribs, grilles and fittings separately. Left and right
+  // then share all matching streams despite the shorter right bumpers.
+  const wall = primitivesForBatch()
+  for (const y of rails) {
     const short = stationSide && y > 500 ? 400 : 0
     const span = length - 176 - short,
       centre = -short / 2
     box(graphite, centre, y, 19, span, 98, 38, 6)
-    box(wood, centre, y, 52.75, span, 123, 29.5, 6)
+    for (const sign of sides) {
+      const end = centre + sign * (span / 2 - 9)
+      box(satin, end, y, 53, 19, 125, 31, 4)
+    }
+    box(wood, centre, y, 52.75, span - 36, 123, 29.5, 6)
     for (let i = 0; i <= 4; i++) {
       const x = centre + (span - 90) * (i / 4 - 0.5)
       disc(zinc, x, y, 68, 14, 1)
-      disc(bright, x, y, 69, 9, 2, 6)
-      disc(graphite, x, y, 69.75, 4, 0.5, 6)
+      disc(bright, x, y, 69.25, 9, 1.5, 6)
     }
   }
   for (const s of sides) {
     box(satin, s * (length / 2 - 24), 1375, 3, 46, 2750, 6, 2)
     for (const y of [320, 1190, 2500]) screw(s * (length / 2 - 24), y, 6)
   }
+  return wall
 }
-lining(car.width, 5, false)
+const rear = lining(car.width, 5, false)
 for (const side of sides) {
   // Returned corner covers close the seams outside the finished car.
   box(casing, side * 1112, 1375, -32, 64, 2750, 64, 2)
   box(zinc, side * 1100, 1375, -68, 88, 2730, 8, 2)
   for (const y of [108, 715, 1375, 2035, 2642]) disc(bright, side * 1100, y, -75, 9, 6, 6)
 }
-part('REAR', finish('Back wall'), 0, 0, back)
+const backMesh = finish('Back wall')
+doc.meshes[backMesh].primitives.unshift(...rear)
+part('REAR', backMesh, 0, 0, back)
 for (const s of sides) {
-  lining(car.depth, 6, s > 0)
-  part(s > 0 ? 'RIGHT' : 'LEFT', finish('Side wall'), half * s, 0, back / 2, (-s * Math.PI) / 2)
+  const fixed = lining(car.depth, 6, s > 0)
+  const mesh = finish('Side wall')
+  doc.meshes[mesh].primitives.unshift(...fixed)
+  part(s > 0 ? 'RIGHT' : 'LEFT', mesh, half * s, 0, back / 2, (-s * Math.PI) / 2)
 }
-box(casing, 0, 2790, back / 2 - 34, 2300, 72, 2548, 5)
+// Folded perimeter closes the ceiling edge; retain a 2750 mm clear height.
+for (const side of sides) box(zinc, side * 1114, 2753, -1274, 72, 6, 2548, 1)
+for (const z of [-28, -2514]) box(zinc, 0, 2753, z, 2156, 6, 56, 1)
+box(casing, 0, 2790, back / 2 - 34, 2300, 72, 2548, 2)
 for (const x of [-900, -450, 0, 450, 900]) box(zinc, x, 2854, back / 2, 60, 56, 2450, 3)
 for (const z of [-89, -2391]) {
   box(graphite, 0, 2892, z, 2270, 20, 112, 3)
@@ -440,10 +565,10 @@ for (const z of [-89, -2391]) {
     }
 }
 for (const z of [-450, -1240, -2030]) {
-  box(steel, 0, 2757, z, 2154, 10, 778, 3)
-  box(graphite, 0, 2753, z, 1816, 5, 252, 2)
-  box(light, 0, 2752, z, 1780, 4, 215, 2)
-  for (const x of [-822, 822]) box(satin, x, 2752, z, 5, 4, 222)
+  box(steel, 0, 2753, z, 2154, 2, 778, 0.4)
+  box(graphite, 0, 2751.5, z, 1816, 1, 252, 0.35)
+  box(light, 0, 2750.5, z, 1780, 1, 215, 0.3)
+  for (const x of [-907, 907]) box(satin, x, 2750.5, z, 6, 1, 222)
 }
 part('ROOF')
 

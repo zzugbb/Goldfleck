@@ -4,7 +4,7 @@ import test from 'node:test'
 import { Box3, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { makeCargo } from './cargo.ts'
+import { makeCargo, makeLanding } from './cargo.ts'
 import { inside, maxInset, measure, tracks } from './layout.ts'
 
 globalThis.self ??= globalThis
@@ -130,5 +130,64 @@ test('货梯 · 包装、托底与束带共用读数外廓，地坎在行程内�
         assert.ok(probe(sill, [x, 50, z + dz], [0, -1, 0])[1] <= 0)
       }
     }
+  }
+})
+
+test('货梯 · 门袋与门楣在两道地坎之间断开，门板含底部紧固件可收入各自隔槽', () => {
+  const portal = part('PORTAL')
+  for (const sign of [-1, 1]) {
+    // A continuous 30 mm break must also pass through the jamb head and cap.
+    for (const y of [110, 1290, 2750, 2926]) {
+      const across = new Raycaster(new Vector3(0, y / 1000, 0.145), new Vector3(sign, 0, 0))
+      assert.equal(across.intersectObject(portal, true).length, 0)
+    }
+    for (const track of tracks) {
+      const id = track.id + (sign < 0 ? '_L' : '_R')
+      const leaf = bounds(id)
+      for (const x of [903, 978, 1138, 1333, 1370]) {
+        for (const y of [37, 1300, 2580]) {
+          const from = [x * sign, y, track.z]
+          const low = probe(portal, from, [0, 0, -1])[2]
+          const high = probe(portal, from, [0, 0, 1])[2]
+          assert.ok(low < mm(leaf.min.z) && mm(leaf.max.z) < high, id + ' at ' + from)
+        }
+      }
+    }
+  }
+})
+
+test('货梯 · 轿顶压边贴合两侧，踢脚板和呼梯面板留出凹孔', () => {
+  for (const s of [-1, 1]) {
+    const wall = part(s < 0 ? 'LEFT' : 'RIGHT')
+    const roof = part('ROOF')
+    assert.equal(probe(wall, [s * 1114, 2820, -1200], [0, -1, 0])[1], 2750)
+    assert.equal(probe(roof, [s * 1114, 2660, -1200], [0, 1, 0])[1], 2750)
+  }
+  const rear = part('REAR')
+  assert.equal(probe(rear, [0, 123, -2350], [0, 0, -1])[2], -2468)
+  assert.equal(probe(rear, [16, 123, -2350], [0, 0, -1])[2], -2461.5)
+  const station = part('CALL')
+  const hole = probe(station, [1220, 1246, 510], [0, 0, -1])[2]
+  const face = probe(station, [1224, 1246, 510], [0, 0, -1])[2]
+  assert.equal(face - hole, 2)
+})
+
+test('货梯 · 包装退到最外端仍由门厅地坪承托，齐门与后限位均可从模型量出', () => {
+  const floor = makeLanding()
+  floor.updateMatrixWorld(true)
+  assert.equal(mm(new Box3().setFromObject(floor).min.z), 290)
+  for (const x of [-444, 0, 444]) assert.ok(Math.abs(probe(floor, [x, 200, 600], [0, -1, 0])[1]) < 0.01)
+  const cargo = makeCargo(null)
+  for (const depth of [-230, -12, -11, -10, 550, 1030]) {
+    cargo.position.z = -(690 + depth) / 1000
+    cargo.updateMatrixWorld(true)
+    const front = probe(cargo, [480, 1030, 1100], [0, 0, -1])[2]
+    const back = probe(cargo, [473.5, 1030, -3000], [0, 0, 1])[2]
+    const rail = probe(part('REAR'), [473.5, 1030, -1800], [0, 0, -1])[2]
+    const nearLeaf = mm(bounds('CAR_FAST_R').min.z)
+    const reading = measure(0, depth)
+    assert.equal(nearLeaf - front, reading.gap)
+    assert.equal(back - rail, reading.rear)
+    assert.equal(reading.touching, front > nearLeaf)
   }
 })

@@ -22,7 +22,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { load, door, tracks, inside, maxInset } from './layout'
-import { makeCargo } from './cargo'
+import { makeCargo, makeLanding } from './cargo'
 
 const views = {
   // focus, sightline from subject, minimum width and height in metres
@@ -46,6 +46,11 @@ const views = {
     [-1.4, 1.35, 1.5],
     [1.02, 0.73],
   ],
+  contact: [
+    [load.width / 2000, 1, tracks[0].z / 1000],
+    [0, 9, 0.001],
+    [0.96, 0.78],
+  ],
   station: [
     [1.22, 1.21, 0.46],
     [0.33, 0.09, 1],
@@ -65,7 +70,8 @@ const views = {
 export type View = keyof typeof views
 const url = new URL('./freight-lift.glb', import.meta.url)
 
-export async function mount(host: HTMLElement, pick: (view: View) => void) {
+export type Pick = { point: Vector3; direction: Vector3; label: string }
+export async function mount(host: HTMLElement, pick: (view: View, detail?: Pick) => void) {
   const { scene: lift } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url.href)
   const part = (name: string) => {
     const node = lift.getObjectByName(name)
@@ -80,8 +86,9 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
     })),
   )
   const cargo = makeCargo()
+  const landing = makeLanding()
   const scene = new Scene()
-  scene.add(lift, cargo)
+  scene.add(lift, cargo, landing)
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.toneMapping = ACESFilmicToneMapping
@@ -123,7 +130,7 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
   ground.position.y = -0.211
   ground.receiveShadow = true
   scene.add(ground)
-  for (const group of [lift, cargo])
+  for (const group of [lift, cargo, landing])
     group.traverse((node) => {
       if (!(node instanceof Mesh)) return
       node.receiveShadow = node.castShadow = true
@@ -149,13 +156,50 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
   let view: View = 'front',
     opening = 1800,
     inset: number | null = null
+  let detail: Pick | undefined
   let width = 1,
     height = 1,
     frame = 0
   function annotate() {
     svg.replaceChildren()
-    if (view !== 'plan' || controls.getPolarAngle() > 0.08 || Math.abs(controls.getAzimuthalAngle()) > 0.03)
+    if (detail) return
+    if (
+      (view !== 'plan' && view !== 'contact') ||
+      controls.getPolarAngle() > 0.003 ||
+      Math.abs(controls.getAzimuthalAngle()) > 0.03
+    )
       return
+    if (view === 'contact' && inset !== null) {
+      // Mark the common segment of the package's right corner and the leading
+      // car leaf, not the centre of the door or the outboard landing leaf.
+      const z = Math.min(-inset, inside + door.thickness)
+      const x = load.width / 2000
+      const a = new Vector3(x, 0, inside / 1000).project(camera)
+      const b = new Vector3(x, 0, z / 1000).project(camera)
+      const px = ((a.x + 1) * width) / 2,
+        y1 = ((1 - a.y) * height) / 2,
+        y2 = ((1 - b.y) * height) / 2
+      svg.insertAdjacentHTML(
+        'beforeend',
+        `<path d="M${px} ${y1}V${y2}" stroke="white" stroke-width="6" stroke-linecap="round"/>
+        <path d="M${px} ${y1}V${y2}" stroke="#b84e19" stroke-width="3" stroke-linecap="round"/>`,
+      )
+      const mid = (y1 + y2) / 2
+      for (const [sign, text] of [
+        [-1, '包装'],
+        [1, '轿门'],
+      ] as const) {
+        const x = px + sign * 62
+        if (x < 31 || x > width - 31 || mid < 72 || mid > height - 15 || px < 0 || px > width) continue
+        svg.insertAdjacentHTML(
+          'beforeend',
+          `<path stroke="#244445" d="M${px + sign * 5} ${mid}h${sign * 36}"/>
+          <rect x="${x - 25}" y="${mid - 12}" rx="2" width="50" height="24" fill="#173838"/>
+          <text x="${x}" y="${mid + 4}" fill="white" font-size="12" text-anchor="middle">${text}</text>`,
+        )
+      }
+      return
+    }
     function mark(x: number, z: number, endX: number, endZ: number, label: string, warning = false) {
       const project = (x: number, z: number) => {
         const p = new Vector3(x / 1000, 0, z / 1000).project(camera)
@@ -200,7 +244,7 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
     height = Math.max(1, host.clientHeight)
     renderer.setSize(width, height, false)
     const aspect = width / height
-    const [w, h] = views[view][2]
+    const [w, h] = detail ? [1.0, 0.76] : views[view][2]
     const top = (Math.max(w / aspect, h) / 2) * (width < 600 ? 1.08 : 1)
     const offset = width < 600 ? top * 0.14 : 0
     Object.assign(camera, {
@@ -212,10 +256,11 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
     camera.updateProjectionMatrix()
     draw()
   }
-  function show(next: View) {
+  function show(next: View, target?: Pick) {
+    detail = target
     view = next
     const cut = view === 'section',
-      plan = view === 'plan',
+      plan = view === 'plan' || view === 'contact',
       interior = view === 'lining' || view === 'console'
     part('ROOF').visible = !plan && !cut
     for (const light of ceilingLights) light.visible = !plan && !cut
@@ -223,10 +268,16 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
     part('CONTROLS').visible = !cut
     part('LEFT').visible = view !== 'console'
     for (const name of ['PORTAL', 'CALL', 'FLOOR_DISPLAY']) part(name).visible = !plan && !interior
-    for (const leaf of leaves) leaf.node.visible = !interior
+    for (const leaf of leaves)
+      leaf.node.visible = !interior && (view !== 'contact' || leaf.track.id === 'CAR_FAST')
     const [centre, direction] = views[view]
     controls.target.fromArray(centre)
-    camera.position.fromArray(direction).normalize().multiplyScalar(10).add(controls.target)
+    camera.position.fromArray(direction)
+    if (detail) {
+      controls.target.copy(detail.point)
+      camera.position.copy(detail.direction)
+    }
+    camera.position.normalize().multiplyScalar(10).add(controls.target)
     camera.zoom = 1
     controls.update()
     renderer.shadowMap.needsUpdate = true
@@ -235,7 +286,7 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
   function update(mm: number, depth: number | null) {
     opening = mm
     inset = depth
-    cargo.visible = depth !== null
+    landing.visible = cargo.visible = depth !== null
     cargo.position.z = -((depth ?? 0) + load.depth / 2) / 1000
     for (const { track, node, sign } of leaves) {
       node.position.x = (sign * (track.start + (track.travel * mm) / door.width + door.leaf / 2)) / 1000
@@ -251,7 +302,7 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
   controls.addEventListener('change', draw)
   canvas.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return
-    if (e.key === 'Home') show(view)
+    if (e.key === 'Home') show(view, detail)
     else if (['+', '=', '-'].includes(e.key)) zoom(e.key === '-' ? 0.8 : 1.25)
     else if (e.key.startsWith('Arrow')) {
       const v = camera.position.clone().sub(controls.target)
@@ -276,8 +327,15 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
     tap = undefined
   })
   canvas.addEventListener('pointerup', (e) => {
-    if (!tap || inset !== null || e.button !== 0) return
+    const start = tap
     tap = undefined
+    if (
+      !start ||
+      inset !== null ||
+      e.button !== 0 ||
+      Math.hypot(start.x - e.clientX, start.y - e.clientY) > 6
+    )
+      return
     const rect = canvas.getBoundingClientRect()
     const ray = new Raycaster()
     ray.setFromCamera(
@@ -290,20 +348,32 @@ export async function mount(host: HTMLElement, pick: (view: View) => void) {
       while (node.parent && node.parent.name !== 'FREIGHT_LIFT') node = node.parent
       if (!node.visible) continue
       const id = node.name
-      pick(
-        id === 'CALL'
-          ? 'station'
-          : id === 'CONTROLS'
-            ? 'console'
-            : id.endsWith('SILL')
-              ? 'sill'
-              : ['LEFT', 'RIGHT', 'ROOF', 'REAR'].includes(id)
-                ? 'lining'
-                : 'front',
-      )
+      // For broad parts, keep the precise hit and the incident sightline,
+      // including clicks from the back, below the car or through a cutaway.
+      if (id === 'CALL' || id === 'CONTROLS') pick(id === 'CALL' ? 'station' : 'console')
+      else {
+        const labels: Record<string, string> = {
+          ROOF: '轿顶与灯板',
+          REAR: '轿厢后壁',
+          LEFT: '轿厢左壁',
+          RIGHT: '轿厢右壁',
+          PORTAL: '门框与门袋',
+          FLOOR_DISPLAY: '楼层显示',
+          LANDING_SILL: '层门地坎',
+          CAR_SILL: '轿门地坎',
+          PLATFORM_BASE: '轿底与底架',
+          LANDING_BASE: '层门地坎支座',
+        }
+        const label = labels[id] ?? (id.startsWith('CAR_') ? '轿门门扇' : '层门门扇')
+        pick(view, {
+          label,
+          point: hit.point.clone(),
+          direction: camera.getWorldDirection(new Vector3()).negate(),
+        })
+      }
       break
     }
   })
   new ResizeObserver(fit).observe(host)
-  return { show, update, zoom }
+  return { show, update, zoom, reset: () => show(view, detail) }
 }

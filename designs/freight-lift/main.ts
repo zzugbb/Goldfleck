@@ -1,5 +1,5 @@
 import { measure, door, load, maxInset, inside } from './layout'
-import type { View, mount } from './scene'
+import type { Pick, View, mount } from './scene'
 
 const el = (id: string) => document.getElementById(id)!
 const range = el('door') as HTMLInputElement
@@ -10,6 +10,7 @@ const names = {
   front: '层门与轿门',
   section: '轿厢剖视',
   plan: '平层俯视',
+  contact: '轿门与包装右侧',
   station: '呼梯面板',
   sill: '地坎与导槽',
   console: '轿内操纵盘',
@@ -17,6 +18,7 @@ const names = {
 }
 const notes = {
   front: el('info').textContent!,
+  contact: '俯视轿门与包装右侧。',
   section: '移去顶盖和右壁，从侧后方查看护板、轿底和门扇的相对位置。',
   plan: '移去顶盖和门楣，俯视两组门扇的行程。旋转后可点归位恢复量线。',
   station: '层站面板位于门框右侧。楼层显示与上行呼梯钮为静态外观。',
@@ -29,12 +31,19 @@ let mode = 'inspect',
   view: View = 'front',
   previous: HTMLButtonElement | undefined
 let animation = 0
+let picked: Pick | undefined
 function stop() {
   cancelAnimationFrame(animation)
 }
 function update() {
   const inset = mode === 'cargo' ? depth.valueAsNumber : null
   const r = measure(range.valueAsNumber, inset)
+  if (view === 'contact' && !r.touching) {
+    view = 'plan'
+    setView()
+    previous = el('measure') as HTMLButtonElement
+  }
+  el('contact').hidden = !r.touching
   range.value = String(r.opening)
   el('opening').textContent = r.opening.toLocaleString('en-US')
   range.setAttribute('aria-valuetext', r.opening + ' 毫米')
@@ -59,7 +68,7 @@ function update() {
       ? (r.touching ? '门扇已碰到包装。' : '包装挡在门扇行程内。') +
         '再向里推 ' +
         -r.gap +
-        ' mm 可到齐门位置。'
+        ' mm 后，包装与轿门内侧齐平。'
       : (r.gap === 0
           ? '包装与门扇内侧齐平，余量为零。'
           : r.opening === 0
@@ -69,21 +78,29 @@ function update() {
   el('result').dataset.alert = String(r.gap <= 0 || r.rear === 0)
   if (el('result').textContent !== message) el('result').textContent = message
 }
-function show(next: View, button?: HTMLButtonElement) {
-  stop()
-  view = next
-  el('caption').textContent = names[view]
+function setView() {
+  el('caption').textContent = picked?.label ?? names[view]
   el('stage').dataset.view = view
-  el('info').textContent = notes[view]
+  el('info').textContent = picked ? '镜头已对准点选处。选择构件或切换视角可重新取景。' : notes[view]
   const cargo = mode === 'cargo'
   el('cargo').hidden = !cargo
   el('inspect').hidden = cargo
   for (const b of buttons) {
     if (b.dataset.mode) b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
-    if (b.dataset.part || b.dataset.view)
-      b.setAttribute('aria-pressed', String((b.dataset.part ?? b.dataset.view) === view))
+    if (b.dataset.view) b.setAttribute('aria-pressed', String(!picked && b.dataset.view === view))
+    if (b.dataset.part)
+      b.setAttribute(
+        'aria-pressed',
+        String(b.dataset.part === (picked?.label.endsWith('地坎') ? 'sill' : picked ? undefined : view)),
+      )
   }
-  scene.show(view)
+  scene.show(view, picked)
+}
+function show(next: View, button?: HTMLButtonElement, detail?: Pick) {
+  stop()
+  view = next
+  picked = detail
+  setView()
   update()
   if (button) {
     previous = button
@@ -95,7 +112,7 @@ function show(next: View, button?: HTMLButtonElement) {
   el('back').hidden = !mobile.matches || !previous
 }
 function revealDoors() {
-  if (['lining', 'console', 'station'].includes(view)) show('front')
+  if (picked || ['lining', 'console', 'station'].includes(view)) show('front')
 }
 function drive(target: number) {
   revealDoors()
@@ -118,7 +135,13 @@ async function start() {
   range.disabled = depth.disabled = true
   try {
     const module = await import('./scene')
-    scene = await module.mount(el('scene'), (next) => show(next))
+    scene = await module.mount(el('scene'), (next, detail) => {
+      const key = detail?.label.endsWith('地坎') ? 'sill' : next
+      previous =
+        document.querySelector<HTMLButtonElement>('[data-part="' + key + '"]') ??
+        document.querySelector<HTMLButtonElement>('[data-mode="inspect"]')!
+      show(next, undefined, detail)
+    })
     depth.max = String(maxInset)
     for (const b of buttons) {
       b.disabled = false
@@ -154,7 +177,8 @@ async function start() {
     el('measure').onclick = () => show('plan', el('measure') as HTMLButtonElement)
     el('close').onclick = () => drive(0)
     el('open').onclick = () => drive(door.width)
-    el('reset').onclick = () => show(view)
+    el('contact').onclick = () => show('contact', el('contact') as HTMLButtonElement)
+    el('reset').onclick = () => scene.reset()
     el('minus').onclick = () => scene.zoom(0.8)
     el('plus').onclick = () => scene.zoom(1.25)
     el('back').onclick = () => {

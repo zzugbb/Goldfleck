@@ -429,12 +429,17 @@ h2 {
     font-size: 0.78rem;
   }
 }
-#measure {
+#measure,
+#contact {
   color: var(--pine);
   font-size: 0.88rem;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-#measure + p {
+#contact {
+  margin-left: 18px;
+  color: var(--rust);
+}
+#contact + p {
   margin-top: 0;
 }

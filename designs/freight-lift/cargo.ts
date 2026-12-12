@@ -1,7 +1,38 @@
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three'
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  CanvasTexture,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  SRGBColorSpace,
+} from 'three'
 import { load } from './layout.ts'
 
 // One bound package including its skid. Marks are drawn locally, not a brand label.
+function lidFinish() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  const image = ctx.createImageData(512, 512)
+  for (let y = 0; y < 512; y++) {
+    for (let x = 0; x < 512; x++) {
+      const wave = y + 3 * Math.sin(x * 0.013 + y * 0.072) + 1.6 * Math.sin(x * 0.021)
+      const c = 194 + 8 * Math.sin(wave * 1.5) + 7 * Math.sin(wave * 0.59) + 3 * Math.sin(x * 7 + y)
+      const i = (512 * y + x) * 4
+      image.data[i] = c
+      image.data[i + 1] = c - 44
+      image.data[i + 2] = c - 96
+      image.data[i + 3] = 255
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  return map
+}
+
 function label() {
   const canvas = document.createElement('canvas')
   canvas.width = 512
@@ -37,6 +68,8 @@ export function makeCargo(map: CanvasTexture | null = label()) {
     d = load.depth
   const paper = new MeshStandardMaterial({ map, roughness: 0.86 })
   const timber = new MeshStandardMaterial({ color: '#cc9f67' })
+  const ply = new MeshStandardMaterial({ map: map ? lidFinish() : null, roughness: 0.73 })
+  const metal = new MeshStandardMaterial({ color: '#acb4af', metalness: 0.7, roughness: 0.4 })
   const edge = new MeshStandardMaterial({ color: '#9d713f', roughness: 0.8 })
   const strap = new MeshStandardMaterial({ color: '#223334', roughness: 0.43 })
   function box(
@@ -58,7 +91,15 @@ export function makeCargo(map: CanvasTexture | null = label()) {
     for (const z of [-612, 0, 612]) box(x, 70, z, 150, 96, 156, timber)
   }
   box(0, 130, 0, w, 24, d - 12, timber)
-  box(0, h - 6, 0, w, 4, d - 12, timber)
+  box(0, h - 6, 0, w, 4, d - 12, ply)
+  // Retain the measured top of the bands as the maximum packed height.
+  for (const side of [-1, 1]) {
+    for (const z of [-642, -210, 210, 642]) {
+      const fastener = new Mesh(new CylinderGeometry(0.006, 0.006, 0.0018, 12), metal)
+      fastener.position.set(side * 0.494, (h - 3.1) / 1000, z / 1000)
+      group.add(fastener)
+    }
+  }
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       box(sx * (w / 2 - 3), (h + 134) / 2, sz * (d / 2 - 28), 6, h - 150, 56, edge)
@@ -67,7 +108,28 @@ export function makeCargo(map: CanvasTexture | null = label()) {
   for (const x of [-335, 335]) {
     for (const s of [-1, 1]) box(x, (h + 114) / 2, s * (d / 2 - 3), 31, h - 122, 6, strap)
     box(x, h - 2, 0, 31, 4, d, strap)
+    for (const s of [-1, 1]) {
+      for (const dx of [-20, 20]) box(x + dx, h - 2.5, s * (d / 2 - 39), 9, 3, 78, edge)
+      for (const dx of [-20, 20]) box(x + dx, h - 38, s * (d / 2 - 3), 9, 68, 6, edge)
+    }
     box(x, 116, 0, 31, 4, d, strap)
+  }
+  return group
+}
+
+// A short piece of the landing floor carries the skid beyond the 290 mm
+// outer edge of the sill. Like the package, it belongs to the page only.
+export function makeLanding() {
+  const group = new Group()
+  const concrete = new MeshStandardMaterial({ color: '#a9aaa3', roughness: 0.92 })
+  const lip = new MeshStandardMaterial({ color: '#717b7e', metalness: 0.6, roughness: 0.38 })
+  for (const [z, depth, material] of [
+    [0.302, 0.024, lip],
+    [0.537, 0.446, concrete],
+  ] as const) {
+    const floor = new Mesh(new BoxGeometry(1.8, 0.144, depth), material)
+    floor.position.set(0, -0.072, z)
+    group.add(floor)
   }
   return group
 }
