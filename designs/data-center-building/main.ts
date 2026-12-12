@@ -1,4 +1,4 @@
-import layout from './layout.json'
+import layout from './layout.json' with { type: 'json' }
 import { mount, type View } from './scene'
 
 const host = document.querySelector<HTMLElement>('#scene')!
