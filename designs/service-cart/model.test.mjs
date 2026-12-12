@@ -105,3 +105,84 @@ test('检修推车 · 从底板的实际网格量出安装高、双向孔距与�
     }
   }
 })
+
+test('托盘八个折角只在回折唇上留出斜口，两侧仍达到盘沿标高', () => {
+  for (const [name, floor] of [['UPPER_TRAY',.870], ['LOWER_TRAY',.248]]) {
+    for (const sx of [-1,1]) {
+      for (const sz of [-1,1]) {
+        const rim = offset => {
+          const x = -.0515 + sx * (.494 + (.0045-offset)*Math.SQRT1_2)
+          const z = sz * (.344 + (.0045+offset)*Math.SQRT1_2)
+          return hit(named(name), [x,floor+.06,z], [0,-1,0]).point.y - floor
+        }
+        near(rim(0), .03415)
+        for (const t of [-.0012,.0012]) assert.ok(rim(t) > .0398)
+      }
+    }
+  }
+})
+
+test('两个推把管端贴近立柱时逐渐加高，弯管前回到圆管断面', () => {
+  const handle = named('PUSH_HANDLE')
+  for (const z of [-.3314,.3314]) {
+    const height = x => hit(handle,[x,.93,z],[0,-1,0]).point.y - hit(handle,[x,.78,z],[0,1,0]).point.y
+    const start = height(.483), mid = height(.490), round = height(.5235)
+    assert.ok(start > .041 && start < .043)
+    assert.ok(start > mid && mid > round)
+    near(round,.032)
+  }
+})
+
+test('两侧刹车销止于踏片耳板，释放的刹车件给轮胎留出间隙', () => {
+  for (const side of ['NEAR','FAR']) {
+    const wheel = named('BRAKED_CASTER_'+side)
+    const pedal = named('BRAKE_PEDAL_'+side)
+    const tyre = meshWith(wheel,'TPE')
+    const center = wheel.getWorldPosition(new Vector3())
+    for (const sign of [-1,1]) {
+      const axle = hit(pedal,[center.x+.033,.186,center.z],[0,0,sign])
+      near(axle.distance,.02025)
+      assert.match(axle.object.material.name,/Fastener/)
+      const bore = hit(meshWith(pedal,'Pressed brake'),[center.x+.033,.186,center.z+sign*.0215],[0,1,0])
+      near(bore.distance,.0034)
+    }
+    // Probe the front half of the wheel crown across the width of the tread.
+    for (const z of [-.018,-.009,0,.009,.018]) {
+      for (let deg=0; deg<=65; deg++) {
+        const a=deg*Math.PI/180, direction=new Vector3(Math.sin(a),Math.cos(a),0)
+        const axis=center.clone().add(new Vector3(0,0,z))
+        const brakeHit=new Raycaster(axis,direction).intersectObject(pedal,true)[0]
+        if (!brakeHit) continue
+        const outside=axis.clone().addScaledVector(direction,.12)
+        const rubber=new Raycaster(outside,direction.clone().negate()).intersectObject(tyre,true)[0]
+        assert.ok(rubber)
+        assert.ok(brakeHit.distance > .12-rubber.distance, side+' '+deg+'°')
+      }
+    }
+  }
+})
+
+test('十六颗安装螺栓穿过轮板和鞍座，螺杆两层都有孔壁间隙', () => {
+  const hardware = new Set()
+  for (const kind of ['FIXED','BRAKED']) {
+    for (const side of ['NEAR','FAR']) {
+      const caster = named(kind+'_CASTER_'+side)
+      const mount = caster.children.find(child => child.name.startsWith('Caster_mount'))
+      const bolts = mount.children.filter(child => child.name.startsWith('Caster_mounting_bolt'))
+      assert.equal(bolts.length,4)
+      const plate = meshWith(mount,'Zinc passivated')
+      const saddle = meshWith(mount,'powder coat')
+      for (const bolt of bolts) {
+        const {x,z} = bolt.getWorldPosition(new Vector3())
+        const shaft = meshWith(bolt,'Fastener')
+        hardware.add(shaft.geometry)
+        for (const [part,y] of [[plate,.235],[saddle,.238]]) {
+          near(hit(part,[x,y,z],[1,0,0]).distance,.0055)
+          near(hit(shaft,[x,y,z],[1,0,0]).distance,.00495)
+        }
+        near(hit(shaft,[x,.250,z],[0,-1,0]).point.y,.2456)
+      }
+    }
+  }
+  assert.equal(hardware.size,1)
+})

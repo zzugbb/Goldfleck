@@ -171,8 +171,9 @@ export function readPlacement(cart: Object3D, closedDoor: Object3D): PlacementGe
   return {
     limit: Math.min(doorTravel, first * degrees), contact, contactPart,
     clearance: aisleEdgeZ - rear.z,
-    measureFrom: new Vector3(rear.x, .026, rear.z),
-    measureTo: new Vector3(rear.x, .026, aisleEdgeZ),
+    // Match the swing trace just above the 2 mm painted stripe.
+    measureFrom: new Vector3(rear.x, .003, rear.z),
+    measureTo: new Vector3(rear.x, .003, aisleEdgeZ),
   }
 }
 

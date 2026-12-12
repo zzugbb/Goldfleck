@@ -43,7 +43,7 @@
           <div class="parts" role="group" aria-label="选取构件">
             <button type="button" data-view="object" aria-pressed="true"><span>整车</span><small>四轮车架</small></button>
             <button type="button" data-view="tray" aria-pressed="false"><span>钢板托盘</span><small>40 mm 翻边</small></button>
-            <button type="button" data-view="handle" aria-pressed="false"><span>水平推把</span><small>弯管与支架</small></button>
+            <button type="button" data-view="handle" aria-pressed="false"><span>水平推把</span><small>弯管与焊口</small></button>
             <button type="button" data-view="brake" aria-pressed="false"><span>带刹脚轮</span><small>Ø 200 mm</small></button>
           </div>
           <p class="note" id="part-note">推把端装两只带刹万向轮，另一端为定向轮。点选构件可以拉近查看。</p>
@@ -61,6 +61,7 @@
             <div><dt>车后净宽</dt><dd><span id="clear-width">—</span> <small>mm</small></dd></div>
           </dl>
           <p class="note" id="contact-note" role="status"></p>
+          <button type="button" id="inspect-contact" aria-controls="stage" hidden>近看碰点</button>
         </section>
       </aside>
     </div>

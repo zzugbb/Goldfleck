@@ -37,12 +37,12 @@ def material(name, srgb, roughness, metallic=0):
     return mat
 
 
-paint = material('Brilliant blue | powder coat', '396997', .32, .14)
-zinc = material('Zinc passivated steel', 'BDC3C4', .34, .82)
-stamped = material('Pressed brake steel', 'A3ADAF', .29, .79)
+paint = material('Brilliant blue | powder coat', '315788', .29)
+zinc = material('Zinc passivated steel', 'C0C4C6', .30, .91)
+stamped = material('Pressed brake steel', 'BDC2C4', .265, .91)
 bright = material('Fastener | bright zinc', 'D5D9D9', .25, .85)
 tire = material('Graphite grey TPE', '555254', .78)
-rim = material('Wheel centre | grey polymer', '98999A', .48)
+rim = material('Wheel centre | grey polymer', '848386', .47)
 cap = material('Tube end stopper', '282C2E', .60)
 seal = material('Bearing seal | oxide red', 'A74B3E', .58)
 
@@ -202,6 +202,28 @@ root = group('SERVICE_CART')
 deck_x = -51.5
 
 
+def clamp_screw_mesh():
+    # A full hex socket and its curved head are shared by all eight clamps.
+    segments=36
+    head=[]
+    for axial,r in [(0,5.7),(.8,6.2),(2.1,5.65),(3.4,4),(3.75,3)]:
+        head.append([(axial,r*cos(2*pi*i/segments),r*sin(2*pi*i/segments)) for i in range(segments)])
+    for axial,flat in [(3.75,2.2),(3.35,1.9),(1.3,1.9)]:
+        ring=[]
+        for i in range(segments):
+            a=2*pi*i/segments
+            r=flat/cos((a+pi/6) % (pi/3)-pi/6)
+            ring.append((axial,r*cos(a),r*sin(a)))
+        head.append(ring)
+    master=loft('Socket button head',None,head,bright,True)
+    data=master.data
+    bpy.data.objects.remove(master,do_unlink=True)
+    return data
+
+
+clamp_screw = clamp_screw_mesh()
+
+
 def tray(name, floor):
     part = group(name, root, (deck_x, 0, floor))
     # The closed pan is a sheet with radiused wall/floor transitions and a hem.
@@ -211,7 +233,16 @@ def tray(name, floor):
                 (3.25,34.1),(2.0,34.1),(1.65,34.45),(1.65,2.65),
                 (1.9,1.55),(2.75,.60),(4.25,0)]
     loops = [plan_loop((0,0),1000-2*d,700-2*d,max(1.5,6-d),z) for d,z in sections]
-    loft('Folded oil-tight pan',part,loops,paint,True)
+    pan = loft('Folded oil-tight pan',part,loops,paint,True)
+    # The returned lips are relieved where adjacent folds meet. The outside
+    # wall and the continuous bottom bend remain intact below the return.
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            relief = [(sx*(494+(r-t)*.5**.5), sy*(344+(r+t)*.5**.5))
+                      for r,t in [(1.7,-.4),(5.15,-.4),(5.15,.4),(1.7,.4)]]
+            cutter = loft('Mitre relief', part, [[(x,y,z) for x,y in relief]
+                          for z in (34.15,41)], paint)
+            difference(pan,cutter)
 
     # Inverted hat channels support the pan from below. Their open ends show
     # the actual sheet thickness; the clip at each corner laps the tubular leg.
@@ -224,6 +255,7 @@ def tray(name, floor):
     combine(part,'Pressed tray and underside supports')
     collar_offset = -36 if floor > 500 else 0
     clips = group('Post brackets', part)
+    screws = group('Clamp screws', clips)
     for sx in (-1,1):
         for sy in (-1,1):
             # The saddle wraps the foot of the lip, then follows the end post.
@@ -236,7 +268,9 @@ def tray(name, floor):
             top = 37 + collar_offset
             saddle = loft('Corner post collar',clips,[[(u,v,z) for u,v in loop] for z in (bottom,top)],paint,True)
             if collar_offset and sx == 1:
-                cutter = rod('Coped handle opening',clips,(x-2,y,-34),(x+26,y,-34),18.4,paint,48)
+                cutter = loft('Coped handle opening', clips,
+                              [[(u,y+14.9*cos(2*pi*i/64),-34+24.4*sin(2*pi*i/64))
+                                for i in range(64)] for u in (x-2,x+26)],paint)
                 difference(saddle,cutter)
                 # The cope cuts long cylindrical faces. Interpolating its new
                 # concave n-gon normals introduces a false crease in the paint.
@@ -252,24 +286,15 @@ def tray(name, floor):
                             normal = Vector((pt.x-x, pt.y-y, 0)).normalized() * (1 if sign>0 else -1)
                         normals.append(normal)
                 saddle.data.normals_split_custom_set(normals)
-            plate('Collar welded toe',clips,(sx*501,sy*331.4),31,27,3,-5,5,paint)
-            # Exposed button head on the end face of the saddle.
-            pos = (x+sx*17,y,-5.8 if collar_offset else 17)
-            prof = [(sx*t,r) for t,r in [(0,5.7),(.8,6.2),(2.1,5.65),(3.4,4),(3.75,3)]]
-            # Internal hex socket below the crown, built into the screw face.
-            segments = 36
-            head = []
-            for axial, radius in prof:
-                head.append([(pos[0]+axial, pos[1]+radius*cos(2*pi*i/segments),
-                              pos[2]+radius*sin(2*pi*i/segments)) for i in range(segments)])
-            for axial, flat_radius in [(3.75,2.20),(3.35,1.90),(1.3,1.90)]:
-                ring=[]
-                for i in range(segments):
-                    ang=2*pi*i/segments
-                    radius=flat_radius/cos((ang+pi/6) % (pi/3)-pi/6)
-                    ring.append((pos[0]+sx*axial, pos[1]+radius*cos(ang),pos[2]+radius*sin(ang)))
-                head.append(ring)
-            loft('Button screw with hex recess',clips,head,bright,True)
+            # A forked foot meets both ends of the saddle around the post.
+            toe = plate('Collar welded toe',clips,(x-sx*12.5,y),39,36.8,2,-5,5,paint)
+            difference(toe, rod('Clear post through foot',clips,(x,y,-6),(x,y,1),16.25,paint,64))
+            pos = (x+sx*17,y,-4.3 if collar_offset else 17)
+            screw = bpy.data.objects.new('Post clamp screw', clamp_screw)
+            bpy.context.collection.objects.link(screw)
+            screw.parent = screws
+            screw.location = Vector(pos)*MM
+            screw.rotation_euler.z = 0 if sx > 0 else pi
     combine(clips,'Wrapped brackets and socket screws')
     return part
 
@@ -279,17 +304,19 @@ lower = tray('LOWER_TRAY',248)
 # Both pan pressings are identical; retain one mesh in the download.
 next(o for o in lower.children if o.type == 'MESH').data = next(o for o in upper.children if o.type == 'MESH').data
 frame = group('FRAME',root)
-for x in (-564.75,464.5):
-    for y in (-331.4,331.4):
-        turn('Upright',frame,(x,y,0),[(246,16),(869,16)],paint,'Z',48,False)
-        turn('Top tube stopper',frame,(x,y,869),[(0,16),(1.2,16.0),(2.2,15.2),
-             (2.6,12.5)],cap,'Z',48,False)
-        turn('Bottom tube stopper',frame,(x,y,245),[(0,14),(1,16),(3,16)],cap,'Z',40,False)
-combine(frame,'Four tubular uprights and end plugs')
+post=group('Upright',frame,(-564.75,-331.4,0))
+turn('Post tube',post,(0,0,0),[(246,16),(869,16)],paint,'Z',48,False)
+turn('Top tube stopper',post,(0,0,869),[(0,16),(1.2,16),(2.2,15.2),(2.6,12.5)],cap,'Z',48,False)
+turn('Bottom tube stopper',post,(0,0,245),[(0,14),(1,16),(3,16)],cap,'Z',40,False)
+combine(post,'Painted upright and end plugs')
+for x,y in [(-564.75,331.4),(464.5,-331.4),(464.5,331.4)]:
+    duplicate(post,'Upright',frame,(x,y,0))
 
 # Planar swept push bar with mandrel bends, joined to each upright.
 push = group('PUSH_HANDLE',root,(569.5,0,836))
-bar_path = [(464.5,-331.4),(523.5,-331.4)]
+# The short returns flare vertically and flatten across the tube as they
+# approach the post. The end loops sit on its cylindrical surface.
+bar_path = [(464.5+x,-331.4) for x in (0,20,30,45,59)]
 for i in range(1,19):
     a = -pi/2 + pi*i/36
     bar_path.append((523.5+46*cos(a),-285.4+46*sin(a)))
@@ -297,29 +324,48 @@ bar_path.append((569.5,285.4))
 for i in range(1,19):
     a = pi*i/36
     bar_path.append((523.5+46*cos(a),285.4+46*sin(a)))
-bar_path += [(464.5,331.4)]
+bar_path += [(464.5+x,331.4) for x in (45,30,20,0)]
 bar_rings=[]
 for i,(x,y) in enumerate(bar_path):
     tangent = (Vector(bar_path[min(i+1,len(bar_path)-1)]) - Vector(bar_path[max(i-1,0)])).normalized()
-    # Use the exact tangent at the straight/arc junction to keep the specified span.
-    if i in (1,len(bar_path)-2): tangent = Vector((1,0)) if i==1 else Vector((-1,0))
-    if i in (19,20): tangent=Vector((0,1))
-    bar_rings.append([(x-569.5-16*tangent.y*cos(2*pi*j/40),
-                       y+16*tangent.x*cos(2*pi*j/40),16*sin(2*pi*j/40)) for j in range(40)])
+    if abs(y) >= 331.4 - .0001:
+        tangent = Vector((1,0)) if y < 0 else Vector((-1,0))
+    if abs(x-569.5) < .0001:
+        tangent=Vector((0,1))
+    q = min(1, max(0, (x-464.5-12)/42))
+    flare = 1-q*q*(3-2*q)
+    ring=[]
+    for j in range(64):
+        a=2*pi*j/64
+        across=(16-2.4*flare)*cos(a)
+        coped=(16**2-across**2)**.5-.08 if i in (0,len(bar_path)-1) else 0
+        ring.append((x-569.5+coped-tangent.y*across, y+tangent.x*across,
+                     (16+5.2*flare)*sin(a)))
+    bar_rings.append(ring)
 loft('Continuous bent tubular push bar',push,bar_rings,paint,True)
 
-# Smooth closed cope welds at the intersecting cylindrical handle/upright joints.
-for y0 in (-331.4,331.4):
+# A fillet runs out onto each tube surface. The slight variation of its throat
+# sits under the powder coat; the ends of the fillet overlap the parent steel.
+def weld_mesh():
     weld_loops=[]
-    for i in range(64):
-        a=2*pi*i/64
-        sy, sz=15.85*cos(a),15.85*sin(a)
-        xx=(16**2-sy**2)**.5
-        weld_loops.append([(464.5-569.5+xx+1.25*cos(2*pi*j/10),
-                            y0+sy+1.15*sin(2*pi*j/10)*cos(a),
-                            sz+1.15*sin(2*pi*j/10)*sin(a)) for j in range(10)])
-    loft('Cope weld bead',push,weld_loops,paint,True,True)
-combine(push,'Horizontal push bow and welded joints')
+    for i in range(128):
+        a=2*pi*i/128
+        depth=1+.10*cos(23*a)+.045*cos(11*a+.6)
+        wide, high = 13.6, 21.2
+        profile=[(-.14,1.99),(.04,1.72),(.28,1.24),(.63,.77),(1.10,.41),
+                 (1.65,.16),(2.30,-.05),(1.5,-.19),(-.20,-.13)]
+        verts=[]
+        for run, rise in profile:
+            dy=(wide+rise*depth)*cos(a)
+            dz=(high+rise*depth)*sin(a)
+            xx=(16**2-dy**2)**.5
+            verts.append((464.5-569.5+xx+run*depth, dy,dz))
+        weld_loops.append(verts)
+    return loft('Cope weld fillet',push,weld_loops,paint,True,True)
+
+fillet = weld_mesh()
+fillet.location.y = -331.4*MM
+duplicate(fillet,'Cope weld fillet',push,(0,331.4,0))
 
 def rolling_assembly(parent):
     rolling = group('Rolling wheel', parent)
@@ -368,26 +414,61 @@ def mounting_plate(parent, pivot):
     mount = group('Caster mount',parent,(pivot,0,0))
     # Catalogue: 237 installed height, 135 x 110, 105 x 75/80, 11 dia.
     flange=plate('Pressed mounting plate',mount,(0,0),135,110,9,132.5,4.5,zinc,.55)
+    bolt = group('Caster mounting bolt',mount)
+    washer('Mounting washer',bolt,(0,0,130.65),9.6,5.4,1.85)
+    hex_head(bolt,(0,0,124.55),9.15,6.1)
     for x in (-52.5,52.5):
         for side in (-1,1):
             y = side*38.75
             slot=loft('Slotted through-hole',mount,[plan_loop((x,y),11,13.5,5.46,z)
                       for z in (131,139)],zinc)
             difference(flange,slot)
-            washer('Mounting washer',mount,(x,y,130.65),9.6,5.4,1.85)
-            hex_head(mount,(x,y,124.55),9.15,6.1)
     # Formed repairable mounting doubler between the caster plate and the tray.
     # The two fore/aft flanges meet the sheet underside, straddling the longitudinal channel.
     for side in (-1,1):
         section=[(side*y,z) for y,z in [(15.8,137),(55,137),(59.5,144.3),
                    (64,144.3),(64,146.35),(58.1,146.35),(53.5,139.1),(15.8,139.1)]]
-        loft('Folded mounting saddle',mount,[[(x,y,z) for y,z in section]
-             for x in (-68.2,68.2)],paint)
-    combine(mount,'Drilled mounting plate, doubler and fasteners')
+        saddle = loft('Folded mounting saddle',mount,[[(x,y,z) for y,z in section]
+                      for x in (-68.2,68.2)],paint)
+        for x in (-52.5,52.5):
+            y=side*38.75
+            difference(saddle,rod('Bolt clearance',mount,(x,y,136),(x,y,140),5.5,paint,48))
+    # The nut is captured above the saddle. The head and the washer remain
+    # accessible from below. All sixteen fasteners instance the same mesh.
+    turn('Mounting bolt shank',bolt,(0,0,0),[(129.6,4.95),(144.9,4.95),(145.6,4.35)],bright,'Z',32,False)
+    turn('Captive nut',bolt,(0,0,139.1),
+         [(0,4.85),(0,8.8),(.75,9.55),(4.65,9.55),(5.4,8.65),(5.4,4.85)],
+         bright,'Z',6,True,False,pi/6)
+    combine(bolt,'Plate bolt, washer and captive nut')
+    bolt.location=Vector((-52.5,-38.75,0))*MM
+    for x,y in [(-52.5,38.75),(52.5,-38.75),(52.5,38.75)]:
+        duplicate(bolt,'Caster mounting bolt',mount,(x,y,0))
+    combine(mount,'Drilled mounting plate and saddle')
     return mount
 
 
-def fork_cheek(parent, swivel, side):
+def press_cheek(obj):
+    # Form a shallow shoulder in the sheet, with a flat seat at the axle.
+    # Cutting both skins together preserves thickness through the drawing.
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for normal, offsets in [((1,0,.36),(-29,-17,-7,4,14)),
+                            ((0,0,1),(18,42,90,112))]:
+        for offset in offsets:
+            vert = Vector((offset*MM,0,0)) if normal[0] else Vector((0,0,offset*MM))
+            bmesh.ops.bisect_plane(bm,geom=[*bm.verts,*bm.edges,*bm.faces],
+                                   dist=.0000001,plane_co=vert,plane_no=Vector(normal))
+    for v in bm.verts:
+        x, _, z = v.co / MM
+        run = x + .36*z
+        taper = max(0,min(1,(z-18)/24,(112-z)/22))
+        shoulder = max(0,min(1,(run+29)/22,(14-run)/21))
+        v.co.y += 2.9*MM*taper*shoulder
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def fork_cheek(parent, swivel):
     # Align each cheek bore to the wheel axle, with the dished crown sloping
     # towards the swivel race. The two cheeks are separated by the hub.
     if swivel:
@@ -401,51 +482,73 @@ def fork_cheek(parent, swivel, side):
                  (25,41),(17,5),(14,-5),(9,-11),(1,-14),(-7,-12),
                  (-14,-6),(-18,5),(-26,41),(-43,119)]
     # Cheek spans 24.8–28.1 mm from the wheel centre.
-    fork = sheet('Pressed outer fork cheek',parent,outline,side*24.8,side*28.1,zinc)
-    bore = rod('Axle bore cutter',parent,(0,side*22,0),(0,side*32,0),6.3,zinc,40)
+    fork = sheet('Pressed outer fork cheek',parent,outline,24.8,28.1,zinc)
+    if swivel:
+        press_cheek(fork)
+        difference(fork,rod('Brake pivot bore',parent,(33,20,86),(33,32,86),3.4,zinc,32))
+    bore = rod('Axle bore cutter',parent,(0,22,0),(0,32,0),6.3,zinc,40)
     difference(fork,bore)
     soften(fork,1.2)
     if swivel:
-        for x,z in ((33,86),):
-            turn('Brake pivot rivet',parent,(x,side*28,z),
-                 [(0,4.9),(side*.8,5.4),(side*2.2,4.8),(side*2.8,3.0)],bright,
-                 'Y',32,False)
+        # The shallow central depression is visible on the staked head.
+        turn('Brake pivot rivet',parent,(33,28,86),
+             [(0,4.9),(.7,5.2),(1.7,4.7),(2.1,3.3),
+              (1.8,1.9),(.7,1.3)],bright,'Y',32,False)
     else:
         # A shallow tapered return stiffens each long edge on the fixed pressing.
         for sign in (-1,1):
-            path=[(sign*41,side*25,123),(sign*39.5,side*22,113),(sign*18.7,side*22,28),
-                  (sign*17,side*25,20)]
+            path=[(sign*41,25,123),(sign*39.5,22,113),(sign*18.7,22,28),
+                  (sign*17,25,20)]
             thick=[(x-sign*3,y,z) for x,y,z in path]
             loft('Folded fork stiffener',parent,[path,thick],zinc)
 
 
+def add_forks(parent, swivel):
+    # Both cheeks come from the same stamping, handed across the wheel.
+    outer = group('Fork cheek',parent)
+    fork_cheek(outer,swivel)
+    combine(outer,'Pressed fork cheek with its hardware')
+    other = duplicate(outer,'Opposite fork cheek',parent,(0,0,0))
+    other.scale.y = -1
+
+
 def pressed_pedal(parent):
     # The visible treadle has a free, upturned toe, a stamped raised patch
-    # and side flanges. A separate cross pin connects it to the fork.
+    # and side flanges. Two coaxial shoulder rivets connect it to the fork.
     part=group('BRAKE_PEDAL_NEAR',parent,(111,0,80))
-    # The rocker does not cover the tyre: it rises above its circular crown.
-    profile=[(19,102),(29,105),(45,104),(73,98),(104,88),(128,80),
-             (136,82.5),(137,79.5),(128,76.8),(103,84.8),(72,94.8),
-             (45,100.8),(29,101.8),(19,98.8)]
-    profile=[(x-111,z-80) for x,z in profile]
-    body=sheet('Bent treadle',part,profile,-21.5,21.5,stamped)
-    soften(body,.95)
+    # Stamp the shallow relief into the treadle. The closed loops describe
+    # both surfaces of a single pressing of essentially uniform thickness.
+    sections=[(19,102,0),(29,105,0),(45,104,0),(65,99.7,0),
+              (68,99.05,.20),(71,98.4,.8),(73,98,1),
+              (102,88.65,1),(104,88,.8),(107,87,.20),(110,86,0),
+              (128,80,0),(136,82.5,0)]
+    cross=[(-23,0),(-20,0),(-14,0),(-11,.22),(-9,1),
+           (9,1),(11,.22),(14,0),(20,0),(23,0)]
+    rings=[]
+    for x,z,press in sections:
+        top = [(x-111,y,z-80+2.0*factor*press) for y,factor in cross]
+        rings.append(top + [(u,v,w-2.15) for u,v,w in reversed(top)])
+    body=loft('Drawn treadle',part,rings,stamped)
+    soften(body,.55)
     for side in (-1,1):
-        p=[(21,101),(43,102),(74,95),(108,84.6),(127,78),
-           (127,73),(111,76),(76,86),(47,93),(32,93),(25,89)]
-        flange=sheet('Turned-down treadle flank',part,[(x-111,z-80) for x,z in p],
-                     side*19.1,side*21.5,stamped)
-        soften(flange,.9)
-    # The manufacturer's broad metal toe is smooth with a drawn oblong boss.
-    theta = radians(-17)
-    for w,d,h,x,z in [(30,23,2.35,91,92.3)]:
-        badge=plate('Pressed heel dimple',part,(0,0),w,d,5.5,0,h,stamped,.8)
-        badge.rotation_euler.y=-theta
-        badge.location=Vector((x-111,0,z-80))*MM
-    rod('Treadle pivot pin',part,(-78,-27,6),(-78,27,6),3.2,bright)
+        # Integral ears dip below the top skin to support the pivot at 33,86.
+        outline=[(19,101),(29,104),(45,103),(73,97),(104,87),(128,79),
+                 (135,81),(135,77.4),(128,75),(107,81.4),(73,90.4),(48,96),
+                 (42,93),(39,84),(36.4,80.6),(32,79.7),(28.5,81),(26.5,84.5),
+                 (26.2,95),(19,97.5)]
+        flange=sheet('Pierced treadle ear',part,[(x-111,z-80) for x,z in outline],
+                     side*20.8,side*23,stamped)
+        difference(flange,rod('Pedal ear bore',part,(-78,side*19,6),(-78,side*24,6),3.4,stamped,32))
+        soften(flange,.65)
+        # Independent shoulder rivets stop just inside each ear. A continuous
+        # pin at this height would pass through the outer tyre.
+        turn('Pivot shoulder rivet',part,(-78,0,6),
+             [(side*20.25,3.22),(side*23,3.22),(side*23,4.8),(side*24.8,4.8),
+              (side*24.8,3.22),(side*28.5,3.22)],bright,'Y',32,False)
     # Wheel-brake follower is tucked under the lever just above the tread.
     shoe=sheet('Brake linkage shoe',part,[(-91,23),(-85,22),(-59,12),(-55,9),
                (-57,7),(-72,13),(-87,17),(-91,18)],-13,13,stamped)
+    shoe.location.z += 2.65*MM
     soften(shoe,.65)
     combine(part,'Pressed treadle with hinge and follower')
 
@@ -453,7 +556,9 @@ def pressed_pedal(parent):
 swivel=group('BRAKED_CASTER_NEAR',root,(432.5,-276,100))
 wheel=rolling_assembly(swivel)
 mount=mounting_plate(swivel,-52)
-axle_hardware(swivel)
+axle=group('Axle fasteners',swivel)
+axle_hardware(axle)
+combine(axle,'Wheel axle and washers')
 # Visible courses of the swivel race are concentric about the displaced kingpin.
 turn('Swivel race crown',swivel,(-52,0,0),
      [(108,20),(108.5,32),(109.3,38),(111,41),(114.4,41.5),
@@ -464,8 +569,7 @@ turn('Red swivel dust seal',swivel,(-52,0,0),
       (125.1,38.8),(124.2,37.8),(116.2,37.8)],seal,'Z',72)
 turn('Kingpin underside',swivel,(-52,0,0),
      [(104.7,8.6),(105,11.5),(106,12),(109,12)],bright,'Z',48,False)
-for side in (-1,1):
-    fork_cheek(swivel,True,side)
+add_forks(swivel,True)
 bridge=sheet('Swivel fork crown',swivel,[(-87,105),(-83,111),(-72,113.1),
              (-37,113.1),(-25,110),(-23,106),(-38,108.7),(-71,108.7)],
              -25.2,25.2,zinc)
@@ -477,9 +581,8 @@ duplicate(swivel,'BRAKED_CASTER_FAR',root,(432.5,276,100))
 fixed=group('FIXED_CASTER_NEAR',root,(-483.5,-276,100))
 duplicate(wheel,'Rolling wheel',fixed,(0,0,0))
 duplicate(mount,'Caster mount',fixed,(0,0,0))
-axle_hardware(fixed)
-for side in (-1,1):
-    fork_cheek(fixed,False,side)
+duplicate(axle,'Axle fasteners',fixed,(0,0,0))
+add_forks(fixed,False)
 plate('Fixed fork crown',fixed,(0,0),87,55,4.2,128.6,4,zinc)
 combine(fixed,'Fixed fork and axle')
 duplicate(fixed,'FIXED_CASTER_FAR',root,(-483.5,276,100))
@@ -509,10 +612,12 @@ def blur(field, axis):
     return (np.roll(field,1,axis) + 2*field + np.roll(field,-1,axis))/4
 
 powder = blur(blur(grain,0),1)
-zinc_grain = blur(blur(blur(grain,1),1),1)
+# Zinc's broad rolling sheen survives at normal viewing distance. The
+# variation in the microsurface remains much lower than on uncoated castings.
+zinc_grain = blur(blur(blur(blur(grain,1),1),1),0)
 for mat, label, roughness, variation, grain_field, metal in [
-    (paint,'Powder coat | fine grain',.325,.045,powder,.14),
-    (zinc,'Passivated zinc | rolling grain',.345,.09,zinc_grain,.82),
+    (paint,'Powder coat | fine grain',.29,.018,powder,0),
+    (zinc,'Passivated zinc | rolling grain',.30,.036,zinc_grain,.91),
     (tire,'TPE | mould finish',.765,.050,grain,0),
 ]:
     pattern=np.ones((96,96,3),dtype=np.float32)

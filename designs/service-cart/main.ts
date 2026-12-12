@@ -14,14 +14,15 @@ const goalValue = document.querySelector<HTMLOutputElement>('#goal-value')!
 const widthValue = document.querySelector<HTMLElement>('#clear-width')!
 const actualAngle = document.querySelector<HTMLElement>('#actual-angle')!
 const contactNote = document.querySelector<HTMLElement>('#contact-note')!
+const inspectContact = document.querySelector<HTMLButtonElement>('#inspect-contact')!
 const modes = document.querySelectorAll<HTMLButtonElement>('button[data-mode]')
 const options = [...document.querySelectorAll<HTMLButtonElement>('button[data-view]')]
 const narrow = window.matchMedia('(max-width: 760px)')
 const notes = {
   object: '推把端装两只带刹万向轮，另一端为定向轮。点选构件可以拉近查看。',
   tray: '两层盘面距地分别为 248 和 870 mm，四周翻边高 40 mm。旋转模型可查看托盘背面与立柱连接处。',
-  handle: '横向握杆通过两段弯管伸出短边。切到「停放核对」，可以看柜门最先碰到哪里。',
-  brake: '推把端的两只万向轮都带双止动刹车，可同时锁住滚动和转向。转到轮背可查看镀锌轮叉、轮轴与踏片。',
+  handle: '横向推把的两端焊在立柱上。左右按站在推把端、面向车身时的方向区分。',
+  brake: '推把端的两只万向轮都带双止动刹车，可同时锁住滚动和转向。左右按站在推把端、面向车身时的方向区分。',
 }
 
 let viewer: Awaited<ReturnType<typeof mount>> | undefined
@@ -35,10 +36,28 @@ function presentReading(reading: BayReading) {
   actualAngle.textContent = degrees + '°'
   widthValue.textContent = Math.round(reading.clearance * 1000).toLocaleString('en-US')
   contactNote.dataset.blocked = String(Boolean(reading.contactPart))
+  inspectContact.hidden = !reading.contact
+  if (inspectContact.hidden && returnTo === inspectContact) returnTo = options.find(button => button.dataset.view === view)
   const info = reading.contactPart
     ? '柜门在 ' + degrees + '° 首次碰到' + reading.contactPart + '。'
     : reading.goal === 0 ? '柜门已闭合。' : '柜门可以打开到目标角度。'
-  contactNote.textContent = info + '净宽从车后外缘量到对侧通道线。'
+  const note = info + '净宽从车后外缘量到对侧通道线。'
+  if (contactNote.textContent !== note) contactNote.textContent = note
+}
+
+function updateCaption() {
+  const selected = options.find(button => button.dataset.view === view)!
+  const caption = viewer?.getDetail() ?? selected.querySelector('span')!.textContent
+  if (viewLabel.textContent !== caption) viewLabel.textContent = caption
+}
+
+function showFigure(from: HTMLButtonElement) {
+  returnTo = from
+  if (narrow.matches) {
+    back.hidden = !viewer
+    viewLabel.focus({ preventScroll: true })
+    document.querySelector('#visual')!.scrollIntoView({ block: 'start' })
+  }
 }
 
 function select(next: View, from?: HTMLButtonElement, fromModel = false) {
@@ -52,18 +71,18 @@ function select(next: View, from?: HTMLButtonElement, fromModel = false) {
   for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === (bay ? 'bay' : 'part')))
   const selected = options.find(button => button.dataset.view === next)!
   for (const button of options) button.setAttribute('aria-pressed', String(button === selected))
-  viewLabel.textContent = selected.querySelector('span')!.textContent
   if (!bay) document.querySelector<HTMLElement>('#part-note')!.textContent = notes[next]
   const reading = viewer?.show(next)
+  updateCaption()
   if (reading) presentReading(reading)
-  if (from || fromModel) returnTo = from ?? selected
+  if (from) showFigure(from)
+  else if (fromModel) returnTo = selected
   back.hidden = !narrow.matches || !viewer || !returnTo
-  if (from && narrow.matches) {
-    viewLabel.focus({ preventScroll: true })
-    document.querySelector('#visual')!.scrollIntoView({ block: 'start' })
-  }
 }
 
+inspectContact.addEventListener('click', () => {
+  if (viewer?.focusContact()) showFigure(inspectContact)
+})
 for (const button of options) button.addEventListener('click', () => select(button.dataset.view as View, button))
 for (const button of modes) button.addEventListener('click', () => select(button.dataset.mode === 'bay' ? lastBay : lastPart, button))
 back.addEventListener('click', () => { returnTo?.focus({ preventScroll: true }); returnTo?.scrollIntoView({ block: 'center' }) })
@@ -80,7 +99,7 @@ angle.addEventListener('input', () => {
 async function start() {
   try {
     const { mount } = await import('./scene')
-    viewer = await mount(host, next => select(next, undefined, true))
+    viewer = await mount(host, next => select(next, undefined, true), updateCaption)
     viewer.setAngle(angle.valueAsNumber)
     select(view)
     stage.dataset.state = 'ready'

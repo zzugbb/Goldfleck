@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { Box3, Matrix4, Mesh, Triangle, Vector3 } from 'three'
+import { Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { aisleEdgeZ } from './layout.ts'
@@ -84,6 +84,9 @@ test('推车停放：两种摆位从整车最外缘量至对侧标线内缘，�
     const line = bay.group.getObjectByName('AISLE_DIMENSION').geometry.getAttribute('position')
     near(line.getZ(0), actual.max.z)
     near(line.getZ(1), stripe.min.z)
+    const floor = new Box3().setFromObject(bay.group.getObjectByName('FLOOR'), true)
+    assert.ok(line.getY(0) > floor.max.y && line.getY(0) < floor.max.y + .004)
+    assert.ok(line.getY(1) >= stripe.max.y && line.getY(1) < stripe.max.y + .002)
   }
   near(widths[0], widths[2])
   assert.ok(widths[0] > widths[1] + .5)
@@ -121,4 +124,53 @@ test('柜前检修：首触点同时落在推把和柜门实体上，越过读�
   near(closed.stoppedAt, raised.limit / 2)
   near(closed.clearance, raised.clearance)
   assert.equal(bay.group.getObjectByName('BLOCKED_SWING').visible, false)
+})
+
+test('工具柜铰链的销孔贯通，折边避开固定卷耳，闭合后四边落在密封条上', () => {
+  bay.setPlacement('wall', 0)
+  const fixedKnuckles = bay.group.children.filter(part => part.name === 'HINGE_FIXED_KNUCKLE')
+  const movingKnuckles = bay.door.children.filter(part => part.name === 'HINGE_MOVING_KNUCKLE')
+  const pins = bay.group.children.filter(part => part.name === 'HINGE_SPINDLE')
+  const stiles = bay.door.children.filter(part => part.name === 'FOLDED_STILE' || part.name === 'HINGE_STILE_RELIEF')
+  const fixedLeaves = bay.group.children.filter(part => part.name === 'HINGE_FIXED_LEAF')
+  const bounds = part => new Box3().setFromObject(part, true)
+  for (const part of [...fixedKnuckles, ...movingKnuckles]) {
+    const origin = part.getWorldPosition(new Vector3())
+    // Sample half a facet away from the lathe's seam to measure minimum bore clearance.
+    const direction = new Vector3(Math.sin(Math.PI / 32), 0, Math.cos(Math.PI / 32))
+    const hole = new Raycaster(origin, direction).intersectObject(part)[0]
+    assert.ok(hole && hole.distance > bounds(pins[0]).max.z + .0002)
+    const above = origin.clone().setY(bounds(part).max.y + .001)
+    assert.deepEqual(new Raycaster(above, new Vector3(0,-1,0)).intersectObject(part), [])
+  }
+  for (const moving of movingKnuckles) {
+    const others = fixedKnuckles.map(bounds)
+    const box = bounds(moving)
+    const below = Math.max(...others.map(b => b.max.y).filter(y => y < box.min.y))
+    const above = Math.min(...others.map(b => b.min.y).filter(y => y > box.max.y))
+    near(box.min.y - below, .0015)
+    near(above - box.max.y, .0015)
+  }
+
+  // Use actual barrel triangles in each sheet-metal box's own coordinates.
+  function intersectsSheet(barrel, sheet) {
+    if (!bounds(barrel).intersectsBox(bounds(sheet))) return false
+    sheet.geometry.computeBoundingBox()
+    const matrix = new Matrix4().multiplyMatrices(sheet.matrixWorld.clone().invert(), barrel.matrixWorld)
+    return triangles(barrel, matrix, tri => sheet.geometry.boundingBox.intersectsTriangle(tri))
+  }
+  for (let angle = 0; angle <= 90; angle += 5) {
+    bay.setPlacement('wall', angle)
+    for (const barrel of fixedKnuckles) for (const sheet of stiles) assert.equal(intersectsSheet(barrel, sheet), false)
+    for (const barrel of movingKnuckles) for (const leaf of fixedLeaves) assert.equal(intersectsSheet(barrel, leaf), false)
+  }
+  bay.setPlacement('wall', 0)
+  const seals = bay.group.children.filter(part => ['JAMB_GASKET', 'FRAME_GASKET'].includes(part.name))
+  const folds = bay.door.children.filter(part => ['FOLDED_STILE', 'FOLDED_RAIL'].includes(part.name))
+  for (const seal of seals) {
+    const edge = bounds(seal).getCenter(new Vector3()).setZ(bounds(seal).max.z - .001)
+    const hit = new Raycaster(edge, new Vector3(0,0,1)).intersectObjects(folds, false)[0]
+    assert.ok(hit)
+    near(hit.distance, .001)
+  }
 })

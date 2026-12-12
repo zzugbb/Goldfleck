@@ -72,6 +72,7 @@ figcaption { min-height: 54px; gap: 5px 10px; padding: 3px 0; border-bottom: 1px
 .note { line-height: 1.7; font-size: .87rem; color: var(--muted); }
 #contact-note { margin-top: 12px; }
 #contact-note[data-blocked="true"] { color: #80501d; }
+#inspect-contact { min-height: 44px; padding: 5px 2px; border: 0; background: transparent; color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
 .download { margin-top: clamp(22px,2.7vw,40px); border-top: 2px solid var(--ink); padding: 16px 0 1px; flex-wrap: wrap; }
 .download h2 { font: 650 1.34rem/1.35 var(--serif); }
 .download p { margin-top: 3px; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }

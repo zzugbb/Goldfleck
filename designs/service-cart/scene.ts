@@ -1,7 +1,7 @@
 import {
-  ACESFilmicToneMapping, BackSide, Box3, DirectionalLight, HemisphereLight, MathUtils, Mesh,
+  ACESFilmicToneMapping, BackSide, Box3, DirectionalLight, Group, HemisphereLight, MathUtils, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator,
-  Raycaster, Scene, ShadowMaterial, SphereGeometry, Spherical, Vector2, Vector3, VSMShadowMap, WebGLRenderer, type Object3D,
+  Raycaster, RingGeometry, Scene, ShadowMaterial, SphereGeometry, Spherical, Vector2, Vector3, VSMShadowMap, WebGLRenderer, type Intersection, type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -15,7 +15,7 @@ export type View = 'object' | 'tray' | 'handle' | 'brake' | Placement
 
 const modelUrl = new URL('./service-cart.glb', import.meta.url)
 
-export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
+export async function mount(host: HTMLElement, onPick?: (view: View) => void, onDetailChange?: () => void) {
   const { scene: cart } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl.href)
   cart.updateMatrixWorld(true)
   const partBounds = new Map<string, Box3>()
@@ -51,21 +51,29 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
     }
   })
   // The door sweep is computed from the actual cart triangles on first entering a bay.
+  const occluders: Mesh[] = []
   let bay: ReturnType<typeof buildWorkbay> | undefined
   function getBay() {
     if (!bay) {
       bay = buildWorkbay(cart)
       bay.cart.visible = true
+      bay.group.traverse(node => { if (node instanceof Mesh) occluders.push(node) })
       scene.add(bay.group)
     }
     return bay
   }
-  const dot = new SphereGeometry(0.014, 16, 12)
-  const contact = new Mesh(dot, new MeshBasicMaterial({ color: '#a34c21', toneMapped: false }))
+  const ochre = new MeshBasicMaterial({ color: '#a34c21', toneMapped: false })
+  const ivory = new MeshBasicMaterial({ color: '#fff3dc', toneMapped: false })
+  const contact = new Group()
   contact.name = 'DOOR_CART_CONTACT'
-  const ring = new Mesh(dot, new MeshBasicMaterial({ color: '#fff3dc', side: BackSide, toneMapped: false }))
-  ring.scale.setScalar(1.33)
-  contact.add(ring)
+  const dot = new Mesh(new SphereGeometry(0.014, 16, 12), ochre)
+  const rim = new Mesh(dot.geometry, new MeshBasicMaterial({ color: '#fff3dc', side: BackSide, toneMapped: false }))
+  rim.scale.setScalar(1.33)
+  dot.add(rim)
+  // Leave the middle clear in the close-up so the two touching silhouettes remain visible.
+  const loupe = new Mesh(new RingGeometry(0.009, 0.014, 40), ochre)
+  loupe.add(new Mesh(new RingGeometry(0.014, 0.017, 40), ivory))
+  contact.add(dot, loupe)
   contact.visible = false
   scene.add(contact)
   const key = new DirectionalLight('#fff1d9', 2.25)
@@ -111,10 +119,36 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
   let fittedWidth = 1, fittedHeight = 1
   let selectedTray = 'UPPER_TRAY', selectedCaster = 'BRAKED_CASTER_NEAR'
   let trayCornerX = -1, trayCornerZ = 1
-  let picked: { name: string; point: Vector3 } | undefined
+  let underTray = false
+  let handleSide = 1
+  let contactNear = false
+  let picked: { name: string; point: Vector3; below: boolean } | undefined
+  const side = (positive: boolean) => positive ? '左侧' : '右侧'
+  function getDetail() {
+    if (view === 'tray') return (selectedTray === 'UPPER_TRAY' ? '上层托盘' : '下层托盘') + (underTray ? ' · 底面' : ' · 折边')
+    if (view === 'handle') return handleSide ? '推把焊口 · ' + side(handleSide > 0) : '水平推把 · 握杆'
+    if (view === 'brake') return '带刹脚轮 · ' + side(selectedCaster.endsWith('NEAR'))
+    if (contactNear) return '柜前检修 · 推把碰点'
+  }
   const objectBounds = new Box3().setFromObject(cart, true)
   const projected = new Vector3()
   const measurePoint = new Vector3()
+  const visibilityRay = new Raycaster()
+  const screenPoint = new Vector2()
+  const blockers: Intersection[] = []
+  function firstBlocker(at: Vector3) {
+    projected.copy(at).project(camera)
+    visibilityRay.setFromCamera(screenPoint.set(projected.x, projected.y), camera)
+    visibilityRay.far = visibilityRay.ray.origin.distanceTo(at) - 0.0005
+    blockers.length = 0
+    return visibilityRay.intersectObjects(occluders, false, blockers)[0]
+  }
+  function visibleOnLine(from: Vector3, to: Vector3, t: number) {
+    measurePoint.lerpVectors(from, to, t)
+    return !firstBlocker(measurePoint)
+      && Math.max(Math.abs(projected.x), Math.abs(projected.y), Math.abs(projected.z)) <= 1
+  }
+  const labelPositions = [0.5, 0.32, 0.68, 0.16, 0.84, 0.04, 0.96]
   function schedule() {
     if (frame) return
     frame = requestAnimationFrame(() => {
@@ -122,12 +156,20 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       const under = MathUtils.smoothstep(-Math.cos(controls.getPolarAngle()), 0, 0.8)
       bounce.intensity = 0.2 + under * 0.78
       if (reading?.contact) {
+        camera.updateWorldMatrix(true, false)
         // Keep the ring centred on the calculated contact pixel. A small depth
         // offset clears the touching tube skin while the door still occludes it.
+        const blocker = firstBlocker(reading.contact)
+        const handle = getBay().cart.getObjectByName('PUSH_HANDLE')
+        contact.visible = !blocker || Boolean(handle?.getObjectById(blocker.object.id)
+          && blocker.point.distanceTo(reading.contact) < 0.033)
         camera.getWorldDirection(projected)
         contact.position.copy(reading.contact).addScaledVector(projected, -0.031)
         const metresPerPixel = (camera.top - camera.bottom) / (height * camera.zoom)
-        const radius = MathUtils.clamp(3.2 * metresPerPixel, 0.004, 0.038)
+        const radius = Math.min((contactNear ? 5.5 : 3.2) * metresPerPixel, 0.038)
+        contact.quaternion.copy(camera.quaternion)
+        dot.visible = !contactNear
+        loupe.visible = contactNear
         contact.scale.setScalar(radius / 0.014)
       }
       renderer.render(scene, camera)
@@ -135,11 +177,11 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
         dimension.hidden = true
         return
       }
-      projected.copy(measurePoint).project(camera)
+      const { measureFrom, measureTo } = reading
+      dimension.hidden = !labelPositions.some(t => visibleOnLine(measureFrom, measureTo, t))
+      if (dimension.hidden) return
       const x = (projected.x + 1) * width / 2
       const y = (1 - projected.y) * height / 2
-      dimension.hidden = x < 0 || x > width || y < 0 || y > height || projected.z < -1 || projected.z > 1
-      if (dimension.hidden) return
       const half = dimension.offsetWidth / 2
       dimension.style.left = MathUtils.clamp(x, half + 4, width - half - 4) + 'px'
       dimension.style.top = MathUtils.clamp(y - 3, dimension.offsetHeight + 3, height - 3) + 'px'
@@ -161,9 +203,9 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
     renderer.shadowMap.needsUpdate = true
     contact.visible = Boolean(reading?.contact)
     if (reading) {
-      measurePoint.addVectors(reading.measureFrom, reading.measureTo).multiplyScalar(0.5)
       dimension.textContent = Math.round(reading.clearance * 1000).toLocaleString('en-US') + ' mm'
     }
+    if (contactNear && !reading?.contact) show(view)
     schedule()
     return reading
   }
@@ -173,6 +215,7 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
   function show(next: View) {
     const changed = next !== view
     view = next
+    contactNear = false
     const placed = view === 'wall' || view === 'service'
     cart.visible = floor.visible = !placed
     if (bay) bay.group.visible = placed
@@ -187,34 +230,46 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
     } else if (view === 'tray') {
       if (picked) {
         selectedTray = picked.name
-        trayCornerX = Math.sign(picked.point.x) || -1
+        underTray = picked.below
+        const bounds = partBounds.get(selectedTray)!
+        trayCornerX = picked.point.x > (bounds.min.x + bounds.max.x) / 2 ? 1 : -1
         trayCornerZ = Math.sign(picked.point.z) || 1
       } else if (changed) {
         selectedTray = 'UPPER_TRAY'
+        underTray = false
         trayCornerX = -1
         trayCornerZ = 1
       }
       const box = partBounds.get(selectedTray)!
       centre.set(
         trayCornerX > 0 ? box.max.x - 0.11 : box.min.x + 0.11,
-        box.max.y - 0.021,
+        underTray ? box.min.y + 0.015 : box.max.y - 0.021,
         trayCornerZ > 0 ? box.max.z - 0.09 : box.min.z + 0.09,
       )
       frameBox.setFromCenterAndSize(centre, size.set(0.37, 0.12, 0.30))
-      direction.set(trayCornerX * 0.71, selectedTray === 'UPPER_TRAY' ? 0.69 : 0.43, trayCornerZ * 1.1)
+      const elevation = selectedTray === 'UPPER_TRAY' ? 0.69 : 0.43
+      direction.set(trayCornerX * 0.71, underTray ? -0.77 : elevation, trayCornerZ * 1.1)
     } else if (view === 'handle') {
       const box = partBounds.get('PUSH_HANDLE')!
       box.getCenter(centre)
-      box.getSize(size)
-      centre.y = box.max.y - 0.052
-      centre.x = box.max.x - 0.065
-      frameBox.setFromCenterAndSize(centre, size.set(0.25, 0.17, size.z + 0.04))
-      direction.set(1.18, 0.64, 0.67)
+      if (picked) handleSide = Math.abs(picked.point.z) < box.max.z * 0.67 ? 0 : Math.sign(picked.point.z)
+      else if (changed) handleSide = 1
+      if (handleSide) {
+        // The weld lies at the root of each return, against the upright.
+        const tubeRadius = (box.max.y - box.min.y) / 2
+        centre.x = box.min.x + tubeRadius * 0.75
+        centre.z = handleSide * (box.max.z - tubeRadius)
+        frameBox.setFromCenterAndSize(centre, size.set(0.185, 0.13, 0.14))
+        direction.set(0.66, 0.34, handleSide * 1.25)
+      } else {
+        frameBox.copy(box)
+        direction.set(1.18, 0.64, 0.67)
+      }
     } else if (view === 'brake') {
       if (picked) selectedCaster = picked.name
       else if (changed) selectedCaster = 'BRAKED_CASTER_NEAR'
       frameBox.copy(partBounds.get(selectedCaster)!)
-      direction.set(0.65, 0.2, selectedCaster.endsWith('NEAR') ? 1.75 : -1.75)
+      direction.set(1.42, 0.63, selectedCaster.endsWith('NEAR') ? 0.98 : -0.98)
     } else {
       frameBox.copy(objectBounds)
       direction.set(0.89, 0.63, 1.38)
@@ -234,11 +289,26 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       }
     }
     projection.getSize(size)
-    const margin = placed ? 1.08 : view === 'brake' ? 1.47 : 1.14
+    const margin = placed ? 1.08 : view === 'brake' ? 1.19 : 1.14
     fittedWidth = size.x * margin
     fittedHeight = size.y * margin
     fit()
+    onDetailChange?.()
     return reading
+  }
+  function focusContact() {
+    if (!reading?.contact) return false
+    contactNear = true
+    controls.target.copy(reading.contact)
+    camera.position.copy(direction.set(0.25, 5, 0.45).normalize().multiplyScalar(7)).add(controls.target)
+    camera.zoom = 1
+    controls.update()
+    camera.updateMatrixWorld(true)
+    fittedWidth = 0.42
+    fittedHeight = 0.33
+    fit()
+    onDetailChange?.()
+    return true
   }
   function zoom(factor: number) {
     camera.zoom = MathUtils.clamp(camera.zoom * factor, controls.minZoom, controls.maxZoom)
@@ -268,12 +338,20 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       for (let part: Object3D | null = object; part; part = part.parent) if (!part.visible) return false
       return true
     })
+    if (contact.visible && reading?.contact) {
+      const dotHit = ray.intersectObject(contact, true)[0]
+      if (dotHit && (!hit || dotHit.distance <= hit.distance + 0.0005)) {
+        focusContact()
+        return
+      }
+    }
     if (!hit) return
     const visibleCart = cart.visible ? cart : getBay().cart
     for (let node: Object3D | null = hit.object; node; node = node.parent) {
       if (partBounds.has(node.name)) {
         const mode = node.name.endsWith('TRAY') ? 'tray' : node.name === 'PUSH_HANDLE' ? 'handle' : 'brake'
-        picked = { name: node.name, point: visibleCart.worldToLocal(hit.point.clone()) }
+        const below = Boolean(hit.face && hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y < -0.48)
+        picked = { name: node.name, point: visibleCart.worldToLocal(hit.point.clone()), below }
         onPick(mode)
         return
       }
@@ -323,5 +401,5 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
   show('object')
   resize()
   new ResizeObserver(resize).observe(host)
-  return { show, setAngle, zoom }
+  return { show, setAngle, zoom, getDetail, focusContact }
 }

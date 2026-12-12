@@ -1,7 +1,7 @@
 import {
   Box3, BoxGeometry, BufferGeometry, CylinderGeometry, DataTexture, Float32BufferAttribute,
-  Group, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, MeshStandardMaterial, SRGBColorSpace,
+  Group, LatheGeometry, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, LinearFilter, LinearMipmapLinearFilter,
+  Mesh, MeshStandardMaterial, SRGBColorSpace, Vector2,
   type Object3D,
 } from 'three'
 import { aisleEdgeZ, atAngle, cartPosition, readPlacement, type Placement } from './layout.ts'
@@ -30,9 +30,27 @@ function pin(parent: Group, name: string, material: MeshStandardMaterial,
   return part
 }
 
+function knuckle(parent: Group, name: string, material: MeshStandardMaterial, y: number, height: number) {
+  // A small bore around the 10 mm pin and a chamfer at each exposed end.
+  const half = height / 2
+  const profile = [
+    new Vector2(.00535, -half), new Vector2(.00845, -half), new Vector2(.009, -half + .00055),
+    new Vector2(.009, half - .00055), new Vector2(.00845, half), new Vector2(.00535, half),
+    new Vector2(.00535, -half),
+  ]
+  const part = new Mesh(new LatheGeometry(profile, 32), material)
+  part.name = name
+  part.position.y = y
+  part.castShadow = part.receiveShadow = true
+  parent.add(part)
+}
+
 const doorWidth = .855
+const hingeLevels = [.414, 1.307]
 
 function cabinet(group: Group) {
+  const left = .004, right = doorWidth
+  const bottom = .158, top = 1.546
   const shell = finish('#929d9a', .44, .31)
   const doorPaint = finish('#b5bcb5', .42, .35)
   const interior = finish('#a5aaa4', .58, .16)
@@ -49,7 +67,8 @@ function cabinet(group: Group) {
   block(group, 'CASE_FLOOR', shell, .421, .131, -.278, .913, .058, .50)
   for (const x of [-.010, .852]) {
     block(group, 'FRAME_JAMB', shell, x, .847, -.043, .043, 1.39, .030)
-    block(group, 'JAMB_GASKET', seal, x + (x < 0 ? .014 : -.014), .847, -.024, .010, 1.356, .008)
+    // The closed folded edge bears on the seal along the front of the jamb.
+    block(group, 'JAMB_GASKET', seal, x < 0 ? left + .0015 : right - .0015, .847, -.0235, .010, 1.356, .009)
     for (const y of [.566, .974]) {
       block(group, 'SHELF_RUNNER', steel, x + (x < 0 ? .031 : -.031), y - .010, -.29, .035, .023, .387)
     }
@@ -58,40 +77,47 @@ function cabinet(group: Group) {
     block(group, 'SHELF_DECK', interior, .421, y, -.288, .839, .006, .399)
     block(group, 'FOLDED_SHELF_EDGE', shell, .421, y - .010, -.089, .839, .025, .008)
   }
-  for (const y of [.166, 1.526]) {
+  for (const y of [bottom + .0015, top - .0015]) {
     block(group, 'FRAME_CROSSPIECE', shell, .421, y, -.042, .882, .035, .032)
-    block(group, 'FRAME_GASKET', seal, .421, y, -.024, .850, .011, .008)
+    block(group, 'FRAME_GASKET', seal, .428, y, -.0235, .834, .011, .009)
   }
 
   const door = new Group()
   door.name = 'HINGE_AXIS'
   group.add(door)
   // The Y-extruded door profiles also describe the physical collision surfaces.
-  const left = .004, right = doorWidth
-  const bottom = .158, top = 1.546
   const height = top - bottom, midY = (top + bottom) / 2
   const width = right - left, midX = (left + right) / 2
   block(door, 'DOOR_FACE', doorPaint, midX, midY, .017, width, height, .003)
-  for (const x of [left + .0015, right - .0015]) {
-    block(door, 'FOLDED_STILE', doorPaint, x, midY, -.001, .003, height, .036)
+  block(door, 'FOLDED_STILE', doorPaint, right - .0015, midY, -.001, .003, height, .036)
+  // The inturned hinge-side flange is relieved around each fixed barrel.
+  const relief = .051
+  let start = bottom
+  for (const y of hingeLevels) {
+    const end = y - relief
+    block(door, 'FOLDED_STILE', doorPaint, left + .0015, (start + end) / 2, -.001, .003, end - start, .036)
+    block(door, 'HINGE_STILE_RELIEF', doorPaint, left + .0015, y, .01375, .003, 2 * relief, .0065)
+    start = y + relief
   }
+  block(door, 'FOLDED_STILE', doorPaint, left + .0015, (start + top) / 2, -.001, .003, top - start, .036)
   for (const y of [bottom + .0015, top - .0015]) {
     block(door, 'FOLDED_RAIL', doorPaint, midX, y, -.001, width, .003, .036)
   }
-  for (const y of [.414, 1.307]) {
+  for (const y of hingeLevels) {
     block(group, 'HINGE_STANDOFF', shell, -.025, y, -.020, .024, .094, .030)
-    block(door, 'HINGE_LEAF_RETURN', steel, .006, y, .011, .006, .033, .018)
-    block(group, 'HINGE_FIXED_LEAF', steel, -.020, y, -.004, .034, .094, .006)
+    block(door, 'HINGE_LEAF_RETURN', steel, .0095, y, .01175, .007, .033, .0155)
+    block(group, 'HINGE_FIXED_LEAF', steel, -.025, y, -.004, .026, .094, .006)
     block(door, 'HINGE_MOVING_LEAF', steel, .021, y, .020, .034, .092, .006)
     for (const dy of [-.033, .033]) {
-      pin(group, 'HINGE_FIXED_KNUCKLE', steel, 0, y + dy, 0, .009, .030)
+      block(group, 'HINGE_FIXED_WEB', steel, -.010, y + dy, -.004, .0085, .030, .004)
+      knuckle(group, 'HINGE_FIXED_KNUCKLE', steel, y + dy, .030)
       const fixedScrew = pin(group, 'FIXED_HINGE_SCREW', steel, -.025, y + dy, -.0004, .0045, .002)
       fixedScrew.rotation.x = Math.PI / 2
       const screw = pin(door, 'HINGE_SCREW', steel, .025, y + dy, .0245, .0045, .003)
       screw.rotation.x = Math.PI / 2
     }
     pin(group, 'HINGE_SPINDLE', steel, 0, y, 0, .005, .100)
-    pin(door, 'HINGE_MOVING_KNUCKLE', steel, 0, y, 0, .009, .033)
+    knuckle(door, 'HINGE_MOVING_KNUCKLE', steel, y, .033)
   }
   // Keeper on the jamb, cam on the door, and an external grab handle on two stand-offs.
   const lockX = .783, lockY = 1.115
