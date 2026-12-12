@@ -1,9 +1,11 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 import { cableRadius, v } from './layout.ts'
 
-// Place a ring at each sampled point. Parallel transport avoids twisting at
-// the inflection between two turns and preserves the exact terminal centres.
-export function cableGeometry(points: Vector3[], sides = 16) {
+// The coil needs parallel transport as it passes through horizontal turns.
+// The connected cable never runs parallel to X. Projecting X onto each
+// section keeps vertices on the outermost and lowest measurement lines.
+export function cableGeometry(points: Vector3[], pose: 'parked' | 'connected') {
+  const sides = 16
   const pos: number[] = [],
     normal: number[] = [],
     idx: number[] = []
@@ -13,6 +15,7 @@ export function cableGeometry(points: Vector3[], sides = 16) {
       .clone()
       .sub(points[Math.max(i - 1, 0)])
       .normalize()
+    if (pose === 'connected') u.set(1, 0, 0)
     const w = t.clone().cross(u).normalize()
     u = w.clone().cross(t).normalize()
     for (let j = 0; j < sides; j++) {

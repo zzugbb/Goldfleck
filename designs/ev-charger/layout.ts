@@ -43,6 +43,7 @@ function solve(curve: (value: number) => Vector3[], low: number, high: number) {
 }
 export function connected(offset: number) {
   const { end } = pose(offset)
+  // Limit chord-length error to 0.005 mm across the 41 parking positions.
   return solve(
     (sag) =>
       new CubicBezierCurve3(
@@ -50,7 +51,7 @@ export function connected(offset: number) {
         gland.clone().add(v(0, -sag, 0)),
         end.clone().add(v(-sag * 0.63, -sag * 0.63, 0)),
         end,
-      ).getPoints(240),
+      ).getPoints(720),
     0,
     1750,
   )

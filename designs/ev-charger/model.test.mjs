@@ -136,10 +136,13 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
         '横移 ' + x + ' mm，第 ' + i + ' 段与车身包围盒相交',
       )
     }
-    const tube = cableGeometry(r.points)
+    const tube = cableGeometry(r.points, 'connected')
     tube.computeBoundingBox()
-    near(tube.boundingBox.min.x + 400, r.margin, 0.2)
-    near(tube.boundingBox.min.y, r.height, 0.2)
+    const { min } = tube.boundingBox
+    near(min.x + 400, r.margin, 0.001)
+    near(min.y, r.height, 0.001)
+    assert.equal(Math.round(min.x + 400), Math.round(r.margin))
+    assert.equal(Math.round(min.y), Math.round(r.height))
     near(r.gap, bounds.min.z - 500)
     near(r.spacing, bounds.min.z - hit(part('HOLSTER'), [121, 1275, 400], [0, 0, -1]).z)
     assert.ok(r.margin > previous && r.height > 0 && r.straight < 5000)
@@ -150,6 +153,20 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
     [-200, 0, 200].map((x) => Math.round(readings(x).margin)),
     [-118, 29, 155],
   )
+})
+
+test('充电桩 · 半毫米附近的量线读数与高密度曲线复算一致', () => {
+  // Reference pairs (margin, height) from a 9,000-segment fit of the same 5 m cable.
+  for (const [offset, margin, height] of [
+    [-160, -88, 285],
+    [-110, -50, 284],
+    [-30, 8, 283],
+    [140, 121, 284],
+    [150, 127, 284],
+  ]) {
+    const r = readings(offset)
+    assert.deepEqual([Math.round(r.margin), Math.round(r.height)], [margin, height])
+  }
 })
 
 test('充电桩 · 背盖百叶、支座面板、铰链与搭扣', () => {
@@ -253,11 +270,13 @@ test('充电桩 · 挂座安装板、内衬和车端腔壁均让开枪头', () =
       const angle = (i * Math.PI) / 96,
         c = Math.cos(angle),
         s = Math.sin(angle)
-      const seat = hit(part('HOLSTER'), a.toArray(), [c, s, 0])
+      const [seat] = new Raycaster(a, new Vector3(c, s, 0)).intersectObject(part('HOLSTER'), true)
+      // A positive fit alone would miss the plate showing through the liner.
+      assert.equal(seat.object.material.name, depth < 2 ? 'Amber insert' : 'Rubber seals')
       const vehicleSide = hit(inlet, b.toArray(), [0, s, c])
-      parkedGap = Math.min(parkedGap, seat.distanceTo(a) - radius)
+      parkedGap = Math.min(parkedGap, seat.distance - radius)
       connectedGap = Math.min(connectedGap, vehicleSide.distanceTo(b) - radius)
     }
   }
-  assert.ok(parkedGap > 0.35 && connectedGap > 0.45)
+  assert.ok(parkedGap > 0.42 && connectedGap > 0.45)
 })

@@ -177,7 +177,7 @@ function disc(m, x, y, z, r, d, n = 32, rx = pi / 2, rz = 0) {
   add(m, n === 6 ? hex(r, r, d) : new CylinderGeometry(r, r, d, n), x, y, z, rx, 0, rz)
 }
 function ring(m, x, y, z, r, t, rx = 0, ry = 0, arc = pi * 2) {
-  add(m, new TorusGeometry(r, t, 8, r < 10 ? 24 : 40, arc), x, y, z, rx, ry)
+  add(m, new TorusGeometry(r, t, 8, r < 10 ? 24 : r >= 32 ? 48 : 40, arc), x, y, z, rx, ry)
 }
 function plate(m, x, y, z, w, h, d, r, bevel = 0, holes = [], rx = 0, ry = 0) {
   const a = w / 2 - bevel,
@@ -385,7 +385,8 @@ finish('DISPLAY')
 // Socket cup bore and four 6 mm fixes on 60 mm centres.
 plate(black, dock.x, dock.y, 248, 79, 79, 4, 9)
 const holes = sides.flatMap((s) => sides.map((t) => [s * 30, t * 30, 3]))
-plate(ink, dock.x, dock.y, 253, 75, 75, 6, 7, 1, [...holes, [0, 0, 32.5]])
+// Clear the liner even at the midpoints of the bevelled cutout's facets.
+plate(ink, dock.x, dock.y, 253, 75, 75, 6, 7, 1, [...holes, [0, 0, 33]])
 for (const [x, y] of holes) screw(dock.x + x, dock.y + y, 256)
 function invert(g) {
   const ix = g.index.array
@@ -403,7 +404,7 @@ sleeve(black, 266, 32, 36, dock.x, dock.y, true)
 ring(accent, dock.x, dock.y, 284, 34, 2)
 ring(black, dock.x, dock.y, 258, 36, 2)
 ring(ink, dock.x, dock.y, 280, 36, 0.9)
-disc(black, dock.x, dock.y, 250, 32, 1)
+disc(black, dock.x, dock.y, 250, 32, 1, 48)
 finish('HOLSTER')
 // A curved saddle carries both turns. The lip sits beyond the outer turn.
 box(ink, 0, 939, 86, 96, 128, 64, 6)
@@ -621,7 +622,7 @@ for (let i = 0; i < pos.count; i++) {
 relief.normalizeNormals()
 add(black, relief, 0, tail.y, tail.z, -pi / 4)
 finish('PLUG', pose(null).root)
-add(tpe, cableGeometry(parked()))
+add(tpe, cableGeometry(parked(), 'parked'))
 finish('CABLE')
 doc.buffers = [{ byteLength: offset }]
 const raw = writeGlb(doc, chunks, offset)

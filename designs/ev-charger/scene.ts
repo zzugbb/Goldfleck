@@ -85,7 +85,7 @@ export async function mount(pick: (key: View) => void) {
   ground.receiveShadow = true
   let reading = readings(0)
   const cable = new Mesh(
-    cableGeometry(reading.points),
+    cableGeometry(reading.points, 'connected'),
     new MeshStandardMaterial({ color: '#1d262a', metalness: 0.02, roughness: 0.48 }),
   )
   scene.add(model, lot, cable, key, key.target, rim, new HemisphereLight('#fffdf5', '#bfcaca', 0.92))
@@ -237,7 +237,7 @@ export async function mount(pick: (key: View) => void) {
       offset = delta
       reading = readings(delta)
       cable.geometry.dispose()
-      cable.geometry = cableGeometry(reading.points)
+      cable.geometry = cableGeometry(reading.points, 'connected')
     }
     const state = pose(active ? offset : null)
     for (const child of root.children) child.visible = !isolated
