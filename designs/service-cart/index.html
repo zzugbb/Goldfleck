@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ee">
+  <meta name="description" content="近看双层检修推车的钢盘、推把和带刹脚轮，在靠墙与柜前两个工位核对柜门开角和车后通道。">
+  <link rel="stylesheet" href="./style.css">
+  <title>检修推车 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="jump" href="#model-download">单件下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="mast">
+      <div class="mast-title"><h1>检修推车</h1><span lang="en">Service Cart</span></div>
+      <p><span>推车停在柜前，柜门能开多大？</span><span>车后还剩多宽？</span></p>
+    </header>
+    <div class="bench">
+      <figure id="visual">
+        <div id="stage" data-state="loading" data-view="object">
+          <div id="scene" aria-busy="true"></div>
+          <p id="status" role="status">正在载入检修推车…</p>
+        </div>
+        <figcaption>
+          <div class="caption-text"><strong id="view-label" aria-live="polite" tabindex="-1">整车</strong><span class="mouse-help">拖动旋转 · 滚轮缩放</span><span class="touch-help">单指旋转 · 双指缩放</span></div>
+          <div class="tools">
+            <button id="back-inspection" type="button" hidden>返回选项</button>
+            <button id="reset-view" type="button" disabled>归位</button>
+            <button id="zoom-out" type="button" aria-label="缩小视图" disabled>−</button>
+            <button id="zoom-in" type="button" aria-label="放大视图" disabled>+</button>
+          </div>
+        </figcaption>
+      </figure>
+      <aside class="panel" aria-label="观察与停放">
+        <div class="modes" role="group" aria-label="查看方式">
+          <button type="button" data-mode="part" aria-controls="part-panel" aria-pressed="true">构件近看</button>
+          <button type="button" data-mode="bay" aria-controls="bay-panel" aria-pressed="false">停放核对</button>
+        </div>
+        <section id="part-panel" aria-label="推车构件">
+          <div class="parts" role="group" aria-label="选取构件">
+            <button type="button" data-view="object" aria-pressed="true"><span>整车</span><small>四轮车架</small></button>
+            <button type="button" data-view="tray" aria-pressed="false"><span>钢板托盘</span><small>40 mm 翻边</small></button>
+            <button type="button" data-view="handle" aria-pressed="false"><span>水平推把</span><small>弯管与支架</small></button>
+            <button type="button" data-view="brake" aria-pressed="false"><span>带刹脚轮</span><small>Ø 200 mm</small></button>
+          </div>
+          <p class="note" id="part-note">推把端装两只带刹万向轮，另一端为定向轮。点选构件可以拉近查看。</p>
+        </section>
+        <section id="bay-panel" hidden aria-label="工位开门与净宽">
+          <div class="placements" role="group" aria-label="推车位置">
+            <button type="button" data-view="wall" aria-pressed="false"><span>靠墙停放</span></button>
+            <button type="button" data-view="service" aria-pressed="false"><span>柜前检修</span></button>
+          </div>
+          <div class="range-head"><label for="angle">目标开角</label><output for="angle" id="goal-value">90°</output></div>
+          <input type="range" id="angle" min="0" max="90" step="1" value="90" aria-describedby="contact-note">
+          <div class="range-ends" aria-hidden="true"><span>闭合 0°</span><span>全开 90°</span></div>
+          <dl class="measurements">
+            <div><dt>实际开角</dt><dd id="actual-angle">—</dd></div>
+            <div><dt>车后净宽</dt><dd><span id="clear-width">—</span> <small>mm</small></dd></div>
+          </dl>
+          <p class="note" id="contact-note" role="status"></p>
+        </section>
+      </aside>
+    </div>
+    <section class="download" id="model-download" aria-labelledby="download-title">
+      <div><h2 id="download-title">推车单件</h2><p>1,171 × 700 × 910 mm <span>·</span> 米制 GLB</p></div>
+      <a href="./service-cart.glb" download="service-cart.glb">下载检修推车 <span aria-hidden="true">↓</span></a>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

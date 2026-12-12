@@ -1,0 +1,21 @@
+#scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#scene canvas:active { cursor: grabbing; }
+#scene canvas:focus-visible { outline: 2px solid #2b635d; outline-offset: -3px; }
+.cart-dimension {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  border: 1px solid #8caba2;
+  padding: 2px 5px;
+  color: #20463f;
+  background: #f4f6eeed;
+  font: 650 11px/1.2 'SFMono-Regular', Consolas, monospace;
+  white-space: nowrap;
+}
