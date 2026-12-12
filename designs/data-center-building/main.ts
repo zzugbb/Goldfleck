@@ -54,7 +54,8 @@ function paint() {
 
 function select(next: View, triggered?: HTMLButtonElement) {
   view = next
-  origin = triggered
+  origin = triggered ?? buttons.find(button => button.dataset.view === next)
+  back.textContent = triggered ? '返回当前条目 ↓' : '查看入口条目 ↓'
   paint()
   viewer?.show(view)
   if (!triggered || !viewer || !compact.matches) return

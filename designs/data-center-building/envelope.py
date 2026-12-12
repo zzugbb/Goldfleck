@@ -1,8 +1,8 @@
 """Wall courses with actual apertures, trims and entrance hardware."""
 from math import ceil, pi
 
-from geometry import bevel, box, group, mesh
-from hardware import front_graphic
+from geometry import bevel, box, group, mesh, revolved
+from hardware import front_graphic, lathe_y
 
 
 def opening(at, width, foot, head):
@@ -11,7 +11,6 @@ def opening(at, width, foot, head):
 
 def panel_band(root, extent, lower, upper, openings, mats, primary, seed):
     levels = sorted({lower, upper, *(z for aperture in openings for z in aperture[2:] if lower < z < upper)})
-    panels = [[] for _ in primary]
     for z0, z1 in zip(levels, levels[1:]):
         center = (z0 + z1) / 2
         breaks = [(-extent / 2, -extent / 2), *(h[:2] for h in openings if h[2] < center < h[3]),
@@ -19,26 +18,45 @@ def panel_band(root, extent, lower, upper, openings, mats, primary, seed):
         breaks.sort()
         for before, after in zip(breaks, breaks[1:]):
             left, right = before[1], after[0]
-            size = right - left
-            if size < .025:
-                continue
-            z = (z0 + z1) / 2
-            height = z1 - z0
-            box('Insulated wall core', root, ((left + right) / 2, .175, z), (size, .247, height),
-                mats['lining'], .004)
-            count = ceil(size / 1.04)
-            pitch = size / count
-            for index in range(count):
-                x = left + (index + .5) * pitch
-                panels[(index + seed) % len(primary)].append((x, pitch - .021, z, max(.01, height - .015)))
-    for paint, course in zip(primary, panels):
-        vertices, faces = [], []
-        for x, width, z, height in course:
-            i = len(vertices)
-            vertices.extend((x+dx, y, z+dz) for dz in (-height/2,height/2)
-                            for dx,y in ((-width/2,0),(width/2,0),(width/2,.082),(-width/2,.082)))
-            faces.extend(tuple(i+corner for corner in face) for face in
-                         [(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+            if right - left > .001:
+                box('Insulated wall core', root, ((left + right) / 2, .175, center),
+                    (right - left, .247, z1 - z0), mats['lining'], .004)
+
+    # Start every full-height sheet on the same grid. Cut the jamb, sill and
+    # head only into sheets that actually touch the opening.
+    courses = [([], []) for _ in primary]
+    count = ceil(extent / 1.04)
+    pitch = extent / count
+    for index in range(count):
+        x0 = -extent / 2 + index * pitch + .007
+        x1 = x0 + pitch - .014
+        z0, z1 = lower + .006, upper - .006
+        cuts = [h for h in openings if h[0] < x1 and x0 < h[1] and h[2] < z1 and z0 < h[3]]
+        xs = sorted({x0, x1, *(x for h in cuts for x in h[:2] if x0 < x < x1)})
+        zs = sorted({z0, z1, *(z for h in cuts for z in h[2:] if z0 < z < z1)})
+        cells = {(i,j) for i,(left,right) in enumerate(zip(xs,xs[1:]))
+                 for j,(bottom,top) in enumerate(zip(zs,zs[1:]))
+                 if not any(a < (left+right)/2 < b and c < (bottom+top)/2 < d for a,b,c,d in cuts)}
+        vertices, faces = courses[(index + seed) % len(primary)]
+        indices = {}
+
+        def vertex(i, j, depth):
+            key = (i,j,depth)
+            if key not in indices:
+                indices[key] = len(vertices)
+                vertices.append((xs[i],depth,zs[j]))
+            return indices[key]
+
+        for i,j in sorted(cells):
+            corners = [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
+            front = [vertex(k,l,0) for k,l in corners]
+            back = [vertex(k,l,.082) for k,l in corners]
+            faces.extend((front,back[::-1]))
+            for edge,neighbor in enumerate(((i,j-1),(i+1,j),(i,j+1),(i-1,j))):
+                if neighbor not in cells:
+                    end = (edge+1) % 4
+                    faces.append((front[end],front[edge],back[edge],back[end]))
+    for paint,(vertices,faces) in zip(primary,courses):
         if vertices:
             bevel(mesh('Folded external panels',root,vertices,faces,paint),.004)
 
@@ -63,7 +81,16 @@ def framed_screen(root, x, lower, width, height, mats):
         box('Louver jamb', root, (at, .022, z), (.083, .152, height), mats['trim'], .01)
     for at in (lower + .035, lower + height - .035):
         box('Flashed louver frame', root, (x, -.011, at), (width, .202, .078), mats['trim'], .008)
-    box('Recessed louver plenum', root, (x, .246, z), (width - .032, .091, height), mats['void'], .009)
+    # Open sleeve with rear support bars. The room side can be seen when the
+    # upper storey is removed; each bank of blades is supported across its span.
+    for at in (x-width/2+.034, x+width/2-.034):
+        box('Louver sleeve return',root,(at,.18,z),(.057,.236,height-.086),mats['metal'],.004)
+    for at in (lower+.038, lower+height-.038):
+        box('Louver sleeve sill and head',root,(x,.18,at),(width-.068,.236,.066),mats['metal'],.005)
+    divisions = ceil(width/1.2)
+    for index in range(1,divisions):
+        box('Louver blade support',root,(x-width/2+width*index/divisions,.138,z),
+            (.033,.050,height-.096),mats['trim'],.004)
     # The blade cross sections leave a real gap at the facade.
     count = max(1, int((height - .14) / .088))
     pitch = (height - .14) / count
@@ -87,8 +114,9 @@ def high_window(root, x, z, width, height, mats):
         at = x + (i / 3 - .5) * (width - .076)
         box('Upper window mullion', root, (at, .023, z), (.078, .171, height), mats['trim'], .006)
     for at in (x - (width - .076) / 3, x, x + (width - .076) / 3):
-        box('Recessed upper glazing', root, (at, .084, z), ((width - .076)/3 - .074, .018, height - .142),
-            mats['window'], .004)
+        pane = box('Recessed upper glazing', root, (at, .084, z),
+                   ((width - .076)/3 - .074, .018, height - .142), mats['window'], .004)
+        pane['noShadow'] = True
 
 
 def sign(root, name, x, z, width, height, mats, artwork):
@@ -96,11 +124,12 @@ def sign(root, name, x, z, width, height, mats, artwork):
     front_graphic(name + ' replaceable graphic', root, width, height, (x, -.0845, z), artwork)
 
 
-def jambs(root, width, height, mat, depth=.23):
+def jambs(root, width, height, mat):
+    front, depth = .057, .242
     for side in (-1, 1):
-        box('Recessed doorway jamb', root, (side*(width/2 + .049), depth/2 - .025, height/2),
+        box('Recessed doorway jamb', root, (side*(width/2 + .049), front + depth/2, height/2),
             (.098, depth, height + .034), mat, .008)
-    box('Folded doorway head', root, (0, depth/2 - .025, height + .044),
+    box('Folded doorway head', root, (0, front + depth/2, height + .044),
         (width + .196, depth, .091), mat, .008)
 
 
@@ -118,10 +147,25 @@ def pedestrian(root, width, height, mats, art):
                     (width/2 - .105, .018, height - .284), mats['glass'], .004)
         glass['noShadow'] = True
         pull_x = -side * (width/4 - .14)
-        box('Brushed steel door pull', leaf, (pull_x, -.101, 1.19), (.037, .030, .62), mats['stainless'], .01)
-        for at in (.937, 1.443):
-            box('Door pull stand-off', leaf, (pull_x, -.053, at), (.029, .080, .024), mats['stainless'], .004)
-            box('Glazing-side isolation pad', leaf, (pull_x, -.010, at), (.043, .016, .044), mats['seal'], .005)
+        # Each pull has a mate inside and a gasket against its own face of glass.
+        for face in (-1,1):
+            glass_face = .007 + face*.009
+            grip_y = glass_face + face*.10
+            box('Brushed steel door pull', leaf, (pull_x,grip_y,1.19), (.037,.030,.62), mats['stainless'], .01)
+            for at in (.937,1.443):
+                box('Glazing-side isolation pad',leaf,(pull_x,glass_face+face*.006,at),
+                    (.043,.012,.044),mats['seal'],.004)
+                box('Door pull stand-off',leaf,(pull_x,glass_face+face*.053,at),
+                    (.029,.086,.024),mats['stainless'],.004)
+        hinge_x = side * (width/4 - .001)
+        for h in (.29,1.22,height-.27):
+            # The two wings bridge the reveal and meet at the vertical pivot.
+            box('Hinge leaf wing',leaf,(hinge_x-side*.022,-.035,h),(.050,.008,.075),mats['metal'],.002)
+            box('Hinge frame wing',leaf,(hinge_x+side*.016,-.035,h),(.037,.010,.085),mats['metal'],.002)
+            pin = [(h+dz,r) for dz,r in ((-.045,.010),(-.022,.010),(-.021,.008),
+                   (-.019,.010),(.019,.010),(.021,.008),(.022,.010),(.045,.010))]
+            revolved('Hinge pivot',leaf,(hinge_x,-.043),pin,
+                     mats['stainless'],sides=12)
 
     box('Cantilevered canopy deck', root, (-.07, -.721, 2.831), (3.76, 1.56, .134), mats['metal'], .022)
     box('Canopy leading drip edge', root, (-.07, -1.507, 2.798), (3.77, .061, .133), mats['trim'], .01)
@@ -133,28 +177,57 @@ def pedestrian(root, width, height, mats, art):
 
 
 def service(root, width, height, mats, art):
-    jambs(root, width, height, mats['trim'], .31)
     bottom = 2.75
     box('Steel threshold angle', root, (0, .024, -.017), (width + .159, .286, .035), mats['stainless'], .007)
-    for side in (-1, 1):
-        box('Roller guide inner flange', root, (side*(width/2 + .023), .079, height/2),
-            (.047, .101, height), mats['trim'], .004)
-        box('Roller guide outer flange', root, (side*(width/2 + .026), -.035, height/2),
-            (.052, .054, height), mats['stainless'], .004)
-    box('Galvanized curtain coil housing', root, (0, .071, height + .222),
-        (width + .27, .486, .44), mats['trim'], .051)
-    count = round((height - bottom) / .095)
+    # Guides occupy the reveal on each side of the dimensioned clear opening.
+    # Their open mouths receive the ends of the curtain and bottom bar.
+    for side in (-1,1):
+        def guide(name, left, right, front, back, coat):
+            box(name,root,(side*(width/2+(left+right)/2),(front+back)/2,height/2),
+                (right-left,back-front,height),coat,.004)
+        guide('Roller guide outer flange',0,.095,-.026,-.008,mats['stainless'])
+        guide('Roller guide inner flange',0,.095,.091,.109,mats['trim'])
+        guide('Roller guide back',.080,.097,-.023,.301,mats['trim'])
+        guide('Door reveal lining',.068,.096,.106,.301,mats['metal'])
+    box('Galvanized curtain coil housing',root,(0,-.066,height+.220),
+        (width+.27,.49,.454),mats['trim'],.036)
+    box('Shutter hood drip fold',root,(0,-.304,height+.039),(width+.21,.036,.034),mats['metal'],.005)
+    box('Coil recess interior head cover',root,(0,.245,height+.226),
+        (width+.195,.108,.448),mats['metal'],.005)
+    for side in (-1,1):
+        box('Shutter hood end plate',root,(side*(width/2+.139),-.065,height+.216),
+            (.018,.484,.446),mats['metal'],.019)
+    bar_height, seal_height = .056,.022
+    curtain_base = bottom+seal_height+bar_height
+    count = round((height-curtain_base)/.095)
+    pitch = (height-curtain_base)/count
+    # Each interlocking slat has a folded crown and return, visible from both sides.
     for i in range(count):
-        z = bottom + (i + .5) * (height - bottom) / count
-        box('Interlocking shutter slat', root, (0, .041, z),
-            (width + .026, .070, (height - bottom)/count + .002), mats['shutter'], .011)
-    box('Shutter aluminum bottom bar', root, (0, .041, bottom + .023),
-        (width + .022, .095, .050), mats['metal'], .006)
-    box('Shutter lower seal', root, (0, .037, bottom + .009), (width, .034, .018), mats['seal'], .004)
-    box('Control station', root, (-width/2 - .265, -.065, 1.21), (.118, .139, .21), mats['trim'], .017)
-    for z in (1.16, 1.24, 1.30):
-        box('Shutter control push button', root, (-width/2 - .265, -.138, z),
-            (.046, .016, .032), mats['light'] if z != 1.24 else mats['shutter'], .008)
+        z = curtain_base+i*pitch
+        section = [(.025,0),(.014,.009),(.014,.026),(.040,pitch-.018),
+                   (.042,pitch),(.052,pitch),(.050,pitch-.023),(.024,.022),(.024,.013),(.035,.008)]
+        vertices = [(x,y,z+rise) for x in (-width/2-.046,width/2+.046) for y,rise in section]
+        n = len(section)
+        # Section runs clockwise as seen from +X, so its normals point to -X.
+        faces = [tuple(range(n)),tuple(reversed(range(n,2*n)))]
+        faces.extend(((j+1)%n,j,n+j,n+(j+1)%n) for j in range(n))
+        mesh('Interlocking shutter slat',root,vertices,faces,mats['shutter'])
+    box('Shutter aluminum bottom bar',root,(0,.041,bottom+seal_height+bar_height/2),
+        (width+.088,.091,bar_height),mats['metal'],.006)
+    box('Shutter lower seal',root,(0,.041,bottom+seal_height/2),
+        (width+.044,.054,seal_height),mats['seal'],.005)
+    station_x = -width/2 - .265
+    box('Control station',root,(station_x,-.039,1.21),(.118,.081,.21),mats['trim'],.012)
+    for index,z in enumerate((1.15,1.21,1.27)):
+        lathe_y('Shutter control push button',root,station_x,z,
+                [(-.089,.017),(-.085,.019),(-.079,.021)],mats['light'],sides=18)
+        if index == 1:
+            box('Stop marker',root,(station_x,-.0895,z),(.013,.001,.013),mats['trim'])
+        else:
+            direction = index - 1
+            shape = [(-.009,-.005),(.009,-.005),(0,.009)]
+            vertices = [(station_x+x,-.0896,z+direction*dz) for x,dz in shape]
+            mesh('Shutter direction marker',root,vertices,[(0,1,2) if direction > 0 else (2,1,0)],mats['trim'])
     box('Service canopy top', root, (0, -.945, height + .676), (5.05, 2.01, .156), mats['metal'], .016)
     box('Service canopy drip return', root, (0, -1.976, height + .633), (5.05, .079, .139), mats['trim'], .009)
     for x in (-2.26, 2.26):
@@ -180,10 +253,13 @@ def envelope(ground, upper, config, mats, art):
         if entry:
             x = entry['position'][0] if side == 'SOUTH' else -entry['position'][2]
             door_width, door_height = entry['opening']
-            size.append(opening(x, door_width + .193, foot, foot + door_height + .089))
+            head = .450 if side == 'EAST' else .089
+            size.append(opening(x, door_width + .193, foot, foot + door_height + head))
             anchor = group(entry['node'], lower_wall, (x,0,foot))
             anchor['entry'] = 'walk' if side == 'SOUTH' else 'service'
             (pedestrian if side == 'SOUTH' else service)(anchor, door_width, door_height, mats, art)
+        if side == 'NORTH':
+            size.extend(opening(at,.38,10.15,height) for at in (-9.4,9.4))
         panel_band(lower_wall,span,foot,upper_level-.22,size,mats,mats['plating'],index)
         panel_band(upper_wall,span,upper_level-.22,height-.24,size,mats,mats['plating'],index+2)
         base_trim(lower_wall,span,size,mats)

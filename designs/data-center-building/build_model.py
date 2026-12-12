@@ -27,9 +27,12 @@ def finishes(artwork):
     concrete = HERE.parent/'cable-entry'/'materials'
     color = load_image(concrete/'concrete-color.jpg','Rough Concrete colour')
     normal = load_image(concrete/'concrete-normal.jpg','Rough Concrete normal',True)
-    entry_glass = material('Laminated green entry glazing','769994',.25,.12)
-    entry_glass.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = .50
-    entry_glass.surface_render_method = 'BLENDED'
+    def glass(name, tint, alpha):
+        pane = material(name, tint, .16)
+        pane.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = alpha
+        pane.surface_render_method = 'BLENDED'
+        return pane
+
     mats = {
         'plating': [material('Powder-coated wall panel '+tint,tint,.61,.24) for tint in
                     ('a5aaa2','a8ada3','afb2a9','abb1a8','a7afa8')],
@@ -38,6 +41,7 @@ def finishes(artwork):
         'trim': material('Charcoal anodized trim','343f3b',.46,.58),
         'metal': material('Weathered gray powder-coated flashing','67736b',.54,.43),
         'concrete': material('Precast concrete and slab edges','ffffff',.89,diffuse=color,normal=normal,relief=.23),
+        'floor': material('Sealed interior slab finish','9a9e97',.58,normal=normal,relief=.065),
         'dock': material('Brushed concrete receiving lane','a8aaa1',.83,normal=normal,relief=.18),
         'membrane': material('Matte gray roof membrane','767d72',.93,normal=normal,relief=.11),
         'lap': material('Welded membrane edge','636d63',.88),
@@ -46,8 +50,8 @@ def finishes(artwork):
         'stainless': material('Brushed stainless steel','b8bfba',.44,.82),
         'edge': material('Ochre floor paint','bda363',.76),
         'seal': material('Charcoal flexible seal','292f2b',.91),
-        'glass': entry_glass,
-        'window': material('Reflective insulated window','54716e',.2,.56),
+        'glass': glass('Laminated green entry glazing','769994',.50),
+        'window': glass('Tinted insulated window','526e69',.57),
         'shutter': material('Galvanized rolling curtain','828f87',.52,.43),
         'vent': material('Weathered louver blade','69756d',.57,.47),
         'void': material('Recess shading','242d27',.84),
