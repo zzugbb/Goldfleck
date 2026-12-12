@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
@@ -49,6 +50,39 @@ NAIL_SIDES = 24
 SEAT_DEPTH = .0005
 
 
+def nail_steel(directory):
+    """A light chequer from the heading die, fading before the smooth rolled lip."""
+    mat = metal('Drawn steel pallet nails', (.21, .205, .194), .42, .78)
+    size = 96
+    y, x = (np.indices((size, size)) + .5) / size - .5
+    # Two sets of shallow grooves on a nominal 8 mm head. Work in mm so the
+    # slope, and hence the normal, represents the depth of the actual imprint.
+    pitch = .83
+    marks = [(.5 + .5 * np.cos(math.tau * (x + sign*y) * 8 / (math.sqrt(2)*pitch)))**5
+             for sign in (-1, 1)]
+    fade = np.clip((.43 - np.hypot(x, y)) / .10, 0, 1)
+    height = -.055 * fade * (1 - (1 - marks[0]) * (1 - marks[1]))
+    dy, dx = np.gradient(height, 8 / size)
+    normal = np.stack((-dx, -dy, np.ones_like(dx)), axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    pixels = np.ones((size, size, 4), dtype=np.float32)
+    pixels[:, :, :3] = .5 + .5 * normal
+    image = bpy.data.images.new('Cold-formed nail face', width=size, height=size, alpha=False)
+    image.colorspace_settings.name = 'Non-Color'
+    image.pixels.foreach_set(pixels.ravel())
+    image.file_format = 'PNG'
+    image.filepath_raw = str(Path(directory) / 'nail-face.png')
+    image.save()
+    image.pack()
+    nodes = mat.node_tree.nodes
+    tex = nodes.new('ShaderNodeTexImage')
+    tex.image = image
+    bump = nodes.new('ShaderNodeNormalMap')
+    mat.node_tree.links.new(tex.outputs['Color'], bump.inputs['Color'])
+    mat.node_tree.links.new(bump.outputs['Normal'], nodes.get('Principled BSDF').inputs['Normal'])
+    return mat
+
+
 def lathe(vertices, faces, x, y, profile):
     """Append a closed surface of revolution from bottom to top."""
     start = len(vertices)
@@ -75,7 +109,17 @@ def nail_mesh(length, head, shank, material):
                (radius * .87, -SEAT_DEPTH), (radius * .34, -.00052)]
     vertices, faces = [], []
     lathe(vertices, faces, 0, 0, profile)
-    return make_mesh('Pallet nail %d mm' % round(length * 1000), vertices, faces, material)
+    mesh = make_mesh('Pallet nail %d mm' % round(length * 1000), vertices, faces, material)
+    uv = mesh.uv_layers.new(name='Heading die')
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            x, y, z = mesh.vertices[mesh.loops[li].vertex_index].co
+            # The buried shank only samples the unmarked margin of the stamp.
+            if poly.normal.z > .75:
+                uv.data[li].uv = (.5 + x / head, .5 + y / head)
+            else:
+                uv.data[li].uv = (.5 + x / head, .025 + .009*y/head + .01*z/length)
+    return mesh
 
 
 def seat_heads(board, nails, sign):
@@ -103,9 +147,8 @@ def seat_heads(board, nails, sign):
     bpy.data.meshes.remove(mesh)
 
 
-def nail_pattern(parent, deck, runners):
+def nail_pattern(parent, deck, runners, steel):
     heads = group('PALLET_NAILS', parent)
-    steel = metal('Drawn steel pallet nails', (.21, .205, .194), .46, .78)
     nails = {length: nail_mesh(length, head, shank, steel)
              for length, head, shank in [(.09, .0081, .0034), (.07, .0081, .0034), (.04, .0063, .0028)]}
     seats = {board: [] for board in [*deck, *runners]}
@@ -117,6 +160,8 @@ def nail_pattern(parent, deck, runners):
         bpy.context.collection.objects.link(obj)
         obj.parent = heads
         obj.location = (x, y, 0 if underside else .144)
+        # Whole rim segments preserve the registration with the pressed seat.
+        obj.rotation_euler.z = (len(heads.children) * 7 % NAIL_SIDES) * math.tau / NAIL_SIDES
         if underside:
             obj.rotation_euler.x = math.pi
 
@@ -141,7 +186,7 @@ def nail_pattern(parent, deck, runners):
         seat_heads(board, positions, 1 if board in deck else -1)
 
 
-def build_pallet(root, timber):
+def build_pallet(root, timber, steel):
     pallet = group('PALLET', root)
     pallet['unloaded_dimensions_m'] = [1.2, .8, .144]
 
@@ -166,7 +211,7 @@ def build_pallet(root, timber):
     for i, (y, width) in enumerate([(-.3275, .145), (-.16375, .100),
                                      (0, .145), (.16375, .100), (.3275, .145)]):
         deck.append(board('Upper deck board %d' % (i + 1), (0, y, .133), (1.2, width, .022)))
-    nail_pattern(pallet, deck, runners)
+    nail_pattern(pallet, deck, runners, steel)
 
 
 def main():
@@ -183,7 +228,7 @@ def main():
             'zinc_sheet': zinc_sheet(textures),
             'zinc': metal('Bright formed zinc pins and rivets', (.47, .48, .452), .34, .68),
         }
-        build_pallet(root, timber)
+        build_pallet(root, timber, nail_steel(textures))
         build_collars(root, timber.box, mats)
         timber.finish()
         args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -106,6 +106,10 @@ export async function mount(host: HTMLElement) {
   key.shadow.bias = -.00012
   const fill = new DirectionalLight('#e3ecff', .29)
   fill.position.set(2.0, 1.8, -1.6)
+  // Under the runners the studio key is hidden. Rake a soft inspection
+  // light across the recessed nail heads as the viewer looks underneath.
+  const undersideFill = new DirectionalLight('#fff4e6', 0)
+  undersideFill.position.set(-1.2, -2.1, .85)
   const shadow = new Mesh(new PlaneGeometry(18, 18), new ShadowMaterial({ opacity: .065, color: '#3d4030', depthWrite: false }))
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = palletBox.min.y - .0015
@@ -121,7 +125,7 @@ export async function mount(host: HTMLElement) {
       if (material instanceof MeshStandardMaterial && material.map) material.map.anisotropy = anisotropy
     }
   })
-  scene.add(model, shadow, contact, key, fill, new HemisphereLight('#fbf7eb', '#c1b5a4', .26))
+  scene.add(model, shadow, contact, key, fill, undersideFill, new HemisphereLight('#fbf7eb', '#c1b5a4', .26))
 
   const canvas = renderer.domElement
   canvas.tabIndex = 0
@@ -143,6 +147,7 @@ export async function mount(host: HTMLElement) {
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
+      undersideFill.intensity = 1.1 * MathUtils.smoothstep(-Math.cos(controls.getPolarAngle()), 0, .82)
       renderer.render(scene, camera)
     })
   }

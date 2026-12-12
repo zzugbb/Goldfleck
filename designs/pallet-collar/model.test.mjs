@@ -77,9 +77,13 @@ test('围板箱：叉孔边界、长边轮道与底板上缘 45° 导角符合�
 
 test('围板箱：78 个钉帽沉在木面压窝内，三种钉长分别落入横板和支承块', () => {
   const heads = pallet.getObjectByName('PALLET_NAILS').children
+  const stamp = heads[0].material.normalMap
+  assert.ok(stamp?.isTexture)
   const counts = new Map([[40, 0], [70, 0], [90, 0]])
   const wood = pallet.children.filter(part => part.name !== 'PALLET_NAILS')
   for (const head of heads) {
+    assert.equal(head.material.normalMap, stamp)
+    assert.ok(head.geometry.hasAttribute('uv'))
     const position = head.getWorldPosition(new Vector3())
     const side = position.y > .1 ? 1 : -1
     const bounds = new Box3().setFromObject(head, true)
@@ -179,6 +183,43 @@ test('围板箱：铰片沿板端折回箱内，销轴在留出的转动空间�
           assert.ok(timber.distance > hits[0].distance + .003, hinge.name + ' pin-side clearance')
         }
       }
+    }
+  }
+})
+
+test('围板箱：锌晶沿同一片钢板延续到卷耳，两片铰翼分开取纹', () => {
+  // At the join the two surfaces share U. Removing the physical height
+  // from V lets us compare differently spaced rows along the 100 mm tile.
+  function join(mesh, wing) {
+    const { position, uv } = mesh.geometry.attributes
+    const samples = []
+    for (let i = 0; i < position.count; i++) {
+      const depth = wing ? -position.getX(i) : position.getZ(i)
+      const along = wing ? -position.getZ(i) : position.getX(i)
+      if (Math.abs(depth - .0046) < .000001 && along > .002 && along < .0033) {
+        samples.push([uv.getX(i), uv.getY(i) + position.getY(i) / .1])
+      }
+    }
+    return samples
+  }
+  for (const collar of collars) {
+    for (const hinge of collar.children.filter(node => node.name.startsWith('HINGE_'))) {
+      const metal = hinge.children.find(node => /pintle/i.test(node.name)).material
+      const stock = hinge.children.find(node => /leaf/i.test(node.name)).material
+      assert.ok(stock.map && stock.roughnessMap && stock !== metal)
+      const phases = []
+      for (const wing of [0, 1]) {
+        const joins = hinge.children.filter(node => node.material === stock)
+          .map(mesh => join(mesh, wing)).filter(samples => samples.length)
+        assert.equal(joins.length, 2, hinge.name + ' missing leaf or fingers at seam')
+        const [u, v] = joins[0][0]
+        for (const [sampleU, sampleV] of joins.flat()) {
+          close(sampleU, u, .00002)
+          close(sampleV, v, .00002)
+        }
+        phases.push([u, v])
+      }
+      assert.notDeepEqual(phases[0], phases[1])
     }
   }
 })

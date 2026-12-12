@@ -1,5 +1,5 @@
 """Two single-board pallet collars. Timber dimensions in metres, presswork in mm."""
-from math import cos, exp, pi, sin, tau
+from math import atan2, cos, exp, pi, sin, tau
 
 import bmesh
 import bpy
@@ -91,8 +91,17 @@ def drill(obj, holes):
     bpy.data.meshes.remove(cutter_mesh)
 
 
+def map_zinc(mesh, distances, wing):
+    """Use the same physical strip of stock on the stamped leaf and its rolled fingers."""
+    uv = mesh.uv_layers.new(name='Sheet mill finish')
+    for loop in mesh.loops:
+        i = loop.vertex_index
+        uv.data[loop.index].uv = (distances[i] / 100 + wing * .37,
+                                  mesh.vertices[i].co.z / .1 + wing * .23)
+
+
 def presswork(parent, wing, mats):
-    """A 1.25 mm sheet with two shallow rolled ribs and an integral, flared locating tab."""
+    """A 1.25 mm sheet with three shallow stiffening ribs and a flared locating tab."""
     # Each level is a profile across the wing. Below the board, the centre four
     # columns continue as a tapered tab. Its inner face is already outboard of
     # the lower wing by 1.75 mm where it crosses the stacked timber joint.
@@ -162,36 +171,49 @@ def presswork(parent, wing, mats):
     for polygon in leaf.data.polygons:
         polygon.use_smooth = True
     leaf.data.set_sharp_from_angle(angle=pi/4)
-    uv = leaf.data.uv_layers.new(name='Sheet mill finish')
-    for loop in leaf.data.loops:
-        point = leaf.data.vertices[loop.vertex_index].co
-        # Unfold the return into the same grain scale as the broad face.
-        across = point[wing] - point[1-wing] - INSET*.001
-        uv.data[loop.index].uv = (across / .1, point.z / .1)
+    # Unroll the 90 degree return around its mid-thickness radius. Distance
+    # zero is the seam where the rolled fingers continue from this leaf.
+    bend_x, bend_y = OUTER + PRESS_RADIUS, -INSET + PRESS_RADIUS
+    straight = -4.6 - bend_y
+    bend_radius = PRESS_RADIUS + SHEET / 2
+    distances = []
+    for vertex in leaf.data.vertices:
+        x, y = vertex.co[wing] * 1000, vertex.co[1-wing] * 1000
+        if x >= bend_x:
+            distance = straight + bend_radius * pi / 2 + x - bend_x
+        elif y >= bend_y:
+            distance = -4.6 - y
+        else:
+            distance = straight + bend_radius * atan2(bend_y-y, bend_x-x)
+        distances.append(distance)
+    map_zinc(leaf.data, distances, wing)
 
     # Alternating fingers are curled from the sheared end of the leaf. The
     # free edge leaves a visible longitudinal seam; the bore clears the pin.
-    vertices, faces = [], []
+    vertices, faces, distances = [], [], []
     for i in range(wing, 7, 2):
         lower, upper = 3.6 + i * 27, 3.6 + (i + 1) * 27 - .65
         start = len(vertices)
         rings = []
         for radius in (OUTER, BORE):
-            ring = [(radius, -4.6)]
+            ring = [(radius, -4.6, 0)]
             for step in range(21):
                 angle = (pi * 1.59) * step / 20
-                ring.append((cos(angle)*radius, sin(angle)*radius))
+                ring.append((cos(angle)*radius, sin(angle)*radius,
+                             -4.6 - angle * (BORE + SHEET/2)))
             rings.append(ring)
         section = rings[0] + list(reversed(rings[1]))
         count = len(section)
         for z in (lower, upper):
-            vertices.extend(local_point(a, b, z, wing) for a, b in section)
+            vertices.extend(local_point(a, b, z, wing) for a, b, _ in section)
+            distances.extend(s for _, _, s in section)
         faces += [tuple(range(start, start+count)), tuple(range(start+count, start+2*count))]
         for j in range(count):
             a, b = start+j, start+(j+1) % count
             faces.append((a, b, b+count, a+count))
-    fingers = make_mesh('Interleaved rolled hinge fingers', vertices, faces, mats['zinc'], smooth=True)
+    fingers = make_mesh('Interleaved rolled hinge fingers', vertices, faces, mats['zinc_sheet'], smooth=True)
     fingers.set_sharp_from_angle(angle=pi/4)
+    map_zinc(fingers, distances, wing)
     part(parent, fingers)
 
 

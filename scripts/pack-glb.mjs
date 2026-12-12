@@ -8,6 +8,7 @@ const meshopt = 'EXT_meshopt_compression'
 const instancing = 'EXT_mesh_gpu_instancing'
 const supportedExtensions = new Set([
   meshopt, instancing, 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength', 'KHR_materials_specular',
+  'KHR_texture_transform',
 ])
 const align = length => Math.ceil(length / 4) * 4
 

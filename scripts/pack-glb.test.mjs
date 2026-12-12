@@ -66,7 +66,7 @@ test('合并重复几何时保留动画、实例和内嵌图像的引用', () =>
   assert.deepEqual(packGlb(packed), packed)
 })
 
-test('Meshopt 压缩后可逐字节恢复顶点、索引顺序和内嵌图片', async () => {
+test('去重与 Meshopt 压缩保留纹理变换，解包后逐字节恢复几何和内嵌图片', async () => {
   const count = 128
   const positions = Buffer.alloc(count * 12)
   const indices = Buffer.alloc(count * 6)
@@ -80,8 +80,17 @@ test('Meshopt 压缩后可逐字节恢复顶点、索引顺序和内嵌图片', 
   }
   const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64')
   const binary = Buffer.concat([positions, indices, image, Buffer.alloc((4 - image.length % 4) % 4)])
-  const original = fixture({
+  const transform = 'KHR_texture_transform'
+  const material = {
+    pbrMetallicRoughness: {
+      baseColorTexture: { index: 0, extensions: { [transform]: { scale: [.5, .25], offset: [.1, .2] } } },
+    },
+    normalTexture: { index: 0, scale: .3, extensions: { [transform]: { scale: [8, 4], offset: [0, .5] } } },
+  }
+  const source = fixture({
     asset: { version: '2.0' },
+    extensionsUsed: [transform],
+    extensionsRequired: [transform],
     buffers: [{ byteLength: binary.length }],
     bufferViews: [
       { buffer: 0, byteOffset: 0, byteLength: positions.length, target: 34962 },
@@ -94,14 +103,16 @@ test('Meshopt 压缩后可逐字节恢复顶点、索引顺序和内嵌图片', 
     ],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
     nodes: [{ name: 'Mounting point', mesh: 0, extras: { anchor: true } }],
-    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    materials: [material],
     textures: [{ source: 0 }],
     images: [{ mimeType: 'image/png', bufferView: 2 }],
   }, binary)
+  const original = packGlb(source)
   const packed = await compressGeometry(original)
   assert.ok(packed.length < original.length)
   const { gltf, binary: compressed } = readGlb(packed)
-  assert.deepEqual(gltf.extensionsRequired, ['EXT_meshopt_compression'])
+  assert.deepEqual(gltf.extensionsRequired, [transform, 'EXT_meshopt_compression'])
+  assert.deepEqual(gltf.materials, [material])
   assert.equal(gltf.bufferViews[1].extensions.EXT_meshopt_compression.mode, 'INDICES')
   const texture = gltf.bufferViews[2]
   assert.equal(texture.buffer, 0)

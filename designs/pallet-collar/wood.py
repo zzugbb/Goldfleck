@@ -87,17 +87,26 @@ class Softwood:
         # shallow saw strokes only where the surface cuts across the fibres.
         saw = self.noise(x*300, y*345 + z*220, z*13) if ends > .1 else 0.
         tone += ends * (-6.2 + 5.6*saw)
-        return self.colour + tone[..., None]*[.91, 1.05, 1.14] - heart[..., None]*[.3, 4.4, 8.5]
+        colour = self.colour + tone[..., None]*[.91, 1.05, 1.14] - heart[..., None]*[.3, 4.4, 8.5]
+        roughness = .69 + ends*.15 - .032*latewood + .02*mottling - .001*dark_knot
+        return colour, roughness
 
 
-def roughness_image(directory, name, pixels):
-    # Red and blue are constant in this ORM map. Index the unique RGB triples
-    # exactly so the embedded PNG needs only one byte per pixel before deflate.
+def indexed_data_image(directory, name, pixels, filter_rows=False):
+    # These linear data maps use at most 256 distinct RGB triples.
+    # Index them exactly so the packed PNG retains each input byte.
     normalized = np.float32(np.clip(pixels / 255, 0, 1))
     rgb = np.uint8(normalized * np.float32(255) + np.float32(.5))
     palette, indices = np.unique(rgb.reshape(-1, 3), axis=0, return_inverse=True)
+    assert len(palette) <= 256, name
     h, w = pixels.shape[:2]
     rows = indices.reshape(h, w).astype('uint8')
+    filter_byte = b'\0'
+    if filter_rows:
+        # The PNG Sub predictor reduces correlation between neighbouring
+        # fibre and finish samples without changing any palette index.
+        rows[:, 1:] = np.diff(rows, axis=1)
+        filter_byte = b'\1'
 
     def chunk(tag, payload):
         return pack('>I', len(payload)) + tag + payload + pack('>I', crc32(tag + payload))
@@ -106,7 +115,7 @@ def roughness_image(directory, name, pixels):
     path.write_bytes(b'\x89PNG\r\n\x1a\n'
                      + chunk(b'IHDR', pack('>IIBBBBB', w, h, 8, 3, 0, 0, 0))
                      + chunk(b'PLTE', palette.tobytes())
-                     + chunk(b'IDAT', compress(b''.join(b'\0' + row.tobytes() for row in rows), 9))
+                     + chunk(b'IDAT', compress(b''.join(filter_byte + row.tobytes() for row in rows), 9))
                      + chunk(b'IEND', b''))
     image = bpy.data.images.load(str(path))
     image.name = name
@@ -180,13 +189,68 @@ def zinc_sheet(directory):
     packed[:, :, 1] = 255 * (.405 + .054 * shade - .023 * facet)
     packed[:, :, 2] = 255 * .72
     maps = mat.node_tree.nodes.new('ShaderNodeTexImage')
-    maps.image = roughness_image(directory, 'Zinc microfacet roughness and metallic', packed[::-1])
+    maps.image = indexed_data_image(directory, 'Zinc microfacet roughness and metallic', packed[::-1])
     channels = mat.node_tree.nodes.new('ShaderNodeSeparateColor')
     shader = mat.node_tree.nodes.get('Principled BSDF')
     mat.node_tree.links.new(maps.outputs['Color'], channels.inputs[0])
     mat.node_tree.links.new(channels.outputs['Green'], shader.inputs['Roughness'])
     mat.node_tree.links.new(channels.outputs['Blue'], shader.inputs['Metallic'])
     return mat
+
+
+def wood_finish(material, directory, atlas_width, atlas_height, roughness):
+    """A tangent-space fibre tile and a coarse cut-specific roughness atlas."""
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    shader = nodes.get('Principled BSDF')
+    h, w = roughness.shape
+    # Box-filter the finish map. Keep the original UV footprint at the top
+    # and right edges when its dimensions are not multiples of four.
+    reduced_h, reduced_w = (h+3)//4, (w+3)//4
+    rows = np.arange(reduced_h) * h // reduced_h
+    columns = np.arange(reduced_w) * w // reduced_w
+    summed = np.add.reduceat(np.add.reduceat(roughness.astype(np.uint32), rows, axis=0), columns, axis=1)
+    count = np.diff(np.r_[rows, h])[:, None] * np.diff(np.r_[columns, w])
+    packed = np.zeros((reduced_h, reduced_w, 3), dtype=np.uint8)
+    packed[:, :, 0] = 255
+    packed[:, :, 1] = np.rint(summed / count)
+    finish = nodes.new('ShaderNodeTexImage')
+    finish.image = indexed_data_image(directory, 'Wood cut finish', packed[::-1], filter_rows=True)
+    channels = nodes.new('ShaderNodeSeparateColor')
+    links.new(finish.outputs['Color'], channels.inputs[0])
+    links.new(channels.outputs['Green'], shader.inputs['Roughness'])
+    links.new(channels.outputs['Blue'], shader.inputs['Metallic'])
+
+    # A small periodic height field follows the length of the fibres. Heights
+    # are in millimetres, distinct from growth rings already in the base colour.
+    size, span_mm = 256, 80
+    rng = np.random.default_rng(5472)
+    y, x = np.indices((size, size))
+
+    def periodic_field(nx, ny):
+        gx, gy = x*nx/size, y*ny/size
+        ix, iy = gx.astype(int), gy.astype(int)
+        u, v = gx-ix, gy-iy
+        u, v = u*u*(3-2*u), v*v*(3-2*v)
+        lattice = rng.uniform(-1, 1, (ny, nx))
+        bottom = lattice[iy, ix]*(1-u) + lattice[iy, (ix+1)%nx]*u
+        top = lattice[(iy+1)%ny, ix]*(1-u) + lattice[(iy+1)%ny, (ix+1)%nx]*u
+        return bottom*(1-v) + top*v
+
+    height = .027*periodic_field(13, 98) + .014*periodic_field(26, 64) + .015*periodic_field(76, 66)
+    dx = (np.roll(height, 1, axis=1) - np.roll(height, -1, axis=1)) * size/(2*span_mm)
+    dy = (np.roll(height, 1, axis=0) - np.roll(height, -1, axis=0)) * size/(2*span_mm)
+    normals = np.stack((dx, dy, np.ones_like(dx)), axis=-1)
+    normals /= np.linalg.norm(normals, axis=-1, keepdims=True)
+    fibre = nodes.new('ShaderNodeTexImage')
+    fibre.image = indexed_data_image(directory, 'Fine wood fibres', (normals[::-1]+1)*127.5, filter_rows=True)
+    mapping = nodes.new('ShaderNodeMapping')
+    mapping.inputs['Scale'].default_value = (atlas_width/(.080*410), atlas_height/(.080*860), 1)
+    links.new(nodes.new('ShaderNodeTexCoord').outputs['UV'], mapping.inputs['Vector'])
+    links.new(mapping.outputs['Vector'], fibre.inputs['Vector'])
+    normal = nodes.new('ShaderNodeNormalMap')
+    links.new(fibre.outputs['Color'], normal.inputs['Color'])
+    links.new(normal.outputs['Normal'], shader.inputs['Normal'])
 
 
 class Timber:
@@ -281,18 +345,22 @@ class Timber:
 
         atlas = np.empty((atlas_height, atlas_width, 3), dtype=np.uint8)
         atlas[:] = (203, 174, 132)
+        roughness = np.full((atlas_height, atlas_width), 176, dtype=np.uint8)
         for left, bottom, chart in layout:
             width, height, timber, ends, plane, axis_u, axis_v, start, density, uv, loops, pixels = chart
             y, x = np.indices((height, width))
             s = (x-gutter)/density[0] + start[0]
             t = (y-gutter)/density[1] + start[1]
             xyz = plane + s[..., None]*axis_u + t[..., None]*axis_v
-            atlas[bottom:bottom+height, left:left+width] = np.uint8(np.clip(timber.sample(xyz, ends), 0, 255))
+            colour, finish = timber.sample(xyz, ends)
+            atlas[bottom:bottom+height, left:left+width] = np.uint8(np.clip(colour, 0, 255))
+            roughness[bottom:bottom+height, left:left+width] = np.rint(255*finish)
             uv_coords = (pixels + [left+gutter+.5, bottom+gutter+.5]) / [atlas_width, atlas_height]
             for li, coord in zip(loops, uv_coords):
                 uv.data[li].uv = coord
 
         material = baked_material(self.directory, 'Sawn and planed softwood', atlas, optimize_jpeg=True)
+        wood_finish(material, self.directory, atlas_width, atlas_height, roughness)
         for obj, _, _ in self.boards:
             obj.data.materials.clear()
             obj.data.materials.append(material)
