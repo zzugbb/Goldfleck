@@ -306,9 +306,15 @@ for (const [name, lo, paths] of [
   }
   part(name)
 }
-box(steel, 0, 1300, 0, door.leaf, 2588, door.thickness, 2)
+// The dark edge returns belong to each leaf. Keep them within the original
+// travelling envelope so the meeting line stays put at every opening.
+const returnWidth = 3
+const sheetWidth = door.leaf - 2 * returnWidth
+box(steel, 0, 1300, 0, sheetWidth, 2588, door.thickness, 1)
 for (const sign of sides) {
-  box(satin, sign * 231, 1300, 23.25, 10, 2578, 1, 0.3)
+  const edge = (sign * (sheetWidth + returnWidth)) / 2
+  box(rubber, edge, 1300, 0, returnWidth, 2586, door.thickness, 0.4)
+  box(satin, sign * (sheetWidth / 2 - 5), 1300, 23.25, 9, 2578, 1, 0.3)
   box(graphite, sign * 178, 2596, 0, 72, 8, 24, 1)
 }
 box(zinc, 0, 38, 23.5, 456, 55, 1)

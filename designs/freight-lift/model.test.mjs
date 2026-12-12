@@ -191,3 +191,28 @@ test('货梯 · 包装退到最外端仍由门厅地坪承托，齐门与后限�
     assert.equal(reading.touching, front > nearLeaf)
   }
 })
+
+test('货梯 · 门边收口随门扇移动，闭合不留缝，挡门时对齐包装两侧', () => {
+  for (const track of tracks) {
+    for (const sign of [-1, 1]) {
+      const leaf = part(track.id + (sign < 0 ? '_L' : '_R')).clone()
+      const openX = leaf.position.x
+      for (const opening of [0, 1040, 1800]) {
+        leaf.position.x = openX - (sign * track.travel * (1 - opening / 1800)) / 1000
+        leaf.updateMatrixWorld(true)
+        const edge = track.start + (track.travel * opening) / 1800
+        for (const y of [40, 1300, 2580]) {
+          const from = [sign * (edge - 25), y, track.z]
+          assert.equal(Math.abs(probe(leaf, from, [sign, 0, 0])[0]), edge)
+        }
+        for (const dir of [-1, 1]) {
+          const from = [sign * (edge + 1.5), 1300, track.z + dir * 50]
+          const ray = new Raycaster(new Vector3(...from).multiplyScalar(0.001), new Vector3(0, 0, -dir))
+          const hit = ray.intersectObject(leaf, true)[0]
+          assert.equal(hit.object.material.name, 'Black gasket')
+          assert.equal(mm(hit.point.z), track.z + dir * 23)
+        }
+      }
+    }
+  }
+})
