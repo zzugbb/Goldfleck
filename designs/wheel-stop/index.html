@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4ed">
+  <meta name="description" content="近看固定式橡胶挡轮器的反光嵌片与固定孔，调节车挡退距，核对轮胎、前保险杠与园区步道的关系。">
+  <link rel="stylesheet" href="./style.css">
+  <title>车挡 · 碎金</title>
+</head>
+<body>
+  <main class="sheet">
+    <nav class="topbar" aria-label="作品导航">
+      <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
+      <a class="jump" href="#model-download">模型下载 <span aria-hidden="true">↓</span></a>
+    </nav>
+    <header class="mast">
+      <div class="title"><h1>车挡</h1><span lang="en">Wheel Stop</span></div>
+      <p>轮胎抵住车挡时，车头给步道留了多少空间？</p>
+    </header>
+    <div class="bench">
+      <figure id="visual">
+        <div id="stage" data-state="loading" data-view="object">
+          <div id="scene" aria-busy="true"></div>
+          <p id="status" role="status">正在加载挡轮器…</p>
+        </div>
+        <figcaption>
+          <div class="view-heading">
+            <strong id="view-label" aria-live="polite" tabindex="-1">挡轮器单件</strong>
+            <span class="mouse-help">拖动旋转 · 滚轮缩放</span><span class="touch-help">单指旋转 · 双指缩放</span>
+          </div>
+          <div class="tools">
+            <button type="button" id="back-inspection" hidden>返回条目 ↓</button>
+            <button type="button" id="zoom-out" aria-label="缩小模型" disabled>−</button>
+            <button type="button" id="zoom-in" aria-label="放大模型" disabled>+</button>
+          </div>
+        </figcaption>
+      </figure>
+      <aside class="inspection" aria-label="车挡与车位">
+        <section class="view-menu" aria-labelledby="menu-title">
+          <h2 id="menu-title">查看位置</h2>
+          <div class="views" role="group" aria-label="模型观察角度">
+            <button type="button" data-view="object" aria-pressed="true">挡轮器单件</button>
+            <button type="button" data-view="fixing" aria-pressed="false">固定孔近景</button>
+            <button type="button" data-view="plan" aria-pressed="false">车位俯视</button>
+            <button type="button" data-view="side" aria-pressed="false">停车侧视</button>
+          </div>
+        </section>
+        <section id="part-details">
+          <h2>构件规格</h2>
+          <dl class="specs">
+            <div><dt>长 × 宽 × 高</dt><dd>1,650 × 150 × 100 <small>mm</small></dd></div>
+            <div><dt>固定点</dt><dd>4 <small>处</small></dd></div>
+          </dl>
+          <p class="detail" id="part-note">绕看再生橡胶本体、两端和黄色反光标。选择「停车侧视」可核对车头与步道。</p>
+        </section>
+        <section id="parking-details" hidden>
+          <h2>停车净宽</h2>
+          <div class="range-head">
+            <label for="setback">车挡中心至路缘</label>
+            <output id="setback-value" for="setback"></output>
+          </div>
+          <input id="setback" type="range" step="10" aria-describedby="parking-note">
+          <dl class="readings">
+            <div><dt>车头伸入步道</dt><dd><span id="intrusion"></span> <small>mm</small></dd></div>
+            <div class="clearance"><dt>步道剩余净宽</dt><dd><strong id="clear-width"></strong> <small>m</small></dd></div>
+          </dl>
+          <p class="detail" id="parking-note"></p>
+        </section>
+      </aside>
+    </div>
+    <section id="model-download" class="download" aria-labelledby="download-title">
+      <div><h2 id="download-title">单件模型</h2><p>米制 GLB · 安装面中心为原点 · Y 轴朝上</p></div>
+      <a href="./wheel-stop.glb" download="wheel-stop.glb">下载挡轮器 <span aria-hidden="true">↓</span></a>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

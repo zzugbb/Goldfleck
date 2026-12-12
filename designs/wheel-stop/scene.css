@@ -1,0 +1,56 @@
+.scene-measure {
+  position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 5px));
+  padding: 3px 7px;
+  color: #264e43;
+  background: rgba(248, 247, 237, 0.95);
+  border: 1px solid rgba(70, 94, 77, 0.35);
+  font:
+    600 clamp(10px, 1.2vw, 13px)/1.4 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
+}
+.scene-contact {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  color: #644b16;
+}
+.scene-contact::before {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: #e8b54d;
+  border: 1.5px solid white;
+  box-shadow: 0 0 0 1px #7f612d;
+}
+.scene-contact::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: -2px;
+  width: 26px;
+  border-top: 1px solid #89661d;
+  transform-origin: 0 0;
+  transform: rotate(125deg);
+}
+.scene-contact span {
+  position: absolute;
+  top: 24px;
+  right: 16px;
+  white-space: nowrap;
+  padding: 1px 5px;
+  color: #624b1c;
+  border: 1px solid #b09a68;
+  background: #f7f3e6;
+  font:
+    600 clamp(10px, 1.1vw, 12px)/1.45 system-ui,
+    sans-serif;
+}

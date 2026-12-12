@@ -1,0 +1,93 @@
+:root {
+  color-scheme: light;
+  --ink: #23251f;
+  --muted: #55594e;
+  --line: #c6c6b9;
+  --paper: #f6f4ed;
+  --signal: #efc147;
+  --serif: "Songti SC", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+  font: 16px/1.55 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, figure, h1, h2, p, dl, dd { margin: 0; }
+[hidden] { display: none !important; }
+a, button { color: inherit; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid #775114; outline-offset: 3px; }
+.sheet { max-width: 1470px; margin: auto; padding: 15px clamp(15px,4.4vw,65px) 35px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.jump { display: inline-flex; align-items: center; gap: 9px; min-height: 43px; font-size: .86rem; text-decoration: none; }
+.jump:hover { text-decoration: underline; }
+.mast { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 7px 20px; padding: clamp(18px,2.5vw,36px) 0 clamp(15px,2.2vw,31px); }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px clamp(12px,1.35vw,21px); }
+h1 { font: 700 clamp(3.35rem,6vw,5.8rem)/1 var(--serif); letter-spacing: -.065em; }
+.title span { font: italic 400 clamp(1.35rem,2.3vw,2rem)/1.15 Georgia, serif; letter-spacing: -.04em; color: #585c50; }
+.mast p { margin-bottom: 3px; font-size: .96rem; color: var(--muted); }
+.bench { display: grid; align-items: start; grid-template-columns: minmax(0,1fr) clamp(260px,24vw,336px); gap: clamp(20px,2.75vw,41px); }
+#visual { min-width: 0; scroll-margin-top: 10px; }
+#stage { position: relative; isolation: isolate; overflow: clip; height: clamp(380px,37.8vw,555px); background: radial-gradient(ellipse at 48% 32%,#f2efe5,#e1ded0 80%,#d6d2c4); border: 1px solid var(--line); }
+#scene, #scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene canvas { display: block; touch-action: none; }
+#scene canvas:focus-visible { outline-offset: -4px; }
+#status { position: absolute; inset: auto auto 12px 12px; max-width: calc(100% - 24px); background: var(--paper); padding: 6px 10px; font-size: .83rem; border: 1px solid var(--line); }
+#stage[data-state="unavailable"] { background: url("./cover.jpg") center/contain no-repeat #e7e4d9; }
+figcaption { display: flex; align-items: center; justify-content: space-between; gap: 5px 10px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.view-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 12px; }
+#view-label { font-size: .9rem; }
+.view-heading span { color: var(--muted); font-size: .77rem; }
+.touch-help { display: none; }
+.tools { display: flex; flex-shrink: 0; }
+.tools button { min-width: 42px; min-height: 42px; padding: 0 9px; font-size: 1.08rem; border: 0; background: transparent; }
+.tools button:hover:not(:disabled) { background: #e5e2d7; }
+.tools #back-inspection { font-size: .77rem; }
+.inspection { border-top: 2px solid var(--ink); }
+h2 { font: 650 1.47rem/1.24 var(--serif); }
+.view-menu { padding-top: 15px; }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 13px 0 21px; }
+.views button { border: 1px solid var(--line); min-height: 45px; background: transparent; font-size: .90rem; padding: 4px 7px; }
+.views button:hover { background: #e9e5d7; }
+.views button[aria-pressed="true"] { background: var(--ink); color: #ffebaf; border-color: var(--ink); }
+#part-details, #parking-details { border-top: 1px solid var(--line); padding-top: 14px; }
+.specs, .readings { margin-top: 11px; }
+.specs div, .readings div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 9px 0; border-bottom: 1px solid #d6d4c8; }
+dt, .range-head label { color: var(--muted); font-size: .85rem; }
+dd { white-space: nowrap; font-size: .99rem; font-variant-numeric: tabular-nums; }
+dd small { font-size: .75rem; color: var(--muted); }
+.detail { margin-top: 13px; font-size: .85rem; color: var(--muted); line-height: 1.7; }
+.range-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.range-head output { font-variant-numeric: tabular-nums; font-weight: 650; }
+#setback { display: block; margin: 3px 0 0; width: 100%; min-height: 32px; accent-color: #956e13; cursor: pointer; }
+.readings { margin-top: 0; }
+.clearance dd { padding: 0 .3em; background: #f7e5ad; }
+.clearance strong { font-size: 1.36rem; font-weight: 650; }
+.download { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; margin-top: clamp(24px,3.5vw,47px); padding: 18px 0 0; border-top: 2px solid var(--ink); scroll-margin-top: 12px; }
+.download p { color: var(--muted); margin-top: 5px; font-size: .84rem; }
+.download a { min-height: 45px; padding: 9px 17px; display: inline-flex; align-items: center; gap: 24px; background: var(--signal); color: #28261c; text-decoration: none; font-weight: 650; font-size: .88rem; }
+.download a:hover { background: #e7b637; }
+@media (pointer: coarse) {
+  .view-heading .mouse-help { display: none; }
+  .view-heading .touch-help { display: inline; }
+  .tools button, #setback { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  .sheet { padding-top: 6px; }
+  .mast { display: block; padding: 18px 0 14px; }
+  .mast p { margin-top: 8px; font-size: .88rem; }
+  .bench { grid-template-columns: 1fr; gap: 14px; }
+  #stage { height: clamp(255px,76vw,416px); }
+  .inspection { display: contents; }
+  #parking-details { grid-row: 2; }
+  .view-menu { border-top: 1px solid var(--line); padding-top: 13px; }
+  .views { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 0; }
+  .views button { font-size: .82rem; padding-inline: 3px; }
+  .view-heading { display: grid; }
+  h2 { font-size: 1.29rem; }
+}
+@media (max-width: 365px) {
+  .views { grid-template-columns: 1fr 1fr; }
+  .tools button { min-width: 39px; }
+}
