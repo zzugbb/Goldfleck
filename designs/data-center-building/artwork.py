@@ -1,8 +1,28 @@
-"""Draw the replaceable building and doorway sign faces."""
+"""Draw the replaceable sign faces and the shallow folded cladding finish."""
 import argparse
+from math import cos, hypot, pi, sin
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+
+
+def cladding_profile(folder):
+    # Sample one smooth 0.8 mm swage over an 80 mm repeat. The RGB values
+    # encode its surface normal so all elevations respond to the actual light.
+    width = 128
+    row = []
+    for column in range(width):
+        offset = ((column + .5) / width - .5) * .080
+        if abs(offset) < .009:
+            phase = pi * offset / .009
+            slope = .0008 / .009 * (1 + cos(phase)) * pi / 2 * sin(phase)
+        else:
+            slope = 0
+        length = hypot(slope, 1)
+        row.append((round(127.5 * (1 - slope / length)), 128, round(127.5 * (1 + 1 / length))))
+    texture = Image.new('RGB', (width, 4))
+    texture.putdata(row * 4)
+    texture.save(folder / 'cladding-normal.png', optimize=True)
 
 
 def fascia(folder, font, label):
@@ -31,6 +51,7 @@ if __name__ == '__main__':
     cli.add_argument('--label', default='B')
     config = cli.parse_args()
     config.out.mkdir(parents=True, exist_ok=True)
+    cladding_profile(config.out)
     fascia(config.out, config.font, config.label)
     entry(config.out, config.font, 'walk', '人行入口', 'PEDESTRIAN', '#26453d')
     entry(config.out, config.font, 'service', '设备入口', 'EQUIPMENT', '#545043')

@@ -19,8 +19,15 @@ def panel_band(root, extent, lower, upper, openings, mats, primary, seed):
         for before, after in zip(breaks, breaks[1:]):
             left, right = before[1], after[0]
             if right - left > .001:
-                box('Insulated wall core', root, ((left + right) / 2, .175, center),
-                    (right - left, .247, z1 - z0), mats['lining'], .004)
+                # The exposed joint has a recessed weather seal; the inside face
+                # of the same insulated assembly retains its room-side lining.
+                core = folded_run('Insulated wall core',root,left,right,
+                                  [(.016,z0),(.2985,z0),(.2985,z1),(.016,z1)],mats['lining'],
+                                  left == -extent/2,right == extent/2,.003)
+                core.data.materials.append(mats['seal'])
+                for face in core.data.polygons:
+                    if face.normal.y < -.99:
+                        face.material_index = 1
 
     # Start every full-height sheet on the same grid. Cut the jamb, sill and
     # head only into sheets that actually touch the opening.
@@ -58,7 +65,36 @@ def panel_band(root, extent, lower, upper, openings, mats, primary, seed):
                     faces.append((front[end],front[edge],back[edge],back[end]))
     for paint,(vertices,faces) in zip(primary,courses):
         if vertices:
-            bevel(mesh('Folded external panels',root,vertices,faces,paint),.004)
+            bevel(mesh('Folded external panels',root,vertices,faces,paint,uv_scale=.080),.004)
+
+
+def folded_run(name, root, left, right, section, mat, mitre_left, mitre_right, radius, uv=None):
+    """Extrude a counter-clockwise depth/height section, with optional 45° ends."""
+    n = len(section)
+    vertices = [(left + (depth if mitre_left else 0), depth, z) for depth,z in section]
+    vertices.extend((right - (depth if mitre_right else 0), depth, z) for depth,z in section)
+    faces = [tuple(reversed(range(n))), tuple(range(n,2*n))]
+    faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
+    return bevel(mesh(name,root,vertices,faces,mat,uv_scale=uv),radius)
+
+
+def drip(root,name,left,right,top,reach,mat,mitre_left,mitre_right):
+    # From the downturned nose to the upturned edge behind the wall sheet.
+    section = [(-reach,top-.043),(-reach+.006,top-.043),(-reach+.006,top-.020),
+               (.013,top-.005),(.013,top+.012),(.007,top+.012),
+               (.007,top),(-reach,top-.015)]
+    folded_run(name,root,left,right,section,mat,mitre_left,mitre_right,.0018)
+
+
+def corner_cover(root, end, bottom, top, mat):
+    # One sheet turns around the corner, with both returns tucked over the panels.
+    profile = [(-.122,-.006),(.006,-.006),(.006,.122),(-.001,.122),
+               (-.001,.001),(-.122,.001)]
+    vertices = [(end+x,y,z) for z in (bottom,top) for x,y in profile]
+    n = len(profile)
+    faces = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+    faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
+    bevel(mesh('Folded corner cover',root,vertices,faces,mat),.002)
 
 
 def base_trim(root, span, apertures, mats):
@@ -68,11 +104,17 @@ def base_trim(root, span, apertures, mats):
         left, right = a[1], b[0]
         count = ceil((right - left) / 3.9)
         width = (right - left) / count
+        at_left = left == -span/2
+        at_right = right == span/2
+        # The backing seals the vertical joints between the precast pieces.
+        folded_run('Plinth joint backing',root,left,right,
+                   [(-.058,.184),(.018,.184),(.018,.566),(-.058,.566)],
+                   mats['seal'],at_left,at_right,.002)
         for index in range(count):
-            x = left + (index + .5) * width
-            box('Precast wall plinth', root, (x, -.014, .375), (width - .022, .104, .39), mats['concrete'], .014, 1.3)
-        box('Folded plinth drip', root, ((left + right) / 2, -.043, .583),
-            (right - left - .018, .108, .034), mats['metal'], .004)
+            folded_run('Precast wall plinth',root,left+index*width+.006,left+(index+1)*width-.006,
+                       [(-.066,.18),(.038,.18),(.038,.57),(-.066,.57)], mats['concrete'],
+                       at_left and index==0, at_right and index==count-1,.006,1.3)
+        drip(root,'Folded plinth drip',left,right,.590,.086,mats['metal'],at_left,at_right)
 
 
 def framed_screen(root, x, lower, width, height, mats):
@@ -143,6 +185,9 @@ def pedestrian(root, width, height, mats, art):
             box('Door stile', leaf, (at, 0, height/2), (.058, .069, height - .023), mats['trim'], .006)
         for at, deep in ((.132,.253), (height - .043,.070)):
             box('Door kick plate and head rail', leaf, (0, 0, at), (width/2 - .012, .069, deep), mats['trim'], .006)
+        box('Door bottom sweep',leaf,(0,.001,.005),(width/2+.004,.020,.011),mats['seal'],.001)
+        if side == 1:
+            box('Meeting stile overlap seal',leaf,(-x,.008,height/2),(.023,.015,height-.005),mats['seal'],.0015)
         glass = box('Laminated entry door glass', leaf, (0, .007, (height + .20)/2),
                     (width/2 - .105, .018, height - .284), mats['glass'], .004)
         glass['noShadow'] = True
@@ -166,6 +211,10 @@ def pedestrian(root, width, height, mats, art):
                    (-.019,.010),(.019,.010),(.021,.008),(.022,.010),(.045,.010))]
             revolved('Hinge pivot',leaf,(hinge_x,-.043),pin,
                      mats['stainless'],sides=12)
+    box('Door head compression seal',root,(0,.102,height-.004),(width,.018,.018),mats['seal'],.002)
+    for side in (-1,1):
+        box('Door jamb compression seal',root,(side*(width/2-.003),.100,height/2),
+            (.014,.016,height-.004),mats['seal'],.002)
 
     box('Cantilevered canopy deck', root, (-.07, -.721, 2.831), (3.76, 1.56, .134), mats['metal'], .022)
     box('Canopy leading drip edge', root, (-.07, -1.507, 2.798), (3.77, .061, .133), mats['trim'], .01)
@@ -202,16 +251,25 @@ def service(root, width, height, mats, art):
     count = round((height-curtain_base)/.095)
     pitch = (height-curtain_base)/count
     # Each interlocking slat has a folded crown and return, visible from both sides.
-    for i in range(count):
-        z = curtain_base+i*pitch
-        section = [(.025,0),(.014,.009),(.014,.026),(.040,pitch-.018),
-                   (.042,pitch),(.052,pitch),(.050,pitch-.023),(.024,.022),(.024,.013),(.035,.008)]
-        vertices = [(x,y,z+rise) for x in (-width/2-.046,width/2+.046) for y,rise in section]
-        n = len(section)
-        # Section runs clockwise as seen from +X, so its normals point to -X.
-        faces = [tuple(range(n)),tuple(reversed(range(n,2*n)))]
-        faces.extend(((j+1)%n,j,n+j,n+(j+1)%n) for j in range(n))
-        mesh('Interlocking shutter slat',root,vertices,faces,mats['shutter'])
+    # The bottom tongue of the next slat sits inside this slat's top return.
+    # The folded edges overlap in depth and retain room for articulation.
+    section = [(.022,.013),(.017,.021),(.018,.027),(.037,pitch-.021),
+               (.038,pitch-.012),(.033,pitch-.012),(.033,pitch-.008),
+               (.049,pitch-.008),(.049,pitch+.003),(.034,pitch+.003),
+               (.034,pitch+.006),(.053,pitch+.006),(.053,pitch-.012),
+               (.042,pitch-.015),(.041,pitch-.022),(.022,.026),(.021,.022),
+               (.025,.016),(.035,.001),(.045,.001),(.045,-.003),(.033,-.003)]
+    vertices = [(x,y,rise) for x in (-width/2-.046,width/2+.046) for y,rise in section]
+    n = len(section)
+    # Section runs clockwise as seen from +X, so its normals point to -X.
+    faces = [tuple(range(n)),tuple(reversed(range(n,2*n)))]
+    faces.extend(((j+1)%n,j,n+j,n+(j+1)%n) for j in range(n))
+    slat = bevel(mesh('Interlocking shutter slat',root,vertices,faces,mats['shutter']),.0008)
+    slat.location.z = curtain_base
+    for i in range(1,count):
+        copy = slat.copy()
+        slat.users_collection[0].objects.link(copy)
+        copy.location.z = curtain_base+i*pitch
     box('Shutter aluminum bottom bar',root,(0,.041,bottom+seal_height+bar_height/2),
         (width+.088,.091,bar_height),mats['metal'],.006)
     box('Shutter lower seal',root,(0,.041,bottom+seal_height/2),
@@ -240,7 +298,7 @@ def envelope(ground, upper, config, mats, art):
     foot, upper_level = config['levels']
     walk, equipment = (config['entries'][name] for name in ('walk','service'))
     faces = [
-        ('SOUTH', (0,-depth/2,0), 0, width, -13.9, [(-11.2, 3.45, 6.26, 7.86), (-7.26, 3.45, 6.26, 7.86)], [], walk),
+        ('SOUTH', (0,-depth/2,0), 0, width, -14.07, [(-11.2, 3.45, 6.26, 7.86), (-7.26, 3.45, 6.26, 7.86)], [], walk),
         ('EAST', (width/2,0,0), pi/2, depth, None, [], [(2.61, 3.26, 6.53, 7.99)], equipment),
         ('NORTH', (0,depth/2,0), pi, width, None, [], [(-7.25, 3.52, 5.88, 7.50), (2.55, 3.52, 5.88, 7.50), (.30, 2.78, 1.43, 2.62)], None),
         ('WEST', (-width/2,0,0), -pi/2, depth, None, [], [(-3.45, 2.7, 6.48, 7.65)], None),
@@ -263,14 +321,14 @@ def envelope(ground, upper, config, mats, art):
         panel_band(lower_wall,span,foot,upper_level-.22,size,mats,mats['plating'],index)
         panel_band(upper_wall,span,upper_level-.22,height-.24,size,mats,mats['plating'],index+2)
         base_trim(lower_wall,span,size,mats)
-        box('Recessed inter-storey flashing', upper_wall, (0,-.015,upper_level), (span-.026,.102,.061), mats['metal'], .006)
+        joint = upper_level-.22
+        drip(upper_wall,'Inter-storey drip flashing',-span/2,span/2,joint+.016,.055,mats['metal'],True,True)
         for x, span_w, lower, higher in vents:
             framed_screen(upper_wall if lower > upper_level else lower_wall, x, lower, span_w, higher-lower, mats)
         for x, span_w, lower, higher in glazing:
             high_window(upper_wall, x, (lower+higher)/2, span_w,higher-lower,mats)
-        for x in (-span/2+.050,span/2-.050):
-            box('Folded corner cover · lower', lower_wall, (x,-.006,2.77), (.115,.109,4.40), mats['metal'], .011)
-            box('Folded corner cover · upper', upper_wall, (x,-.006,7.70), (.115,.109,5.31), mats['metal'], .011)
+        corner_cover(lower_wall,span/2,.567,joint,mats['metal'])
+        corner_cover(upper_wall,span/2,joint,height-.242,mats['metal'])
         if fascia is not None:
             box('Visitor bay accent panel', upper_wall, (fascia,-.046,7.59), (2.17,.108,5.15), mats['accent'], .022)
             face=group('Replaceable building identification',upper_wall,(0,-.099,0))

@@ -1,7 +1,9 @@
 """Structural floor groups and the removable roof assembly."""
-from math import hypot
+from math import ceil, cos, hypot, pi, sin, tan, tau
 
-from geometry import bevel, box, group, mesh, punch, tube
+from mathutils import Quaternion, Vector
+
+from geometry import bevel, box, group, instance, mesh, punch, revolved, sweep, tube
 from parts import tile_field
 
 
@@ -50,6 +52,35 @@ def floors(ground, upper, config, mats):
     access_ladder(upper,second,config['size'][1],mats)
 
 
+def bent_rail(name, parent, points, plane_normal, radius, mat):
+    """Sweep a round rail in one plane, rounding each corner on its centreline."""
+    points = [Vector(point) for point in points]
+    directions = [(b-a).normalized() for a,b in zip(points, points[1:])]
+    stations = [(points[0], directions[0])]
+    for i, corner in enumerate(points[1:-1], 1):
+        incoming, outgoing = directions[i-1], directions[i]
+        angle = incoming.angle(outgoing)
+        if angle < .001:
+            continue
+        # Shorten the radius on short returns so two neighbouring arcs can meet.
+        trim = min(.072*tan(angle/2), (corner-points[i-1]).length*.45, (points[i+1]-corner).length*.45)
+        axis = incoming.cross(outgoing).normalized()
+        start = corner - incoming*trim
+        center = start + axis.cross(incoming)*(trim/tan(angle/2))
+        steps = max(2, ceil(angle/(pi/12)))
+        for step in range(steps+1):
+            rotation = Quaternion(axis, angle*step/steps)
+            stations.append((center + rotation @ (start-center), rotation @ incoming))
+    stations.append((points[-1], directions[-1]))
+
+    across = Vector(plane_normal)
+    rings = []
+    for point, tangent in stations:
+        radial = tangent.cross(across)
+        rings.append([point + radius*(across*cos(j*tau/12) + radial*sin(j*tau/12)) for j in range(12)])
+    return sweep(name, parent, rings, mat, smooth=True)
+
+
 def stairs(ground,upper,grade,second,mats):
     stair = group('GROUND_STAIR',ground)
     rise = (second-grade)/30
@@ -84,6 +115,7 @@ def stairs(ground,upper,grade,second,mats):
                 top = z0+step*rise
                 box('Stair rail stanchion',stair,(x,post_y(step),top+.47),
                     (.041,.041,.944),mats['metal'],.004)
+            rails = []
             for h in (.48,.94):
                 points=[(x,post_y(step),z0+step*rise+h) for step in (1,14)]
                 # At the turn the outside rails bend onto the landing; the inside
@@ -94,7 +126,12 @@ def stairs(ground,upper,grade,second,mats):
                     points = [(x,back-.055,landing+h),(x,turn,landing+h)]+points
                 if center > -12:
                     points.extend([(x,start,second+h),(x,start-.17,second+h)])
-                tube('Stair flight rail',stair,points,[.023]*len(points),mats['trim'],sides=10)
+                rails.append(points)
+            if center > -12:
+                # The handrail returns to the midrail at the upper landing.
+                rails = [rails[1]+rails[0][::-1]]
+            for points in rails:
+                bent_rail('Stair flight rail',stair,points,(1,0,0),.023,mats['trim'])
     for x in (-13.46,-11.28):
         box('Turn landing guard post',stair,(x,back-.055,landing+.47),(.045,.045,.944),mats['metal'],.004)
     for h in (.48,.94):
@@ -111,8 +148,8 @@ def stairs(ground,upper,grade,second,mats):
     for x,y in sorted(post_points):
         box('Stairwell guard stanchion',upper,(x,y,second+.52),(.05,.05,1.044),mats['metal'],.004)
     for h in (.49,1.04):
-        tube('Stairwell guard rail',upper,[(x,y,second+h) for x,y in perimeter],
-             [.024]*len(perimeter),mats['trim'],sides=10)
+        bent_rail('Stairwell guard rail',upper,[(x,y,second+h) for x,y in perimeter],
+                  (0,0,1),.024,mats['trim'])
 
 
 def stringer(root,x,y0,sign,z0,rise,pitch,landing_depth,mats):
@@ -141,7 +178,7 @@ def stringer(root,x,y0,sign,z0,rise,pitch,landing_depth,mats):
 
 
 # The hatch sits behind the stair opening, directly above the accessible upper floor.
-HATCH_X, HATCH_Y = -12.38, 8.73
+HATCH_X, HATCH_Y = -12.38, 8.55
 COWL_CENTERS = (-4.70,3.70)
 SCUPPERS = (-9.40,9.40)
 PIPE_OFFSET = .186
@@ -159,9 +196,12 @@ def access_ladder(upper,second,height,mats):
             box('Ladder wall bracket',root,(x,(y+9.315)/2,z),(.046,9.315-y,.059),mats['trim'],.005)
             box('Ladder bracket wall plate',root,(x,9.305,z),(.105,.023,.144),mats['metal'],.003)
     pitch = (top-second-.21)/17
-    for i in range(1,18):
-        z = second+i*pitch
-        box('Fixed ladder rung',root,(HATCH_X,y-.017,z),(.537,.047,.032),mats['stainless'],.005)
+    rung = box('Fixed ladder rung',root,(0,0,0),(.537,.047,.032),mats['stainless'],.005)
+    rung.location = (HATCH_X,y-.017,second+pitch)
+    for i in range(2,18):
+        copy = rung.copy()
+        rung.users_collection[0].objects.link(copy)
+        copy.location.z = second+i*pitch
 
 
 def roof_height(height,x,y):
@@ -231,9 +271,13 @@ def roof(root, config, mats):
     # Wrap the wall core all the way to the roof membrane. Copings lap both
     # faces; the two end caps fit between full-length side caps at the corners.
     wall=.336
+    # The cladding ends partway up the parapet. Set the backing behind its
+    # outside face, keeping the membrane on the original inside line.
+    setback=.018
+    depth_of_backing=wall-setback
     cap=.399
     inside=.366
-    axis=wall/2
+    axis=(wall+setback)/2
     top=height-.044
     bottom=height-.505
     def backing(name,at,size,inner):
@@ -244,36 +288,72 @@ def roof(root, config, mats):
                 face.material_index=1
     for side in (-1,1):
         x=side*(rail-axis)
-        backing('Side parapet backing',(x,0,(top+bottom)/2),(wall,depth,top-bottom),(-side,0,0))
+        backing('Side parapet backing',(x,0,(top+bottom)/2),
+                (depth_of_backing,depth-2*setback,top-bottom),(-side,0,0))
         box('Side parapet coping',root,(side*(rail-inside+cap/2),0,height-.036),
             (cap,depth+.066,.072),mats['trim'],.006)
     backing('Front parapet and membrane upstand',(0,-outer+axis,(top+bottom)/2),
-            (width-2*wall,wall,top-bottom),(0,1,0))
+            (width-2*wall,depth_of_backing,top-bottom),(0,1,0))
     for name,side in (('Front coping with drip fold',-1),('North coping',1)):
         box(name,root,(0,side*(outer-inside+cap/2),height-.036),
             (width-2*inside,cap,.072),mats['trim'],.006)
     for lo,hi in ((-rail+wall,-9.59),(-9.21,9.21),(9.59,rail-wall)):
         backing('North parapet return',((lo+hi)/2,outer-axis,(top+bottom)/2),
-                (hi-lo,wall,top-bottom),(0,-1,0))
+                (hi-lo,depth_of_backing,top-bottom),(0,-1,0))
     for x in SCUPPERS:
         scupper(root,x,outer,height,mats)
-    for x in COWL_CENTERS:
-        cowl(root,x,.49,roof_height(height,x,.49),mats)
-    z=roof_height(height,HATCH_X,HATCH_Y)
-    curb(root,'Raised roof access hatch frame',HATCH_X,HATCH_Y,(1.22,1.08),(1.06,.92),z-.023,z+.196,mats['metal'])
-    curb(root,'Hatch compression gasket',HATCH_X,HATCH_Y,(1.197,1.055),(1.09,.95),z+.193,z+.209,mats['seal'])
-    box('Roof access hatch lid',root,(HATCH_X,HATCH_Y,z+.243),(1.28,1.14,.075),mats['trim'],.015)
-    for x in (HATCH_X-.38,HATCH_X+.38):
-        box('Hatch hinge leaf',root,(x,HATCH_Y+.515,z+.285),(.093,.115,.012),mats['metal'],.003)
-        tube('Hatch hinge barrel',root,[(x-.058,HATCH_Y+.571,z+.26),(x+.058,HATCH_Y+.571,z+.26)],
-             [.024,.024],mats['stainless'],sides=10)
-    tube('Hatch lifting handle',root,[(HATCH_X-.093,HATCH_Y-.398,z+.277),(HATCH_X-.093,HATCH_Y-.398,z+.333),
-         (HATCH_X+.093,HATCH_Y-.398,z+.333),(HATCH_X+.093,HATCH_Y-.398,z+.277)],
-         [.013]*4,mats['stainless'],sides=10)
+    first, second = COWL_CENTERS
+    first_cowl = group('Roof exhaust cowl',root,(first,.49,roof_height(height,first,.49)))
+    cowl(first_cowl,0,0,0,mats)
+    instance(first_cowl,root,'Roof exhaust cowl',(second,.49,roof_height(height,second,.49)))
+    access_hatch(root,roof_height(height,HATCH_X,HATCH_Y),mats)
+
+
+def access_hatch(root,z,mats):
+    # The inner flashing laps 6 mm over each cut edge of the structural deck.
+    curb(root,'Raised roof access hatch frame',HATCH_X,HATCH_Y,(1.22,1.08),(1.048,.908),
+         z-.023,z+.196,mats['metal'])
+    curb(root,'Hatch compression gasket',HATCH_X,HATCH_Y,(1.197,1.055),(1.09,.95),
+         z+.193,z+.209,mats['seal'])
+    # Both pintles share an axis on the side opposite the ladder. Only the cover,
+    # its centre knuckles and its operating handles rotate about this line.
+    hinge=group('HATCH_HINGE_AXIS',root,(HATCH_X,HATCH_Y-.596,z+.265))
+    lid=group('HATCH_COVER',hinge)
+    box('Roof access hatch lid',lid,(0,.596,-.022),(1.28,1.14,.075),mats['trim'],.015)
+
+    def knuckle(name,parent,x,length):
+        left,right=x-length/2,x+length/2
+        sleeve=tube(name,parent,[(left,0,0),(right,0,0)],[.021,.021],mats['metal'],sides=20)
+        bore=tube('Temporary hinge bore',parent,[(left-.005,0,0),(right+.005,0,0)],
+                  [.0082,.0082],mats['metal'],sides=20)
+        punch(sleeve,bore)
+
+    for x in (-.38,.38):
+        knuckle('Hatch cover knuckle',lid,x,.058)
+        box('Hatch cover hinge strap',lid,(x,.073,.018),(.056,.146,.012),mats['metal'],.003)
+        for ear in (x-.047,x+.047):
+            knuckle('Hatch fixed knuckle',hinge,ear,.030)
+            box('Hatch hinge ear',hinge,(ear,0,-.064),(.029,.018,.107),mats['metal'],.003)
+            box('Hatch hinge curb foot',hinge,(ear,.028,-.112),(.031,.075,.016),mats['metal'],.002)
+        # Formed ends retain the pin outside the two fixed knuckles.
+        pin_profile=[(-.067,.010),(-.064,.010),(-.063,.0075),(.063,.0075),(.064,.010),(.067,.010)]
+        tube('Hatch continuous hinge pin',hinge,[(x+offset,0,0) for offset,_ in pin_profile],
+             [radius for _,radius in pin_profile],mats['stainless'],sides=20)
+        for seat in (.067,.112):
+            revolved('Hatch strap rivet',lid,(x,seat),[(.021,.004),(.024,.007),(.027,.006),(.028,.003)],
+                     mats['stainless'],sides=12)
+
+    # The interior and exterior controls share the spindle through the insulated lid.
+    x,y=.15,.982
+    box('Hatch latch case',lid,(x,y,-.084),(.106,.106,.055),mats['metal'],.006)
+    box('Hatch handle escutcheon',lid,(x,y,.019),(.081,.078,.009),mats['metal'],.007)
+    tube('Hatch handle spindle',lid,[(x,y,-.130),(x,y,.044)],[.010,.010],mats['stainless'],sides=16)
+    for elevation in (-.129,.044):
+        box('Hatch turn handle',lid,(x+.046,y,elevation),(.128,.024,.017),mats['stainless'],.006)
 
 
 def cowl(root,x,y,z,mats):
-    curb(root,'Flashed roof curb',x,y,(4.18,1.33),(3.64,.86),z-.025,z+.148,mats['metal'])
+    curb(root,'Flashed roof curb',x,y,(4.18,1.33),(3.628,.848),z-.025,z+.148,mats['metal'])
     for side in (-1,1):
         box('Cowl end cheek',root,(x+side*1.932,y,z+.291),(.064,1.07,.31),mats['vent'],.009)
     box('Roof extract cowl folded top',root,(x,y,z+.471),(4.01,1.19,.09),mats['trim'],.014)

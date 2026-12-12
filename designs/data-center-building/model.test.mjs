@@ -189,3 +189,66 @@ test('机房楼：屋面风罩与检修口实际穿过楼板，检修梯落在�
   close(ladder.min.y, layout.levels[1])
   assert.ok(ladder.max.y > 10.30 && ladder.max.y < lid.point.y)
 })
+
+test('机房楼：跨过梯井北端的两根护栏保持完整圆管截面', () => {
+  for (const level of [5.69, 6.24]) {
+    for (const fraction of [.125, .25, .375, .475, .50, .525, .625, .75, .875]) {
+      const x = -13.73 + 2.70 * fraction
+      const surface = direction => trace([x, level-direction*.1, -7.75], [0,direction,0], .2)
+        .find(hit => hit.object.name.startsWith('Stairwell_guard_rail'))
+      const top = surface(-1)
+      const bottom = surface(1)
+      assert.ok(top && bottom, '管壁上下均可测得')
+      close(top.point.y-bottom.point.y, .048)
+    }
+  }
+})
+
+test('机房楼：压顶下方四面墙的漆面与背板有明确的前后关系', () => {
+  const roof = component('ROOF')
+  for (const along of [-5.13, 3.65]) {
+    for (const [from, direction] of [
+      [[along,10.26,10.1], [0,0,-1]], [[along,10.26,-10.1], [0,0,1]],
+      [[16.1,10.26,along], [-1,0,0]], [[-16.1,10.26,along], [1,0,0]],
+    ]) {
+      const [panel] = trace(from, direction, .9)
+      const [backing] = trace(from, direction, .9, roof)
+      assert.match(panel?.object.material.name ?? '', /^Powder-coated wall panel/)
+      assert.ok(panel.object.material.normalMap && panel.object.geometry.attributes.uv)
+      assert.ok(backing && backing.distance-panel.distance > .008, '女儿墙背板应在外板面之后')
+    }
+  }
+})
+
+test('机房楼：层间收边覆盖横缝，人行门中缝密合，楼号板留出窗框', () => {
+  for (const [from, direction] of [
+    [[2.48,4.98,10], [0,0,-1]], [[2.48,4.98,-10], [0,0,1]],
+    [[16,4.98,2.48], [-1,0,0]], [[-16,4.98,2.48], [1,0,0]],
+  ]) {
+    assert.match(trace(from, direction, .8)[0]?.object.name ?? '', /Inter-storey_drip_flashing/)
+  }
+  const [x,,z] = layout.entries.walk.position
+  for (const y of [.6, 1.45, 2.41]) {
+    assert.match(trace([x,y,z+.2], [0,0,-1], .6)[0]?.object.name ?? '', /Meeting_stile_overlap_seal/)
+  }
+  assert.match(trace([-12.90,7.0,9.9], [0,0,-1], .6)[0]?.object.name ?? '', /Upper_window_mullion/)
+})
+
+test('机房楼：检修盖沿铰轴开启，盖板及锁柄避开北侧女儿墙', () => {
+  const cover = component('HATCH_COVER')
+  assert.equal(cover.parent, component('HATCH_HINGE_AXIS'))
+  const original = cover.quaternion.clone()
+  const bounds = new Box3()
+  try {
+    for (let degrees=0; degrees<=90; degrees+=2) {
+      cover.rotation.x = degrees*Math.PI/180
+      building.updateMatrixWorld(true)
+      bounds.setFromObject(cover, true)
+      assert.ok(bounds.min.z > -9.264+.025, `${degrees}° 时盖板与北侧内收边净距应大于 25 mm`)
+    }
+    assert.equal(trace([-12.38,9.90,-8.55], [0,1,0], 2).length, 0, '完全开启时梯口应贯通')
+  } finally {
+    cover.quaternion.copy(original)
+    building.updateMatrixWorld(true)
+  }
+})

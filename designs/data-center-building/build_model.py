@@ -27,6 +27,7 @@ def finishes(artwork):
     concrete = HERE.parent/'cable-entry'/'materials'
     color = load_image(concrete/'concrete-color.jpg','Rough Concrete colour')
     normal = load_image(concrete/'concrete-normal.jpg','Rough Concrete normal',True)
+    profile = load_image(artwork/'cladding-normal.png','Formed cladding profile',True)
     def glass(name, tint, alpha):
         pane = material(name, tint, .16)
         pane.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = alpha
@@ -34,7 +35,7 @@ def finishes(artwork):
         return pane
 
     mats = {
-        'plating': [material('Powder-coated wall panel '+tint,tint,.61,.24) for tint in
+        'plating': [material('Powder-coated wall panel '+tint,tint,.52,.04,normal=profile,relief=.82) for tint in
                     ('a5aaa2','a8ada3','afb2a9','abb1a8','a7afa8')],
         'accent': material('Deep green folded aluminium','405b50',.63,.24),
         'lining': material('Warm mineral interior lining','bbb8aa',.81),
