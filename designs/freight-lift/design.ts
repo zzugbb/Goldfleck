@@ -1,0 +1,36 @@
+import type { DesignMeta } from '../types'
+
+export default {
+  title: '货梯',
+  englishTitle: 'Freight Lift',
+  category: 'topology-digital-twins',
+  topologyScene: 'handling',
+  scene: '机房楼收货区的机柜入梯核对',
+  caption: '剖开轿厢，推入带包装的机柜，看门扇在哪里碰到包装、还要往里移多少。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  interactionPatterns: ['clearance', 'section-view', 'part-locate'],
+  styles: ['中分套叠门', '拉丝不锈钢', '轿厢剖视'],
+  keywords: [
+    '货运电梯',
+    '升降梯',
+    '园区',
+    '设备搬运',
+    '载货电梯',
+    '收货区',
+    '地坎',
+    '轿门',
+    '层门',
+    '轿厢',
+    '护板',
+    '门洞净宽',
+    '机柜包装',
+    'GLB',
+    'freight elevator',
+  ],
+  modelAsset: { anchor: '#model-download', contents: '带独立层门和轿门的平层货梯' },
+  related: [
+    { id: 'data-center-building', reason: '从设备入口进入首层，定位收货区与货梯的衔接位置' },
+    { id: 'pallet-jack', reason: '到达梯厅前，先核对搬运车带托盘转弯的扫掠范围' },
+  ],
+} satisfies DesignMeta

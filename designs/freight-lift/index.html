@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>货梯 · 碎金</title>
+  <meta name="description" content="查看货梯层门、轿厢和地坎。将带包装的机柜推入轿厢，核对门洞余量、关门空间和后护板间距。">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <nav><a href="../../" class="gallery-return" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a><a href="#model-download">单件下载　↓</a></nav>
+    <header><h1>货梯 <i lang="en">Freight Lift</i></h1><p>整柜进得去，门能关上吗？</p></header>
+    <div class="bench">
+      <figure id="visual">
+        <div id="stage" data-state="loading">
+          <div id="scene"></div>
+          <p id="status" role="status">正在载入货梯…</p>
+          <div class="views" role="group" aria-label="观察视角">
+            <button data-view="front" aria-pressed="true">门厅</button>
+            <button data-view="section" aria-pressed="false">剖视</button>
+            <button data-view="plan" aria-pressed="false">俯视</button>
+          </div>
+        </div>
+        <figcaption>
+          <div><strong id="caption" tabindex="-1" aria-live="polite">层门与轿门</strong><span class="help">拖动旋转 · 滚轮缩放</span></div>
+          <div class="tools"><button id="back" hidden>返回选项</button><button id="reset">归位</button><button id="minus" aria-label="缩小视图">−</button><button id="plus" aria-label="放大视图">+</button></div>
+        </figcaption>
+      </figure>
+      <aside aria-label="货梯操作">
+        <div class="tabs"><button data-mode="inspect" aria-pressed="true">构件近看</button><button data-mode="cargo" aria-pressed="false">机柜入梯</button></div>
+        <div class="line"><label for="door">开门净宽</label><output for="door" id="opening">1,800</output> mm</div>
+        <input id="door" type="range" min="0" max="1800" step="10" value="1800">
+        <div class="ends"><button id="close">关门</button><button id="open">全开</button></div>
+        <section id="inspect" aria-label="部件定位">
+          <button data-part="front" aria-pressed="true"><b>01</b>层门与轿门<small>中分套叠</small></button>
+          <button data-part="sill" aria-pressed="false"><b>02</b>地坎与导槽<small>平层接缝</small></button>
+          <button data-part="station" aria-pressed="false"><b>03</b>呼梯面板<small>层站</small></button>
+          <button data-part="console" aria-pressed="false"><b>04</b>轿内操纵盘<small>右侧壁</small></button>
+          <button data-part="lining" aria-pressed="false"><b>05</b>护板与顶灯<small>轿厢内壁</small></button>
+          <p id="info">门洞高 2,600 mm。拖动滑块，观察层门和轿门各自的快、慢门扇如何收合。</p>
+        </section>
+        <section id="cargo" hidden aria-label="机柜入梯">
+          <div class="choices"><button data-inset="-230">停在门口</button><button data-inset="550">完全入厢</button></div>
+          <div class="line"><label for="depth">关门余量</label><output for="depth" id="gap"></output> mm</div>
+          <input type="range" id="depth" min="-600" max="1030" step="1" value="-230" aria-describedby="result">
+          <div class="ends"><span>向外退</span><span>向里推</span></div>
+          <dl><div><dt>单侧余量</dt><dd id="side"></dd></div><div><dt>顶部余量</dt><dd id="top"></dd></div><div><dt>距后护板</dt><dd id="rear"></dd></div></dl>
+          <p id="result" role="status"></p>
+          <button id="measure">俯视量距 ↗</button>
+          <p>包装宽 × 深 × 高为 1,040 × 1,380 × 2,320 mm。仅核对居中直行的几何空间，未计搬运车、人员与载重。</p>
+        </section>
+      </aside>
+    </div>
+    <section id="model-download">
+      <div><h2>货梯单件</h2><p>轿厢内宽 2,160 × 深 2,480 × 高 2,750 mm　·　米制 GLB，含门组，不含包装机柜</p></div>
+      <a href="./freight-lift.glb" download="freight-lift.glb">下载货梯　↓</a>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
