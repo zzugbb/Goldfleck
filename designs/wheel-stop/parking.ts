@@ -15,6 +15,7 @@ import {
   MeshStandardMaterial,
   Path,
   QuadraticBezierCurve3,
+  Raycaster,
   RepeatWrapping,
   Shape,
   ShapeGeometry,
@@ -23,7 +24,7 @@ import {
   Vector3,
 } from 'three'
 import profile from './profile.json' with { type: 'json' }
-import { bay, parkingAt, setbackRange, vehicle } from './layout'
+import { bay, parkingAt, setbackRange, vehicle } from './layout.ts'
 
 const material = (color: string, roughness = 0.82, metalness = 0) =>
   new MeshStandardMaterial({ color, roughness, metalness })
@@ -160,13 +161,13 @@ function wheel() {
     [0.275, -h + 0.002],
     [0.3, -h + 0.008],
     [0.313, -0.084],
-    [r, -0.071],
+    [r, -vehicle.treadHalfWidth],
   ]
   for (const y of [-0.051, -0.022, 0.022, 0.051]) {
     section.push([r, y - 0.003], [r - 0.005, y - 0.002], [r - 0.005, y + 0.002], [r, y + 0.003])
   }
   section.push(
-    [r, 0.071],
+    [r, vehicle.treadHalfWidth],
     [0.313, 0.084],
     [0.3, h - 0.008],
     [0.275, h - 0.002],
@@ -184,7 +185,7 @@ function wheel() {
     geom.rotateZ(-Math.PI / 2)
     return piece(group, geom, mat)
   }
-  turn(section, material('#282a29', 0.79))
+  turn(section, material('#282a29', 0.79)).name = 'tire-tread'
   const bead = material('#323331', 0.71)
   // Thin raised moulding lines wrap the sidewall outside the rim.
   for (const radius of [0.213, 0.226, 0.275]) {
@@ -357,6 +358,8 @@ function frontAxle() {
 
 export function parkingScene() {
   const group = buildGround()
+  const groundSurfaces = group.children.slice()
+  const plumb = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
   const { axle, plan: footprint } = frontAxle()
   const plugs = new Group()
   const plugMat = material('#303030', 0.81)
@@ -396,10 +399,12 @@ export function parkingScene() {
     const spanPoints = ruler(-bay.walkWidth, limit)
     if (!span) {
       span = new Line(new BufferGeometry().setFromPoints(spanPoints), spanMat)
+      span.name = 'walk-clear-width'
       span.renderOrder = 4
       span.raycast = () => {}
       group.add(span)
       front = new Line(new BufferGeometry(), foreMat)
+      front.name = 'bumper-projection'
       front.renderOrder = 4
       front.raycast = () => {}
       group.add(front)
@@ -407,13 +412,18 @@ export function parkingScene() {
       span.geometry.dispose()
       span.geometry = new BufferGeometry().setFromPoints(spanPoints)
     }
-    const datum = plan
-      ? [new Vector3(-0.93, y, state.bumperZ), new Vector3(x, y, state.bumperZ)]
-      : [
-          new Vector3(0, vehicle.bumperHeight, state.bumperZ),
-          new Vector3(x, y, state.bumperZ),
-          new Vector3(x, bay.curbHeight, state.bumperZ),
-        ]
+    let datum: Vector3[]
+    if (plan) {
+      datum = [new Vector3(-0.93, y, state.bumperZ), new Vector3(x, y, state.bumperZ)]
+    } else {
+      // Carry the nose datum sideways at constant height, then drop it to
+      // the actual paving, rounded curb lip or asphalt beneath this station.
+      const witness = new Vector3(x, vehicle.bumperHeight, state.bumperZ)
+      group.updateWorldMatrix(true, true)
+      plumb.ray.origin.copy(witness)
+      const surface = plumb.intersectObjects(groundSurfaces, false)[0]
+      datum = [new Vector3(0, vehicle.bumperHeight, state.bumperZ), witness, surface.point]
+    }
     front.geometry.dispose()
     front.geometry = new BufferGeometry().setFromPoints(datum)
     return new Vector3(x, y, (-bay.walkWidth + limit) / 2)

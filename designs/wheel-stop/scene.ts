@@ -30,7 +30,7 @@ import './scene.css'
 const assetUrl = new URL('./wheel-stop.glb', import.meta.url)
 const screwCentres = profile.fixingXMm.map((x) => new Vector3(x / 1000, 0.1, 0))
 
-export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
+export async function mount(host: HTMLElement, onPick?: (view: View, fromBelow?: boolean) => void) {
   const { scene: stop } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl.href)
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -50,9 +50,12 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
   const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   const parking = parkingScene()
   scene.add(stop, parking.group)
+  const contactOccluders: Mesh[] = []
   scene.traverse((node) => {
     if (!(node instanceof Mesh)) return
-    for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+    const materials = Array.isArray(node.material) ? node.material : [node.material]
+    if (materials.every((mat) => !mat.transparent)) contactOccluders.push(node)
+    for (const mat of materials) {
       if (mat instanceof MeshStandardMaterial) {
         for (const map of [mat.map, mat.normalMap, mat.roughnessMap]) if (map) map.anisotropy = maxAnisotropy
       }
@@ -107,8 +110,11 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
   let view: View = 'object'
   let setback: number = setbackRange.initial
   let hole = screwCentres[2]
+  let fixingFromBelow = false
   let labelAt = new Vector3()
   const contactAt = new Vector3()
+  const contactRay = new Raycaster()
+  const contactScreen = new Vector2()
   let width = 1,
     height = 1,
     frame = 0
@@ -136,10 +142,19 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       } else measure.hidden = true
       contactMark.hidden = view !== 'side'
       if (view === 'side') {
+        // Either outside tread land touches the stop. Follow the nearer tire
+        // as the viewer orbits, and omit the mark when solid geometry hides it.
+        const side = camera.position.x < controls.target.x ? -1 : 1
+        contactAt.x = side * (vehicle.wheelX + vehicle.contactLandOffset)
         projected.copy(contactAt).project(camera)
         const x = ((1 + projected.x) * width) / 2,
           y = ((1 - projected.y) * height) / 2
         contactMark.hidden = x < 70 || x > width - 7 || y < 7 || y > height - 45
+        if (!contactMark.hidden) {
+          contactRay.setFromCamera(contactScreen.set(projected.x, projected.y), camera)
+          contactRay.far = contactRay.ray.origin.distanceTo(contactAt) - 0.0005
+          contactMark.hidden = contactRay.intersectObjects(contactOccluders, false).length > 0
+        }
         contactMark.style.left = x + 'px'
         contactMark.style.top = y + 'px'
       }
@@ -164,8 +179,9 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       measure.textContent = '步道净宽 ' + Math.round(state.clearWidth * 1000).toLocaleString('en-US') + ' mm'
     }
   }
-  function show(next: View) {
+  function show(next: View, fromBelow = false) {
     view = next
+    fixingFromBelow = view === 'fixing' && fromBelow
     const installed = groundView()
     parking.group.visible = installed
     floor.position.y = installed ? -0.101 : -0.0006
@@ -178,8 +194,13 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       border.copy(stopBounds)
       direction.set(0.76, 0.79, 1.03)
     } else if (view === 'fixing') {
-      border.set(new Vector3(hole.x - 0.05, 0.074, -0.026), new Vector3(hole.x + 0.05, 0.105, 0.026))
-      direction.set(0.032, 1, 0.061)
+      if (fixingFromBelow) {
+        border.set(new Vector3(hole.x - 0.034, 0, -0.020), new Vector3(hole.x + 0.034, 0.012, 0.020))
+        direction.set(0.014, -1, 0.041)
+      } else {
+        border.set(new Vector3(hole.x - 0.05, 0.074, -0.026), new Vector3(hole.x + 0.05, 0.105, 0.026))
+        direction.set(0.032, 1, 0.061)
+      }
     } else if (view === 'plan') {
       border.set(
         new Vector3(-bay.width / 2 - 0.19, -0.1, -bay.walkWidth),
@@ -208,6 +229,7 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
     fittedWidth = size.x * margin
     fittedHeight = size.y * margin
     fit()
+    if (view === 'fixing') return screwCentres.indexOf(hole) + 1
   }
   function setSetback(value: number) {
     setback = MathUtils.clamp(value, setbackRange.min, setbackRange.max)
@@ -242,16 +264,18 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
       py = e.clientY - rect.top
     mouse.set((2 * px) / width - 1, 1 - (2 * py) / height)
     ray.setFromCamera(mouse, camera)
-    if (!groundView() && ray.ray.direction.y < -0.09) {
-      // An empty bore has no pickable face. Intersect the entrance plane
-      // and include a small screen-space allowance for fingertip selection.
-      const t = (0.1 - ray.ray.origin.y) / ray.ray.direction.y
+    if (!groundView() && Math.abs(ray.ray.direction.y) > 0.09) {
+      // The open shaft gives no raycast hit. Pick the mouth on the visible
+      // face, using its own height and radius plus a screen-space allowance.
+      const fromAbove = ray.ray.direction.y < 0
+      const t = ((fromAbove ? 0.1 : 0) - ray.ray.origin.y) / ray.ray.direction.y
       const entrance = ray.ray.at(t, projected)
-      const radius = Math.max(profile.mouthRadiusMm / 1000, (((camera.right - camera.left) / camera.zoom) * 8) / width)
-      const hit = screwCentres.find((p) => p.distanceToSquared(entrance) <= radius * radius)
+      const boreRadius = (fromAbove ? profile.mouthRadiusMm : profile.boreRadiusMm) / 1000
+      const radius = Math.max(boreRadius, (((camera.right - camera.left) / camera.zoom) * 8) / width)
+      const hit = screwCentres.find(p => Math.hypot(p.x - entrance.x, p.z - entrance.z) <= radius)
       if (hit) {
         hole = hit
-        onPick('fixing')
+        onPick('fixing', !fromAbove)
         return
       }
     }
@@ -276,7 +300,7 @@ export async function mount(host: HTMLElement, onPick?: (view: View) => void) {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     if (e.key === 'Home') {
       e.preventDefault()
-      show(view)
+      show(view, fixingFromBelow)
       return
     }
     if (['+', '=', '-'].includes(e.key)) {

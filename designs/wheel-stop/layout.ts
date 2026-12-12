@@ -5,7 +5,9 @@ export type View = 'object' | 'fixing' | 'plan' | 'side'
 // Metres. The curb face is at Z=0, the bay is on +Z, and the car faces −Z.
 export const bay = { width: 2.80, depth: 5.10, walkWidth: 1.80, curbHeight: .15 } as const
 export const vehicle = {
-  wheelRadius: .32, wheelX: .70, tireWidth: .195, frontOverhang: .86, bumperHeight: .50,
+  wheelRadius: .32, wheelX: .70, tireWidth: .195, treadHalfWidth: .071, frontOverhang: .86, bumperHeight: .50,
+  // The end corner starts rounding away just outside this point on the outer tread rib.
+  contactLandOffset: .0685,
   bodyLength: 4.40, bodyWidth: 1.73,
 } as const
 export const setbackRange = { min: .30, max: .90, initial: .48 } as const

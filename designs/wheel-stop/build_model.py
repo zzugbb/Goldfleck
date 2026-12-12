@@ -19,6 +19,7 @@ PROFILE = SPEC['frontProfileMm'][:-1]
 HALF_LENGTH = SPEC['lengthMm'] / 2
 HALF_WIDTH = max(z for z, _ in PROFILE)
 MM = .001
+RUBBER_TILE = 48 * MM
 
 
 def mesh(name, points, faces):
@@ -123,18 +124,34 @@ def inserts(stock, holder, material):
         if axis == 'end':
             w0, w1 = half_length_at(w0, h0), half_length_at(w1, h1)
         slope = (w1-w0)/(h1-h0)
+        rise = math.hypot(1, slope)
         normal = Vector((0, sign, -slope) if axis == 'side' else (sign, 0, -slope)).normalized()
-        def ring(points, depth):
+        corners = [Vector((s,h*rise)) for s,h in outline]
+        # Offset in the plane of the moulding, including on the diagonal end
+        # marks. Each inset corner lies the same distance from both edges.
+        inward = []
+        for i, point in enumerate(corners):
+            edge = (corners[(i+1) % len(corners)]-point).normalized()
+            inward.append(Vector((-edge.y,edge.x)))
+        miters = [(inward[i-1]+n)/(1+inward[i-1].dot(n)) for i,n in enumerate(inward)]
+
+        def ring(clearance, depth):
             result = []
-            for s, h in rounded_polygon(points):
+            points = [p+clearance*m for p,m in zip(corners,miters)]
+            for s, along in rounded_polygon(points, clip=2.6-clearance):
+                h = along/rise
                 w = sign*(w0 + slope*(h-h0))
                 p = Vector((s,w,h) if axis == 'side' else (w,s,h))
                 result.append(p + depth*normal)
             return result
-        difference(stock, loft('Moulded reflector seat', [ring(outline,-1.10), ring(outline,1.40)]))
-        center = sum((Vector(p) for p in outline), Vector((0.,0.)))/len(outline)
-        inset = [center+(Vector(p)-center)*Vector((.995,.982)) for p in outline]
-        obj = loft(name, [ring(inset,-1.10),ring(inset,-.18)])
+
+        # The narrow rubber lip visible in the product photo slopes into a
+        # flat-bottomed seat. The lower straight wall leaves a small reveal
+        # around the film. Extend the cutter past the skin for a clean edge.
+        seat_depth = -1.60
+        difference(stock, loft('Moulded reflector seat',
+                               [ring(1.10,seat_depth), ring(1.10,-.72), ring(-.55,.36)]))
+        obj = loft(name, [ring(1.40,seat_depth),ring(1.40,-.76)])
         obj.data.materials.append(material)
         obj.parent = holder
 
@@ -196,11 +213,23 @@ def attach_texture(mat, image, target):
     mat.node_tree.links.new(node.outputs['Color'], target)
 
 
+def periodic_noise(rng, size, cells):
+    """Smooth, repeating variation at a larger scale than individual grains."""
+    y, x = (np.indices((size, size)) + .5) * cells / size
+    iy, ix = y.astype(int), x.astype(int)
+    fy, fx = y - iy, x - ix
+    fy, fx = fy*fy*(3-2*fy), fx*fx*(3-2*fx)
+    samples = rng.normal(0, 1, (cells, cells))
+    upper = samples[iy, ix]*(1-fx) + samples[iy, (ix+1)%cells]*fx
+    lower = samples[(iy+1)%cells, ix]*(1-fx) + samples[(iy+1)%cells, (ix+1)%cells]*fx
+    return upper*(1-fy) + lower*fy
+
+
 def rubber(directory):
-    # Periodic, irregular crumb facets and fine binder pores. A 72 mm tile keeps
-    # individual granules millimetric even on the inside of the fixation bores.
+    # Most recycled crumb lies flush in a compressed binder. Sparse depressions
+    # remain distinct from both the fine skin and the larger grain boundaries.
     rng = np.random.default_rng(4271)
-    size, cells = 320, 47
+    size, cells = 320, 42
     py, px = (np.indices((size,size))+.5) * cells/size
     iy, ix = py.astype(int), px.astype(int)
     centers = rng.uniform(.12,.88,(cells,cells,2))
@@ -217,13 +246,17 @@ def rubber(directory):
             first = np.minimum(first,d)
     seam = np.exp(-12*(np.sqrt(second)-np.sqrt(first)))
     micro = rng.normal(0,1,px.shape)
-    pores = np.maximum(-micro-1.65,0)
-    level = 39 + chip - 3.5*seam + 1.45*micro - 3*pores
-    mat, shader = material('Moulded recycled rubber', .78)
+    binder = periodic_noise(rng, size, 9)
+    seeds = np.where(micro < -2.75, 1.0, 0.0)
+    pores = seeds.copy()
+    for axis in (0,1):
+        pores += .45*(np.roll(seeds,1,axis=axis) + np.roll(seeds,-1,axis=axis))
+    level = 37 + 1.8*binder + .56*chip - 1.7*seam + 1.25*micro - 8*pores
+    mat, shader = material('Moulded recycled rubber', .75)
     colour = np.stack((level-.5,level,level+1),axis=-1)
     attach_texture(mat,texture(directory,'Rubber binder and crumb',colour,'sRGB'),shader.inputs['Base Color'])
-    relief = .026*chip - .068*seam + .017*micro - .045*pores
-    step = 72/size
+    relief = .008*chip - .021*seam + .0085*micro - .075*pores
+    step = RUBBER_TILE / MM / size
     nx = -(np.roll(relief,-1,axis=1)-np.roll(relief,1,axis=1))/(2*step)
     ny = (np.roll(relief,-1,axis=0)-np.roll(relief,1,axis=0))/(2*step)
     normals = np.stack((nx,ny,np.ones_like(nx)),axis=-1)
@@ -235,15 +268,15 @@ def rubber(directory):
 
 
 def reflector(directory):
-    # Sealed reflective film: a restrained bonded cell pattern under its smooth
-    # face. Daylight colour only; retroreflection is not simulated as emission.
-    y,x = (np.indices((144,144))+.5)/144
-    u, v = (x*4+y*3)%1, (x*4-y*3)%1
-    bond = np.maximum(0,1-np.minimum.reduce((u,1-u,v,1-v))/.044)
-    light = 2.2*np.sin(math.tau*13*u) * np.sin(math.tau*13*v) - bond*10
-    colours = np.stack((231+light*.43,138+light,8+light*.3),axis=-1)
-    mat, shader = material('Yellow reflective film', .37)
-    attach_texture(mat, texture(directory,'Reflective cells',colours,'sRGB'),shader.inputs['Base Color'])
+    # Daylight appearance of the fine irregular stipple in the yellow markings.
+    # The outer film carries the highlight. The reflective grains do not emit.
+    rng = np.random.default_rng(682)
+    size = 144
+    grain = rng.normal(0, 1, (size, size))
+    light = 3*grain + 7*periodic_noise(rng, size, 45)
+    colours = np.stack((233+light*.62,143+light,10+light*.25),axis=-1)
+    mat, shader = material('Yellow reflective film', .39)
+    attach_texture(mat, texture(directory,'Reflective stipple',colours,'sRGB'),shader.inputs['Base Color'])
     return mat
 
 
@@ -259,15 +292,20 @@ def surface_uv(obj, size):
             tangent = Vector((1,0,0)) if abs(normal.x)<.85 else Vector((0,1,0))
             tangent = (tangent-normal*normal.dot(tangent)).normalized()
             across = normal.cross(tangent)
+        else:
+            # One turn must land on exactly the same repeat, including along
+            # the moulded lip at the top of each bore.
+            mid = math.atan2(poly.center.y,poly.center.x-hole)
+            radius = math.hypot(poly.center.x-hole,poly.center.y)
+            repeats = max(1, round(math.tau*radius/size))
         for i in poly.loop_indices:
             p = obj.data.vertices[obj.data.loops[i].vertex_index].co
             if hole is None:
                 u,v = p.dot(tangent),p.dot(across)
             else:
                 angle = math.atan2(p.y,p.x-hole)
-                mid = math.atan2(poly.center.y,poly.center.x-hole)
                 angle = mid + (angle-mid+math.pi)%math.tau-math.pi
-                u,v = angle*math.hypot(p.x-hole,p.y),p.z
+                u,v = size*repeats*angle/math.tau,p.z
             uv.data[i].uv = (u/size,v/size)
 
 
@@ -287,7 +325,7 @@ def main():
         stock.data.materials.append(rubber(directory))
         for face in stock.data.polygons:
             face.material_index = 0
-        surface_uv(stock, .072)
+        surface_uv(stock, RUBBER_TILE)
         for obj in marks.children:
             surface_uv(obj, .012)
         args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -44,19 +44,22 @@ function showReturn() {
   back.hidden = !origin || !scene || !compact.matches
 }
 
-function select(next: View, button?: HTMLButtonElement) {
+function select(next: View, button?: HTMLButtonElement, fromBelow = false) {
   view = next
   const active = buttons.find(item => item.dataset.view === next)!
   for (const item of buttons) item.setAttribute('aria-pressed', String(item === active))
   stage.dataset.view = view
+  const holeNumber = scene?.show(next, fromBelow)
   title.textContent = stage.dataset.state === 'unavailable' ? '单件封面' : active.textContent
+  if (holeNumber) title.textContent = `${fromBelow ? '底面孔口' : '固定孔近景'} · ${holeNumber} / 4`
   const placed = view === 'plan' || view === 'side'
   parking.hidden = !placed
   part.hidden = placed
-  partNote.textContent = view === 'fixing'
-    ? '四个孔沿顶面中线排布。近看上部沉孔、承托台阶和贯穿到底面的孔道。'
-    : '绕看橡胶本体与黄色反光标，点顶面固定孔可看孔内台阶。'
-  scene?.show(next)
+  if (view === 'fixing') {
+    partNote.textContent = fromBelow
+      ? '从底面看小孔出口与倒角。选择「固定孔近景」可翻到同一孔的上口，查看承托台阶。'
+      : '从单件正面看，四个孔由左至右编号。近看上口倒角、承托台阶和贯穿底面的孔道。'
+  } else partNote.textContent = '绕看橡胶本体与黄色反光标，点顶面或底面的孔口可从这一面放大查看。'
   if (button) origin = button
   showReturn()
 }
@@ -83,8 +86,8 @@ zoomOut.addEventListener('click', () => scene?.zoom(1 / 1.25))
 compact.addEventListener('change', showReturn)
 measure()
 
-import('./scene').then(({ mount }) => mount(host, picked => {
-  select(picked, buttons.find(item => item.dataset.view === picked))
+import('./scene').then(({ mount }) => mount(host, (picked, fromBelow) => {
+  select(picked, buttons.find(item => item.dataset.view === picked), fromBelow)
 })).then(ready => {
   scene = ready
   stage.dataset.state = 'ready'
