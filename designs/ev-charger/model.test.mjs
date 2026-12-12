@@ -102,7 +102,20 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
       port = socket(x)
     car.position.x = 1000 + x
     car.updateMatrixWorld(true)
-    near(hit(car, [-600, port.y, port.z], [1, 0, 0]).x, port.x)
+    const tip = pose(x).root
+    // Test the mouth against the rim, then pass probes around the full barrel.
+    // The opposite quarter panel should still be solid.
+    near(hit(car, [-600, port.y + 36, port.z], [1, 0, 0]).x, port.x)
+    near(hit(car, [2500, port.y, port.z], [-1, 0, 0]).x, 1000 + x + vehicle.width / 2)
+    near(hit(car, [-600, port.y, port.z], [1, 0, 0]).x - tip.x, 5.5)
+    for (const sign of [-1, 1]) {
+      near(hit(car, [tip.x, port.y, port.z], [0, sign, 0]).y, port.y + 32 * sign)
+      near(hit(car, [tip.x, port.y, port.z], [0, 0, sign]).z, port.z + 32 * sign)
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6
+      near(hit(car, [-600, port.y + 29 * Math.cos(a), port.z + 29 * Math.sin(a)], [1, 0, 0]).x, port.x + 40)
+    }
     near(pose(x).root.x - 34.5, port.x)
     near(r.points.at(-1).distanceTo(pose(x).end), 0)
     near(r.points[0].distanceTo(gland), 0)
@@ -121,4 +134,29 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
     [-200, 0, 200].map((x) => Math.round(readings(x).margin)),
     [-118, 29, 155],
   )
+})
+
+test('充电桩 · 背盖百叶开孔有深度，两侧铰链跨过壳缝', () => {
+  const service = part('SERVICE')
+  for (let j = 0; j < 5; j++) {
+    const y = 242 + j * 17
+    // Look up below the overhanging lip at the recessed backing.
+    near(hit(service, [0, y - 9, -74], [0, 0.6, 0.8]).z, -57.5)
+    near(hit(service, [0, y - 7, -74], [0, 0, 1]).z, -61)
+  }
+  for (const s of [-1, 1])
+    for (const y of [1225, 1510]) {
+      for (const dy of [-18, 0, 18]) {
+        near(hit(part('BODY'), [s * 240, y + dy, 140], [-s, 0, 0]).x, s * 185)
+      }
+    }
+})
+
+test('充电桩 · 交付文件的表面法线均为单位向量', () => {
+  scene.traverse((node) => {
+    if (!node.isMesh) return
+    const normal = node.geometry.attributes.normal
+    const n = new Vector3()
+    for (let i = 0; i < normal.count; i++) near(n.fromBufferAttribute(normal, i).length(), 1, 0.0001)
+  })
 })

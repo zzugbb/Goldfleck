@@ -20,7 +20,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { v, pose, readings, socket, dock, cableRadius, bay } from './layout'
+import { v, pose, readings, socket, dock, gland, cableRadius, bay } from './layout'
 import { parking } from './parking'
 import { cableGeometry } from './cable'
 
@@ -33,6 +33,8 @@ export const titles = {
   face: 'Type 2 七孔端面',
   holder: '空枪座',
   coil: '枪线与挂架',
+  gland: '出线接头',
+  bracket: '背部支座',
   base: '锚固底座',
   service: '立柱检修盖',
   bay: '接车充电',
@@ -50,7 +52,7 @@ export async function mount(pick: (key: View) => void) {
   const part = (name: string) => model.getObjectByName(name)!
   const root = part('EV_CHARGER'),
     plug = part('PLUG')
-  const { lot, car } = parking()
+  const { lot, car, inlet } = parking()
   const scene = new Scene()
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -194,6 +196,8 @@ export async function mount(pick: (key: View) => void) {
       face: [v(0, -26, 72), v(0.6, 0.15, -1), 232, 184],
       holder: [dock, v(0.46, 0.21, 1), 211, 161],
       coil: [v(0, 743, 198), v(-0.54, 0.34, 1), 660, 1005],
+      gland: [gland.clone().setY(1076), v(-1, -0.45, 0.66), 268, 223],
+      bracket: [v(0, 1380, 60), v(-0.72, 0.24, -1), 660, 744],
       service: [v(0, 440, -48), v(0.56, 0.18, -1), 440, 699],
       base: [v(0, 70, 0), v(0.69, 0.83, 1), 530, 415],
       bay: [v(600, 540, 2580), v(-1, 0.92, 0.47), 7850, 5660],
@@ -220,6 +224,9 @@ export async function mount(pick: (key: View) => void) {
   }
   let offset = 0
   function show(next: View, delta: number) {
+    const follow = manual && next === view && delta !== offset
+    const oldOffset = offset
+    const oldEdge = reading.edge
     view = next
     const active = charging(view)
     const isolated = view === 'face'
@@ -253,7 +260,18 @@ export async function mount(pick: (key: View) => void) {
     })
     key.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate = true
-    fit()
+    if (follow) {
+      const shift =
+        view === 'port'
+          ? v(offset - oldOffset, 0, 0)
+          : view === 'edge'
+            ? reading.edge.clone().sub(oldEdge).setY(0)
+            : v(0, 0, 0)
+      camera.position.add(shift)
+      orbit.target.add(shift)
+      orbit.update()
+      draw()
+    } else fit()
     return reading
   }
   function zoom(step: number) {
@@ -262,11 +280,10 @@ export async function mount(pick: (key: View) => void) {
     camera.updateProjectionMatrix()
     draw()
   }
-  orbit.addEventListener('start', () => {
+  orbit.addEventListener('change', () => {
     manual = true
     draw()
   })
-  orbit.addEventListener('change', draw)
   canvas.onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Home') fit()
@@ -310,8 +327,8 @@ export async function mount(pick: (key: View) => void) {
     if (!hit) return
     let node: Object3D = hit.object
     if (charging(view)) {
-      if (node === cable) pick('edge')
-      else if (plug.getObjectById(node.id)) pick('port')
+      if (node === cable && view !== 'edge') pick('edge')
+      else if (view !== 'port' && (plug.getObjectById(node.id) || inlet.getObjectById(node.id))) pick('port')
       return
     }
     if (view === 'face') return
@@ -319,16 +336,17 @@ export async function mount(pick: (key: View) => void) {
     const views: Record<string, View> = {
       PLUG: 'plug',
       HOLSTER: 'holder',
-      POST: 'rear',
+      POST: hit.point.y > 1070 ? 'bracket' : 'rear',
       BASE: 'base',
       SERVICE: 'service',
       DISPLAY: 'display',
       SADDLE: 'coil',
-      GLAND: 'coil',
+      GLAND: 'gland',
       CABLE: 'coil',
-      BODY: 'home',
+      BODY: camera.position.z < orbit.target.z ? 'bracket' : 'home',
     }
-    pick(views[node.name] ?? 'home')
+    const next = views[node.name]
+    if (next && next !== view) pick(next)
   })
   new ResizeObserver(fit).observe(host)
   return { show, reset: fit, zoom }

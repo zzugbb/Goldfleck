@@ -6,11 +6,16 @@ import {
   MeshStandardMaterial,
   TorusGeometry,
   Shape,
+  Path,
+  ShapeGeometry,
+  LatheGeometry,
+  Vector2,
   ExtrudeGeometry,
   type BufferGeometry,
 } from 'three'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { vehicle, bay } from './layout.ts'
+import { vehicle, bay, socket } from './layout.ts'
 
 // Original context model. A cut paint line and a contrasting walking strip
 // keep the exact outside edge legible from ground level and overhead.
@@ -99,8 +104,28 @@ export function parking() {
   })
   // Leave the grille and tail lights proud of the rounded body. Overall
   // length includes these fittings, which define the measured extremes.
-  shell.scale((length - 12) / length, 1, 1)
-  add(shell, paint, half - 48, 0, front + 6 + (48 * (length - 12)) / length, 0, -Math.PI / 2)
+  const scale = (length - 12) / length
+  const start = front + 6 + 48 * scale
+  // Replace only the flat near cap. Cutting the extrusion itself would also
+  // open the far side and apply the 48 mm body bevel to the inlet.
+  const indices = []
+  const depth = shell.attributes.position
+  for (let i = 0; i < depth.count; i += 3) {
+    if ([i, i + 1, i + 2].some((j) => depth.getZ(j) !== width - 48)) indices.push(i, i + 1, i + 2)
+  }
+  add(
+    toCreasedNormals(shell.setIndex(indices), Math.PI / 6).scale(scale, 1, 1),
+    paint,
+    half - 48,
+    0,
+    start,
+    0,
+    -Math.PI / 2,
+  )
+  const hole = new Path()
+  hole.absellipse((portZ - start) / scale, portY, 36 / scale, 36, 0, 2 * Math.PI, true)
+  body.holes.push(hole)
+  add(new ShapeGeometry(body, 24).scale(scale, 1, 1), paint, -half, 0, start, 0, -Math.PI / 2)
 
   const cab = new Shape()
   cab.moveTo(0, 944)
@@ -111,7 +136,10 @@ export function parking() {
   cab.lineTo(2680, 997)
   cab.closePath()
   add(
-    new ExtrudeGeometry(cab, { depth: 1320, bevelThickness: 76, bevelSize: 75, bevelSegments: 6 }),
+    toCreasedNormals(
+      new ExtrudeGeometry(cab, { depth: 1320, bevelThickness: 76, bevelSize: 75, bevelSegments: 6 }),
+      Math.PI / 6,
+    ),
     glass,
     660,
     0,
@@ -127,12 +155,18 @@ export function parking() {
   box(rubber, 0, 356, front + length - 9, 1330, 72, 12, 5)
   for (const sign of [-1, 1]) {
     box(ivory, sign * 546, 636, front + 15, 386, 63, 30, 10)
+    box(rubber, sign * 580, 704, front + length - 15, 410, 125, 18, 8)
     box(red, sign * 580, 704, front + length - 11, 388, 108, 22, 10)
+    box(ivory, sign * 486, 686, front + length - 2, 176, 22, 4, 2)
+    for (let i = 0; i < 4; i++) box(rubber, sign * (620 + i * 37), 701, front + length - 1, 6, 81, 2, 1)
+    box(red, sign * 633, 399, front + length - 7, 144, 25, 12, 5)
     box(paint, sign * 741, 1220, front + 2490, 24, 560, 84, 12)
     box(rubber, sign * half, 232, front + 2200, 18, 58, 1900, 8)
     box(rubber, sign * half, 637, front + 1470, 3, 720, 5)
     box(rubber, sign * half, 634, front + 2420, 3, 720, 5)
-    box(rubber, sign * half, 720, front + 3150, 3, 550, 5)
+    box(rubber, sign * half, 823, front + 3150, 3, 360, 5)
+    box(rubber, sign * half, 460, front + 3056, 3, 416, 5, 0, 0.48)
+    box(rubber, sign * half, 277, front + 2216, 3, 5, 1496)
     box(glass, sign * half, 987, front + 2350, 5, 13, 1830, 2, -0.018)
     box(paint, sign * 734, 1224, front + 1560, 31, 44, 722, 10, -0.668)
     box(paint, sign * 734, 1225, front + 3520, 31, 44, 747, 10, 0.575)
@@ -140,7 +174,8 @@ export function parking() {
     box(paint, sign * 926, 1090, front + 1647, 164, 103, 156, 39)
     box(glass, sign * 926, 1090, front + 1716, 147, 85, 19, 9)
     for (const z of [2270, 3000]) {
-      box(rim, sign * half, 886, front + z, 19, 29, 163, 9)
+      box(glass, sign * half, 882, front + z, 8, 45, 143, 4)
+      box(rim, sign * (half + 5), 892, front + z, 19, 22, 163, 9)
     }
     for (const axle of [860, 3540]) {
       const z = front + axle,
@@ -169,9 +204,110 @@ export function parking() {
       }
     }
   }
-  // The port sits on the near rear quarter. The flap pivots above the plug.
-  box(rubber, -half - 2, portY, portZ, 6, 129, 147, 3)
-  add(new CylinderGeometry(46, 46, 12, 40), rim, -half - 8, portY, portZ, 0, 0, Math.PI / 2)
-  box(paint, -half - 68, portY + 95, portZ, 144, 8, 148, 4, 0).rotation.z = -0.41
-  return { lot, car }
+  // Axis runs from the rim into the car. Close the cup behind the plug
+  // face and leave the other side of the car untouched.
+  const inlet = new Group()
+  car.add(inlet)
+  parent = inlet
+  const mouth = socket(0).x - 1000
+  function turn(m: MeshStandardMaterial, profile: number[][]) {
+    add(
+      new LatheGeometry(
+        profile.map(([r, d]) => new Vector2(r, d)),
+        64,
+      ),
+      m,
+      mouth,
+      portY,
+      portZ,
+      0,
+      0,
+      -Math.PI / 2,
+    )
+  }
+  const surround = new Shape()
+  surround.moveTo(-55, -61)
+  for (const [x, y, dx, dy] of [
+    [73, -61, 0, 18],
+    [73, 61, -18, 0],
+    [-73, 61, 0, -18],
+    [-73, -61, 18, 0],
+  ]) {
+    surround.lineTo(x - dy, y + dx)
+    surround.quadraticCurveTo(x, y, x + dx, y + dy)
+  }
+  surround.closePath()
+  const opening = new Path()
+  opening.absarc(0, 0, 36, 0, 2 * Math.PI, true)
+  surround.holes.push(opening)
+  add(
+    new ExtrudeGeometry(surround, {
+      depth: 4,
+      bevelSize: 1,
+      bevelThickness: 1,
+      bevelSegments: 3,
+      curveSegments: 24,
+    }),
+    rubber,
+    -half - 1,
+    portY,
+    portZ,
+    0,
+    -Math.PI / 2,
+  )
+  turn(glass, [
+    [0, 40],
+    [32, 40],
+    [32, 2],
+    [34, 0],
+    [38, 0],
+    [39, 1],
+    [39, 9],
+    [35, 9],
+    [35, 42],
+    [0, 42],
+  ])
+  turn(rim, [
+    [39, 9],
+    [39, 2],
+    [44, 2],
+    [46, 4],
+    [46, 9],
+  ])
+  for (const s of [-1, 1]) {
+    for (const t of [-1, 1]) {
+      add(
+        new CylinderGeometry(3.5, 3.5, 2, 16),
+        rim,
+        -half - 7,
+        portY + 44 * s,
+        portZ + 55 * t,
+        0,
+        0,
+        Math.PI / 2,
+      )
+      add(
+        new CylinderGeometry(1.7, 1.7, 1, 6),
+        rubber,
+        -half - 8,
+        portY + 44 * s,
+        portZ + 55 * t,
+        0,
+        0,
+        Math.PI / 2,
+      )
+    }
+    box(rubber, mouth, portY + 56, portZ + s * 43, 21, 17, 22, 3)
+  }
+  add(new CylinderGeometry(6, 6, 114, 24), rim, mouth, portY + 61, portZ, Math.PI / 2)
+  // Keep the painted flap and seal on the same pivot.
+  const flap = new Group()
+  flap.position.set(mouth, portY + 61, portZ)
+  flap.rotation.z = -0.46
+  inlet.add(flap)
+  parent = flap
+  box(paint, -68, 4, 0, 138, 9, 152, 4)
+  box(rubber, -68, -1, 0, 122, 5, 136, 2)
+  add(new TorusGeometry(45, 3, 10, 48), rubber, -68, -4, 0, Math.PI / 2)
+  return { lot, car, inlet }
 }
