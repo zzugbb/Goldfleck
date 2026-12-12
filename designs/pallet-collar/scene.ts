@@ -9,14 +9,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 export type Stack = 'double' | 'single' | 'bare'
-export type View = 'whole' | 'fork' | 'hinge'
+export type View = 'whole' | 'underside' | 'fork' | 'side-fork' | 'hinge' | 'upper-hinge'
 
 const caseUrl = new URL('./case.glb', import.meta.url)
-const directions = {
-  whole: new Vector3(.94, .79, 1.22),
-  fork: new Vector3(1.60, .17, .24),
-  hinge: new Vector3(1.03, .48, 1.35),
-}
 
 // Ambient contact under the raised deck and its three actual runners. This soft layer
 // stays on the display floor while the downloadable model remains self-contained.
@@ -67,13 +62,23 @@ export async function mount(host: HTMLElement) {
   const upper = find('COLLAR_UPPER')
   model.updateMatrixWorld(true)
   const palletBox = new Box3().setFromObject(pallet)
-  const hingeBox = new Box3().setFromObject(find('HINGE_LOWER_FRONT_RIGHT'))
   // Use the same ground position and scale for every stack during side-by-side comparison.
   const stackBox = new Box3().setFromObject(model)
   // Retain a little material around the openings and the hinge to show how they attach.
   const forkBox = palletBox.clone()
   forkBox.min.x = forkBox.max.x - .14
-  const hingeContext = hingeBox.clone().expandByScalar(.040)
+  const sideFork = palletBox.clone()
+  sideFork.min.z = sideFork.max.z - .12
+  const corner = (name: string) => new Box3().setFromObject(find(name), true).expandByScalar(.028)
+  const hingeAngle = new Vector3(1.03, .48, 1.35)
+  const viewpoints = {
+    whole: { bounds: stackBox, direction: new Vector3(.94, .79, 1.22) },
+    underside: { bounds: palletBox, direction: new Vector3(.03, -1, .23) },
+    fork: { bounds: forkBox, direction: new Vector3(1.60, .17, .24) },
+    'side-fork': { bounds: sideFork, direction: new Vector3(.14, .20, 1.6) },
+    hinge: { bounds: corner('HINGE_LOWER_FRONT_RIGHT'), direction: hingeAngle },
+    'upper-hinge': { bounds: corner('HINGE_UPPER_FRONT_RIGHT'), direction: hingeAngle },
+  }
 
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -144,7 +149,7 @@ export async function mount(host: HTMLElement) {
 
   // Project all eight corners onto the preset camera's axes, independent of viewport shape.
   const projection = new Box3()
-  const corner = new Vector3()
+  const boundCorner = new Vector3()
   let initialWidth = 1, initialHeight = 1
   function resize() {
     const width = Math.max(1, host.clientWidth), height = Math.max(1, host.clientHeight)
@@ -168,9 +173,9 @@ export async function mount(host: HTMLElement) {
   function show(nextStack: Stack, view: View) {
     setStack(nextStack)
     inspection = view
-    const region = view === 'fork' ? forkBox : view === 'hinge' ? hingeContext : stackBox
+    const { bounds: region, direction } = viewpoints[view]
     region.getCenter(controls.target)
-    camera.position.copy(directions[view]).normalize().multiplyScalar(3).add(controls.target)
+    camera.position.copy(direction).normalize().multiplyScalar(3).add(controls.target)
     camera.zoom = 1
     controls.update()
     camera.updateMatrixWorld(true)
@@ -178,13 +183,13 @@ export async function mount(host: HTMLElement) {
     for (const x of [region.min.x, region.max.x]) {
       for (const y of [region.min.y, region.max.y]) {
         for (const z of [region.min.z, region.max.z]) {
-          projection.expandByPoint(corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse))
+          projection.expandByPoint(boundCorner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse))
         }
       }
     }
-    projection.getSize(corner)
-    initialWidth = corner.x
-    initialHeight = corner.y
+    projection.getSize(boundCorner)
+    initialWidth = boundCorner.x
+    initialHeight = boundCorner.y
     resize()
   }
   function zoom(factor: number) {

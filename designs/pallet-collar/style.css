@@ -65,13 +65,12 @@ h2 { font: 700 1.37rem/1.32 var(--serif); }
 .dimensions dd { font-size: .86rem; font-variant-numeric: tabular-nums; }
 #assembly-height { font: 500 clamp(2rem,3vw,2.7rem)/1.1 Georgia, serif; }
 .details { margin-top: 25px; }
-.detail-list { margin-top: 10px; border-top: 1px solid var(--line); }
+.detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; border-top: 1px solid var(--line); }
 .detail-list button {
-  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px;
   width: 100%; padding: 0 10px; min-height: 48px; background: transparent;
   border: 0; border-bottom: 1px solid var(--line); text-align: left; font-size: .92rem;
 }
-.detail-list button small { color: var(--quiet); font-size: .75rem; }
+.detail-list button:nth-child(2n) { border-left: 1px solid var(--line); }
 .detail-list button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--accent); background: #dfe8de; }
 .detail-list button:hover { background: #e9ece3; }
 #detail-note { min-height: 3.2em; margin-top: 12px; color: var(--quiet); font-size: .85rem; line-height: 1.65; }

@@ -19,7 +19,17 @@ const stacks = {
   single: { name: '单层围板', height: 339, note: '一道围板的木板高 195 mm、厚 19.5 mm，四角由金属铰链连接。' },
   bare: { name: '裸托', height: 144, note: '取下两道围板后可从上方查看铺板，也可转到短端查看入叉开口。' },
 }
-const views: Record<View, string> = { whole: '总览', fork: '短端入叉面', hinge: '前右角铰链' }
+const views: Record<View, string> = {
+  whole: '总览', underside: '托盘底面', fork: '短端叉孔', 'side-fork': '长侧叉孔',
+  hinge: '下层前右角', 'upper-hinge': '上层前右角',
+}
+const detailNotes: Record<Exclude<View, 'whole'>, string> = {
+  underside: '从底部查看三根底板、钉帽与轮子越过底板时接触的斜边。',
+  fork: '短端两处叉孔各净宽 227.5 mm，地面到横板底面高 100 mm。三根底板沿进叉方向延伸。',
+  'side-fork': '长侧两处叉孔各净宽 382.5 mm。横向进叉需越过三根底板，底板顶面到上方铺板净高 100 mm。',
+  hinge: '下层前右角。定位片向下套在托盘边缘，转动可查看木板内侧的铆尾。',
+  'upper-hinge': '上层前右角。沿铰链向下看，可以看到定位片怎样套住下层箱角。',
+}
 let stack: Stack = 'double'
 let view: View = 'whole'
 let origin: HTMLButtonElement | undefined
@@ -31,20 +41,16 @@ function paint() {
   height.textContent = String(stacks[stack].height)
   label.textContent = stage.dataset.state === 'unavailable' ? '封面 · 双层围板'
     : stacks[stack].name + ' · ' + views[view]
-  note.textContent = view === 'whole' ? stacks[stack].note : view === 'fork'
-    ? '镜头对准底托的 800 mm 短端。沿两处开口向内看，可辨认铺板、垫块与底板。'
-    : '镜头对准下层围板前右角。转动模型可查看相邻木板上的两片合页、铰轴和下伸定位片。'
+  note.textContent = view === 'whole' ? stacks[stack].note : detailNotes[view]
   for (const button of stackButtons) button.setAttribute('aria-pressed', String(stack === button.dataset.stack))
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(view === button.dataset.view))
   back.hidden = !viewer || !compact.matches || !origin
 }
 
-function show(button: HTMLButtonElement) {
+function show(button: HTMLButtonElement, reframe: boolean) {
   origin = button
-  const bareClearedHinge = button.dataset.stack === 'bare' && view === 'hinge'
-  if (bareClearedHinge) view = 'whole'
   paint()
-  if (button.dataset.view || bareClearedHinge) viewer?.show(stack, view)
+  if (reframe) viewer?.show(stack, view)
   else viewer?.setStack(stack)
   if (!compact.matches || !viewer) return
   if (visual.getBoundingClientRect().top < 0 || label.getBoundingClientRect().bottom > innerHeight) {
@@ -56,14 +62,18 @@ function show(button: HTMLButtonElement) {
 for (const button of stackButtons) {
   button.addEventListener('click', () => {
     stack = button.dataset.stack as Stack
-    show(button)
+    const previous = view
+    if (view === 'upper-hinge' && stack !== 'double') view = 'hinge'
+    if (view === 'hinge' && stack === 'bare') view = 'whole'
+    show(button, view !== previous)
   })
 }
 for (const button of viewButtons) {
   button.addEventListener('click', () => {
     view = button.dataset.view as View
     if (view === 'hinge' && stack === 'bare') stack = 'single'
-    show(button)
+    if (view === 'upper-hinge') stack = 'double'
+    show(button, true)
   })
 }
 back.addEventListener('click', () => {

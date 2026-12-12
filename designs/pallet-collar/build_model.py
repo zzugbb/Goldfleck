@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 
-from collar import build_collars
+from collar import build_collars, make_mesh
 from wood import Timber, zinc_sheet
 
 
@@ -45,36 +45,75 @@ def corner_clips(center, size):
     return cuts
 
 
-def nail_mesh(name, diameter, material):
-    # A shallow dished head and a rolled rim, sunk flush with the timber.
-    sides = 16
-    rings = [(.5, -.0006), (.5, .00002), (.445, .00009),
-             (.34, .00012), (.20, .00004)]
-    verts = [(math.cos(2 * math.pi * i / sides) * radius * diameter,
-              math.sin(2 * math.pi * i / sides) * radius * diameter, z)
-             for radius, z in rings for i in range(sides)]
-    faces = [tuple(reversed(range(sides)))]
-    for r in range(len(rings) - 1):
-        for i in range(sides):
-            j = (i + 1) % sides
-            faces.append((r * sides + i, r * sides + j,
-                          (r + 1) * sides + j, (r + 1) * sides + i))
-    faces.append(tuple(range((len(rings) - 1) * sides, len(rings) * sides)))
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(verts, [], faces)
-    mesh.materials.append(material)
-    mesh.update()
-    return mesh
+NAIL_SIDES = 24
+SEAT_DEPTH = .0005
 
 
-def nail_pattern(parent):
+def lathe(vertices, faces, x, y, profile):
+    """Append a closed surface of revolution from bottom to top."""
+    start = len(vertices)
+    for radius, z in profile:
+        for i in range(NAIL_SIDES):
+            angle = math.tau * i / NAIL_SIDES
+            vertices.append((x + radius * math.cos(angle), y + radius * math.sin(angle), z))
+    faces.append(tuple(start + i for i in reversed(range(NAIL_SIDES))))
+    for ring in range(len(profile) - 1):
+        lo = start + ring * NAIL_SIDES
+        for i in range(NAIL_SIDES):
+            j = (i + 1) % NAIL_SIDES
+            faces.append((lo + i, lo + j, lo + j + NAIL_SIDES, lo + i + NAIL_SIDES))
+    top = start + (len(profile) - 1) * NAIL_SIDES
+    faces.append(tuple(top + i for i in range(NAIL_SIDES)))
+
+
+def nail_mesh(length, head, shank, material):
+    # Model the embedded shank at nominal diameter; the three lengths share
+    # their geometry across every board. The small dish is visible in its seat.
+    radius = head / 2
+    profile = [(.0001, -length - SEAT_DEPTH), (shank / 2, .0035 - length - SEAT_DEPTH),
+               (shank / 2, -.0015), (radius * .94, -.0011), (radius, -.00069),
+               (radius * .87, -SEAT_DEPTH), (radius * .34, -.00052)]
+    vertices, faces = [], []
+    lathe(vertices, faces, 0, 0, profile)
+    return make_mesh('Pallet nail %d mm' % round(length * 1000), vertices, faces, material)
+
+
+def seat_heads(board, nails, sign):
+    """Compress the entry face around each installed head in this board."""
+    vertices, faces = [], []
+    board_face = sign * .011
+    for x, y, diameter in nails:
+        radius = diameter / 2
+        # A tapered seat closes against the underside of the head. At the
+        # surface its lip extends less than a millimetre beyond the steel.
+        profile = [(radius * .88, -.0011), (radius, -.00069),
+                   (radius + .0008, 0), (radius + .0008, .002)]
+        local = [(r, board_face + sign * h) for r, h in profile]
+        lathe(vertices, faces, x - board.location.x, y - board.location.y,
+              local if sign > 0 else list(reversed(local)))
+    mesh = make_mesh('Temporary nail seats', vertices, faces)
+    cutter = bpy.data.objects.new('Temporary nail seats', mesh)
+    bpy.context.collection.objects.link(cutter)
+    cutter.parent = board
+    mod = board.modifiers.new('Form pressed wood seats', 'BOOLEAN')
+    mod.operation, mod.object, mod.solver = 'DIFFERENCE', cutter, 'EXACT'
+    bpy.context.view_layer.objects.active = board
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.data.objects.remove(cutter, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+
+
+def nail_pattern(parent, deck, runners):
     heads = group('PALLET_NAILS', parent)
-    steel = metal('Dark galvanized fastener heads', (.21, .192, .154), .46, .68)
-    ring = nail_mesh('Wide ring-shank head', .0081, steel)
-    small = nail_mesh('Short deck nail head', .0063, steel)
+    steel = metal('Drawn steel pallet nails', (.21, .205, .194), .46, .78)
+    nails = {length: nail_mesh(length, head, shank, steel)
+             for length, head, shank in [(.09, .0081, .0034), (.07, .0081, .0034), (.04, .0063, .0028)]}
+    seats = {board: [] for board in [*deck, *runners]}
 
-    def head(mesh, x, y, underside=False):
-        obj = bpy.data.objects.new('Pallet nail %02d' % (len(heads.children) + 1), mesh)
+    def head(length, x, y, underside=False):
+        board = min(runners if underside else deck, key=lambda obj: abs(obj.location.y - y))
+        seats[board].append((x, y, .0063 if length == .04 else .0081))
+        obj = bpy.data.objects.new('Pallet nail %02d' % (len(heads.children) + 1), nails[length])
         bpy.context.collection.objects.link(obj)
         obj.parent = heads
         obj.location = (x, y, 0 if underside else .144)
@@ -87,15 +126,19 @@ def nail_pattern(parent):
             # End deck boards span beyond the blocks; their fourth, shorter
             # nail joins the deck to the free edge of the stringer.
             for dx, y in [(-.042, .368), (.040, .351), (-.028, .321)]:
-                head(ring, stringer_x + rev * dx, side * y)
-            head(small, stringer_x + rev * .003, side * .277)
+                head(.09, stringer_x + rev * dx, side * y)
+            head(.04, stringer_x + rev * .003, side * .277)
             for dx, dy in [(-.037, .023), (.034, .010), (-.014, -.024)]:
-                head(small, stringer_x + rev * dx, side * (.16375 + dy))
+                head(.04, stringer_x + rev * dx, side * (.16375 + dy))
         for dx, dy in [(-.044, .036), (.041, .012), (-.025, -.044)]:
-            head(ring, stringer_x + rev * dx, dy)
+            head(.09, stringer_x + rev * dx, dy)
         for y in [-.35, 0, .35]:
-            for dx, dy in [(-.036, .021), (.038, .015), (-.007, -.024)]:
-                head(ring, stringer_x + rev * dx, y + dy, True)
+            side = -1 if y < 0 else 1
+            for dx, dy in [(-.037, -.009), (.034, .026), (.004, -.023)]:
+                head(.07, stringer_x + rev * dx, y + side * dy, True)
+
+    for board, positions in seats.items():
+        seat_heads(board, positions, 1 if board in deck else -1)
 
 
 def build_pallet(root, timber):
@@ -112,8 +155,9 @@ def build_pallet(root, timber):
                              Vector((0, side, 1)).normalized()))
         return timber.box(name, center, size, grain, pallet, cuts=cuts)
 
+    runners, deck = [], []
     for i, (y, width) in enumerate([(-.35, .100), (0, .145), (.35, .100)]):
-        board('Lower runner %d' % (i + 1), (0, y, .011), (1.2, width, .022), runner=True)
+        runners.append(board('Lower runner %d' % (i + 1), (0, y, .011), (1.2, width, .022), runner=True))
         for j, x in enumerate((-.5275, 0, .5275)):
             board('Support block %d.%d' % (i + 1, j + 1),
                   (x, y, .061), (.145, width, .078))
@@ -121,8 +165,8 @@ def build_pallet(root, timber):
         board('Transverse bearer %d' % (i + 1), (x, 0, .111), (.145, .8, .022), 'Y')
     for i, (y, width) in enumerate([(-.3275, .145), (-.16375, .100),
                                      (0, .145), (.16375, .100), (.3275, .145)]):
-        board('Upper deck board %d' % (i + 1), (0, y, .133), (1.2, width, .022))
-    nail_pattern(pallet)
+        deck.append(board('Upper deck board %d' % (i + 1), (0, y, .133), (1.2, width, .022)))
+    nail_pattern(pallet, deck, runners)
 
 
 def main():
@@ -141,6 +185,7 @@ def main():
         }
         build_pallet(root, timber)
         build_collars(root, timber.box, mats)
+        timber.finish()
         args.out.parent.mkdir(parents=True, exist_ok=True)
         bpy.ops.export_scene.gltf(filepath=str(args.out), export_format='GLB',
                                   export_extras=True, export_apply=True,

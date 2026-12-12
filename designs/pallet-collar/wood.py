@@ -1,7 +1,9 @@
 """Bake original board faces and end grain, then cut and UV-map the timbers in metres."""
 from math import pi
 from pathlib import Path
+from shutil import which
 from struct import pack
+from subprocess import run
 from zlib import compress, crc32
 
 import bmesh
@@ -10,58 +12,82 @@ import numpy as np
 from mathutils import Vector
 
 
-def noise(rng, width, height, columns, rows):
-    """Smooth a coarse lattice over the requested bitmap."""
-    grid = rng.uniform(-1, 1, (rows + 1, columns + 1))
-    x = np.arange(width) * columns / width
-    y = np.arange(height) * rows / height
-    ix, iy = x.astype(int), y.astype(int)[:, None]
-    tx, ty = x % 1, (y % 1)[:, None]
-    tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
-    lo = grid[iy, ix] * (1 - tx) + grid[iy, ix + 1] * tx
-    hi = grid[iy + 1, ix] * (1 - tx) + grid[iy + 1, ix + 1] * tx
-    return lo * (1 - ty) + hi * ty
+class Softwood:
+    """A cut through one trunk; each face samples the same rings and branch knots."""
 
+    def __init__(self, name, size, grain):
+        rng = np.random.default_rng(crc32(name.encode()))
+        # Longitudinal, broad and thin axes of the stock.
+        across = sorted((i for i in range(3) if i != grain), key=lambda i: size[i], reverse=True)
+        self.axes = (grain, *across)
+        self.pith = (rng.uniform(-.085, .085), rng.uniform(.018, .112) * rng.choice([-1, 1]))
+        self.taper = rng.uniform(-.038, .038, 2)
+        self.angle = rng.uniform(-pi, pi)
+        # Each year's earlywood and latewood have a different width and density.
+        widths = np.clip(rng.lognormal(np.log(.0036), .32, 240), .0015, .007)
+        self.radii = np.r_[0, np.cumsum(widths)]
+        self.contrast = rng.uniform(.55, 1.2, len(self.radii))
+        shade = rng.uniform(-8, 7)
+        self.colour = np.array([207., 179., 137.]) + shade * np.array([1.0, 1.17, 1.37])
+        self.field = rng.uniform(-1, 1, (32, 32, 32))
+        self.knots = []
+        length, breadth = size[grain], size[across[0]]
+        x = -length / 2 + rng.uniform(.05, .39)
+        while x < length / 2:
+            self.knots.append((x, rng.uniform(-.58, .58)*breadth, rng.uniform(.008, .031),
+                               rng.uniform(.0045, .014), rng.uniform(-.9, .9)))
+            x += .13 + rng.exponential(.32)
 
-def board_face(rng, width, height):
-    # One broad, flat-sawn conifer flitch. Growth rings follow the cutting
-    # plane, narrowing into elongated loops around occasional branch knots.
-    x = (np.arange(width) / width)[None, :]
-    y = (np.arange(height) / height)[:, None]
-    drift = .009 * noise(rng, width, height, 3, 5)
-    bend = .025 * np.sin(2 * pi * (x * .91 + .08)) + drift
-    lateral = y + bend
-    offset = .071 + .023 * np.cos(2 * pi * (x * .83 + .06))
-    radial = np.hypot(lateral - .47, offset)
-    phase = radial * 142 + .16 * np.sin(radial * 104) + .11 * np.sin(radial * 319)
-    knot = np.zeros_like(phase)
-    for cx, cy, rx, ry in [
-        (.19, .26, .015, .014), (.68, .74, .022, .015), (.87, .40, .008, .012),
-        (.39, .95, .018, .012), (.58, .10, .009, .012), (.15, .62, .012, .009),
-    ]:
-        d = np.hypot((x - cx) / rx, (y - cy) / ry)
-        phase += 1.3 * np.exp(-.27 * d) * np.sin((y - cy) / ry * .45)
-        knot += np.exp(-.52 * d ** 2) * (.48 + .44 * np.cos(d * 7) ** 2)
-    latewood = ((1 + np.cos(phase * 2 * pi)) * .5) ** 4.2
-    bands = noise(rng, width, height, 5, 44)
-    fibres = noise(rng, width, height, 64, 420)
-    tone = 3.6 * bands + 3.4 * fibres + 4.3 * noise(rng, width, height, 4, 9)
-    tone += 1.65 * rng.normal(size=(height, width)) - 12.8 * latewood - 64 * knot
-    return np.array([199, 164, 119]) + tone[..., None] * [1.0, 1.08, 1.13]
+    def noise(self, x, y, z):
+        # Continuous, repeatable fibre detail, also at the meeting of two cut faces.
+        x0, y0, z0 = np.floor(x), np.floor(y), np.floor(z)
+        tx, ty, tz = x - x0, y - y0, z - z0
+        x0, y0, z0 = x0.astype(int), y0.astype(int), z0.astype(int)
+        result = 0.
+        for k in (0, 1):
+            for j in (0, 1):
+                edge = self.field[(z0+k)%32, (y0+j)%32, x0%32]
+                next_edge = self.field[(z0+k)%32, (y0+j)%32, (x0+1)%32]
+                result += (edge + tx * (next_edge - edge)) * (ty if j else 1-ty) * (tz if k else 1-tz)
+        return result
 
-
-def end_face(rng, width, height):
-    # The pith is offset so the small sawn ends include mostly partial arcs.
-    x = np.arange(width)[None, :] / width - .34
-    y = np.arange(height)[:, None] / height - .56
-    r = np.hypot(x * 1.04, y) + .006 * noise(rng, width, height, 7, 6)
-    angle = np.arctan2(y, x)
-    latewood = ((1 + np.cos(2 * pi * (r * 79 + .18 * np.sin(100 * r)))) * .5) ** 3
-    rays = (np.cos(angle * 59 + r * 11) * .5 + .5) ** 70
-    saw = np.sin((x * .73 + y * .30) * width * 2.6)
-    tone = 6.8 * noise(rng, width, height, 5, 5) - 19 * latewood - 4.2 * rays
-    tone += 1.8 * saw + 2.5 * rng.normal(size=(height, width))
-    return np.array([183, 147, 103]) + tone[..., None] * [1.02, 1.1, 1.13]
+    def sample(self, xyz, ends):
+        x, y, z = (xyz[..., axis] for axis in self.axes)
+        fibres = self.noise(x * 40, y * 670, z * 670)
+        mottling = self.noise(x * 4.2, y * 42, z * 42)
+        radius_y = y - self.pith[0] - x*self.taper[0] + .004*np.sin(x*5 + self.angle)
+        radius_z = z - self.pith[1] - x*self.taper[1] + .002*np.sin(x*9 - self.angle)
+        dark_knot = 0.
+        for cx, cy, length, breadth, slope in self.knots:
+            # A branch runs obliquely through the timber. Its mouth shifts between
+            # inside and outside faces; surrounding fibres bend around its edge.
+            u = (x - cx - 1.25*z) / length
+            v = (y - cy - slope*z) / breadth - .24*np.tanh(u) + .12*np.sin(1.9*u)
+            d = np.hypot(u, v*(1 + .24*np.tanh(u)))
+            deflection = np.exp(-.23*d*d)
+            radius_y -= 1.7*breadth * np.tanh(2*v) * deflection
+            radius_z += .65*breadth * deflection
+            outline = d + .1*mottling + .03*fibres
+            core = np.clip((1.05-outline)/.28, 0, 1)
+            # Local grain on the oblique branch section runs at a different
+            # angle to the stem. A short dark resin streak sits off centre.
+            branch = np.sin(10*v + 2.3*u + 2*np.sin(2*u-v)) + .42*fibres
+            streak = np.exp(-((v-.19*u+.24)/.19)**2 - ((u-.18)/.51)**2)
+            dark_knot += core * (28 + 8*branch + 30*streak)
+            dark_knot += 13 * np.exp(-((outline-.96)/.15)**2)
+        angle = np.arctan2(radius_y, radius_z)
+        radius = np.hypot(radius_y, radius_z) * (1 + .029*np.sin(3*angle+self.angle))
+        radius += .00045 * mottling
+        year = np.searchsorted(self.radii, radius).clip(1, len(self.radii)-1)
+        t = (radius-self.radii[year-1]) / (self.radii[year]-self.radii[year-1])
+        latewood = ((1+np.cos(2*pi*(t-.78)))*.5)**2.1 * self.contrast[year]
+        heart = np.exp(-(radius/.079)**2)
+        tone = 6.3*mottling + 4.6*fibres - (18+5*ends)*latewood - dark_knot
+        # The sawn end scatters light differently to the planed faces. Include
+        # shallow saw strokes only where the surface cuts across the fibres.
+        saw = self.noise(x*300, y*345 + z*220, z*13) if ends > .1 else 0.
+        tone += ends * (-6.2 + 5.6*saw)
+        return self.colour + tone[..., None]*[.91, 1.05, 1.14] - heart[..., None]*[.3, 4.4, 8.5]
 
 
 def roughness_image(directory, name, pixels):
@@ -89,20 +115,30 @@ def roughness_image(directory, name, pixels):
     return image
 
 
-def baked_image(directory, name, pixels):
+def baked_image(directory, name, pixels, optimize_jpeg=False):
     h, w = pixels.shape[:2]
     image = bpy.data.images.new(name, width=w, height=h, alpha=False)
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = np.clip(pixels / 255, 0, 1)
     image.pixels.foreach_set(rgba.ravel())
     image.file_format = 'JPEG'
-    image.filepath_raw = str(Path(directory) / (name + '.jpg'))
+    path = Path(directory) / (name + '.jpg')
+    image.filepath_raw = str(path)
     image.save()
+    if optimize_jpeg and (tool := which('jpegtran')):
+        # Optimize only the entropy tables. Reopen the actual JPEG so the
+        # glTF exporter embeds its lossless-transcoded bytes without re-encoding.
+        result = run([tool, '-copy', 'all', '-optimize', str(path)], capture_output=True)
+        if result.returncode == 0 and len(result.stdout) < path.stat().st_size:
+            path.write_bytes(result.stdout)
+            bpy.data.images.remove(image)
+            image = bpy.data.images.load(str(path))
+            image.name = name
     image.pack()
     return image
 
-def baked_material(directory, name, pixels):
-    image = baked_image(directory, name, pixels)
+def baked_material(directory, name, pixels, optimize_jpeg=False):
+    image = baked_image(directory, name, pixels, optimize_jpeg)
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     shader = material.node_tree.nodes.get('Principled BSDF')
@@ -155,9 +191,8 @@ def zinc_sheet(directory):
 
 class Timber:
     def __init__(self, directory):
-        rng = np.random.default_rng(23971)
-        self.side = baked_material(directory, 'Planed softwood long grain', board_face(rng, 2048, 768))
-        self.end = baked_material(directory, 'Sawn softwood end grain', end_face(rng, 448, 448))
+        self.directory = directory
+        self.boards = []
 
     def box(self, name, center, size, grain_axis, parent, cuts=()):
         """Optional local half-planes clip runner entry bevels and outer corners."""
@@ -184,26 +219,80 @@ class Timber:
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(obj)
         obj.parent, obj.location = parent, center
-        mesh.materials.append(self.side)
-        mesh.materials.append(self.end)
         grain = 'XYZ'.index(grain_axis)
-        cross = [i for i in range(3) if i != grain]
-        rng = np.random.default_rng(crc32(name.encode()))
-        uv = mesh.uv_layers.new()
-        # Each side of a board starts in a different patch of the same flitch.
-        # UV spans use physical size; the saw-cut ends have their own mapping.
-        offsets = rng.uniform(.02, .95, (3, 2, 2))
-        for face in mesh.polygons:
-            normal_axis = max(range(3), key=lambda i: abs(face.normal[i]))
-            sign = int(face.normal[normal_axis] > 0)
-            is_end = normal_axis == grain
-            face.material_index = int(is_end)
-            axes = cross if is_end else (grain, next(a for a in cross if a != normal_axis))
-            span = (.48, .48) if is_end else (2.6, .83)
-            shift = [offsets[normal_axis, sign, k] * (1 - size[a] / span[k])
-                     for k, a in enumerate(axes)]
-            for li in face.loop_indices:
-                point = mesh.vertices[mesh.loops[li].vertex_index].co
-                uv.data[li].uv = [(point[a] + size[a] / 2) / span[k] + shift[k]
-                                  for k, a in enumerate(axes)]
+        planes = [(Vector(base)*sign, size[axis]/2)
+                  for axis, base in enumerate(np.eye(3)) for sign in (-1, 1)]
+        for point, normal in cuts:
+            normal = Vector(normal).normalized()
+            planes.append((normal, normal.dot(Vector(point))))
+        self.boards.append((obj, Softwood(name, size, grain), planes))
         return obj
+
+    def finish(self):
+        """Lay out the sawn faces once, after the drilled holes and nail seats exist."""
+        gutter = 6
+        atlas_width = 1536
+        charts = []
+        for obj, timber, planes in self.boards:
+            mesh = obj.data
+            uv = mesh.uv_layers.active or mesh.uv_layers.new()
+            cuts = [[] for _ in planes]
+            for face in mesh.polygons:
+                # At small bevels two cut planes meet. Shallow nail seats stay
+                # with the surrounding plank face, including their steep rims.
+                distances = [abs(n.dot(face.center)-offset) for n, offset in planes]
+                near = min(distances) + .0009
+                candidates = (i for i, distance in enumerate(distances) if distance <= near)
+                nearest = max(candidates, key=lambda i: face.normal.dot(planes[i][0]))
+                cuts[nearest].extend(face.loop_indices)
+            for (normal, offset), loops in zip(planes, cuts):
+                if not loops:
+                    continue
+                n = np.array(normal)
+                grain = np.eye(3)[timber.axes[0]]
+                ends = abs(n @ grain)
+                axis_u = np.eye(3)[timber.axes[1]] if ends > .999 else grain - n*(n @ grain)
+                axis_u /= np.linalg.norm(axis_u)
+                axis_v = np.cross(n, axis_u)
+                positions = np.array([mesh.vertices[mesh.loops[i].vertex_index].co for i in loops])
+                coords = np.stack((positions @ axis_u, positions @ axis_v), axis=1)
+                start = coords.min(axis=0)
+                # Allocate more texels across the annual rings than along a board.
+                density = np.array([410 + 470*ends, 860])
+                pixels = (coords-start) * density
+                width, height = np.ceil(pixels.max(axis=0)).astype(int) + 1 + 2*gutter
+                plane = n * offset
+                charts.append((width, height, timber, ends, plane, axis_u, axis_v, start, density,
+                               uv, loops, pixels))
+
+        # Pack the longest strips into horizontal shelves. Shared texture and
+        # padded borders keep the close-up and mipmapped distant model identical.
+        shelves, layout = [], []
+        atlas_height = 0
+        for chart in sorted(charts, key=lambda chart: (-chart[1], -chart[0])):
+            width, height = chart[:2]
+            shelf = next((s for s in shelves if s[0]+width <= atlas_width and height <= s[2]), None)
+            if shelf is None:
+                shelf = [0, atlas_height, height]
+                shelves.append(shelf)
+                atlas_height += height
+            layout.append((shelf[0], shelf[1], chart))
+            shelf[0] += width
+
+        atlas = np.empty((atlas_height, atlas_width, 3), dtype=np.uint8)
+        atlas[:] = (203, 174, 132)
+        for left, bottom, chart in layout:
+            width, height, timber, ends, plane, axis_u, axis_v, start, density, uv, loops, pixels = chart
+            y, x = np.indices((height, width))
+            s = (x-gutter)/density[0] + start[0]
+            t = (y-gutter)/density[1] + start[1]
+            xyz = plane + s[..., None]*axis_u + t[..., None]*axis_v
+            atlas[bottom:bottom+height, left:left+width] = np.uint8(np.clip(timber.sample(xyz, ends), 0, 255))
+            uv_coords = (pixels + [left+gutter+.5, bottom+gutter+.5]) / [atlas_width, atlas_height]
+            for li, coord in zip(loops, uv_coords):
+                uv.data[li].uv = coord
+
+        material = baked_material(self.directory, 'Sawn and planed softwood', atlas, optimize_jpeg=True)
+        for obj, _, _ in self.boards:
+            obj.data.materials.clear()
+            obj.data.materials.append(material)

@@ -55,9 +55,12 @@
         <section class="details" aria-labelledby="inspection-title">
           <h2 id="inspection-title">查看部位</h2>
           <div class="detail-list" role="group" aria-label="模型观察角度">
-            <button type="button" data-view="whole" aria-pressed="true"><span>整箱</span><small>总览</small><span aria-hidden="true">↗</span></button>
-            <button type="button" data-view="fork" aria-pressed="false"><span>入叉面</span><small>托盘短端</small><span aria-hidden="true">↗</span></button>
-            <button type="button" data-view="hinge" aria-pressed="false"><span>转角铰链</span><small>下层前右角</small><span aria-hidden="true">↗</span></button>
+            <button type="button" data-view="whole" aria-pressed="true">整箱总览</button>
+            <button type="button" data-view="underside" aria-pressed="false">托盘底面</button>
+            <button type="button" data-view="fork" aria-pressed="false">短端叉孔</button>
+            <button type="button" data-view="side-fork" aria-pressed="false">长侧叉孔</button>
+            <button type="button" data-view="hinge" aria-pressed="false">下层铰链</button>
+            <button type="button" data-view="upper-hinge" aria-pressed="false">上层铰链</button>
           </div>
           <p id="detail-note">两道围板沿托盘向上叠放，可切换层数核对总高。</p>
         </section>

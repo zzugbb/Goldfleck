@@ -4,19 +4,20 @@
 
 ## 检查与复用
 
-- 切换裸托、单层、双层，可以从同一位置比较 144、339、534 mm 三档高度。底托名义占地为 1,200 × 800 mm。带围板时，角部金属件略微探出。布置相邻箱体可按下载模型实测的最大外廓约 1,213.1 × 813.1 mm 留位。
-- 选择「入叉面」查看短端的两个叉孔，旋转到长侧可以看到轮子跨越底板时接触的斜边。「转角铰链」对准下层前右角，可看外侧铰片、定位片及箱内的紧固件。选择「整箱」回到当前层数的总览。
+- 切换裸托、单层、双层，可以从同一位置比较 144、339、534 mm 三档高度。底托名义占地为 1,200 × 800 mm。带围板时，角部金属件略微探出。布置相邻箱体可按下载模型实测的最大外廓约 1,211.5 × 811.5 mm 留位。
+- 选择「短端叉孔」或「长侧叉孔」，比较 227.5 mm 与 382.5 mm 的开口净宽。短端能看到地面，长侧能看到底板上缘的 45° 导角。「托盘底面」可直接查看三根底板和底钉。
+- 「下层铰链」和「上层铰链」分别对准前右角的两套五金，可看折边、轴套、内侧铆尾及跨过叠层接缝的定位片。查看上层会自动装回双层。选择「整箱总览」回到当前叠放方式，手机可用「返回条目」回到刚才的按钮。
 - [完整模型](case.glb) 默认双层、空箱、开顶。单位为米，GLB 的 Y 轴向上，X 轴沿 1.2 m 的长边，根节点 `PALLET_CASE` 的原点位于底托中心的地面投影。保留 `PALLET` 即可单用底托。`COLLAR_LOWER` 和 `COLLAR_UPPER` 可分别取出，相邻两层的安装高差为 0.195 m。
 
 ## 构造与素材
 
-- 底托的三根底板、九个支承块、三根横板与五块面板，参照 EPAL 欧式托盘构造图。板材走向、底板上缘倒角和钉位可在底面与叉孔近景核对。[EPAL 欧式托盘规格](https://www.epal-pallets.org/eu-en/load-carriers/epal-euro-pallet) · [底托构造图，附录 1 第 6 页](https://www.epal-pallets.org/fileadmin/user_upload/ntg_package/Presse/EN/Supporting_material/PPWR-Conformity-declaration_EPAL-1_EN.pdf#page=6)
-- 围板参考 KRONUS 的单板款，每层四块纵纹针叶材边板，板高 195 mm、厚 19.5 mm，四套镀锌铰链的板厚为 1.25 mm。外置定位片向下包住下一层。角部轮廓和铆点位置按同类五金的公开图样估建。模型采用无品牌外观。[KRONUS 单层围板规格与照片](https://www.kronus.eu/product/pallet-collars-1200-800/) · [Metal Piechowice 铰链图录，第 5 页](https://hingespalletcollars.com/filesmetalpiechowice/catalog_hingens.pdf#page=5) · [Beagle 双片铰链与八枚铆钉](https://www.beaglehardware.com/palthng1.html)
-- 模型、材质、木纹贴图与封面均由碎金原创。长面按木纤维方向映射，切面单独映射端纹。八角铰片共用细锌晶的底色与粗糙度贴图，销轴和铆钉另用光洁的金属材质。原厂图纸和照片仅作构造参考。原创资源随项目采用 [Apache-2.0](../../LICENSE)。
+- 底托的三根底板、九个支承块、三根横板与五块面板，参照 EPAL 欧式托盘构造图。面板的短钉进入横板，长钉穿过横板进入支承块。底面 27 枚钉帽藏在木质压窝里，由跑板接地。40、70、90 mm 三种钉长参考底托钉规格，压窝深度在样板中取 0.50 mm。[EPAL 欧式托盘规格](https://www.epal-pallets.org/eu-en/load-carriers/epal-euro-pallet) · [底托构造图，附录 1 第 6 页](https://www.epal-pallets.org/fileadmin/user_upload/ntg_package/Presse/EN/Supporting_material/PPWR-Conformity-declaration_EPAL-1_EN.pdf#page=6) · [Promet 托盘钉规格](https://www.prometsa.com.pl/en/epal-nails-nails-for-pallets)
+- 围板参考 KRONUS 的单板款，每层四块纵纹针叶材边板，板高 195 mm、厚 19.5 mm，四套镀锌铰链的板厚为 1.25 mm。铰片从外表面折过锯切端，内侧卷耳与相邻铰片交错，共用一根销轴。定位片向下套住下一层外侧。角部轮廓和铆点位置按同类五金的公开图样估建。模型采用无品牌外观。[KRONUS 单层围板规格与照片](https://www.kronus.eu/product/pallet-collars-1200-800/) · [MyPalletsOnline 角部实拍，第 2 页](https://www.mypalletsonline.com/gb/index.php?controller=attachment&id_attachment=94#page=2) · [Metal Piechowice 铰链图录，第 5 页](https://hingespalletcollars.com/filesmetalpiechowice/catalog_hingens.pdf#page=5) · [Beagle 双片铰链与八枚铆钉](https://www.beaglehardware.com/palthng1.html)
+- 每块木料独立生成生长轮和枝节，再按各个面的实际切割方向烘到一张共享图集。沿同一块料的长面、斜切面和端头可以追踪同一组纹路。八角的镀锌铰片共用细锌晶底色和粗糙度贴图，销轴和铆头另用光洁金属材质。模型、材质、贴图与封面均由碎金原创，原厂图纸与照片仅作构造参考。原创资源随项目采用 [Apache-2.0](../../LICENSE)。
 
 ## 重新导出
 
-在仓库根目录用 Blender 运行建模脚本。贴图随建模生成并嵌入 GLB。发布过程先合并完全相同的数据，再无损压缩几何。
+在仓库根目录用 Blender 运行建模脚本。贴图随建模生成并嵌入 GLB。系统有 libjpeg-turbo 的 `jpegtran` 时，脚本会为木纹 JPEG 优化熵编码，保留解码后的像素。发布过程再合并完全相同的数据并无损压缩几何。
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/pallet-collar/build_model.py -- --out /tmp/pallet-collar-raw.glb
