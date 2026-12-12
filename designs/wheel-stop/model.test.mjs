@@ -50,6 +50,7 @@ test('车挡：四孔对位、由顶到底贯通，沉孔孔壁和台阶可从�
     near(hit(body, [x, .12, .020], [0, -1, 0]).point.y, .100)
     near(hit(body, [x, -.02, .011], [0, 1, 0]).point.y, 0)
     for (const dx of [-1,1]) {
+      near(hit(body, [x, .00025, 0], [dx,0,0]).distance, (profile.exitRadiusMm + profile.boreRadiusMm) / 2000)
       near(hit(body, [x, .03, 0], [dx,0,0]).distance, profile.boreRadiusMm / 1000)
       near(hit(body, [x, .08, 0], [dx,0,0]).distance, profile.counterboreRadiusMm / 1000)
     }

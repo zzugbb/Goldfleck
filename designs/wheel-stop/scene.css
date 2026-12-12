@@ -34,12 +34,12 @@
 .scene-contact::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: -2px;
+  top: 0;
+  left: 0;
   width: 26px;
   border-top: 1px solid #89661d;
   transform-origin: 0 0;
-  transform: rotate(125deg);
+  transform: scale(var(--leader-x, 1), var(--leader-y, 1)) translate(-2px, 3px) rotate(125deg);
 }
 .scene-contact span {
   position: absolute;
@@ -53,4 +53,22 @@
   font:
     600 clamp(10px, 1.1vw, 12px)/1.45 system-ui,
     sans-serif;
+}
+.scene-contact[data-right] {
+  --leader-x: -1;
+}
+.scene-contact[data-above] {
+  --leader-y: -1;
+}
+.scene-contact[data-right] span {
+  right: auto;
+  left: 16px;
+}
+.scene-contact[data-above] span {
+  top: auto;
+  bottom: 24px;
+}
+.scene-contact[data-dot-only] span,
+.scene-contact[data-dot-only]::after {
+  visibility: hidden;
 }

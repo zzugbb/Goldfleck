@@ -2,6 +2,7 @@
   "lengthMm": 1650,
   "fixingXMm": [-675, -225, 225, 675],
   "boreRadiusMm": 7,
+  "exitRadiusMm": 7.5,
   "counterboreRadiusMm": 15.5,
   "mouthRadiusMm": 16.7,
   "seatHeightMm": 67,

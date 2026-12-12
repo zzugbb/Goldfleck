@@ -25,6 +25,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { bay, parkingAt, setbackRange, vehicle, type View } from './layout'
 import profile from './profile.json' with { type: 'json' }
 import { parkingScene } from './parking'
+import { pickFixingMouth } from './fixing'
 import './scene.css'
 
 const assetUrl = new URL('./wheel-stop.glb', import.meta.url)
@@ -126,19 +127,45 @@ export async function mount(host: HTMLElement, onPick?: (view: View, fromBelow?:
     projected = new Vector3()
   const direction = new Vector3()
   const groundView = () => view === 'plan' || view === 'side'
+  function placeContactCaption(x: number, y: number, measureRect?: DOMRect) {
+    const w = caption.offsetWidth, h = caption.offsetHeight
+    const right = x < w + 18, above = y + h + 26 > height
+    // Keep the original leader direction when possible, then try the other
+    // corners around the same contact point without covering the measurement.
+    const corners = [[right, above], [!right, above], [right, !above], [!right, !above]]
+    const corner = corners.find(([r, t]) => {
+      const left = r ? x + 16 : x - 16 - w
+      const top = t ? y - 24 - h : y + 24
+      if (left < 2 || left + w > width - 2 || top < 2 || top + h > height - 2) return false
+      return !measureRect || left > measureRect.right + 2 || left + w < measureRect.left - 2
+        || top > measureRect.bottom + 2 || top + h < measureRect.top - 2
+    })
+    contactMark.toggleAttribute('data-dot-only', !corner)
+    if (!corner) return
+    const [toRight, toTop] = corner
+    contactMark.toggleAttribute('data-right', toRight)
+    contactMark.toggleAttribute('data-above', toTop)
+  }
   function schedule() {
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
       bounce.intensity = 0.84 * MathUtils.smoothstep(-Math.cos(controls.getPolarAngle()), 0, 0.76)
       renderer.render(scene, camera)
+      let measureRect: DOMRect | undefined
       if (groundView()) {
         projected.copy(labelAt).project(camera)
         const x = ((1 + projected.x) * width) / 2,
           y = ((1 - projected.y) * height) / 2
         measure.hidden = x < 0 || x > width || y < 0 || y > height
-        measure.style.left = MathUtils.clamp(x, 57, width - 57) + 'px'
-        measure.style.top = MathUtils.clamp(y, 30, height - 8) + 'px'
+        if (!measure.hidden) {
+          const w = measure.offsetWidth, h = measure.offsetHeight
+          const left = MathUtils.clamp(x, w / 2 + 2, width - w / 2 - 2)
+          const top = MathUtils.clamp(y, h + 7, height - 2)
+          measure.style.left = left + 'px'
+          measure.style.top = top + 'px'
+          measureRect = new DOMRect(left - w / 2, top - 5 - h, w, h)
+        }
       } else measure.hidden = true
       contactMark.hidden = view !== 'side'
       if (view === 'side') {
@@ -149,7 +176,7 @@ export async function mount(host: HTMLElement, onPick?: (view: View, fromBelow?:
         projected.copy(contactAt).project(camera)
         const x = ((1 + projected.x) * width) / 2,
           y = ((1 - projected.y) * height) / 2
-        contactMark.hidden = x < 70 || x > width - 7 || y < 7 || y > height - 45
+        contactMark.hidden = x < 0 || x > width || y < 0 || y > height
         if (!contactMark.hidden) {
           contactRay.setFromCamera(contactScreen.set(projected.x, projected.y), camera)
           contactRay.far = contactRay.ray.origin.distanceTo(contactAt) - 0.0005
@@ -157,6 +184,9 @@ export async function mount(host: HTMLElement, onPick?: (view: View, fromBelow?:
         }
         contactMark.style.left = x + 'px'
         contactMark.style.top = y + 'px'
+        if (!contactMark.hidden) {
+          placeContactCaption(x, y, measureRect)
+        }
       }
     })
   }
@@ -264,25 +294,18 @@ export async function mount(host: HTMLElement, onPick?: (view: View, fromBelow?:
       py = e.clientY - rect.top
     mouse.set((2 * px) / width - 1, 1 - (2 * py) / height)
     ray.setFromCamera(mouse, camera)
-    if (!groundView() && Math.abs(ray.ray.direction.y) > 0.09) {
-      // The open shaft gives no raycast hit. Pick the mouth on the visible
-      // face, using its own height and radius plus a screen-space allowance.
-      const fromAbove = ray.ray.direction.y < 0
-      const t = ((fromAbove ? 0.1 : 0) - ray.ray.origin.y) / ray.ray.direction.y
-      const entrance = ray.ray.at(t, projected)
-      const boreRadius = (fromAbove ? profile.mouthRadiusMm : profile.boreRadiusMm) / 1000
-      const radius = Math.max(boreRadius, (((camera.right - camera.left) / camera.zoom) * 8) / width)
-      const hit = screwCentres.find(p => Math.hypot(p.x - entrance.x, p.z - entrance.z) <= radius)
-      if (hit) {
-        hole = hit
-        onPick('fixing', !fromAbove)
-        return
-      }
-    }
     const hits = ray.intersectObjects(groundView() ? [stop, parking.group] : [stop], true).filter((hit) => {
       for (let part = hit.object; part; part = part.parent!) if (!part.visible) return false
       return true
     })
+    if (!groundView()) {
+      const index = pickFixingMouth(camera, mouse, rect, ray.ray.direction.y, hits[0]?.point.y, e.pointerType === 'touch')
+      if (index !== undefined) {
+        hole = screwCentres[index]
+        onPick('fixing', ray.ray.direction.y > 0)
+        return
+      }
+    }
     for (let node = hits[0]?.object; node; node = node.parent!) {
       if (node === stop || node === parking.plugs) {
         if (view !== 'object') onPick('object')

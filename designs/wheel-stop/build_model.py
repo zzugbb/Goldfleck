@@ -91,10 +91,11 @@ def housing():
     for x in SPEC['fixingXMm']:
         # Shoulder supports the washer. The lower bore is open all the way through the sole.
         shank = SPEC['boreRadiusMm']
+        exit_radius = SPEC['exitRadiusMm']
         well = SPEC['counterboreRadiusMm']
         seat = SPEC['seatHeightMm']
         lip = SPEC['mouthRadiusMm']
-        section = [(shank+.5, -2), (shank+.5, 0), (shank, .5), (shank, seat-.4),
+        section = [(exit_radius, -2), (exit_radius, 0), (shank, .5), (shank, seat-.4),
                    (shank+.4, seat), (well-.5, seat), (well, seat+.5),
                    (well, 98.8), (lip, 100), (lip, 103)]
         rings = [[(x + r*math.cos(a*math.tau/72), r*math.sin(a*math.tau/72), h)
