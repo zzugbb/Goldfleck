@@ -96,6 +96,10 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
   near(bounds.min.z, 660)
   near(bounds.max.z - bounds.min.z, vehicle.length)
   near(bounds.min.y, 0)
+  const solids = []
+  car.traverse((node) => {
+    if (node.isMesh) solids.push(new Box3().setFromObject(node, true))
+  })
   let previous = -Infinity
   for (let x = -200; x <= 200; x += 10) {
     const r = readings(x),
@@ -120,6 +124,18 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
     near(r.points.at(-1).distanceTo(pose(x).end), 0)
     near(r.points[0].distanceTo(gland), 0)
     checkBend(r.points)
+    // Bound each entire cable segment including its jacket in car-local
+    // coordinates. Check even the extreme offsets against all vehicle parts.
+    const segment = new Box3()
+    for (let i = 1; i < r.points.length; i++) {
+      segment.setFromPoints([r.points[i - 1], r.points[i]]).expandByScalar(8.5)
+      segment.min.x -= car.position.x
+      segment.max.x -= car.position.x
+      assert.ok(
+        !solids.some((box) => segment.intersectsBox(box)),
+        '横移 ' + x + ' mm，第 ' + i + ' 段与车身包围盒相交',
+      )
+    }
     const tube = cableGeometry(r.points)
     tube.computeBoundingBox()
     near(tube.boundingBox.min.x + 400, r.margin, 0.2)
@@ -136,7 +152,7 @@ test('充电桩 · 车位横移 41 档，核对实际接口、车头退距、线
   )
 })
 
-test('充电桩 · 背盖百叶开孔有深度，两侧铰链跨过壳缝', () => {
+test('充电桩 · 背盖百叶、支座面板、铰链与搭扣', () => {
   const service = part('SERVICE')
   for (let j = 0; j < 5; j++) {
     const y = 242 + j * 17
@@ -144,12 +160,25 @@ test('充电桩 · 背盖百叶开孔有深度，两侧铰链跨过壳缝', () =
     near(hit(service, [0, y - 9, -74], [0, 0.6, 0.8]).z, -57.5)
     near(hit(service, [0, y - 7, -74], [0, 0, 1]).z, -61)
   }
-  for (const s of [-1, 1])
-    for (const y of [1225, 1510]) {
-      for (const dy of [-18, 0, 18]) {
-        near(hit(part('BODY'), [s * 240, y + dy, 140], [-s, 0, 0]).x, s * 185)
-      }
+  for (const y of [1180, 1510]) {
+    for (const x of [-91, 91]) {
+      near(hit(part('POST'), [x, y, -100], [0, 0, 1]).z, 43.5)
+      near(hit(part('POST'), [x, y + 10, -100], [0, 0, 1]).z, 50)
+      near(hit(part('POST'), [x, y + 25, -100], [0, 0, 1]).z, 52)
+      // The cast body's front plane is at z=54, behind the steel facing.
+      const casting = part('POST').children.find((m) => m.material.name === 'Anodised frame')
+      near(hit(casting, [x, y + 25, -100], [0, 0, 1]).z, 54)
     }
+  }
+  for (const y of [1225, 1510]) {
+    for (const dy of [-18, 0, 18]) {
+      near(hit(part('BODY'), [-240, y + dy, 140], [1, 0, 0]).x, -185)
+    }
+    for (const dy of [-10, 10]) {
+      near(hit(part('BODY'), [240, y + dy, 140], [-1, 0, 0]).x, 184.5)
+    }
+    near(hit(part('BODY'), [240, y, 117], [-1, 0, 0]).x, 189.5)
+  }
 })
 
 test('充电桩 · 交付文件的表面法线均为单位向量', () => {
@@ -159,4 +188,20 @@ test('充电桩 · 交付文件的表面法线均为单位向量', () => {
     const n = new Vector3()
     for (let i = 0; i < normal.count; i++) near(n.fromBufferAttribute(normal, i).length(), 1, 0.0001)
   })
+})
+
+test('充电桩 · 两侧轮拱有内衬，车轮落地，车顶沿窗框弧线收口', () => {
+  const { car } = parking()
+  car.updateMatrixWorld(true)
+  for (const s of [-1, 1]) {
+    for (const axle of [860, 3540]) {
+      const z = vehicle.front + axle
+      near(hit(car, [s * 1200, 650, z], [-s, 0, 0]).x, s * 655)
+      for (const dz of [-45, 0, 45]) near(hit(car, [s * 758, -100, z + dz], [0, 1, 0]).y, 0)
+    }
+    for (const dz of [1840, 1950, 2400, 3030, 3210, 3320]) {
+      const y = (x) => hit(car, [x, 2000, vehicle.front + dz], [0, -1, 0]).y
+      near(y(s * 700), y(0), 0.1)
+    }
+  }
 })

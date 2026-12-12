@@ -230,6 +230,8 @@ export async function mount(pick: (key: View) => void) {
     view = next
     const active = charging(view)
     const isolated = view === 'face'
+    // The parking slab obscures the entire scene below ground level.
+    orbit.maxPolarAngle = active ? Math.PI / 2 : Math.PI
     if (delta !== offset) {
       offset = delta
       reading = readings(delta)
@@ -289,7 +291,6 @@ export async function mount(pick: (key: View) => void) {
     if (e.key === 'Home') fit()
     else if (['=', '+', '-'].includes(e.key)) zoom(e.key === '-' ? 0.8 : 1.25)
     else if (e.key.startsWith('Arrow')) {
-      manual = true
       const az =
         orbit.getAzimuthalAngle() + 0.13 * (Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'))
       const polar =

@@ -112,10 +112,19 @@ function finish(name, at = [0, 0, 0]) {
     // place, keeping triangle order and the cable's editable ring order.
     if (name !== 'CABLE') {
       const order = Array.from({ length: b.p.length / 3 }, (_, i) => i)
-      order.sort(
-        (i, j) =>
-          b.n[3 * i + 2] - b.n[3 * j + 2] || b.n[3 * i + 1] - b.n[3 * j + 1] || b.n[3 * i] - b.n[3 * j],
-      )
+      // Sort each axis by normal, then by position. Repeated flat faces
+      // keep short position deltas without quantizing a single coordinate.
+      const n = new Float32Array(b.n)
+      const p = new Float32Array(b.p)
+      order.sort((i, j) => {
+        for (let axis = 2; axis >= 0; axis--) {
+          const a = 3 * i + axis,
+            b = 3 * j + axis
+          const delta = n[a] - n[b] || p[a] - p[b]
+          if (delta) return delta
+        }
+        return 0
+      })
       const inverse = []
       order.forEach((old, i) => {
         inverse[old] = i
@@ -230,7 +239,7 @@ for (const sign of sides) {
     add(
       grey,
       new ExtrudeGeometry(shape, { depth: 6, bevelEnabled: false }),
-      sign * 70,
+      sign * 69.5,
       14,
       t * 30 - 3 * sign,
       0,
@@ -238,7 +247,7 @@ for (const sign of sides) {
     )
   }
 }
-box(grey, 0, 20, 0, 146, 12, 116, 4)
+box(grey, 0, 20.5, 0, 146, 12, 116, 4)
 for (const s of sides)
   for (const t of sides) {
     for (const edge of sides) {
@@ -257,8 +266,12 @@ for (const s of sides) {
 }
 for (const y of [1180, 1510]) {
   box(grey, 0, y, 67, 224, 80, 26, 6)
-  box(steel, 0, y, 57, 216, 74, 6, 2)
-  for (const x of [-91, 91]) disc(steel, x, y, 51, 8, 8, 6)
+  // Stand the steel facing 2 mm proud of the cast bracket.
+  box(steel, 0, y, 55, 216, 74, 6, 2)
+  for (const x of [-91, 91]) {
+    disc(grey, x, y, 51, 11, 2)
+    disc(steel, x, y, 47, 8, 7, 6)
+  }
 }
 finish('POST')
 plate(black, 0, 434, -56, 114, 551, 3, 13, 1)
@@ -287,7 +300,7 @@ plate(white, 0, 1370, 190, 350, 560, 104, 46, 15)
 plate(grey, 0, 1370, 239, 319, 531, 8, 36, 3)
 plate(white, 0, 1370, 243, 314, 526, 6, 34, 2)
 for (const s of sides) for (const y of [1148, 1592]) screw(134 * s, y, 246)
-// Hinge leaves bridge the gasket. Three knuckles grip a shared pin.
+// One hinge axis on the left. On the right a draw latch spans the gasket.
 for (const s of sides)
   for (const y of [1225, 1510]) {
     for (const z of [116, 165]) {
@@ -296,6 +309,15 @@ for (const s of sides)
         disc(steel, s * 177, y + dy, z, 4, 2, 20, 0, pi / 2)
         disc(ink, s * 178, y + dy, z, 1.9, 0.6, 6, 0, pi / 2)
       }
+    }
+    if (s > 0) {
+      box(ink, 179, y, 123, 7, 28, 12, 2)
+      box(grey, 180, y, 161, 8, 26, 17, 2)
+      disc(steel, 183, y, 156, 3, 32, 20, 0)
+      for (const side of sides) box(steel, 183, y + side * 10, 139, 3, 3, 37, 1.3)
+      box(grey, 185, y, 130, 6, 17, 38, 2, 0, -0.11)
+      box(ink, 187, y, 117, 5, 18, 12, 2)
+      continue
     }
     disc(ink, s * 179, y, 140, 4, 60, 24, 0)
     for (const dy of [-18, 0, 18]) {

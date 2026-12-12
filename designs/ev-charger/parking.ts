@@ -147,29 +147,115 @@ export function parking() {
     0,
     -Math.PI / 2,
   )
-  box(paint, 0, 1534, front + 2490, 1380, 55, 1265, 27)
+  // Wrap one continuous pressed frame around the glazing. Its lower edge
+  // enters the shoulder of the body and its upper flange meets the roof.
+  const frame = new Shape()
+  // Sweep the same curved profile across the roof and each side rail.
+  function roofLine(path: Shape) {
+    path.lineTo(1790, 1487)
+    path.quadraticCurveTo(1870, 1551, 2025, 1551)
+    path.lineTo(3020, 1551)
+    path.quadraticCurveTo(3175, 1551, 3335, 1465)
+  }
+  frame.moveTo(1190, 968)
+  roofLine(frame)
+  frame.lineTo(3950, 1020)
+  frame.lineTo(3950, 988)
+  frame.lineTo(1190, 960)
+  frame.closePath()
+  const window = new Path()
+  window.moveTo(1420, 1045)
+  window.lineTo(1850, 1405)
+  window.quadraticCurveTo(1910, 1464, 2030, 1464)
+  window.lineTo(3020, 1464)
+  window.quadraticCurveTo(3170, 1464, 3260, 1393)
+  window.lineTo(3700, 1100)
+  window.quadraticCurveTo(3725, 1080, 3695, 1079)
+  window.lineTo(1420, 1045)
+  frame.holes.push(window)
+  const rail = toCreasedNormals(
+    new ExtrudeGeometry(frame, {
+      depth: 103,
+      bevelThickness: 8,
+      bevelSize: 8,
+      bevelSegments: 4,
+    }),
+    Math.PI / 6,
+  )
+  const roof = new Shape()
+  roof.moveTo(1790, 1420)
+  roofLine(roof)
+  roof.lineTo(3335, 1420)
+  roof.closePath()
+  add(
+    toCreasedNormals(
+      new ExtrudeGeometry(roof, {
+        depth: 1266,
+        bevelThickness: 8,
+        bevelSize: 8,
+        bevelSegments: 4,
+      }),
+      Math.PI / 6,
+    ),
+    paint,
+    633,
+    0,
+    front,
+    0,
+    -Math.PI / 2,
+  )
+  // The bonnet shut lines follow the pitch of the pressed body.
+  box(rubber, 0, 827.5, front + 282, 1164, 3.5, 6, 1, -0.177)
+  box(rubber, 0, 996.5, front + 1225, 1190, 7, 12, 3, -0.177)
+  // Close the through-cut arches behind both wheels, leaving the tread
+  // clear of the liner. Follow the same axle centres as the wheel meshes.
+  const well = new Shape()
+  well.moveTo(-357, 182)
+  well.lineTo(-357, 320)
+  well.absarc(0, 320, 357, Math.PI, 0, true)
+  well.lineTo(357, 182)
+  well.closePath()
+  const liner = new ExtrudeGeometry(well, { depth: 1310, bevelEnabled: false, curveSegments: 32 })
+  for (const axle of [860, 3540]) {
+    add(liner, rubber, 655, 0, front + axle, 0, -Math.PI / 2)
+    add(new CylinderGeometry(85, 85, 1360, 24), rubber, 0, 320, front + axle, 0, 0, Math.PI / 2)
+  }
   box(rubber, 0, 379, front + 12, 1180, 171, 20, 9)
   for (let i = 0; i < 4; i++) box(rim, 0, 317 + i * 41, front + 2, 1020, 6, 4)
   box(rubber, 0, 646, front + length - 7, 500, 166, 10, 4)
+  box(glass, 0, 759, front + length - 9, 760, 39, 13, 6)
+  box(red, 0, 892, front + length - 9, 442, 16, 14, 5)
   box(ivory, 0, 646, front + length - 4, 466, 134, 6, 2)
   box(rubber, 0, 356, front + length - 9, 1330, 72, 12, 5)
+  box(rubber, 0, 242, front + length - 18, 1480, 66, 28, 11)
+  box(rubber, 0, 529, front + 8, 503, 155, 12, 5)
+  box(ivory, 0, 529, front + 4, 468, 124, 7, 3)
+  box(rubber, 0, 220, front + 41, 1480, 48, 78, 18)
+  box(glass, 0, 656, front + 10, 807, 26, 12, 4)
   for (const sign of [-1, 1]) {
-    box(ivory, sign * 546, 636, front + 15, 386, 63, 30, 10)
-    box(rubber, sign * 580, 704, front + length - 15, 410, 125, 18, 8)
-    box(red, sign * 580, 704, front + length - 11, 388, 108, 22, 10)
+    add(rail, paint, sign < 0 ? -636 : 739, 0, front, 0, -Math.PI / 2)
+    box(rubber, sign * 740, 1252, front + 2420, 12, 435, 94, 5)
+    box(rubber, sign * 582, 912, front + 754, 5, 4, 960, 1.8, -Math.atan(194 / (1086 * scale)))
+    box(rubber, sign * 634, 1557, front + 2520, 10, 5, 995, 2)
+    box(glass, sign * 558, 635, front + 10, 422, 101, 18, 8)
+    box(ivory, sign * 558, 663, front + 3, 376, 13, 5, 2)
+    for (const dx of [-80, 35, 150]) box(ivory, sign * (558 + dx), 625, front + 4, 91, 26, 8, 3)
+    box(rubber, sign * 691, 385, front + 10, 104, 158, 16, 7)
+    box(ivory, sign * 701, 394, front + 5, 14, 109, 8, 3)
+    box(rubber, sign * 580, 704, front + length - 14, 410, 125, 19, 8)
+    box(red, sign * 580, 704, front + length - 12, 388, 108, 20, 9)
     box(ivory, sign * 486, 686, front + length - 2, 176, 22, 4, 2)
     for (let i = 0; i < 4; i++) box(rubber, sign * (620 + i * 37), 701, front + length - 1, 6, 81, 2, 1)
     box(red, sign * 633, 399, front + length - 7, 144, 25, 12, 5)
-    box(paint, sign * 741, 1220, front + 2490, 24, 560, 84, 12)
+    box(rubber, sign * 710, 521, front + length - 8, 6, 262, 9, 2)
     box(rubber, sign * half, 232, front + 2200, 18, 58, 1900, 8)
-    box(rubber, sign * half, 637, front + 1470, 3, 720, 5)
-    box(rubber, sign * half, 634, front + 2420, 3, 720, 5)
-    box(rubber, sign * half, 823, front + 3150, 3, 360, 5)
+    box(rubber, sign * half, 626, front + 1470, 3, 699, 5)
+    box(rubber, sign * half, 635, front + 2420, 3, 717, 5)
+    box(rubber, sign * half, 826, front + 3150, 3, 368, 5)
     box(rubber, sign * half, 460, front + 3056, 3, 416, 5, 0, 0.48)
     box(rubber, sign * half, 277, front + 2216, 3, 5, 1496)
-    box(glass, sign * half, 987, front + 2350, 5, 13, 1830, 2, -0.018)
-    box(paint, sign * 734, 1224, front + 1560, 31, 44, 722, 10, -0.668)
-    box(paint, sign * 734, 1225, front + 3520, 31, 44, 747, 10, 0.575)
+    box(glass, sign * half, 990, front + 2310, 5, 10, 1684, 2, -0.0194)
+    box(rubber, sign * 743, 1054, front + 2560, 12, 15, 2300, 5, -0.015)
     box(rubber, sign * 813, 1057, front + 1632, 174, 52, 61, 20)
     box(paint, sign * 926, 1090, front + 1647, 164, 103, 156, 39)
     box(glass, sign * 926, 1090, front + 1716, 147, 85, 19, 9)
@@ -182,6 +268,7 @@ export function parking() {
         x = sign * 758
       add(new TorusGeometry(365, 14, 8, 40, Math.PI), rubber, sign * 828, 320, z, 0, Math.PI / 2)
       add(new CylinderGeometry(320, 320, 190, 64), rubber, x, 320, z, 0, 0, Math.PI / 2)
+      box(rubber, x, 6, z, 184, 12, 120, 6)
       add(new TorusGeometry(246, 52, 12, 56), rubber, sign * 821, 320, z, 0, Math.PI / 2)
       add(new TorusGeometry(198, 12, 9, 56), rim, sign * 854, 320, z, 0, Math.PI / 2)
       for (let j = 0; j < 5; j++) {
