@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>外墙风口 · 碎金</title>
+    <meta
+      name="description"
+      content="在 A 栋西立面定位送排风口，剖开墙体，查看百叶、背网和室内方风管，下载三份 GLB 模型。"
+    />
+    <link href="./style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        ><a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M8 3H40L33 10H1ZM8 13H40L33 20H1ZM8 23H40L33 30H1Z" fill="currentColor" />
+            <path d="M1 34H33L40 38H1Z" fill="#c26939" /></svg
+          >外墙风口
+        </h1>
+        <i>Wall Vent</i>
+        <p>A 栋　 /　 西立面　 /　 通风系统</p>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div id="scene"></div>
+            <div id="pins"></div>
+            <div class="views" role="group" aria-label="观察方式">
+              <button data-view="explode">装配分解</button><button data-view="front">外立面</button
+              ><button data-view="cut">墙体剖面</button><button data-view="inside">室内接管</button>
+            </div>
+            <div id="dims" hidden></div>
+            <div id="legend"><strong id="tag"></strong><span id="flow"></span></div>
+            <div id="status" role="status">正在装配风口…</div>
+          </div>
+          <figcaption>
+            <b id="caption" tabindex="-1" aria-live="polite">装配分解</b
+            ><span>拖动旋转　·　滚轮缩放　·　Shift 平移</span> <button id="back" hidden>返回选项</button
+            ><button id="reset">归位</button><button id="minus" aria-label="缩小">−</button
+            ><button id="plus" aria-label="放大">+</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <section class="location">
+            <div class="heading">
+              <h2>风口定位</h2>
+              <small>西立面 · 室外视角</small>
+            </div>
+            <div class="levels">
+              <button data-level="0">01 层　检修区</button><button data-level="1">02 层　配电区</button>
+            </div>
+            <div id="facade">
+              <svg viewBox="0 0 320 104" aria-hidden="true">
+                <defs>
+                  <pattern id="panel" width="32" height="64" patternUnits="userSpaceOnUse">
+                    <path d="M0 0V64" stroke="currentColor" opacity=".28" />
+                  </pattern>
+                </defs>
+                <path d="M0 41H320V97H0Z" fill="url(#panel)" />
+                <path d="M0 41H320M0 45H320M0 97H320" stroke="currentColor" opacity=".4" />
+                <path id="measure" stroke="currentColor" fill="none" />
+                <text x="160" y="19" id="pitch" text-anchor="middle"></text>
+              </svg>
+              <button data-role="exhaust" aria-label="选择排风口"><i></i><span>排风</span></button>
+              <button data-role="supply" aria-label="选择送风口"><i></i><span>送风</span></button>
+            </div>
+            <div class="reading">
+              <span id="selected"></span><span>本层中心高　<b>2.51 m</b></span>
+            </div>
+          </section>
+          <div class="heading">
+            <h2>构件近看</h2>
+            <small>点选定位</small>
+          </div>
+          <div class="parts"></div>
+        </aside>
+      </div>
+      <section id="model-download">
+        <div>
+          <h2>外墙风口模型</h2>
+          <p>米制 GLB，Y 轴朝上，+Z 朝室外。原点在外墙完成面的洞口中心。</p>
+          <p>组合含一条风路，送排风共用。墙面、气流方向与位置标注仅在页面展示。</p>
+        </div>
+        <div class="downloads">
+          <a href="./wall-vent.glb" download="wall-vent.glb">风管组合</a
+          ><a href="./sleeve.glb" download="sleeve.glb">穿墙组件</a
+          ><a href="./louver.glb" download="louver.glb">独立百叶</a>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

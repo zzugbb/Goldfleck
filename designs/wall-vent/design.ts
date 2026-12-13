@@ -1,0 +1,32 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '外墙风口',
+  englishTitle: 'Wall Vent',
+  category: 'topology-digital-twins',
+  topologyScene: 'campus',
+  scene: '核对外墙送排风口的位置与穿墙接管',
+  caption: '从西立面选中送风或排风百叶，沿剖面追到室内，拆看背网、变径管和法兰。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['百叶剖面', '镀锌风管', '轴测分解'],
+  interactionPatterns: ['part-locate', 'section-view', 'route-trace'],
+  keywords: [
+    '外墙百叶',
+    '防雨百叶',
+    '进风口',
+    '新风',
+    '排风口',
+    '方风管',
+    '防虫网',
+    '风管吊架',
+    '法兰',
+    'louver',
+    'duct',
+    'GLB',
+  ],
+  modelAsset: { anchor: '#model-download', contents: '独立百叶、穿墙组件与带吊架的完整风管组合' },
+  related: [
+    { id: 'roof-ac', reason: '对照同一组辅助用房的屋面外机和穿屋面管线' },
+    { id: 'data-center-building', reason: '在楼栋外立面核对风口、入口和屋面设备的相对位置' },
+  ],
+} satisfies DesignMeta
