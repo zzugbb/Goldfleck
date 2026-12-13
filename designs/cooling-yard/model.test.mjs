@@ -226,3 +226,96 @@ test('散热场坪 · 倒车全程按车轮轴心独立采样轮胎下缘和道�
     }
   }
 })
+
+test('散热场坪 · 两台机组逐件筛查孤立件，复核机脚、风机和检修盖贴合', () => {
+  // A connected bounding-box graph is a broad check only. Verify the
+  // bearing faces and fixing axes separately below.
+  for (const id of ['01', '02']) {
+    const meshes = []
+    const unit = node('UNIT_' + id)
+    unit.traverse((n) => {
+      if (n.isMesh) meshes.push(n)
+    })
+    const boxes = new Map(meshes.map((m) => [m, bounds(m)]))
+    const connected = new Set([meshes[0]])
+    for (const m of connected) {
+      const b = boxes.get(m).clone().expandByScalar(0.00001)
+      for (const other of meshes)
+        if (!connected.has(other) && b.intersectsBox(boxes.get(other))) connected.add(other)
+    }
+    assert.deepEqual(
+      meshes.filter((m) => !connected.has(m)).map((m) => m.name),
+      [],
+    )
+  }
+  const parts = (id, name) => node('UNIT_' + id).children.filter((n) => n.name.startsWith(name))
+  const seats = parts('01', 'Leg_seat_web')
+  assert.equal(seats.length, 4)
+  for (const seat of seats) {
+    const pos = point(seat)
+    const dir = new Vector3(0, 0, Math.sign(pos.z - stations[0]))
+    const ray = new Raycaster(pos.clone().addScaledVector(dir, -0.02), dir)
+    const panel = ray.intersectObjects(parts('01', 'Slotted_folded_leg_upright'))
+    near(panel[0].distance, 0.022)
+  }
+  const fans = parts('01', 'Direct-drive_EC_fan')
+  assert.equal(fans.length, 2)
+  for (const fan of fans) {
+    const part = (name) => fan.children.find((n) => n.name.startsWith(name))
+    const saddle = bounds(part('Motor_saddle'))
+    assert.ok(saddle.intersectsBox(bounds(part('EC_motor'))))
+    assert.ok(saddle.intersectsBox(bounds(part('Motor_support_rail'))))
+  }
+  for (const [id, fixing, panel, axis, count] of [
+    ['01', 'Service_latch', 'Service_panel_face', 'z', 8],
+    ['02', 'Apron_fixing', '', 'x', 2],
+  ]) {
+    const fixings = parts(id, fixing)
+    assert.equal(fixings.length, count)
+    for (const item of fixings) {
+      const pos = point(item)
+      const outward = new Vector3()
+      outward[axis] = Math.sign(pos[axis] - (axis === 'z' ? stations[0] : pad.x))
+      const ray = new Raycaster(pos.clone().addScaledVector(outward, 0.02), outward.negate())
+      const faces = parts(id, panel).filter((n) => n !== item && !n.name.startsWith('Latch_slot'))
+      const depth = ray.intersectObjects(faces)[0].distance - 0.02
+      const radius = bounds(item).getSize(new Vector3())[axis] / 2
+      assert.ok(depth > 0 && depth <= radius + 0.00001, item.name + ' 与检修盖脱离')
+    }
+  }
+})
+
+test('散热场坪 · 冷凝器两管内外壁同轴，端口留空并接至背板', () => {
+  const unit = node('UNIT_01')
+  const lips = unit.children.filter((n) => n.name.startsWith('Copper_lip'))
+  assert.equal(lips.length, 2)
+  for (const [i, [name, x, y, z, diameter]] of [
+    ['hot-gas-in', 1.262, 0.458, 0.388, 0.028575],
+    ['liquid-out', 1.291, 0.503, 0.489, 0.022225],
+  ].entries()) {
+    const pipe = node(name),
+      lip = lips[i]
+    const mouth = new Vector3(pad.x + x, pad.height + y, stations[0] + z)
+    near(point(lip).distanceTo(mouth), 0)
+    const bore = new Raycaster(mouth.clone().add(new Vector3(0, -0.005, 0)), new Vector3(0, 1, 0), 0, 0.075)
+    assert.equal(bore.intersectObject(unit, true).length, 0)
+    for (const h of [0.005, 0.035, 0.069]) {
+      const center = mouth.clone().add(new Vector3(0, h, 0))
+      for (const d of [
+        new Vector3(1, 0, 0),
+        new Vector3(-1, 0, 0),
+        new Vector3(0, 0, 1),
+        new Vector3(0, 0, -1),
+      ]) {
+        const inner = new Raycaster(center, d).intersectObject(lip)[0]
+        const outer = new Raycaster(
+          center.clone().addScaledVector(d, 0.04),
+          d.clone().negate(),
+        ).intersectObject(pipe)[0]
+        near(inner.distance, diameter / 2 - 0.0012)
+        near(0.04 - outer.distance, diameter / 2)
+      }
+    }
+    assert.ok(bounds(pipe).intersectsBox(bounds(node('Service_end_backing'))))
+  }
+})

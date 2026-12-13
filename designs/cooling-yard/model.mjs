@@ -4,6 +4,9 @@ import {
   LatheGeometry,
   Vector2,
   CylinderGeometry,
+  TubeGeometry,
+  CatmullRomCurve3,
+  Vector3,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
@@ -119,6 +122,42 @@ function threadedRod() {
 }
 const studGeometry = threadedRod()
 
+// Local detailing of the yard sample. Support profiles are illustrative.
+// Tie each folded leg to the rail and close the intake perimeter without
+// covering the slotted lifting holes or the mounting plates.
+function condenserFrame({ root, anchors }) {
+  const zinc = root.getObjectByName('Galvanized base rail').material
+  for (const { x, z } of anchors) {
+    const s = Math.sign(z)
+    box(root, 'Leg seat web', zinc, x, 0.497, s * 0.5275, 0.114, 0.079, 0.004, 0.001)
+    box(root, 'Leg seat flange', zinc, x, 0.459, s * 0.55, 0.114, 0.005, 0.049, 0.001)
+    for (const k of sides) {
+      box(root, 'Leg seat return', zinc, x + k * 0.055, 0.497, s * 0.552, 0.004, 0.077, 0.052, 0.001)
+    }
+  }
+  for (const s of sides) {
+    box(root, 'Intake side rail', zinc, -0.09, 0.465, s * 0.522, 2.364, 0.006, 0.104, 0.001)
+    box(root, 'Intake side fold', zinc, -0.09, 0.479, s * 0.475, 2.364, 0.03, 0.004, 0.001)
+  }
+  for (const x of [-1.264, 1.084]) box(root, 'Intake end rail', zinc, x, 0.509, 0, 0.023, 0.078, 0.961, 0.002)
+  // Flat passages run across the fin bank. Batch the repeated section.
+  const passages = []
+  for (let j = -14; j <= 14; j++) {
+    passages.push(new BoxGeometry(2.334, 0.038, 0.002).translate(-0.09, 0.511, j * 0.032))
+  }
+  mesh(root, 'Flat coil passages', mergeGeometries(passages), zinc, 0, 0, 0)
+  for (const fan of root.children.filter((n) => n.name === 'Direct-drive EC fan')) {
+    const motor = fan.children.find((n) => n.geometry?.type === 'CylinderGeometry' && n.position.y < 0)
+    motor.name = 'EC motor'
+    box(fan, 'Motor support rail', zinc, 0, -0.071, 0, 0.061, 0.032, 1.156, 0.003)
+    mesh(fan, 'Motor saddle', new CylinderGeometry(0.094, 0.094, 0.007, 40), steel, 0, -0.056, 0)
+    for (const s of sides) {
+      box(fan, 'Motor end bracket', zinc, 0, -0.071, s * 0.574, 0.101, 0.091, 0.008, 0.002)
+      mesh(fan, 'Motor fixing', new CylinderGeometry(0.006, 0.006, 0.005, 6), steel, 0, -0.051, s * 0.087)
+    }
+  }
+}
+
 // The source equipment is shared with other works. Refine only the copies
 // exported for this site, keeping their factory hole centres and dimensions.
 function dressUnit(unit, dry) {
@@ -135,10 +174,45 @@ function dressUnit(unit, dry) {
       if (!n.name && Math.abs(p.y - 0.503) < 0.00001 && Math.abs(Math.abs(p.z) - 0.5405) < 0.00001)
         p.z = side * (0.4995 + 0.035)
     }
+    condenserFrame(unit)
+    // Close the two reveals between the existing cover, enclosure and bottom.
+    const cabinet = root.getObjectByName('Weatherproof electrical cabinet')
+    box(root, 'Cover weather seal', seal, 1.326, 0.642, -0.13, 0.007, 0.249, 0.85, 0.002)
+    box(root, 'Cabinet lower fold', cabinet.material, 1.243, 0.506, -0.13, 0.159, 0.025, 0.873, 0.003)
     // The original pipe ends are open single surfaces. Retain their centres
     // and outside diameters and turn the walls back into the bores.
-    for (const { position, diameter } of Object.values(unit.ports)) {
+    for (const [name, { position, diameter }] of Object.entries(unit.ports)) {
+      const pipe = root.getObjectByName(name)
+      const { points } = pipe.geometry.parameters.path
+      // Pin the first 100 mm straight and coaxial with the turned bore.
+      const path = new CatmullRomCurve3([
+        position,
+        position.clone().add(new Vector3(0, 0.1, 0)),
+        ...points.slice(1),
+      ])
+      pipe.geometry = new TubeGeometry(path, 48, diameter / 2, 32, false)
+      const end = points.at(-1)
       const r = diameter / 2
+      const collar = [
+        [r - 0.0005, 0],
+        [r + 0.005, 0],
+        [r + 0.005, 0.004],
+        [r + 0.004, 0.006],
+        [r - 0.0005, 0.006],
+        [r - 0.0005, 0],
+      ]
+      mesh(
+        root,
+        'Tube collar',
+        new LatheGeometry(
+          collar.map(([a, h]) => new Vector2(a, h)),
+          32,
+        ).rotateZ(-Math.PI / 2),
+        seal,
+        1.163,
+        end.y,
+        end.z,
+      )
       const profile = [
         [r, 0],
         [r - 0.0003, -0.00025],
@@ -196,10 +270,21 @@ function dressUnit(unit, dry) {
             steel,
             x + k * 0.193,
             0.619,
-            s * 0.592,
+            s * 0.5888,
           )
+          box(root, 'Latch slot', seal, x + k * 0.193, 0.619, s * 0.5908, 0.008, 0.0015, 0.00035, 0.0001)
         }
   } else {
+    // The apron is recessed one millimetre behind the upper door.
+    for (const n of root.children) {
+      const { x, y, z } = n.position
+      if (!n.name && x < 0 && Math.abs(y - 0.475) < 1e-6 && Math.abs(Math.abs(z) - 0.49) < 1e-6) {
+        n.name = 'Apron fixing'
+        n.position.x += 0.001
+      }
+    }
+    for (const { x, y, z } of Object.values(unit.electrical))
+      mesh(root, 'Knockout sleeve', new CylinderGeometry(0.0108, 0.0108, 0.02, 24), steel, x, y + 0.01, z)
     // At the closed ends of both spun copper stubs, the lathe collapses a
     // ring onto its axis. Supply the outer and inner pole normals explicitly.
     root.traverse((n) => {

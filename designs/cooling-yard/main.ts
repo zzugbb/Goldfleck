@@ -21,8 +21,11 @@ async function start() {
   function show(view: View) {
     current = view
     back.hidden = true
-    el('#anchor').hidden = !['one', 'two', 'anchor'].includes(view)
-    select(el('#anchor'), view === 'anchor')
+    for (const detail of ['anchor', 'ports']) {
+      const button = el<HTMLButtonElement>('#' + detail)
+      button.hidden = !['one', 'two', 'anchor', 'ports'].includes(view)
+      select(button, view === detail)
+    }
     for (const b of buttons('[data-view],[data-focus]'))
       select(b, (b.dataset.focus ?? b.dataset.view) === view)
     el('#caption').textContent = captions[view]
@@ -120,10 +123,12 @@ async function start() {
     update(state.occupied ? stops()[2] : state.d)
     show('plan')
   }
-  el('#anchor').onclick = () => {
-    const restore = !back.hidden
-    show('anchor')
-    back.hidden = !restore
+  for (const detail of ['anchor', 'ports'] as const) {
+    el('#' + detail).onclick = () => {
+      const restore = !back.hidden
+      show(detail)
+      back.hidden = !restore
+    }
   }
   for (const b of buttons('[data-view]')) b.onclick = () => show(b.dataset.view as View)
   for (const b of buttons('[data-focus]'))
@@ -149,8 +154,10 @@ async function start() {
     last.scrollIntoView({ block: 'center' })
   }
   function slide(d: number) {
-    if (state.moving && !['home', 'plan', 'entry'].includes(current)) show('plan')
-    if (!state.moving && !['home', 'plan', 'entry'].includes(current)) show('home')
+    // A parked van stops the move before the gate. Return to the plan
+    // rather than leaving the contact outside the close-up.
+    if (current !== 'home' && current !== 'plan' && (current !== 'entry' || (state.moving && state.occupied)))
+      show(state.moving ? 'plan' : 'home')
     update(d)
   }
   ends.forEach((b, i) => (b.onclick = () => slide(stops()[i])))

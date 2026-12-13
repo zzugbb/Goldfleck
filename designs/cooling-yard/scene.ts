@@ -43,6 +43,7 @@ export const captions = {
   one: '01 号冷凝器',
   two: '02 号干冷器',
   anchor: '地脚固定',
+  ports: '机组接口',
   bay: '检修车位',
 }
 export type View = keyof typeof captions
@@ -105,7 +106,6 @@ export async function createScene(reset: () => void) {
   controls.minZoom = 0.55
   controls.maxZoom = 23
   controls.zoomToCursor = true
-  controls.maxPolarAngle = Math.PI / 2 - 0.03
   const env = new RoomEnvironment(),
     pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(env, 0.04).texture
@@ -323,6 +323,9 @@ export async function createScene(reset: () => void) {
   }
   function fit(next: View) {
     view = next
+    // The condenser stubs point down. Permit a shallow upward view of the
+    // mouths here while keeping the other views above the slab.
+    controls.maxPolarAngle = Math.PI / 2 + (view === 'ports' && state.which === 0 ? 0.2 : -0.03)
     const aspect = W / H,
       plan = view === 'plan'
     const target = v(0, 0.4, 3.5),
@@ -334,6 +337,16 @@ export async function createScene(reset: () => void) {
       target.set(pad.x, 0.62, stations[i])
       dir.set(i === 0 ? 0.72 : -0.78, 0.72, 1)
       span = Math.max(3.65, 5.2 / aspect)
+    } else if (view === 'ports') {
+      const dry = state.which === 1
+      target.set(
+        pad.x + (dry ? -1.063 : 1.253),
+        pad.height + (dry ? 0.637 : 0.616),
+        stations[state.which] + (dry ? -0.584 : 0.414),
+      )
+      if (dry) dir.set(-0.88, 0.28, -1)
+      else dir.set(1, -0.217, 0.62)
+      span = dry ? Math.max(0.366, 0.49 / aspect) : Math.max(0.48, 0.51 / aspect)
     } else if (view === 'anchor') {
       const i = state.which
       const bolt = yard
@@ -354,8 +367,8 @@ export async function createScene(reset: () => void) {
       span = Math.max(6.8, 7.4 / aspect)
     }
     // Allocate shadow texels to the actual subject, especially at the feet.
-    const detail = view === 'anchor',
-      extent = detail ? 0.35 : span ? span * 1.3 : 17
+    const detail = view === 'anchor' || view === 'ports',
+      extent = detail ? Math.max(0.35, span * 1.25) : span ? span * 1.3 : 17
     const focus = span ? target : v(0, 0, 0)
     sun.target.position.copy(focus)
     sun.target.updateMatrixWorld()
