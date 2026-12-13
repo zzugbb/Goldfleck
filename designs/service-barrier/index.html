@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>检修围挡 · 碎金</title>
+    <meta
+      name="description"
+      content="伸缩检修围挡三维样板。观察滑套、铆轴与脚轮，布置四段围挡，量取支脚至路缘的通行净宽。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        ><a href="#model-download">单件下载　↓</a>
+      </nav>
+      <header>
+        <h1>检修围挡 <i lang="en">Expanding Barrier</i></h1>
+        <p>围住检修井，靠路缘一侧还能留多宽？</p>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div id="scene"></div>
+            <svg aria-hidden="true">
+              <path />
+              <path />
+            </svg>
+            <div id="marks">
+              <button data-pin="slide" aria-label="近看立柱滑套">01</button
+              ><button data-pin="pivot" aria-label="近看交叉铆轴">02</button
+              ><button data-pin="brake" aria-label="近看脚轮刹车">03</button>
+            </div>
+            <span id="measure"></span>
+            <div class="views">
+              <button data-view="home">总览</button><button data-view="reverse">背面</button
+              ><button data-view="under">底面</button><button data-view="plan">俯视</button>
+            </div>
+            <p id="status" role="status">正在装配围挡…</p>
+          </div>
+          <figcaption>
+            <strong id="caption" tabindex="-1">正面斜视</strong
+            ><span class="help">拖动旋转 · 滚轮缩放 · Shift 拖动平移</span>
+            <div class="tools">
+              <button id="back" hidden>返回选项</button><button id="reset">归位</button
+              ><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button>
+            </div>
+          </figcaption>
+        </figure>
+        <aside>
+          <div class="tabs">
+            <button data-mode="single" aria-pressed="true">单件伸缩</button
+            ><button data-mode="well">围井布置</button>
+          </div>
+          <div class="line"><label for="width">单件总长</label><output for="width">2,250</output> mm</div>
+          <input id="width" type="range" min="300" max="3000" step="10" value="2250" />
+          <div class="ends"><button>收拢</button><button>半展</button><button>全展</button></div>
+          <section id="single">
+            <div id="inspect">
+              <button data-part="slide"><b>01</b>立柱滑套<small>上移与下滑</small></button>
+              <button data-part="pivot"><b>02</b>交叉铆轴<small>双层扁钢</small></button>
+              <button data-part="brake"><b>03</b>脚轮刹车<small>踏片与轮叉</small></button>
+            </div>
+            <p id="note"></p>
+            <dl>
+              <div>
+                <dt>整高</dt>
+                <dd>1,030 <small>mm</small></dd>
+              </div>
+              <div>
+                <dt>支脚深度</dt>
+                <dd>460 <small>mm</small></dd>
+              </div>
+              <div>
+                <dt>上轴离地</dt>
+                <dd><span id="height"></span> <small>mm</small></dd>
+              </div>
+            </dl>
+          </section>
+          <section id="well" hidden>
+            <div class="reading">支脚至路缘净宽<strong id="clear"></strong> mm</div>
+            <dl>
+              <div>
+                <dt>每段总长</dt>
+                <dd id="length"></dd>
+              </div>
+              <div>
+                <dt>围挡占地</dt>
+                <dd id="area"></dd>
+              </div>
+              <div>
+                <dt>井心到路缘</dt>
+                <dd>2.70 m</dd>
+              </div>
+            </dl>
+            <p>四段围挡依次错开，转角用警示带相连。拖动滑块，比较支脚外沿与路缘内侧之间的距离。</p>
+            <p>读数只表示样板的几何间距。井盖保持关闭，未模拟作业人员、器材和现场防护要求。</p>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download">
+        <div>
+          <h2>伸缩钢围挡</h2>
+          <p>米制 GLB · 全展单件，保留连杆、铆轴、滑套与轮座。转角警示带和场坪仅供页面演示。</p>
+        </div>
+        <a href="./service-barrier.glb" download="service-barrier.glb">下载围挡　↓</a>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

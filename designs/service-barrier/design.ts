@@ -1,0 +1,32 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '检修围挡',
+  englishTitle: 'Expanding Barrier',
+  category: 'topology-digital-twins',
+  topologyScene: 'campus',
+  scene: '在园区检修井旁布置移动围挡，核对通行净宽',
+  caption: '拉开五组剪叉杆，围住检修井，从支脚最外沿量到路缘。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['红白反光带', '剪叉连杆', '围井俯视'],
+  interactionPatterns: ['part-locate', 'clearance', 'live-preview'],
+  keywords: [
+    '伸缩围栏',
+    '折叠护栏',
+    '移动围栏',
+    '临时围挡',
+    '施工围栏',
+    '隔离栏',
+    '警示带',
+    '剪式',
+    '脚轮',
+    '场坪',
+    '园区摆件',
+    'GLB',
+  ],
+  modelAsset: { anchor: '#model-download', contents: '带刹车脚轮的伸缩钢围挡单件' },
+  related: [
+    { id: 'utility-cut', reason: '沿地下管线找到需要围护的检修井' },
+    { id: 'perimeter-fence', reason: '检查固定围栏的检修门开角和门侧通道' },
+  ],
+} satisfies DesignMeta
