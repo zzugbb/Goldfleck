@@ -22,6 +22,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { headroom, onRoof, posts, rows, inset, start, end } from './layout.ts'
 import { site } from './site.ts'
+import { inspection, moduleHit } from './inspection.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const station = el('station') as HTMLInputElement
@@ -69,12 +70,9 @@ async function mount() {
     ].map(async (url) => (await loader.loadAsync(url.href)).scene),
   )
   const scene = new Scene()
-  scene.add(model, site(stop, charger))
-  const panels = model.getObjectByName('ARRAY')!
-  const upper: Object3D[] = []
-  model.traverse((n) => {
-    if (/^(SLOPE|BEAM|DRAIN|RISER)/.test(n.name)) upper.push(n)
-  })
+  const lot = site(stop, charger)
+  scene.add(model, lot)
+  const { panels, display } = inspection(model)
   scene.traverse((n) => {
     if (!(n instanceof Mesh)) return
     n.castShadow = !n.material.transparent
@@ -195,21 +193,27 @@ async function mount() {
     active = next
     selected = focus
     const covered = next !== 'open'
-    for (const part of upper) part.visible = covered
     const parent = parentView(next)
     const alternate = parent ?? pairs[next]
     detailButton.hidden = !alternate
     if (alternate) detailButton.textContent = (parent ? '返回' : '查看') + views[alternate][0]
     const [title, center, dir] = views[active]
     const target = focus ?? new Vector3(...center)
-    // In detail views, put the near plane just in front of the chosen assembly.
-    // Otherwise an orthographic view from below would see the bottom of the lot.
+    // Keep the complete selected frame visible instead of slicing through
+    // panels and purlins as the camera moves above the cap plate.
+    const isolated = next === 'beam' || next === 'flange'
+    display(covered, isolated ? target.x : undefined)
+    lot.visible = ground.visible = !isolated
     const detail = !!alternate
-    const cut = next === 'flange' || next === 'anchor' ? 0.23 : next === 'beam' ? 0.46 : 0.88
-    camera.near = detail ? 18 - cut : 0.01
+    const cut = next === 'anchor' ? 0.23 : 0.88
+    camera.near = detail && !isolated ? 18 - cut : 0.01
     ray.near = camera.near
+    // Keep the back of the array in view beyond the front lip of the purlin.
+    orbit.minPolarAngle = next === 'cable' || next === 'underside' ? Math.PI / 2 + 0.56 : 0
     const low = ['base', 'anchor', 'pipe'].includes(next)
     orbit.maxPolarAngle = detail && !low ? Math.PI - 0.08 : Math.PI / 2 + (next === 'under' ? 0.3 : 0)
+    // The rear curb is 146 mm high and starts 273 mm behind the downpipe.
+    if (next === 'pipe') orbit.maxPolarAngle = Math.PI / 2 - Math.atan2(0.146, 0.273 - 0.07)
     camera.position
       .copy(new Vector3(...dir))
       .normalize()
@@ -312,7 +316,11 @@ async function mount() {
     if (!hit) return
     let n: Object3D | null = hit.object
     while (n) {
-      if (n.parent === panels) return show('array', n.getWorldPosition(new Vector3()))
+      if (n.parent === panels) {
+        const { view, target } = moduleHit(n, hit.point, ray.ray.direction)
+        if (view === 'underside') parentTarget = target
+        return show(view, target)
+      }
       if (n.name === 'DRAIN') {
         parentTarget = undefined
         return show(hit.point.y < 2.5 ? 'pipe' : 'drain', hit.point.clone())

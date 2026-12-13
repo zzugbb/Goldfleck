@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
+import { inspection, moduleHit } from './inspection.ts'
 import {
   charger,
   start,
@@ -262,4 +263,55 @@ test('光伏车棚 · 两侧引线都从盒口进入线槽接头，立槽与斜�
       near(hit(riser, x, 2.9, z).point.y, hit(material(tray, 'Edge'), x, 2.7, z, 1).point.y)
     }
   }
+})
+
+test('光伏车棚 · 隐藏梁时留下带孔柱顶板，隔离梁柱后可恢复整棚', () => {
+  for (const model of [triple, single]) {
+    const copy = model.clone()
+    const { display, panels } = inspection(copy)
+    display(false)
+    assert.equal(panels.parent.visible, false)
+    for (const frame of frames(copy)) {
+      const cap = frame.children.find((n) => n.name.startsWith('CAP'))
+      const shown = cap.children.filter((n) => n.visible)
+      assert.deepEqual(
+        shown.map((n) => n.material?.name),
+        ['Galvanized'],
+      )
+      assert.equal(frame.children.find((n) => n.name.startsWith('BEAM')).visible, false)
+      assert.equal(frame.children.filter((n) => n.name.startsWith('NUT') && n.visible).length, 4)
+    }
+    for (const frame of frames(copy)) {
+      display(true, frame.position.x + 0.06)
+      assert.deepEqual(
+        frames(copy)
+          .filter((n) => n.visible)
+          .map((n) => n.position.x),
+        [frame.position.x],
+      )
+      assert.equal(panels.parent.visible, false)
+      assert.ok(frame.children.find((n) => n.name.startsWith('CAP')).children.every((n) => n.visible))
+    }
+    display(true)
+    copy.traverse((n) => assert.ok(n.visible, n.name))
+  }
+})
+
+test('光伏车棚 · 从上下两面点选同片组件，三只接线盒均定位到走线', () => {
+  for (const model of [triple, single])
+    for (const panel of model.getObjectByName('ARRAY').children) {
+      for (const [x, z, side, view] of [
+        [0, 0.25, 1, 'array'],
+        [0, 0.25, -1, 'underside'],
+        [0.22, 0, -1, 'underside'],
+        ...[-0.377, 0, 0.377].map((x) => [x, 0, -1, 'cable']),
+      ]) {
+        const ray = new Vector3(0, -side, 0).transformDirection(panel.matrixWorld)
+        const hit = localRay(panel, panel, [x, side * 0.1, z], [0, -side, 0], 0.15)
+        assert.ok(hit)
+        const pick = moduleHit(panel, hit.point, ray)
+        assert.equal(pick.view, view)
+        near(pick.target.distanceTo(view === 'cable' ? hit.point : panel.getWorldPosition(new Vector3())), 0)
+      }
+    }
 })
