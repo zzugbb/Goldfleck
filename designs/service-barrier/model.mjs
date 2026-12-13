@@ -30,9 +30,9 @@ const sides = [-1, 1]
 function material(name, color, metalness, roughness) {
   return new MeshStandardMaterial({ name, color, metalness, roughness })
 }
-const red = material('Signal red enamel', 0xb71d14, 0.28, 0.39)
-const film = material('Prismatic white tape', 0xf9f6e8, 0.18, 0.33)
-const zinc = material('Zinc plate', 0xb1b9bd, 0.82, 0.37)
+const red = material('Signal red enamel', 0xb8241b, 0.08, 0.42)
+const film = material('Prismatic white tape', 0xfaf9f3, 0.01, 0.32)
+const zinc = material('Zinc plate', 0xbcc5c7, 0.76, 0.35)
 const chrome = material('Burnished rivet', 0xd4d6d5, 0.88, 0.24)
 const dark = material('Phosphate', 0x333942, 0.65, 0.43)
 const rubber = material('Rubber', 0x22272a, 0.01, 0.82)
@@ -65,11 +65,16 @@ function assembly() {
     const g = mergeVertices(flat, 1e-7)
     const { position: p } = g.attributes
     const uv = []
+    const repeat = mat === film ? 64 : 52
     for (let i = 0; i < p.count; i++) {
       // Oblique projection avoids a flat texture along the edges of folded steel.
-      uv.push((p.getX(i) + 0.51 * p.getZ(i)) / 85, (p.getY(i) + 0.73 * p.getZ(i)) / 85)
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i)
+      uv.push((x + (mat === film ? 1 : 0.62) * z) / repeat, (y + (mat === film ? 0 : 0.69) * z) / repeat)
     }
-    g.setAttribute('uv', new p.constructor(new Float32Array(uv), 2))
+    if (mat === film || mat === red || mat === zinc || mat === rubber)
+      g.setAttribute('uv', new p.constructor(new Float32Array(uv), 2))
     g.normalizeNormals()
     g.scale(0.001, 0.001, 0.001)
     // Preserve every float, index and seam. Place parallel surfaces next to
@@ -117,10 +122,10 @@ function disc(m, x, y, z, r, h, count = 36, vertical = false) {
   }
   add(m, g, x, y, z, vertical ? 0 : pi / 2)
 }
-function lathe(m, x, y, z, points) {
+function lathe(m, x, y, z, points, segments = 56) {
   const g = new LatheGeometry(
     points.map((pair) => new Vector2(...pair)),
-    56,
+    segments,
   )
   add(m, toCreasedNormals(g, pi / 4), x, y, z, pi / 2)
 }
@@ -129,18 +134,69 @@ function hole(shape, x, y, r) {
   path.absarc(x, y, r, 0, 2 * pi, false)
   shape.holes.push(path)
 }
-function cut(shape, d, b = 0.45) {
-  return toCreasedNormals(
+function cut(shape, d, b = 0.45, segments = 20) {
+  const g = toCreasedNormals(
     new ExtrudeGeometry(shape, {
       depth: d - 2 * b,
       bevelSize: b,
       bevelThickness: b,
       bevelSegments: 3,
-      curveSegments: 20,
+      curveSegments: segments,
     }).translate(0, 0, -d / 2 + b),
-    pi * 0.38,
+    pi * 0.28,
+  )
+  // Keep the broad flats planar. A smoothed bevel normal otherwise interpolates
+  // across the long triangles between punched holes, leaving a diagonal streak.
+  const { position, normal } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    const z = position.getZ(i)
+    if (Math.abs(Math.abs(z) - d / 2) < 0.0001) normal.setXYZ(i, 0, 0, Math.sign(z))
+  }
+  return g
+}
+function rectangle(w, h, r) {
+  const x = w / 2,
+    y = h / 2
+  const shape = new Shape()
+  shape.absarc(x - r, y - r, r, 0, pi / 2, false)
+  shape.absarc(-x + r, y - r, r, pi / 2, pi, false)
+  shape.absarc(-x + r, -y + r, r, pi, 1.5 * pi, false)
+  shape.absarc(x - r, -y + r, r, 1.5 * pi, 2 * pi, false)
+  shape.closePath()
+  return shape
+}
+// Turned washers with an open bore, rolled outer edge and recessed seat.
+function washer(mat, x, y, z, outer, inner, depth, segments = 32) {
+  const t = depth / 2,
+    b = Math.min(0.21, t * 0.36)
+  lathe(
+    mat,
+    x,
+    y,
+    z,
+    [
+      [inner, -t],
+      [outer - b, -t],
+      [outer, -t + b],
+      [outer, t - b],
+      [outer - b, t],
+      [inner, t],
+      [inner, -t],
+    ],
+    segments,
   )
 }
+function nut(mat, x, y, z, r, t, bore) {
+  const hex = new Shape()
+  for (let i = 0; i < 6; i++) {
+    const a = (i * pi) / 3
+    hex[i ? 'lineTo' : 'moveTo']((r - 0.32) * Math.cos(a), (r - 0.32) * Math.sin(a))
+  }
+  hex.closePath()
+  hole(hex, 0, 0, bore + 0.32)
+  add(mat, cut(hex, t, 0.3, 10), x, y, z)
+}
+
 // A single rounded strap with three drilled holes and inset bands on both faces.
 const bar = new Shape()
 const h = link / 2
@@ -151,7 +207,7 @@ for (const x of [-h, 0, h]) hole(bar, x, 0, 4.65)
 add(red, cut(bar, 5, 0.5))
 for (const side of sides)
   for (const x of [-298, -112, 112, 298]) {
-    box(film, x, 0, side * 2.61, 94, 19, 0.22, 0.1)
+    add(film, cut(rectangle(93.9, 18.9, 1.65), 0.22, 0.05, 5), x, 0, side * 2.61)
   }
 const blade = assembly()
 for (let i = 0; i < bays; i++) {
@@ -161,11 +217,9 @@ for (let i = 0; i < bays; i++) {
 
 function pin(end) {
   const seat = end ? 12 : 6
-  disc(dark, 0, 0, 0, 4, 2 * seat + 3)
-  disc(dark, 0, 0, 0, 8, 2)
   for (const s of sides) {
-    disc(zinc, 0, 0, s * (seat + 0.65), 9.8, 1.3)
-    add(dark, new TorusGeometry(7.6, 0.33, 6, 40), 0, 0, s * (seat + 1.28))
+    washer(zinc, 0, 0, s * (seat + 0.65), 9.8, 4.1, 1.3, 48)
+    add(dark, new TorusGeometry(7.6, 0.22, 6, 48), 0, 0, s * (seat + 1.28))
   }
   lathe(chrome, 0, 0, 0, [
     [0, seat + 1.25],
@@ -176,19 +230,40 @@ function pin(end) {
     [3, seat + 4.8],
     [0, seat + 5],
   ])
-  disc(zinc, 0, 0, -seat - 3.5, 6.6, 4.5, 6)
-  disc(dark, 0, 0, -seat - 5.85, 4, 0.4)
-  disc(chrome, 0, 0, -seat - 6.4, 3.3, 1)
-  if (end) {
-    for (const s of sides) disc(plastic, 0, 0, s * 7, 7.7, 2)
-    // The last clevis carries only one blade. Pack the vacant half of the joint.
-    disc(zinc, 0, 0, end * 3.5, 7.5, 5)
-  }
+  nut(zinc, 0, 0, -seat - 3.55, 6.9, 4.5, 4.04)
+  washer(dark, 0, 0, -seat - 6, 4.9, 4.02, 0.4)
+  lathe(
+    chrome,
+    0,
+    0,
+    -seat,
+    [
+      [0, -7.4],
+      [3.38, -7.4],
+      [3.92, -6.9],
+      [3.92, -6.7],
+      [3.64, -6.5],
+      [3.92, -6.3],
+      [3.92, -6.14],
+      [0, -6.14],
+    ],
+    32,
+  )
+  disc(dark, 0, 0, -2.45, 4, 2 * seat + 7.5)
+  washer(dark, 0, 0, 0, 8, 4.05, 2)
+  if (end) for (const s of sides) washer(plastic, 0, 0, s * 7, 7.7, 4.08, 2)
   return assembly()
 }
-const rivet = pin(0),
-  front = pin(1),
-  rear = pin(-1)
+const rivet = pin(false),
+  front = pin(true),
+  rear = front.clone()
+washer(zinc, 0, 0, 0, 7.5, 4.08, 5)
+const spacer = assembly()
+for (const joint of [front, rear]) {
+  const insert = spacer.clone()
+  insert.position.z = joint === front ? 0.0035 : -0.0035
+  joint.add(insert)
+}
 for (let i = 0; i < bays; i++) place(rivet, 'HUB_' + i)
 for (let i = 0; i <= bays; i++)
   for (const tier of ['LOW', 'HIGH'])
@@ -205,50 +280,62 @@ function clevis(y) {
     ear.closePath()
     hole(ear, offset, 0, 4.55)
     add(zinc, cut(ear, 4, 0.35), 0, y, s * 10)
-    box(chrome, 20.4, y, s * 12, 2, 23, 2, 0.8)
+    box(zinc, 20.55, y, s * 12.13, 2.45, 23, 2.45, 1.08)
+    const bead = []
+    for (let i = 0; i <= 32; i++) bead.push([i % 2 ? 1.03 : 1.24, -11 + (i * 22) / 32])
+    add(
+      zinc,
+      new LatheGeometry(
+        bead.map((pair) => new Vector2(...pair)),
+        10,
+      ),
+      20.88,
+      y,
+      s * 12.42,
+    )
   }
 }
-function sleeve(y, sliding) {
-  const section = new Shape()
-  section.moveTo(-20, -20)
-  section.lineTo(-20, 20)
-  section.lineTo(20, 20)
-  section.lineTo(20, -20)
-  section.closePath()
-  const bore = new Path()
-  bore.moveTo(-17, -17)
-  bore.lineTo(17, -17)
-  bore.lineTo(17, 17)
-  bore.lineTo(-17, 17)
-  bore.closePath()
-  section.holes.push(bore)
-  add(zinc, cut(section, 36), 0, y, 0, pi / 2)
-  for (const s of sides) {
-    if (sliding) {
-      for (const k of sides) {
-        box(rubber, 16.6 * k, y + s * 16.5, 0, 1.2, 4, 34, 0.24)
-        box(rubber, 0, y + s * 16.5, 16.6 * k, 32, 4, 1.2, 0.24)
-      }
-    } else {
-      disc(zinc, 0, y, s * 20.7, 7, 1.4)
-      disc(chrome, 0, y, s * 23.1, 5.5, 3.5, 6)
-    }
-  }
-  clevis(y)
+function makeCollar() {
+  const section = rectangle(40, 40, 2.2)
+  section.holes.push(rectangle(34, 34, 1.9))
+  add(zinc, cut(section, 36, 0.45, 6), 0, 0, 0, pi / 2)
+  clevis(0)
+  return assembly()
 }
-sleeve(0, true)
-const slide = assembly()
+const collar = makeCollar()
+// Both guide lips share the same open liner and seal.
+const lip = rectangle(36.4, 36.4, 2.3)
+lip.holes.push(rectangle(32.7, 32.7, 2.12))
+add(rubber, cut(lip, 1.65, 0.16, 6), 0, 18.73, 0, pi / 2)
+const liner = rectangle(32.86, 32.86, 2.1)
+liner.holes.push(rectangle(32.53, 32.53, 2.06))
+add(plastic, cut(liner, 5, 0.06, 5), 0, 15.5, 0, pi / 2)
+const guide = assembly()
+const slide = new Group()
+const bottom = guide.clone()
+bottom.rotation.x = pi
+slide.add(collar.clone(), guide, bottom)
 box(red, 0, 574, 0, 32, 900, 32, 2)
 box(rubber, 0, 1024, 0, 35, 5, 35, 1.3)
 box(plastic, 0, 1027.5, 0, 34, 5, 34, 2)
 for (const s of sides) {
-  for (const y of [325, 525, 701]) {
-    box(film, 0, y, 16.12 * s, 26, 96, 0.24, 0.11)
-    box(film, 16.12 * s, y, 0, 0.24, 96, 26, 0.11)
-  }
+  washer(zinc, 0, lower, s * 21.15, 7, 3.34, 1.4)
+  disc(dark, 0, lower, s * 20.6, 3.25, 3)
+  nut(chrome, 0, lower, s * 23.65, 5.75, 3.6, 3.26)
+  disc(zinc, 0, lower, s * 23.9, 3.24, 4.2)
 }
-sleeve(lower, false)
 const post = assembly()
+collar.position.y = lower / 1000
+post.add(collar)
+add(film, cut(rectangle(25.9, 95.9, 1.8), 0.24, 0.05, 5), 0, 0, 16.12)
+const patch = assembly()
+for (const y of [325, 525, 701])
+  for (let side = 0; side < 4; side++) {
+    const strip = patch.clone()
+    strip.rotation.y = (side * pi) / 2
+    strip.position.y = y / 1000
+    post.add(strip)
+  }
 for (const s of ['L', 'R']) {
   place(post, 'POST_' + s, s === 'R')
   place(slide, 'SLIDE_' + s, s === 'R')
@@ -256,61 +343,82 @@ for (const s of ['L', 'R']) {
 // Foot rail, welded gussets, non-slip end pads and a pair of swivel casters.
 box(red, 0, 106, 0, 48, 36, 450, 2.4)
 box(red, 0, 124, 0, 35, 4, 35, 1.85)
-for (const s of sides) {
-  box(rubber, 0, 106, 226 * s, 49, 37, 3, 1)
-  box(plastic, 0, 106, 227.8 * s, 48, 36, 3, 1.4)
-  for (let k = -2; k <= 2; k++) box(rubber, 0, 106 + k * 5, 229.5 * s, 32, 2, 1, 0.43)
+const foot = assembly()
+function railEnd() {
+  box(rubber, 0, 106, 226, 49, 37, 3, 1)
+  box(plastic, 0, 106, 227.8, 48, 36, 3, 1.4)
+  for (let k = -2; k <= 2; k++) box(rubber, 0, 106 + k * 5, 229.5, 32, 2, 1, 0.43)
   const rib = new Shape()
   rib.moveTo(15, 124)
   rib.lineTo(48, 124)
   rib.lineTo(15, 154)
   rib.closePath()
-  add(red, cut(rib, 5), 0, 0, 0, 0, (-s * pi) / 2)
-  for (const dx of [-2.5, 2.5]) box(red, dx, 124.4, s * 31, 2.4, 2.4, 28, 1.1)
-  const z = 180 * s
-  box(dark, 0, 86.8, z, 78, 2.4, 66, 0.9)
-  box(zinc, 0, 84, z, 80, 4, 68, 1.4)
-  for (const dx of [-31, 31])
-    for (const dz of [-24, 24]) {
-      disc(zinc, dx, 86.9, z + dz, 6, 1.8, 32, true)
-      disc(chrome, dx, 90, z + dz, 5.3, 4.5, 6, true)
-      disc(dark, dx, 81.5, z + dz, 5.5, 1, 24, true)
-      disc(zinc, dx, 79, z + dz, 5, 4, 6, true)
-    }
+  add(red, cut(rib, 5), 0, 0, 0, 0, -pi / 2)
+  for (const dx of [-2.5, 2.5]) box(red, dx, 124.4, 31, 2.4, 2.4, 28, 1.1)
+  for (const x of sides) box(red, x * 2.65, 138, 16.4, 2.45, 23, 2.5, 1.14)
+  return assembly()
+}
+const endCap = railEnd()
+const backCap = endCap.clone()
+backCap.rotation.y = pi
+foot.add(endCap, backCap)
+
+// Matched through-holes in the welded saddle and the caster plate. Both washers
+// sit outside the stack. Reuse the screw and both plates at all four casters.
+for (const [m, w, d, y, t] of [
+  [red, 77.3, 65.3, 87.2, 2.4],
+  [zinc, 79.3, 67.3, 84, 4],
+]) {
+  const plate = rectangle(w, d, 4.6)
+  for (const x of [-31, 31]) for (const z of [-24, 24]) hole(plate, x, z, 3.68)
+  add(m, cut(plate, t, 0.35, 8), 0, y, 0, pi / 2)
+}
+for (const k of sides) box(red, k * 24.2, 88.7, 0, 2.7, 2.6, 32, 1.28)
+const mount = assembly()
+disc(zinc, 0, 0, 83, 3, 14, 24)
+washer(zinc, 0, 0, 89.05, 6.25, 3.08, 1.3, 24)
+washer(zinc, 0, 0, 81.4, 5.85, 3.08, 1.2, 24)
+nut(zinc, 0, 0, 78.95, 5.65, 3.7, 3.05)
+disc(zinc, 0, 0, 91.6, 5.55, 3.8, 6)
+disc(zinc, 0, 0, 75.9, 2.7, 0.25, 24)
+const bolt = assembly()
+for (const x of [-31, 31])
+  for (const z of [-24, 24]) {
+    const screw = bolt.clone()
+    screw.position.set(x / 1000, 0, z / 1000)
+    screw.rotation.x = -pi / 2
+    mount.add(screw)
+  }
+function rollingAssembly() {
   for (const [y, r, t, m] of [
     [81, 20, 2, zinc],
     [79, 17, 2, dark],
     [76, 20, 5, chrome],
     [72, 18.5, 3, zinc],
   ])
-    disc(m, -8, y, z, r, t, 48, true)
-  box(zinc, -6, 68.5, z, 36, 5, 37, 1.8)
-  const fork = new Shape()
-  fork.moveTo(-24, 68)
-  fork.lineTo(-19, 44)
-  fork.lineTo(-3, 23)
-  fork.absarc(6, 30, 11.4, -2.48, 0.25, false)
-  fork.lineTo(10, 68)
-  fork.closePath()
-  hole(fork, 6, 30, 4.6)
+    disc(m, -8, y, 0, r, t, 48, true)
+  box(zinc, -6, 68.5, 0, 36, 5, 37, 1.8)
   for (const face of sides) {
-    add(zinc, cut(fork, 3.4), 0, 0, z + face * 16.8)
-    disc(dark, 6, 30, z + face * 19.1, 8.3, 1.2)
-    disc(chrome, 6, 30, z + face * 22, 6.6, 4.6, 6)
-    disc(zinc, 6, 30, z + face * 24.8, 3.9, 1)
-    disc(plastic, 6, 30, z + face * 13.8, 8.7, 2.6)
-    add(chrome, new TorusGeometry(17, 0.45, 6, 44), 6, 30, z + face * 11.6)
+    washer(dark, 6, 30, face * 19.1, 8.3, 4.05, 1.2)
+    if (face === 1) disc(chrome, 6, 30, 22, 6.6, 4.6, 6)
+    else {
+      nut(zinc, 6, 30, -22, 6.8, 4.6, 4.08)
+      washer(dark, 6, 30, -24.65, 5.2, 4.05, 0.7)
+      disc(chrome, 6, 30, -25.4, 3.76, 1.12)
+    }
+    washer(plastic, 6, 30, face * 13.8, 8.7, 4.06, 2.6)
+    add(chrome, new TorusGeometry(17, 0.45, 6, 44), 6, 30, face * 11.6)
   }
-  disc(dark, 6, 30, z, 4, 43)
-  disc(plastic, 6, 30, z, 20, 23)
+  disc(dark, 6, 30, -2.5, 4, 45)
+  disc(plastic, 6, 30, 0, 20, 23)
   for (const face of sides) {
-    disc(dark, 6, 30, z + face * 11.6, 14, 0.5)
+    disc(dark, 6, 30, face * 11.6, 14, 0.5)
     for (let j = 0; j < 8; j++) {
       const a = (j * pi) / 4
-      box(plastic, 6 + 11 * Math.cos(a), 30 + 11 * Math.sin(a), z + 12 * face, 6, 1.6, 1.8, 0.6, a)
+      box(plastic, 6 + 11 * Math.cos(a), 30 + 11 * Math.sin(a), 12 * face, 6, 1.6, 1.8, 0.6, a)
     }
   }
-  lathe(rubber, 6, 30, z, [
+  lathe(rubber, 6, 30, 0, [
     [19, -11],
     [27, -11],
     [29, -10.4],
@@ -327,19 +435,63 @@ for (const s of sides) {
     [19, 11],
     [19, -11],
   ])
-  if (s === 1) {
-    // Pivot and twin arms run outside the fork. Pedal ridges catch grazing light.
-    disc(dark, 6, 54, z, 3, 47)
-    for (const face of sides) {
-      box(dark, 17, 56, z + face * 21, 30, 8, 3, 1.4, 0.18)
-      disc(chrome, 6, 54, z + face * 23.4, 4.8, 2.2)
-    }
-    box(dark, 30, 60, z, 15, 4, 46, 1, 0.19)
-    box(amber, 30, 62, z, 16, 4, 43, 1.4, 0.19)
-    for (let i = -2; i <= 2; i++) box(dark, 30 + i * 2.8, 64 + i * 0.54, z, 1.25, 1.2, 35, 0.44, 0.19)
-  }
+  const unit = assembly()
+  unit.add(mount.clone())
+  return unit
 }
-const foot = assembly()
+const rolling = rollingAssembly()
+function caster(braked) {
+  const unit = rolling.clone()
+  const fork = new Shape()
+  fork.moveTo(-24, 68)
+  fork.lineTo(-19, 44)
+  fork.lineTo(-3, 23)
+  fork.absarc(6, 30, 11.4, -2.48, 0.25, false)
+  fork.lineTo(10, 68)
+  fork.closePath()
+  hole(fork, 6, 30, 4.6)
+  if (braked) hole(fork, 6, 54, 3.28)
+  for (const face of sides) {
+    add(zinc, cut(fork, 3.4), 0, 0, face * 16.8)
+  }
+  unit.add(assembly())
+  if (braked) {
+    // Twin stub pivots stop inside the cheeks, never passing through the tyre.
+    const arm = new Shape()
+    arm.moveTo(4.5, 58.7)
+    arm.lineTo(32, 66)
+    arm.lineTo(33, 58.6)
+    arm.lineTo(7, 49.2)
+    arm.absarc(6, 54, 4.9, -1.37, -4.4, true)
+    arm.closePath()
+    hole(arm, 6, 54, 3.25)
+    for (const k of sides) {
+      disc(dark, 6, 54, k * 18.9, 2.8, 9.8)
+      disc(zinc, 6, 54, k * 14.45, 4.4, 1.35)
+      washer(zinc, 6, 54, k * 19, 4.7, 2.87, 1, 24)
+      add(dark, cut(arm, 3, 0.32, 10), 0, 0, k * 21)
+      washer(zinc, 6, 54, k * 22.95, 4.86, 2.86, 0.9, 28)
+      disc(chrome, 6, 54, k * 24.1, 3.65, 1.5)
+      disc(dark, 6, 54, k * 24.9, 1.36, 0.23, 6)
+    }
+    // Shoe on the inside of the lever bridge in the released position.
+    box(dark, 20.8, 60.3, 0, 6, 2.5, 40, 0.56, -0.46)
+    box(rubber, 19.8, 58.28, 0, 6, 2.15, 17, 0.45, -0.46)
+    box(dark, 30, 63, 0, 15, 3, 46, 0.85, 0.19)
+    box(amber, 30, 65.7, 0, 16, 3.2, 43, 1.3, 0.19)
+    for (let i = -2; i <= 2; i++) box(dark, 29.64 + i * 2.8, 67.38 + i * 0.54, 0, 1.25, 1.16, 35, 0.44, 0.19)
+    const brake = assembly()
+    brake.name = 'BRAKE'
+    unit.add(brake)
+  }
+  return unit
+}
+for (const s of sides) {
+  const wheel = caster(s === 1)
+  wheel.position.z = s * 0.18
+  wheel.name = s === 1 ? 'CASTER_FRONT' : 'CASTER_REAR'
+  foot.add(wheel)
+}
 place(foot, 'BASE_L')
 place(foot, 'BASE_R')
 rig(root)(3000)
@@ -353,23 +505,43 @@ function chunk(type, data) {
   tail.writeUInt32BE(crc32(Buffer.concat([name, data])))
   return Buffer.concat([header, name, data, tail])
 }
-function grain(prism = false) {
+// Each pattern tiles. Paint has a fine, shallow orange peel. The film has
+// alternating triangular facets under a smooth clear layer, with wider cell seams.
+function texture(kind) {
   const size = 128
+  const normal = kind === 'peel' || kind === 'facets'
+  const stride = normal ? 3 : 1
   const header = Buffer.alloc(13)
   header.writeUInt32BE(size, 0)
   header.writeUInt32BE(size, 4)
   header[8] = 8
-  const pixels = Buffer.alloc(size * (size + 1))
+  header[9] = normal ? 2 : 0
+  const pixels = Buffer.alloc(size * (size * stride + 1))
   let seed = 96
-  for (let i = 0; i < pixels.length; i++) {
+  const noise = Float32Array.from({ length: size * size }, () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const x = i % (size + 1),
-      y = Math.floor(i / (size + 1))
-    if (x)
-      pixels[i] = prism
-        ? ((x + y) % 4 === 0 || (x - y) % 4 === 0 ? 218 : 242) + (seed >>> 29)
-        : 232 + (seed >>> 28)
-  }
+    return seed / 4294967296 - 0.5
+  })
+  const sample = (x, y) => noise[(x & 127) + (y & 127) * size]
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const j = y * (size * stride + 1) + 1 + x * stride
+      const n = sample(x, y)
+      const u = (x + Math.floor(y / 2)) % 8,
+        v = y % 8
+      if (kind === 'peel') {
+        pixels[j] = 128 + Math.round((sample(x - 1, y) - sample(x + 1, y)) * 8)
+        pixels[j + 1] = 128 + Math.round((sample(x, y - 1) - sample(x, y + 1)) * 8)
+        pixels[j + 2] = 255
+      } else if (kind === 'facets') {
+        pixels[j] = 128 + (u > v ? 5 : -5)
+        pixels[j + 1] = 128 + (u + v < 8 ? 4 : -4)
+        pixels[j + 2] = 255
+      } else if (kind === 'film') {
+        const seam = ((x + y) & 31) === 0 || ((x - y) & 31) === 0
+        pixels[j] = (seam ? 207 : u === v || u + v === 7 ? 228 : 246) + Math.round(n * 6)
+      } else pixels[j] = 236 + Math.round(n * 11)
+    }
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),
     chunk('IHDR', header),
@@ -386,26 +558,34 @@ globalThis.FileReader = class {
 }
 const data = await new GLTFExporter().parseAsync(root, { binary: true })
 const { gltf, binary } = readGlb(Buffer.from(data))
-const png = grain(),
-  foil = grain(true)
-const view = gltf.bufferViews.push({ buffer: 0, byteOffset: binary.length, byteLength: png.length }) - 1
-gltf.images = [{ bufferView: view, mimeType: 'image/png' }]
-const padding = Buffer.alloc((4 - (png.length % 4)) % 4)
-const foilView =
-  gltf.bufferViews.push({
-    buffer: 0,
-    byteOffset: binary.length + png.length + padding.length,
-    byteLength: foil.length,
-  }) - 1
-gltf.images.push({ bufferView: foilView, mimeType: 'image/png' })
-gltf.textures = [{ source: 0 }, { source: 1 }]
-for (const mat of gltf.materials) {
-  if (mat.name !== chrome.name)
-    mat.pbrMetallicRoughness.baseColorTexture = { index: mat.name === film.name ? 1 : 0 }
+const chunks = [binary]
+let length = binary.length
+gltf.images = []
+gltf.textures = []
+function embed(kind) {
+  const png = texture(kind)
+  const padding = Buffer.alloc((4 - (png.length % 4)) % 4)
+  const bufferView = gltf.bufferViews.push({ buffer: 0, byteOffset: length, byteLength: png.length }) - 1
+  chunks.push(png, padding)
+  length += png.length + padding.length
+  const source = gltf.images.push({ bufferView, mimeType: 'image/png', name: kind }) - 1
+  return gltf.textures.push({ source }) - 1
 }
-const length = binary.length + png.length + padding.length + foil.length
+const grain = embed('grain'),
+  peel = embed('peel'),
+  reflector = embed('film'),
+  facets = embed('facets')
+for (const mat of gltf.materials) {
+  if ([red.name, zinc.name, rubber.name].includes(mat.name)) {
+    mat.pbrMetallicRoughness.baseColorTexture = { index: grain }
+    mat.normalTexture = { index: peel, scale: mat.name === zinc.name ? 0.54 : 0.72 }
+  } else if (mat.name === film.name) {
+    mat.pbrMetallicRoughness.baseColorTexture = { index: reflector }
+    mat.normalTexture = { index: facets, scale: 0.6 }
+  }
+}
 gltf.buffers[0].byteLength = length
-const raw = writeGlb(gltf, [binary, png, padding, foil], length)
+const raw = writeGlb(gltf, chunks, length)
 const packed = packGlb(raw)
 const output = await compressGeometry(packed)
 if (!(await unpackGeometry(output)).equals(packed)) throw Error('GLB 解包比对失败')

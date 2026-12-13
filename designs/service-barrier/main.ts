@@ -3,7 +3,6 @@ import {
   CanvasTexture,
   MeshBasicMaterial,
   DirectionalLight,
-  Group,
   HemisphereLight,
   Mesh,
   OrthographicCamera,
@@ -38,15 +37,16 @@ const titles = {
   reverse: '背面',
   under: '支脚底面',
   plan: '围井俯视',
+  corner: '转角连接',
   slide: '立柱滑套',
   pivot: '交叉铆轴',
   brake: '脚轮刹车',
 }
 type View = keyof typeof titles
 const parts = {
-  slide: '下轴固定在立柱上。拉开围挡，上轴随滑套下移，两片夹耳分别托住前后两层杆件。',
+  slide: '下轴固定在立柱上。拉开围挡，上轴随滑套下移。两片夹耳之间有一根扁钢，另一侧用轴套补齐。',
   pivot: '每根扁钢的两端轴距为 820 mm。交叉处隔着垫片转动，绕到背面可以查看锁紧螺母。',
-  brake: '两只前轮带刹车踏片。转到侧面，查看踏片、轮叉和转盘的相对位置。',
+  brake: '两只前轮带刹车。绕到侧面，可以看到踏片两侧的短销，以及压块与胎面之间的间隙。',
 }
 function enable(ready: boolean) {
   for (const control of document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
@@ -77,6 +77,7 @@ async function start() {
     pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(environment, 0.03).texture
   scene.environmentIntensity = 0.86
+  scene.environmentRotation.y = -0.55
   environment.dispose()
   pmrem.dispose()
   const key = new DirectionalLight(0xfff5e5, 2.45)
@@ -94,7 +95,9 @@ async function start() {
   single.traverse((obj) => {
     if (obj instanceof Mesh) obj.castShadow = obj.receiveShadow = true
   })
-  scene.add(key, bounce, single, shadow)
+  const fill = new DirectionalLight(0xe4efff, 1.03)
+  fill.position.set(2, 2, -4)
+  scene.add(key, bounce, fill, single, shadow)
   // Tight contact underneath the tyre stays visible at industrial close-up scale.
   const disk = document.createElement('canvas')
   disk.width = disk.height = 96
@@ -134,32 +137,7 @@ async function start() {
     span = 1,
     frame = 0,
     custom = false
-  let lot: ReturnType<typeof setup> | undefined
-  function setup() {
-    const site = yard()
-    const panels = Array.from({ length: 4 }, (_, i) => {
-      const corner = new Group()
-      corner.rotation.y = (i * Math.PI) / 2
-      const panel = single.clone()
-      panel.visible = true
-      corner.add(panel)
-      site.group.add(corner)
-      const adjust = rig(panel)
-      return (size: number) => {
-        const { radius, width } = surround(size)
-        panel.position.set(setback / 2000, 0, radius / 1000)
-        adjust(width)
-      }
-    })
-    scene.add(site.group)
-    return {
-      group: site.group,
-      update(size: number) {
-        site.arrange(size)
-        panels.forEach((set) => set(size))
-      },
-    }
-  }
+  let lot: ReturnType<typeof yard> | undefined
   const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
   function project(point: Vector3) {
     point.project(camera)
@@ -176,7 +154,7 @@ async function start() {
       const anchor = [
         v(-post / 1000 + 0.041, (lower + rise) / 1000, 0.016),
         v(0, (lower + rise / 2) / 1000, 0.011),
-        v(post / 1000 + 0.03, 0.064, 0.18),
+        v(post / 1000 + 0.03, 0.0678, 0.18),
       ][i]
       const [x, y] = project(anchor)
       const dx = [0.05, 0.024, 0.069][i] * W,
@@ -191,7 +169,7 @@ async function start() {
       pin.hidden = false
     })
     measure.hidden = true
-    if (!custom && (well || view === 'home' || view === 'reverse')) {
+    if (!custom && view !== 'corner' && (well || view === 'home' || view === 'reverse')) {
       const x = well ? (setback - surround(outer).radius) / 1000 : width / 2000
       const front = view === 'reverse' ? -0.48 : 0.48
       const [a, b] = project(well ? v(x, 0.01, outer / 2000) : v(-x, 0, front))
@@ -209,6 +187,11 @@ async function start() {
         ',' +
         (-12 * dx) / len
       dimension = 'M' + a + ',' + b + 'L' + c + ',' + d + tick(a, b) + tick(c, d)
+      if (well && view !== 'plan') {
+        const [fx, fy] = project(v(x, 0.106, outer / 2000))
+        const [gx, gy] = project(v(x, 0.14, curb / 1000))
+        leaders += 'M' + fx + ',' + fy + 'L' + a + ',' + b + 'M' + gx + ',' + gy + 'L' + c + ',' + d
+      }
       if (!well) {
         const [e, f] = project(v(-x, 0.084, front * 0.375))
         const [g, h] = project(v(x, 0.084, front * 0.375))
@@ -231,7 +214,8 @@ async function start() {
       annotate()
     })
   }
-  function fit() {
+  const previousFocus = new Vector3()
+  function fit(follow = false) {
     const { post, rise } = travel(width)
     const top = (lower + rise) / 1000,
       mid = (lower + rise / 2) / 1000
@@ -243,7 +227,12 @@ async function start() {
       target.set(0, 0.34, 0.3)
       dir.set(0.44, 0.98, 1)
       span = Math.max(5.15, 5.8 / aspect)
-      if (view === 'plan') {
+      if (view === 'corner') {
+        const r = surround(outer).radius / 1000
+        target.set(r, 0.385, r - setback / 2000)
+        dir.set(1, 0.39, 0.5)
+        span = Math.max(1.12, 1.1 / aspect)
+      } else if (view === 'plan') {
         dir.set(0, 1, 0.00001)
         span = Math.max(6.1, 4.6 / aspect)
       }
@@ -254,16 +243,28 @@ async function start() {
     } else if (view === 'slide') {
       target.set(-post / 1000 + 0.025, top, 0)
       dir.set(0.55, 0.44, 1)
-      span = 0.25
+      span = 0.181
     } else if (view === 'pivot') {
       target.set(0, mid, 0)
       dir.set(0.26, 0.28, 1)
-      span = 0.26
+      span = 0.16
     } else if (view === 'brake') {
       target.set(post / 1000, 0.068, 0.18)
-      dir.set(0.69, 0.32, 1)
-      span = 0.196
+      dir.set(0.88, 0.22, 1)
+      span = 0.17
     }
+    // When the user has turned a detail over, keep that inspection angle,
+    // magnification and pan while its anchor travels with the linkage.
+    if (follow && custom) {
+      const shift = target.clone().sub(previousFocus)
+      previousFocus.copy(target)
+      camera.position.add(shift)
+      controls.target.add(shift)
+      controls.update()
+      draw()
+      return
+    }
+    previousFocus.copy(target)
     camera.left = (-aspect * span) / 2
     camera.right = -camera.left
     camera.top = span / 2
@@ -283,7 +284,8 @@ async function start() {
   function show(next: View) {
     view = next
     for (const b of buttons('[data-view]')) {
-      b.hidden = b.dataset.view !== 'home' && (b.dataset.view === 'plan') !== well
+      b.hidden =
+        b.dataset.view !== 'home' && (b.dataset.view === 'plan' || b.dataset.view === 'corner') !== well
       press(b, b.dataset.view === view)
     }
     for (const b of buttons('[data-part]')) press(b, b.dataset.part === view)
@@ -311,15 +313,17 @@ async function start() {
       el('#height').textContent = format(lower + travel(width).rise)
     }
     renderer.shadowMap.needsUpdate = true
-    if (!custom || !well) fit()
-    else draw()
+    fit(true)
   }
   function stops() {
     return well ? [2000, 2600, 3400] : [300, 1650, 3000]
   }
   function switchMode(mode: boolean) {
     well = mode
-    if (well) lot ??= setup()
+    if (well && !lot) {
+      lot = yard(single)
+      scene.add(lot.group)
+    }
     if (lot) lot.group.visible = well
     single.visible = !well
     el('#single').hidden = well
