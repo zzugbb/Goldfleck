@@ -121,7 +121,8 @@ test('屋面空调 · 从保温外皮量到邻机进风面，逐毫米核对滑�
   for (let gap = limits.min; gap <= limits.max; gap++) {
     const pos = spacing(gap)
     near(pos.right + q - pos.left - p, pos.free)
-    assert.ok(pos.right + minStand > pos.left + maxBoot)
+    near(pos.right + minStand - pos.left - maxBoot, pos.baseFree)
+    assert.ok(pos.baseFree > 0)
   }
   for (const [gap, free] of [
     [315, -80],
@@ -133,4 +134,90 @@ test('屋面空调 · 从保温外皮量到邻机进风面，逐毫米核对滑�
     assert.equal(spacing(gap).margin, free - 350)
   }
   near(right.position.x * 1000 + q - x - p, 365)
+})
+
+test('屋面空调 · 背部及侧面的翅片有起伏，风叶闭合且避开导风圈', () => {
+  const core = surface(unit.getObjectByName('INTAKE'), 'Fins')
+  const back = (x) => axis(core, [x, 311, -150], [0, 0, 1]).point.z * 1000
+  const side = (z) => axis(core, [-420, 311, z], [1, 0, 0]).point.x * 1000
+  for (const x of [-340, 0, 340]) {
+    near(back(x), -132.5)
+    near(back(x + 0.7), -133.65)
+  }
+  for (const z of [-88.75, 1.25, 91.25]) {
+    near(side(z), -389.5)
+    near(side(z - 0.7), -390.65)
+  }
+  const rotor = unit.getObjectByName('ROTOR')
+  const blades = rotor.children.filter((n) => n.rotation.z !== 0)
+  assert.equal(new Set(blades.map((n) => n.geometry)).size, 1)
+  assert.equal(blades.length, 3)
+  const blade = blades[0].geometry
+  const edges = new Map()
+  const indices = blade.index.array
+  for (let i = 0; i < indices.length; i++) {
+    const a = indices[i], b = indices[i % 3 === 2 ? i - 2 : i + 1]
+    const key = [Math.min(a, b), Math.max(a, b)].join('/')
+    edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
+  }
+  assert.ok([...edges.values()].every((n) => n === 0))
+  const vertices = blade.attributes.position
+  let radius = 0
+  for (let i = 0; i < vertices.count; i++)
+    radius = Math.max(radius, Math.hypot(vertices.getX(i), vertices.getY(i)) * 1000)
+  near(radius, 223)
+  const shroud = surface(unit.getObjectByName('FAN'), 'Chassis')
+  const rim = axis(shroud, [-97.5, 365, 85], [1, 0, 0])
+  near(rim.point.x * 1000 + 97.5 - radius, 3)
+  assert.ok(axis(unit.getObjectByName('GUARD'), [-97.5, 325, 190], [0, 0, -1]))
+})
+
+test('屋面空调 · 两台机四个垫圈和上螺母均有贯通孔，底盘排水口与支架空隙对齐', () => {
+  for (const group of [left, right]) {
+    const offset = group.position.x * 1000
+    const frame = group.children.find((n) => n.name.startsWith('STAND'))
+    const hardware = frame.children.find((n) => n.name.startsWith('RETAINERS'))
+    assert.equal(hardware.children.length, 4)
+    for (const sign of sides) for (const k of sides) {
+      const x = offset + sign * 250, z = k * 157
+      const down = (dx) => axis(hardware, [x + dx, 220, z], [0, -1, 0], 20)
+      assert.equal(down(4), undefined)
+      near(down(5).point.y * 1000, 211)
+      near(down(8).point.y * 1000, 205)
+      near(axis(hardware, [x + 8, 200, z], [0, 1, 0]).point.y * 1000, 203)
+      near(axis(frame, [x, 120, k * 210], [0, 1, 0]).point.y * 1000, 174)
+    }
+    for (const dx of [-20.8, 0, 20.8])
+      assert.equal(axis(group, [offset + dx, -10, -98.5], [0, 1, 0], 228), undefined)
+  }
+})
+
+test('屋面空调 · 实移双机，量两处进风肋、气管和管脚裙边的投影间隙', () => {
+  const a = left.position.x, b = right.position.x
+  try {
+    const lines = left.getObjectByName('LINES')
+    const gas = surface(lines.getObjectByName('GAS'), 'Lagging')
+    const liquid = surface(lines.getObjectByName('LIQUID'), 'Lagging')
+    const boots = lines.children.filter((n) => n.name.startsWith('FLASHING'))
+    const wall = right.children.find((n) => n.name.startsWith('OUTDOOR'))
+    const frame = right.children.find((n) => n.name.startsWith('STAND'))
+    for (const [gap, free, base] of [[315, -80, 1], [395, 0, 81], [760, 365, 446]]) {
+      const pos = spacing(gap)
+      left.position.x = pos.left / 1000
+      right.position.x = pos.right / 1000
+      pair.updateMatrixWorld(true)
+      for (const y of [239, 260.7]) {
+        const rib = axis(wall, [0, y, 28], [1, 0, 0])
+        const tube = axis(liquid, [pos.left + 850, y, 28], [-1, 0, 0])
+        near((rib.point.x - tube.point.x) * 1000, free)
+      }
+      near(gap / 2 - box(gas).max.x * 1000, gap - 275)
+      near((box(frame).min.x - Math.max(...boots.map((n) => box(n).max.x))) * 1000, base)
+      assert.equal(pos.baseFree, base)
+    }
+  } finally {
+    left.position.x = a
+    right.position.x = b
+    pair.updateMatrixWorld(true)
+  }
 })

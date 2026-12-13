@@ -17,25 +17,25 @@ import {
   Curve,
   LatheGeometry,
   Vector2,
-  DoubleSide,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { png } from '../../scripts/glb-surfaces.mjs'
-import { body, mount, pipes, portZ, limits, spacing } from './layout.ts'
+import { body, mount, pipes, skirt, portZ, limits, spacing } from './layout.ts'
 
 const mat = (name, color, roughness = 0.48, metalness = 0.18) =>
   new MeshStandardMaterial({ name, color, roughness, metalness })
-const enamel = mat('Porcelain', 0xe1e0d6, 0.36),
+const enamel = mat('Porcelain', 0xdadbd4, 0.33, 0.09),
   lip = mat('Edge', 0xc3c4bc, 0.43),
   dark = mat('Gasket', 0x252b2e, 0.82, 0)
-const steel = mat('Galvanized', 0xc6cbcb, 0.57, 0.68),
-  zinc = mat('Fasteners', 0xbfc4c5, 0.31, 0.78)
-const mesh = mat('Enamel wire', 0x343b3e, 0.43, 0.42),
-  brass = mat('Brass', 0xca9342, 0.32, 0.72)
-const fan = mat('Rotor', 0x495155, 0.36, 0.06),
-  coil = mat('Fins', 0xffffff, 0.46, 0.55)
+const steel = mat('Galvanized', 0xb8bfc1, 0.57, 0.72),
+  zinc = mat('Fasteners', 0xa4aaab, 0.27, 0.82)
+const mesh = mat('Chassis', 0x292f32, 0.53, 0.26),
+  wire = mat('Enamel wire', 0xc7c9c4, 0.39, 0.17),
+  brass = mat('Brass', 0xc08e47, 0.29, 0.8)
+const fan = mat('Rotor', 0x3e4749, 0.39, 0.06),
+  coil = mat('Fins', 0xffffff, 0.51, 0.42)
 const pipe = mat('Lagging', 0xadb4b1, 0.69, 0.08),
   hose = mat('Flexible conduit', 0x424b51, 0.6, 0.12)
 const copper = mat('Copper', 0xc27748, 0.3, 0.76),
@@ -102,10 +102,10 @@ function batch(g) {
         const x = Math.abs(normal.getX(i)),
           y = Math.abs(normal.getY(i)),
           z = Math.abs(normal.getZ(i))
-        const scale = m === coil ? 80 : m === steel ? 285 : 160
+        const scale = m === coil ? 80 : m === steel ? 168 : 91
         uv.setXY(
           i,
-          (x > Math.max(y, z) ? p.getZ(i) : p.getX(i)) / scale,
+          ((child.userData.returnCore ?? (x > Math.max(y, z))) ? p.getZ(i) : p.getX(i)) / scale,
           (y > Math.max(x, z) ? p.getZ(i) : p.getY(i)) / scale,
         )
       }
@@ -159,18 +159,41 @@ function rotor(g) {
       const k = a.length / 3 - 1
       if (i && j) idx.push(k - 22, k - 1, k, k - 22, k, k - 21)
     }
+  // A moulded skin on each side, joined along the entire perimeter.
+  const count = a.length / 3
+  for (let i = 0; i < count; i++) {
+    a.push(a[3 * i], a[3 * i + 1], a[3 * i + 2] - (2.8 - 1.4 * uv[2 * i]))
+    uv.push(uv[2 * i], uv[2 * i + 1])
+  }
+  idx.push(...idx.slice().reverse().map((i) => i + count))
+  const edge = (i, j) => idx.push(i, i + count, j, j, i + count, j + count)
+  for (let i = 0; i < 32; i++) {
+    edge(i * 21, i * 21 + 21)
+    edge(i * 21 + 41, i * 21 + 20)
+  }
+  for (let i = 0; i < 20; i++) {
+    edge(i + 1, i)
+    edge(count - 21 + i, count - 20 + i)
+  }
   const geom = new BufferGeometry()
   geom.setAttribute('position', new Float32BufferAttribute(a, 3))
   geom.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geom.setIndex(idx)
   geom.computeVertexNormals()
-  fan.side = DoubleSide
-  for (let i = 0; i < 3; i++) add(blades, fan, geom, 0, 0, 0).rotation.z = (i * 2 * pi) / 3 + 0.1
+
   cyl(blades, fan, 0, 0, 0, 59, 80, 'z', 64)
   cyl(blades, dark, 0, 0, 42, 35, 4, 'z')
-  cyl(blades, zinc, 0, 0, 48, 10, 9, 'z', 6)
-  for (const r of [20, 48, 55]) ring(blades, fan, 0, 0, 40, r, 1.8)
+  cyl(blades, drain, 0, 0, 45, 14, 2, 'z')
+  cyl(blades, zinc, 0, 0, 50, 10, 8, 'z', 6)
+  cyl(blades, mesh, 0, 0, 55, 5, 2, 'z')
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2 * pi / 9
+    box(blades, fan, 42 * Math.cos(a), 42 * Math.sin(a), 41, 13, 2.4, 3, 1).rotation.z = a
+  }
+  for (const r of [35, 48, 55]) ring(blades, fan, 0, 0, 40, r, 1.8)
   batch(blades)
+  // Keep one closed blade mesh, instanced by the three hub rotations.
+  for (let i = 0; i < 3; i++) add(blades, fan, geom, 0, 0, 0).rotation.z = (i * 2 * pi) / 3 + 0.1
 }
 function front(root) {
   const g = group('FAN', root)
@@ -193,17 +216,21 @@ function front(root) {
   shroud.rotation.x = pi / 2
   ring(g, lip, fx, fy, 142.5, 238, 3, 'z', 128)
   const grille = group('GUARD', g)
-  for (const r of [225, 235]) ring(grille, mesh, fx, fy, 149, r, 2.2, 'z', 128)
   rotor(g)
-  for (let i = -24; i <= 24; i++) cyl(grille, mesh, fx + i * 10, fy, 155, 1.55, 496, 'y', 10)
-  for (let i = -4; i <= 4; i++) cyl(grille, mesh, fx, fy + i * 60, 151.8, 1.9, 496, 'x', 12)
+  // Welded vertical wires terminate inside the rails, clear of the four fixing ears.
+  for (let i = -23; i <= 23; i++)
+    cyl(grille, wire, fx + i * 9.6, fy, 155.1, 1.45, 495, 'y', 8)
   for (const s of sides) {
-    box(grille, mesh, fx + s * 248, fy, 149, 8, 500, 14, 3)
-    box(grille, mesh, fx, fy + s * 248, 149, 493, 8, 14, 3)
+    cyl(grille, wire, fx, fy + s * 165, 151.9, 2, 495, 'x', 10)
+    box(grille, wire, fx + s * 248, fy, 149, 8, 498, 14, 3)
+    box(grille, wire, fx, fy + s * 248, 149, 493, 8, 14, 3)
     for (const k of sides) {
-      cyl(grille, mesh, fx + s * 234, fy + k * 234, 148, 13, 11, 'z', 24)
-      screw(grille, fx + s * 234, fy + k * 234, 154)
+      const x = fx + s * 231, y = fy + k * 231
+      box(grille, wire, x, y, 149, 35, 35, 13, 5)
+      cyl(grille, lip, x, y, 155.5, 9, 1, 'z', 24)
+      screw(grille, x, y, 156)
     }
+    cyl(grille, wire, fx + s * 235, fy, 155, 1.45, 430, 'y', 8)
   }
   batch(grille)
   for (let i = 0; i < 4; i++) {
@@ -243,7 +270,14 @@ function housing(unit) {
     [21, 6],
     [21, 0],
   ])
+  // Stamped drip tray. Leave the full outlet and the two mounting tracks open.
+  ring(g, drain, 0, 9.8, -98.5, 28, 2.1, 'y')
+  for (const x of [-315, -160, 160, 315])
+    for (const z of [-60, 60]) box(g, drain, x, 9, z, 23, 6, Math.abs(x) > 200 ? 99 : 69, 3)
+  for (const z of [-41, 45, 115]) box(g, drain, 0, 8.6, z, 419, 6, 16, 3)
   for (const k of sides) {
+    box(g, drain, 0, 13, k * 138, 780, 11, 6, 2)
+    box(g, drain, k * 391, 13, 0, 7, 11, 271, 2)
     box(g, lip, 0, 26, k * 136, 791, 19, 13, 3)
     box(g, enamel, k * 384, 354, 0, 9, 674, 280, 4)
     if (k === 1) box(g, enamel, 393, 354, 0, 14, 675, 280, 6)
@@ -251,23 +285,52 @@ function housing(unit) {
     box(g, enamel, k * 390, 354, -137, 18, 671, 11, 4)
     box(g, dark, 0, 688, k * 139, 774, 3, 5)
   }
+  box(g, enamel, 0, 37, 139.5, 776, 6, 6, 1)
+  for (const sign of sides)
+    for (const z of [-36, 35]) screw(g, sign * 400, 697, z, 'x', sign)
+  for (const y of [62, 301, 649]) screw(g, 400, y, 126, 'x')
   box(g, enamel, 0, 698, 0, 800, 24, 285, 8)
   for (let i = -1; i <= 1; i++) box(g, enamel, 0, 709, i * 85, 732, 10, 76, 5)
-  box(g, mesh, 0, 353, -106, 766, 671, 14)
+  box(g, mesh, 0, 353, -106, 766, 650, 14)
   box(g, dark, 203, 356, 0, 6, 665, 202)
-  box(g, mesh, fx, 365, -52, 28, 665, 25)
-  cyl(g, mesh, fx, fy, -6, 67, 68, 'z')
+  box(g, mesh, fx, 352, -52, 28, 670, 25)
+  cyl(g, mesh, fx, fy, -13, 67, 56, 'z')
+  cyl(g, zinc, fx, fy, 21, 9, 14, 'z')
+  for (const dx of [-33, 33]) {
+    box(g, mesh, fx + dx, 350, -53, 9, 665, 27, 2)
+    for (const dy of [-43, 43]) screw(g, fx + dx, fy + dy, 15)
+  }
   for (const x of [-372, 372]) for (const y of [64, 655]) screw(g, x, y, -142.5, 'z', -1)
   // Coil broad face, vertical ribs, return fins and punched inlet slots.
   const back = group('INTAKE', unit)
-  box(back, coil, 0, 354, -123, 752, 655, 20)
-  for (let j = 0; j < 30; j++) box(back, mesh, 0, 42 + j * 21, -133.4, 748, 1.6, 1.5)
-  for (const x of [-373, -122, 122, 373]) box(back, lip, x, 354, -138, 9, 660, 9, 2)
-  for (let i = 0; i <= 4; i++) box(back, lip, 0, 30 + 162 * i, -138, 751, 6, 8, 2)
-  box(back, coil, -390, 354, 0, 3, 639, 202)
-  for (let j = 0; j <= 29; j++) {
-    box(back, enamel, -396, 39 + j * 21.7, 0, 8, 5, 219, 1.5)
-    box(back, lip, -394, 35 + j * 21.7, 0, 8, 2, 206, 0.8).rotation.z = -0.68
+  // Folded edges give the core a real silhouette at grazing angles.
+  function fins(x, z, width, height, side) {
+    const panel = new Shape().moveTo(0, 0)
+    for (let i = 0; i < width; i += 2.5)
+      panel.lineTo(i + 0.45, 1.15).lineTo(i + 0.95, 1.15).lineTo(i + 2.5, 0)
+    panel.lineTo(width, -18).lineTo(0, -18).closePath()
+    const face = sheet(back, coil, panel, x, 354 - height / 2, z, height)
+    face.userData.returnCore = side
+    if (side) face.rotation.y = pi / 2
+  }
+  fins(-375, -132.5, 750, 653, false)
+  fins(-389.5, 101.25, 202.5, 639, true)
+  for (const k of sides) {
+    box(back, enamel, k * 375, 354, -137.5, 15, 668, 10, 2)
+    box(back, lip, 0, 354 + k * 325, -136, 745, 10, 11, 1)
+    cyl(back, wire, k * 124, 354, -139.5, 1.85, 650)
+  }
+  for (let j = 0; j < 5; j++) cyl(back, wire, 0, 67 + 142 * j, -136.4, 1.6, 750, 'x', 10)
+  const bank = group('LOUVRES', back)
+  for (let j = 0; j < 5; j++) {
+    box(bank, enamel, -396, 39 + j * 21.7, 0, 8, 5, 219, 1.5)
+    box(bank, lip, -394, 35 + j * 21.7, 0, 8, 2, 206, 0.8).rotation.z = -0.68
+  }
+  batch(bank)
+  for (let j = 1; j < 6; j++) {
+    const repeat = bank.clone()
+    repeat.position.y = 5 * j * 21.7
+    back.add(repeat)
   }
   for (const z of [-118, 0, 118]) box(back, enamel, -394, 354, z, 12, 653, Math.abs(z) < 100 ? 8 : 34, 1.5)
   box(back, lip, -409, 667, 0, 21, 15, 78, 5)
@@ -278,14 +341,19 @@ function housing(unit) {
   // Two rear open notches and two front oblong slots. All four fasteners share the support axes.
   const feet = group('FEET', unit)
   for (const x of [-mount.halfPitch, mount.halfPitch]) {
-    const s = rect(40, 344.5)
-    slot(s, 0, mount.halfDepth, 5, 5.5)
-    const fork = new Shape().moveTo(-20, -172.25).lineTo(-20, 172.25).lineTo(-5, 172.25).lineTo(-5, 152)
+    const fork = new Shape().moveTo(-14, -172.25)
+      .quadraticCurveTo(-20, -172.25, -20, -166.25).lineTo(-20, 166.25)
+      .quadraticCurveTo(-20, 172.25, -14, 172.25).lineTo(-5, 172.25).lineTo(-5, 152)
     fork.absarc(0, 152, 5, pi, 2 * pi, false)
-    fork.lineTo(5, 172.25).lineTo(20, 172.25).lineTo(20, -172.25).closePath()
-    fork.holes = s.holes
+    fork.lineTo(5, 172.25).lineTo(14, 172.25).quadraticCurveTo(20, 172.25, 20, 166.25)
+      .lineTo(20, -166.25).quadraticCurveTo(20, -172.25, 14, -172.25).closePath()
+    slot(fork, 0, mount.halfDepth, 5, 5.5)
     sheet(feet, steel, fork, x, 0, 0, 3)
-    for (const k of sides) box(feet, steel, x + k * 18, 6.5, 0, 4, 7, 277, 1)
+    for (const k of sides) {
+      box(feet, steel, x + k * 18, 6.5, 0, 4, 7, 277, 1)
+      box(feet, steel, x + k * 13, 9, 0, 8, 2, 273, 0.8)
+      for (const z of [-115, 0, 115]) cyl(feet, drain, x + k * 13, 7.9, z, 2.5, 0.4)
+    }
   }
   batch(feet)
   batch(g)
@@ -295,16 +363,27 @@ function service(unit) {
   // Cast bodies, stem caps, open flares and the gas service port.
   for (const { id, y, diameter } of pipes) {
     box(g, steel, 400, y, portZ, 5, 46, 63, 2)
-    for (const s of sides) screw(g, 402, y + 12 * s, portZ + 23 * s, 'x')
-    cyl(g, brass, 425, y, portZ, 13, 46, 'x')
-    cyl(g, brass, 437, y, portZ, 15, 13, 'x', 6)
-    cyl(g, brass, 424, y + 9, portZ, 10, 18)
-    cyl(g, brass, 424, y + 21, portZ, 14, 14, 'y', 6)
-    ring(g, brass, 424, y + 14, portZ, 11, 1.6, 'y')
-    if (id === 'GAS') {
-      cyl(g, brass, 422, y, portZ + 18, 7, 25, 'z')
-      cyl(g, zinc, 422, y, portZ + 33, 10, 12, 'z', 6)
+    for (const s of sides) screw(g, 402.5, y + 12 * s, portZ + 23 * s, 'x')
+    cyl(g, brass, 425, y, portZ, 12.5, 46, 'x')
+    cyl(g, brass, 438, y, portZ, 15.7, 12, 'x', 6)
+    for (const x of [405, 446]) ring(g, brass, x, y, portZ, 12.7, 0.85, 'x')
+    // Tilt the stems towards the rear, with the gas service connection facing down and forward.
+    const angle = ((id === 'GAS' ? 43 : 35) * pi) / 180
+    const cap = (sign, radius, length) => {
+      const offset = (d) => [423, y + sign * d * Math.sin(angle), portZ - sign * d * Math.cos(angle)]
+      const turn = (o) => {
+        o.rotation.x += angle - pi / 2
+      }
+      turn(cyl(g, brass, ...offset(12), radius * 0.68, 18))
+      turn(cyl(g, brass, ...offset(17), radius * 0.92, 3))
+      turn(cyl(g, dark, ...offset(19), radius * 0.76, 1.4))
+      const metal = sign > 0 ? brass : zinc
+      turn(cyl(g, metal, ...offset(19.5 + length / 2), radius, length, 'y', 6))
+      turn(cyl(g, metal, ...offset(20 + length), radius * 0.85, 1.2))
+      turn(ring(g, metal, ...offset(20 + length), radius * 0.77, 0.8, 'y', 24))
     }
+    cap(1, 13.7, 12)
+    if (id === 'GAS') cap(-1, 10, 10)
     const r = diameter / 2
     sleeve(g, brass, 448, y, portZ, [
       [r, 0],
@@ -319,12 +398,20 @@ function service(unit) {
   batch(g)
   const hood = group('HOOD', unit)
   // Formed rain hood, open below. The valve view removes it to expose the joints.
-  box(hood, enamel, 439, 215, 28, 84, 6, 132, 3)
-  for (const s of sides) box(hood, enamel, 439, 127, 28 + 64 * s, 84, 172, 4, 2)
+  box(hood, enamel, 439, 220, 28, 86, 5, 132, 2).rotation.z = -0.18
+  const side = new Shape().moveTo(399, 31).lineTo(399, 227)
+    .lineTo(481, 212).lineTo(481, 41).closePath()
+  for (const z of [-38, 90]) {
+    sheet(hood, enamel, side, 0, 0, z, 4, false)
+    box(hood, lip, 402, 129, z + 2, 4, 191, 7, 2)
+  }
+  box(hood, enamel, 402, 232, portZ, 5, 24, 27, 2)
+  screw(hood, 404.5, 236, portZ, 'x')
   const cheek = rect(128, 169)
   for (const p of pipes) slot(cheek, 0, 126 - p.y, 24)
   // Rotate a vertical sheet so its local Y remains the valve height.
   sheet(hood, enamel, cheek, 477, 126, 28, 4, false).rotation.y = pi / 2
+  for (const p of pipes) ring(hood, lip, 480.8, p.y, portZ, 25.2, 1.1, 'x')
   batch(hood)
   const panel = group('POWER', unit)
   box(panel, lip, 400, 488, 42, 6, 327, 123, 3)
@@ -333,60 +420,94 @@ function service(unit) {
   box(panel, lip, 427, 614, 42, 22, 18, 87, 6)
   box(panel, enamel, 432, 613, 42, 12, 24, 90, 5)
   for (let j = 0; j < 6; j++) box(panel, lip, 420, 531 - j * 8, 42, 6, 4, 77, 2)
-  for (const s of sides) for (const y of [346, 631]) screw(panel, 420, y, 42 + 43 * s, 'x')
+  for (const s of sides) for (const y of [374, 468, 631]) screw(panel, 420, y, 42 + 43 * s, 'x')
+  box(panel, enamel, 428, 581, 42, 25, 11, 85, 5)
+  box(panel, lip, 427, 575, 42, 20, 4, 79, 2)
+  box(panel, enamel, 423, 348, 90, 6, 31, 32, 3)
   box(panel, ink, 420, 418, 42, 1, 71, 75)
   for (let i = 0; i < 10; i++) box(panel, lip, 421, 444 - i * 6, 43 + (i % 3) * 4, 1, 2, 61 - (i % 3) * 8)
   box(panel, tag, 421, 458, 42, 1, 6, 75)
   cyl(panel, dark, 425, 349, 90, 12, 11, 'x', 6)
   cyl(panel, zinc, 434, 349, 90, 10, 7, 'x')
+  for (const x of [431, 435]) ring(panel, zinc, x, 349, 90, 10, 0.7, 'x', 24)
   batch(panel)
 }
 function support() {
-  const g = group('STAND')
-  for (const s of sides) {
-    const x = s * mount.halfPitch
-    box(g, dark, x, 5, 0, 100, 10, 515, 4)
-    box(g, steel, x, 14, 0, 96, 8, 486, 3)
+  const frame = group('STAND')
+  const retainers = group('RETAINERS', frame)
+  const leg = group('RAIL', frame, -mount.halfPitch)
+  function buildRail(g) {
+    box(g, dark, 0, 5, 0, mount.baseWidth, 10, 515, 4)
+    box(g, steel, 0, 14, 0, 96, 8, 486, 3)
     for (const k of sides) {
       const z = k * mount.halfDepth
-      box(g, steel, x, 79, z, 56, 122, 62, 3)
-      box(g, steel, x, 78, z, 47, 119, 65, 2)
-      for (const j of sides) {
-        const rib = new Shape().moveTo(0, 0).lineTo(38, 0).lineTo(0, 62).closePath()
-        sheet(g, steel, rib, x + j * 2, 18, z + k * 31, 4, false).rotation.y = (-k * pi) / 2
+      box(g, steel, 0, 79, z, 56, 122, 62, 3)
+      const rib = new Shape().moveTo(0, 0).lineTo(38, 0).lineTo(0, 62).closePath()
+      sheet(g, steel, rib, k * 2, 18, z + k * 31, 4, false).rotation.y = (-k * pi) / 2
+      box(g, steel, 0, 20, z, 90, 4, 78, 2)
+      for (const dx of [-37, 37]) {
+        cyl(g, drain, dx, 23, z, 7, 2)
+        cyl(g, zinc, dx, 27, z, 6, 6, 'y', 6)
       }
-      for (const dx of [-37, 37]) cyl(g, zinc, x + dx, 21, z, 6, 6, 'y', 6)
     }
     // Open channel with a drilled top plate, load spreaders and elastomer pads.
     const top = rect(82, 460)
     for (const k of sides) slot(top, 0, k * mount.halfDepth, 5.5)
-    sheet(g, steel, top, x, 174, 0, 6)
+    sheet(g, steel, top, 0, 174, 0, 6)
     for (const k of sides) {
-      box(g, steel, x + k * 38, 157, 0, 6, 34, 460)
-      box(g, steel, x + k * 17.5, 143, 0, 35, 6, 460)
+      box(g, steel, k * 38, 157, 0, 6, 34, 460)
+      box(g, steel, k * 26, 143, 0, 18, 6, 460, 1)
       const z = k * mount.halfDepth
       for (const [m, y, h] of [
         [zinc, 180, 3],
         [dark, 183, 14],
         [zinc, 197, 3],
       ]) {
-        const pad = rect(52, 47)
+        const pad = new Shape().moveTo(-23, -23.5)
+          .lineTo(23, -23.5).quadraticCurveTo(26, -23.5, 26, -20.5)
+          .lineTo(26, 20.5).quadraticCurveTo(26, 23.5, 23, 23.5)
+          .lineTo(-23, 23.5).quadraticCurveTo(-26, 23.5, -26, 20.5)
+          .lineTo(-26, -20.5).quadraticCurveTo(-26, -23.5, -23, -23.5).closePath()
         slot(pad, 0, 0, 5.5)
-        sheet(g, m, pad, x, y, z, h)
+        sheet(g, m, pad, 0, y, z, h)
       }
-      cyl(g, zinc, x, 194, z, 4, 42)
-      cyl(g, zinc, x, 171, z, 7, 6, 'y', 6)
-      cyl(g, drain, x, 204, z, 9, 2)
-      cyl(g, zinc, x, 208, z, 7.6, 6, 'y', 6)
-      for (let j = 0; j < 4; j++) ring(g, drain, x, 211.4 + j, z, 4, 0.34, 'y', 24)
+      cyl(g, zinc, 0, 194, z, 4, 42)
+      cyl(g, zinc, 0, 171, z, 7, 6, 'y', 6)
+      for (let j = 0; j < 4; j++) ring(g, drain, 0, 211.4 + j, z, 4, 0.34, 'y', 24)
     }
+    batch(g)
   }
-  box(g, steel, 0, 113, 0, 450, 32, 38, 2)
+  buildRail(leg)
+  const opposite = leg.clone()
+  opposite.position.x = mount.halfPitch
+  frame.add(opposite)
+  const set = group('NUT_WASHER')
+  sleeve(set, drain, 0, 203, 0, [
+    [4.3, 0], [8.8, 0], [9, 0.2], [9, 1.8], [8.8, 2], [4.3, 2], [4.3, 0],
+  ])
+  const nut = new Shape()
+  for (let i = 0; i < 6; i++) {
+    const a = i * pi / 3
+    nut[i ? 'lineTo' : 'moveTo'](7.4 * Math.cos(a), 7.4 * Math.sin(a))
+  }
+  nut.closePath()
+  slot(nut, 0, 0, 4.45)
+  const hex = new ExtrudeGeometry(nut, {
+    depth: 5.2, bevelSize: 0.4, bevelThickness: 0.4, bevelSegments: 2,
+  }).rotateX(-pi / 2)
+  add(set, zinc, hex, 0, 205.4, 0)
+  batch(set)
+  for (const x of sides) for (const z of sides) {
+    const hardware = set.clone()
+    hardware.position.set(x * mount.halfPitch, 0, z * mount.halfDepth)
+    retainers.add(hardware)
+  }
+  box(frame, steel, 0, 113, 0, 450, 32, 38, 2)
   for (const x of [-230, 230]) {
-    box(g, steel, x, 121, 0, 10, 38, 56)
-    for (const z of [-19, 19]) cyl(g, zinc, x, 121, z, 5, 15, 'x', 6)
+    box(frame, steel, x, 121, 0, 10, 38, 56)
+    for (const z of [-19, 19]) cyl(frame, zinc, x, 121, z, 5, 15, 'x', 6)
   }
-  return batch(g)
+  return batch(frame)
 }
 // Exact quarter-circle between two tangent runs.
 class Bend extends Curve {
@@ -411,8 +532,8 @@ function boot(parent, x, z, r) {
   const g = group('FLASHING', parent, x, 0, z)
   sleeve(g, membrane, 0, 0, 0, [
     [r, 0],
-    [r + 19, 0],
-    [r + 19, 3],
+    [r + skirt, 0],
+    [r + skirt, 3],
     [r + 17, 5],
     [r + 15, 6],
     [r + 9, 34],
@@ -436,9 +557,15 @@ function boot(parent, x, z, r) {
     [r + 5, 10],
     [r + 5, 0],
   ])
+  for (let i = 0; i < 11; i++) {
+    const a = (i - 5) * 0.165 + pi / 2
+    box(g, dark, (r + 6) * Math.sin(a), 69, (r + 6) * Math.cos(a), 1.1, 5.8, 0.25).rotation.y = a
+  }
   box(g, zinc, 0, 69, r + 7, 14, 8, 6, 1)
   cyl(g, zinc, 1, 69, r + 10, 3, 17, 'x', 12)
   cyl(g, zinc, 11, 69, r + 10, 4, 5, 'x', 6)
+  box(g, dark, 13.5, 69, r + 10, 0.2, 5.8, 1)
+  ring(g, membrane, 0, 4.5, 0, r + 16, 1, 'y')
   batch(g)
 }
 function connections(parent) {
@@ -446,14 +573,19 @@ function connections(parent) {
   for (const p of pipes) {
     const y = p.y + mount.height
     const branch = group(p.id, g)
-    cyl(branch, brass, 468, y, portZ, p.id === 'GAS' ? 15 : 13, 18, 'x', 6)
+    const size = p.id === 'GAS' ? 15 : 13
+    cyl(branch, brass, 468, y, portZ, size, 17, 'x', 6)
+    for (const x of [459.5, 476.5]) cyl(branch, brass, x, y, portZ, size * 0.85, 2, 'x')
     ring(branch, brass, 477, y, portZ, 9, 1.2, 'x')
     cyl(branch, copper, 479, y, portZ, p.diameter / 2, 12, 'x')
     cyl(branch, dark, 484, y, portZ, p.radius + 1, 4, 'x')
     elbow(branch, pipe, 485, y, portZ, p.x, p.bend, p.radius)
     for (const x of [490, 510, p.x - p.bend - 14]) ring(branch, lip, x, y, portZ, p.radius, 0.9, 'x')
     cyl(branch, p.id === 'GAS' ? ink : tag, 526, y, portZ, p.radius + 0.35, 12, 'x')
-    cyl(branch, copper, p.x, 4, portZ, p.diameter / 2, 8)
+    // Finish the open lower section with an annular jacket and a visible copper bore.
+    const r = p.diameter / 2
+    sleeve(branch, pipe, p.x, 0, portZ, [[r, 0], [p.radius, 0], [p.radius, 1], [r, 1], [r, 0]])
+    sleeve(branch, copper, p.x, 0, portZ, [[r - 0.8, 0], [r, 0], [r, 8], [r - 0.8, 8], [r - 0.8, 0]])
     batch(branch)
     boot(g, p.x, portZ, p.radius)
   }
@@ -470,6 +602,7 @@ function connections(parent) {
     )
   }
   for (let x = 441; x < 472; x += 6) ring(flex, hose, x, 549, 90, 8, 0.91, 'x', 16)
+  cyl(flex, dark, 538, 1, 90, 8, 2)
   boot(g, 538, 90, 8)
   batch(flex)
 }
@@ -495,15 +628,16 @@ for (const [id, x] of [
 const maps = {
   Fins: [
     png(256, 256, 3, (x, y) => {
-      const a = [81, 121, 138, 129, 95, 76, 54, 36][x % 8] + (y % 7 === 0 ? 6 : 0)
-      return [a * 0.66, a, a * 1.13]
+      const a = [58, 146, 173, 130, 101, 91, 73, 54][x % 8]
+        + 12 * Math.sin(2 * pi * y / 64) + (y % 8 === 0 ? -16 : 0)
+      return [a * 0.79, a, a * 1.09]
     }),
     'Folded fins',
   ],
 }
 let state = 821
 for (const [name, grain] of [
-  ['Porcelain', 8],
+  ['Porcelain', 11],
   ['Lagging', 24],
 ]) {
   maps[name] = [

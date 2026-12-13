@@ -50,6 +50,7 @@ export function roof() {
   ) {
     const o = new Mesh(r ? new RoundedBoxGeometry(w, h, d, 2, r) : new BoxGeometry(w, h, d), m)
     o.position.set(x, y, z)
+    if (y > 0) o.name = 'Parapet'
     g.add(o)
   }
   slab(seam, 0.18, -0.075, 0, 3.76, 0.093, 1.69, 0.007)

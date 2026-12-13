@@ -47,7 +47,9 @@ const views = {
   boot: ['穿屋面', [672, 132, 30], [0.56, 0.47, 1], 0.814, 0.52],
   power: ['接线盒', [418, 624, 48], [1, 0.12, 0.37], 0.56, 0.49],
   foot: ['减振支架', [0, 109, 0], [0.62, 0.31, 1], 1.12, 0.72],
-  pad: ['底脚拆分', [250, 213, 158], [0.59, 0.82, 1], 0.218, 0.169],
+  pad: ['底脚拆分', [250, 233, 158], [0.54, 0.59, 1], 0.215, 0.181],
+  pan: ['机身底面', [30, 211, 0], [0, -1, 0.065], 1.04, 0.56],
+  drain: ['底盘排水孔', [0, 210, -98.5], [0.35, -1, -0.45], 0.243, 0.184],
 } as const
 type View = keyof typeof views
 const pairs: Partial<Record<View, View>> = {
@@ -56,6 +58,7 @@ const pairs: Partial<Record<View, View>> = {
   valve: 'joint',
   boot: 'power',
   foot: 'pad',
+  pan: 'drain',
 }
 function parent(key: View) {
   return (Object.keys(pairs) as View[]).find((k) => pairs[k] === key)
@@ -87,7 +90,7 @@ async function start() {
   const pmrem = new PMREMGenerator(renderer),
     room = new RoomEnvironment()
   scene.environment = pmrem.fromScene(room, 0.04).texture
-  scene.environmentIntensity = 0.77
+  scene.environmentIntensity = 0.68
   scene.environmentRotation.y = -0.68
   room.dispose()
   pmrem.dispose()
@@ -96,7 +99,7 @@ async function start() {
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.05, far: 12 })
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.bias = -0.00012
+  sun.shadow.bias = -0.00008
   sun.shadow.normalBias = 0.001
   scene.add(sun, new HemisphereLight(0xe8f6ff, 0xffe9d1, 0.81))
   const ground = new Mesh(new PlaneGeometry(10, 10), new ShadowMaterial({ opacity: 0.18 }))
@@ -118,7 +121,7 @@ async function start() {
     n.castShadow = n.receiveShadow = false
   })
   const boundary = new Plane(new Vector3(1, 0, 0))
-  const floor = new Plane(new Vector3(0, 1, 0), -mount.height / 1000)
+  const floor = new Plane(new Vector3(0, 1, 0), -(mount.height + 10) / 1000)
   const highlight = new MeshBasicMaterial({
     color: 0xf24e19,
     clippingPlanes: [boundary, floor],
@@ -182,6 +185,10 @@ async function start() {
     const path =
       [a, b].map((p) => 'M' + p.x + ' ' + p.y + 'V' + y + 'v-5v10').join('') + 'M' + a.x + ' ' + y + 'H' + b.x
     for (const name of ['ink', 'rule']) el(name).setAttribute('d', path)
+    for (const [id, point] of [['pipe-edge', a], ['rib', b]] as const) {
+      el(id).setAttribute('cx', String(point.x))
+      el(id).setAttribute('cy', String(point.y))
+    }
     value.textContent = free < 0 ? '重叠 ' + mm(-free) : free === 0 ? '相切' : '余 ' + mm(free)
     value.style.left = Math.max(68, Math.min(w - 68, (a.x + b.x) / 2)) + 'px'
     value.style.top = y - 19 + 'px'
@@ -205,7 +212,7 @@ async function start() {
   }
   function layout() {
     const gap = slider.valueAsNumber
-    const { left, right, free, margin } = spacing(gap)
+    const { left, right, free, baseFree, margin } = spacing(gap)
     groups[0].position.x = left / 1000
     groups[1].position.x = right / 1000
     ghost.position.copy(groups[1].position)
@@ -219,16 +226,19 @@ async function start() {
     el('profile').dataset.state = free < 0 ? 'hit' : margin < 0 ? 'tight' : 'clear'
     document.querySelector('output')!.textContent = mm(gap)
     slider.setAttribute('aria-valuetext', mm(gap))
-    el('label').textContent = free < 0 ? '管线重叠' : '管外余量'
+    el('label').textContent = free < 0 ? '液管保温层重叠' : '液管保温层外余量'
+    el('base-free').textContent = mm(baseFree)
     el('free').textContent = mm(Math.abs(free))
     el('verdict').textContent =
       free < 0
-        ? '液管保温层侵入 02 号机，至少再移开 ' + mm(-free)
+        ? '再拉开 ' + mm(-free) + ' 至相切，距目标差 ' + mm(-margin)
         : free === 0
-          ? '保温层与邻机相切，尚无检修余量'
+          ? '保温层与进风肋相切，距目标差 ' + mm(-margin)
           : margin < 0
             ? '已避开邻机，距检修目标还差 ' + mm(-margin)
-            : '已留出 350 mm 检修位，余 ' + mm(margin)
+            : margin === 0
+              ? '刚好达到 ' + mm(limits.service) + ' 样板目标'
+              : '达到 ' + mm(limits.service) + ' 样板目标，多出 ' + mm(margin)
     // The plan has a scale of 0.12 SVG units/mm.
     const x = 136 - gap * 0.06
     el('left').setAttribute('x', String(x - 96))
@@ -236,7 +246,7 @@ async function start() {
     for (const id of ['left', 'right']) el(id).setAttribute('y', '24')
     const start = x + reach * 0.12,
       end = x + gap * 0.12
-    el('tick').setAttribute('d', 'M' + start + ' 38V6v5H' + end + 'V6v16')
+    el('tick').setAttribute('d', 'M' + start + ' 44.5V6v5H' + end + 'V6v16')
     for (const b of buttons('[data-gap]')) pressed(b, Number(b.dataset.gap) === gap)
     renderer.shadowMap.needsUpdate = true
     draw()
@@ -249,15 +259,20 @@ async function start() {
       focus = !!alternate
     const target = at(center[0], center[1], center[2])
     if (focus) target.x += groups[unit].position.x
+    const underside = next === 'pan' || next === 'drain'
     for (const [index, g] of groups.entries()) {
       g.visible = focus ? index === unit : next !== 'gap' || index === 0
-      // Lift the foot along its bolt axes to reveal the slot and washer.
+      // Explode the washer and nut above the foot along the same bolt axis.
       const split = next === 'pad'
       for (const part of g.children) {
         if (part.name.startsWith('OUTDOOR')) {
           part.position.y = mount.height / 1000 + (split ? 0.048 : 0)
           for (const panel of part.children) panel.visible = !split || panel.name.startsWith('FEET')
-        } else if (!part.name.startsWith('STAND')) part.visible = !split
+        } else if (part.name.startsWith('STAND')) {
+          part.visible = !underside
+          for (const child of part.children)
+            if (child.name.startsWith('RETAINERS')) child.position.y = split ? 0.08 : 0
+        } else part.visible = !split && !underside
       }
       g.traverse((n) => {
         if (/^(HOOD|CONDUIT)/.test(n.name)) n.visible = !split && next !== 'joint' && next !== 'valve'
@@ -265,6 +280,7 @@ async function start() {
       })
     }
     ghost.visible = next === 'gap'
+    for (const part of lot.children) if (part.name === 'Parapet') part.visible = !focus
     ground.visible = lot.visible = !focus || ['boot', 'foot', 'coil', 'inlet', 'fan', 'power'].includes(next)
     el('choose').hidden = !focus
     detail.hidden = !alternate
@@ -363,8 +379,9 @@ async function start() {
       part: View | undefined
     while (n) {
       if (!part) {
-        if (/^INTAKE/.test(n.name)) part = 'coil'
-        if (/^(OUTDOOR|CASE|FAN)/.test(n.name)) part = 'fan'
+        if (/^INTAKE/.test(n.name)) part = ray.ray.direction.x > 0.8 ? 'inlet' : 'coil'
+        if (/^CASE/.test(n.name) && ray.ray.direction.y > 0.6) part = 'pan'
+        if (!part && /^(OUTDOOR|CASE|FAN)/.test(n.name)) part = 'fan'
         if (/^(HOOD|VALVES|GAS|LIQUID)/.test(n.name)) part = 'valve'
         if (/^(POWER|CONDUIT)/.test(n.name)) part = 'power'
         if (/^FLASHING/.test(n.name)) part = 'boot'

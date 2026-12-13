@@ -26,7 +26,7 @@
               <use href="#blade" transform="rotate(120 22 22)" />
               <use href="#blade" transform="rotate(240 22 22)" />
             </g>
-            <circle cx="22" cy="22" r="4.5" fill="#e66532" /></svg
+            <circle cx="22" cy="20.5" r="4.5" fill="#e66532" /></svg
           >屋面空调
         </h1>
         <i>Rooftop AC</i>
@@ -44,6 +44,8 @@
             <svg id="overlay" aria-hidden="true">
               <path id="rule" />
               <path id="ink" />
+              <circle id="pipe-edge" r="4" />
+              <circle id="rib" r="4" />
             </svg>
             <b id="value" hidden></b>
             <button id="detail" hidden></button>
@@ -71,9 +73,9 @@
                   <g id="machine" stroke="currentColor" fill="none" stroke-width="1.4">
                     <rect width="96" height="34" rx="2" fill="#faf9f5" />
                     <path d="M7 7H89M7 16H89M7 25H89M6 36H67M36 40v14m-5-5 5 5 5-5" />
-                    <path d="M96 17h45M96 22h30" stroke-width="3" />
-                    <circle cx="141.36" cy="17" r="2.04" fill="currentColor" />
-                    <circle cx="126.48" cy="22" r="2.52" fill="currentColor" />
+                    <path d="M96 20.5h45" stroke-width="3" />
+                    <circle cx="141.36" cy="20.5" r="2.04" fill="currentColor" />
+                    <circle cx="126.48" cy="20.5" r="2.52" fill="currentColor" />
                   </g>
                 </defs>
                 <use id="left" href="#machine" />
@@ -82,6 +84,7 @@
               </svg>
             </div>
             <label for="spacing"><span id="label">管外余量</span><b id="free"></b></label>
+            <div class="base-gap"><span>套管裙边至邻机底垫投影间隙</span><b id="base-free"></b></div>
             <input id="spacing" type="range" step="1" aria-label="两台外机机壳间距，毫米" />
             <div class="presets">
               <button data-gap="315">紧凑摆位</button><button data-gap="395">刚好相切</button
@@ -109,6 +112,9 @@
             <button data-view="foot">
               <b>05</b><span>减振支架<small>镀锌槽钢 · 垫块 · 底脚</small></span>
             </button>
+            <button data-view="pan">
+              <b>06</b><span>机身底面<small>前后脚孔 · 底盘排水孔</small></span>
+            </button>
           </div>
         </aside>
       </div>
@@ -116,7 +122,7 @@
         <div>
           <h2>屋面空调模型</h2>
           <p>米制 GLB，Y 轴朝上。双机按 760 mm 间距导出，屋面铺装和女儿墙仅作参照。</p>
-          <p>整组移动外机、支架与穿屋面点。按保温层外沿量至邻机侧面，350 mm 为本样板检修留量目标。</p>
+          <p>整组移动外机、支架与穿屋面点。橙点量至深色点，对应液管保温层外沿和邻机进风肋。350 mm 为本样板检修留量目标。</p>
         </div>
         <div class="downloads">
           <a href="./roof-ac.glb" download="roof-ac.glb">双机组合</a
