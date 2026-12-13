@@ -94,11 +94,14 @@ test('屋面空调 · 双管阀口、罩板开孔及穿屋面套管逐一对照'
     const jacket = surface(branch, 'Lagging')
     near(axis(jacket, [offset + 540, y + 200, 100], [0, 0, -1]).point.z * 1000, 28 + r)
     near(axis(jacket, [offset + x + 50, 99, 28], [-1, 0, 0]).point.x * 1000, offset + x + r)
-    near(box(jacket).min.y, 0)
+    near(box(jacket).min.y * 1000, 84)
     const boot = boots.find((n) => Math.abs(n.position.x * 1000 - x) < 0.001)
     near(boot.position.z * 1000, 28)
     near(box(boot).min.y, 0)
-    near(box(boot).max.y * 1000, 80)
+    near(box(surface(boot, 'Boot')).max.y * 1000, 80)
+    const lower = box(surface(boot, 'Lagging'))
+    near(lower.min.y * 1000, 0)
+    near(lower.max.y * 1000, box(jacket).min.y * 1000)
   }
   const flex = box(lines.getObjectByName('CONDUIT'))
   near(flex.min.x * 1000, offset + 437.5, 0.02)
@@ -219,5 +222,41 @@ test('屋面空调 · 实移双机，量两处进风肋、气管和管脚裙边�
     left.position.x = a
     right.position.x = b
     pair.updateMatrixWorld(true)
+  }
+})
+
+test('屋面空调 · 双机液管和气管从阀口贯通弯头至屋面，保温层与铜管同心', () => {
+  for (const station of [left, right]) {
+    const offset = station.position.x * 1000
+    const lines = station.children.find((n) => n.name.startsWith('SERVICES')).children[0]
+    for (const [id, x, y, bend, r, cover] of [
+      ['LIQUID', 778, 364.5, 85, 3.175, 17],
+      ['GAS', 654, 299.5, 78, 4.76, 21],
+    ]) {
+      const branch = lines.children.find((n) => n.name.startsWith(id))
+      const tube = surface(branch, 'Copper')
+      const jacket = surface(branch, 'Lagging')
+      const boot = lines.children.find((n) => n.name.startsWith('FLASHING_' + id))
+      near(box(tube).min.x * 1000, offset + 466)
+      near(box(tube).min.y * 1000, 0)
+      assert.equal(axis(branch, [offset + 455, y, 28], [1, 0, 0], 96), undefined)
+      assert.equal(axis(branch, [offset + x, -5, 28], [0, 1, 0], 210), undefined)
+      // Sample the inner and outer faces on the straight runs and every bend station.
+      function section(cx, cy, wrap) {
+        const inner = (mesh) => axis(mesh, [offset + cx, cy, 28], [0, 0, 1]).point.z * 1000 - 28
+        const outer = (mesh) => axis(mesh, [offset + cx, cy, 80], [0, 0, -1]).point.z * 1000 - 28
+        near(inner(tube), r - 0.8)
+        near(outer(tube), r)
+        near(inner(wrap), r)
+        near(outer(wrap), cover)
+      }
+      section(525, y, jacket)
+      for (let i = 0; i <= 32; i++) {
+        const t = i * Math.PI / 64
+        section(x - bend + bend * Math.sin(t), y - bend + bend * Math.cos(t), jacket)
+      }
+      section(x, 100, jacket)
+      section(x, 10, surface(boot, 'Lagging'))
+    }
   }
 })

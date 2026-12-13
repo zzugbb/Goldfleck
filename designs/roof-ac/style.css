@@ -456,10 +456,14 @@ small {
   }
 }
 
-#detail {
+.closeups {
+  display: flex;
+  gap: 6px;
   position: absolute;
   left: 14px;
   bottom: 12px;
+}
+.closeups button {
   padding: 0 14px;
   height: 43px;
   font-size: 14px;
@@ -467,13 +471,23 @@ small {
   color: white;
   border-radius: 4px;
 }
+#copper {
+  background: #fff9f3;
+  color: #8c3917;
+  border: 1px solid #b97650;
+}
+#copper:hover {
+  background: #ffe1ce;
+}
 #detail:hover {
   background: #325872;
 }
 @media (max-width: 510px) {
-  #detail {
+  .closeups {
     left: 10px;
     bottom: 10px;
+  }
+  .closeups button {
     font-size: 13px;
     height: 44px;
   }
@@ -537,7 +551,7 @@ small {
   #choose button {
     width: 38px;
   }
-  #detail {
+  .closeups button {
     padding: 0 10px;
   }
   #profile .diagram svg {

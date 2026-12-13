@@ -23,7 +23,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { measurementY, limits, spacing, reach, mount, portZ } from './layout.ts'
-import { numberPlate, roof, contact } from './roof.ts'
+import { roof, contact } from './roof.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const slider = el('spacing') as HTMLInputElement
@@ -32,6 +32,7 @@ slider.max = String(limits.max)
 slider.value = String(limits.initial)
 const host = el('scene'),
   detail = el('detail'),
+  copper = el('copper'),
   small = matchMedia('(max-width:860px)')
 const buttons = (selector: string) => document.querySelectorAll<HTMLButtonElement>(selector)
 const views = {
@@ -43,6 +44,7 @@ const views = {
   coil: ['背部翅片', [0, 560, -75], [-0.57, 0.24, -1], 1.32, 1.06],
   inlet: ['侧面进风', [-384, 574, 0], [-1, 0.16, 0.38], 0.79, 0.88],
   valve: ['冷媒接管', [492, 346, 29], [0.75, 0.39, 1], 0.774, 0.456],
+  copper: ['铜管走向', [593, 198, 28], [0.21, 0.22, 1], 0.59, 0.51],
   joint: ['截止阀', [441, 334, 28], [0.53, 0.22, 1], 0.247, 0.212],
   boot: ['穿屋面', [672, 132, 30], [0.56, 0.47, 1], 0.814, 0.52],
   power: ['接线盒', [418, 624, 48], [1, 0.12, 0.37], 0.56, 0.49],
@@ -61,6 +63,7 @@ const pairs: Partial<Record<View, View>> = {
   pan: 'drain',
 }
 function parent(key: View) {
+  if (key === 'copper') return 'valve'
   return (Object.keys(pairs) as View[]).find((k) => pairs[k] === key)
 }
 const mm = (d: number) => d + ' mm'
@@ -73,7 +76,6 @@ async function start() {
   const pair = (await loader.loadAsync(new URL('./roof-ac.glb', import.meta.url).href)).scene
   const groups = ['AC_01', 'AC_02'].map((name) => pair.getObjectByName(name)!)
   const lot = roof()
-  groups.forEach((g, i) => g.add(numberPlate(i)))
   scene.add(pair, lot)
   scene.traverse((n) => {
     if (!(n instanceof Mesh)) return
@@ -172,7 +174,9 @@ async function start() {
     const d = camera.position.clone().sub(orbit.target).normalize()
     const show =
       (plan ? d.y > 0.9 : view === 'gap' && d.z > 0.75) &&
-      Math.abs(d.x) < 0.35 &&
+      // Looking straight down makes d.x nearly zero at every azimuth.
+      // Keep the horizontal ruler only while world X still points right.
+      camera.matrixWorld.elements[0] > 0.94 &&
       [a, b].every((p) => p.x > 8 && p.x < w - 8 && p.y > 60 && p.y < h - 8)
     const overlay = el('overlay'),
       value = el('value')
@@ -260,6 +264,8 @@ async function start() {
     const target = at(center[0], center[1], center[2])
     if (focus) target.x += groups[unit].position.x
     const underside = next === 'pan' || next === 'drain'
+    const bare = next === 'copper'
+    const plumbing = next === 'valve' || main === 'valve'
     for (const [index, g] of groups.entries()) {
       g.visible = focus ? index === unit : next !== 'gap' || index === 0
       // Explode the washer and nut above the foot along the same bolt axis.
@@ -275,15 +281,21 @@ async function start() {
         } else part.visible = !split && !underside
       }
       g.traverse((n) => {
-        if (/^(HOOD|CONDUIT)/.test(n.name)) n.visible = !split && next !== 'joint' && next !== 'valve'
+        if (/^(HOOD|CONDUIT|FLASHING_POWER)/.test(n.name)) n.visible = !plumbing
+        if (/^(LIQUID|GAS)/.test(n.name)) {
+          for (const segment of n.children)
+            if (segment instanceof Mesh) segment.visible = !bare || /^(Copper|Brass)$/.test(segment.material.name)
+        }
         if (n.name.startsWith('GUARD')) n.visible = next !== 'rotor'
       })
     }
     ghost.visible = next === 'gap'
     for (const part of lot.children) if (part.name === 'Parapet') part.visible = !focus
-    ground.visible = lot.visible = !focus || ['boot', 'foot', 'coil', 'inlet', 'fan', 'power'].includes(next)
+    ground.visible = lot.visible = !focus || ['boot', 'copper', 'foot', 'coil', 'inlet', 'fan', 'power'].includes(next)
     el('choose').hidden = !focus
-    detail.hidden = !alternate
+    detail.hidden = !alternate || bare
+    copper.hidden = !plumbing
+    copper.textContent = bare ? '恢复保温' : '看铜管'
     if (alternate) detail.textContent = (main ? '返回' : '查看') + views[alternate][0]
     el('caption').textContent = focus ? '0' + (unit + 1) + ' · ' + name : name
     for (const b of buttons('[data-view]')) pressed(b, b.dataset.view === (main ?? next))
@@ -334,6 +346,7 @@ async function start() {
     else show('gap')
   }
   slider.onchange = () => locate(slider)
+  copper.onclick = () => show(view === 'copper' ? 'valve' : 'copper')
   detail.onclick = () => show(parent(view) ?? pairs[view]!)
   el('back').onclick = () => {
     last.focus({ preventScroll: true })
@@ -373,13 +386,18 @@ async function start() {
     scene.traverseVisible((n) => {
       if (n instanceof Mesh && n !== hit && !n.material.transparent) visible.push(n)
     })
-    const first = ray.intersectObjects(visible, false)[0]
+    // Prefer the real pipe in an overlap, but let exposed parts of the
+    // translucent neighbour respond to a tap just like the assembled unit.
+    const solid = ray.intersectObjects(visible, false)[0]
+    const pickGhost = ghost.visible && (!solid || !groups[0].getObjectById(solid.object.id))
+    const first = (pickGhost && ray.intersectObject(ghost, true)[0]) || solid
     if (!first) return
     let n: Object3D | null = first.object,
       part: View | undefined
     while (n) {
       if (!part) {
-        if (/^INTAKE/.test(n.name)) part = ray.ray.direction.x > 0.8 ? 'inlet' : 'coil'
+        if (/^INTAKE/.test(n.name))
+          part = n.worldToLocal(first.point.clone()).x < -0.388 ? 'inlet' : 'coil'
         if (/^CASE/.test(n.name) && ray.ray.direction.y > 0.6) part = 'pan'
         if (!part && /^(OUTDOOR|CASE|FAN)/.test(n.name)) part = 'fan'
         if (/^(HOOD|VALVES|GAS|LIQUID)/.test(n.name)) part = 'valve'
@@ -387,7 +405,7 @@ async function start() {
         if (/^FLASHING/.test(n.name)) part = 'boot'
         if (/^(FEET|STAND)/.test(n.name)) part = 'foot'
       }
-      const index = groups.indexOf(n)
+      const index = n === ghost ? 1 : groups.indexOf(n)
       if (index >= 0) {
         unit = index
         show(part ?? 'fan')

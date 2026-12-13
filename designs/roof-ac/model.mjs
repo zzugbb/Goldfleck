@@ -8,13 +8,9 @@ import {
   CylinderGeometry,
   Shape,
   Path,
+  PlaneGeometry,
   ExtrudeGeometry,
   TorusGeometry,
-  Vector3,
-  CurvePath,
-  LineCurve3,
-  TubeGeometry,
-  Curve,
   LatheGeometry,
   Vector2,
 } from 'three'
@@ -23,6 +19,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { png } from '../../scripts/glb-surfaces.mjs'
 import { body, mount, pipes, skirt, portZ, limits, spacing } from './layout.ts'
+import { badge, servicePlate } from './plates.mjs'
 
 const mat = (name, color, roughness = 0.48, metalness = 0.18) =>
   new MeshStandardMaterial({ name, color, roughness, metalness })
@@ -33,7 +30,7 @@ const steel = mat('Galvanized', 0xb8bfc1, 0.57, 0.72),
   zinc = mat('Fasteners', 0xa4aaab, 0.27, 0.82)
 const mesh = mat('Chassis', 0x292f32, 0.53, 0.26),
   wire = mat('Enamel wire', 0xc7c9c4, 0.39, 0.17),
-  brass = mat('Brass', 0xc08e47, 0.29, 0.8)
+  brass = mat('Brass', 0xbc8a48, 0.395, 0.79)
 const fan = mat('Rotor', 0x3e4749, 0.39, 0.06),
   coil = mat('Fins', 0xffffff, 0.51, 0.42)
 const pipe = mat('Lagging', 0xadb4b1, 0.69, 0.08),
@@ -45,7 +42,6 @@ const membrane = mat('Boot', 0x495252, 0.76, 0),
   drain = mat('Base pan', 0x929b9d, 0.48, 0.5)
 const sides = [-1, 1],
   pi = Math.PI
-const v = (...args) => new Vector3(...args)
 function group(name, parent, x = 0, y = 0, z = 0) {
   const g = new Group()
   g.name = name
@@ -63,7 +59,13 @@ function box(g, m, x, y, z, w, h, d, b = 0) {
   return add(g, m, b ? new RoundedBoxGeometry(w, h, d, 2, b) : new BoxGeometry(w, h, d), x, y, z)
 }
 function cyl(g, m, x, y, z, r, h, axis = 'y', n = 32) {
-  const a = add(g, m, new CylinderGeometry(r, r, h, n), x, y, z)
+  let geometry = new CylinderGeometry(r, r, h, n)
+  if (n === 6) {
+    // Wrench flats need separate normals across each edge.
+    geometry = geometry.toNonIndexed()
+    geometry.computeVertexNormals()
+  }
+  const a = add(g, m, geometry, x, y, z)
   if (axis === 'z') a.rotation.x = pi / 2
   if (axis === 'x') a.rotation.z = -pi / 2
   return a
@@ -195,6 +197,13 @@ function rotor(g) {
   // Keep one closed blade mesh, instanced by the three hub rotations.
   for (let i = 0; i < 3; i++) add(blades, fan, geom, 0, 0, 0).rotation.z = (i * 2 * pi) / 3 + 0.1
 }
+function decal(g, name, w, h, x, y, z) {
+  const face = new PlaneGeometry(w, h)
+  // Embedded PNGs in glTF start at the upper left.
+  const uv = face.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
+  return add(g, mat(name, 0xffffff, 0.52, 0.03), face, x, y, z)
+}
 function front(root) {
   const g = group('FAN', root)
   const fascia = rect(774, 651)
@@ -247,13 +256,7 @@ function front(root) {
   }
   // Identification strip, recessed fasteners and pressed returns.
   box(g, ink, 269, 613, 143, 152, 41, 2, 1)
-  for (let i = 0; i < 3; i++) box(g, tag, 211 + i * 10, 613, 144.4, 6, 21, 0.9).rotation.z = -0.32
-  for (const [y, w] of [
-    [620, 86],
-    [612, 68],
-    [605, 48],
-  ])
-    box(g, lip, 248 + w / 2, y, 144.4, w, 3, 0.9)
+  decal(g, 'Badge', 149, 39.9, 269, 613, 144.05)
   for (const x of [-360, 0, 360]) screw(g, x, 42, 142.5)
   for (const x of [-365, 365]) for (const y of [108, 610]) screw(g, x, y, 142.5)
   batch(g)
@@ -424,9 +427,7 @@ function service(unit) {
   box(panel, enamel, 428, 581, 42, 25, 11, 85, 5)
   box(panel, lip, 427, 575, 42, 20, 4, 79, 2)
   box(panel, enamel, 423, 348, 90, 6, 31, 32, 3)
-  box(panel, ink, 420, 418, 42, 1, 71, 75)
-  for (let i = 0; i < 10; i++) box(panel, lip, 421, 444 - i * 6, 43 + (i % 3) * 4, 1, 2, 61 - (i % 3) * 8)
-  box(panel, tag, 421, 458, 42, 1, 6, 75)
+  decal(panel, 'Service plate', 74, 74, 420.08, 419, 42).rotation.y = pi / 2
   cyl(panel, dark, 425, 349, 90, 12, 11, 'x', 6)
   cyl(panel, zinc, 434, 349, 90, 10, 7, 'x')
   for (const x of [431, 435]) ring(panel, zinc, x, 349, 90, 10, 0.7, 'x', 24)
@@ -509,27 +510,85 @@ function support() {
   }
   return batch(frame)
 }
-// Exact quarter-circle between two tangent runs.
-class Bend extends Curve {
-  constructor(x, y, z, r) {
-    super()
-    Object.assign(this, { x, y, z, r })
+// Rings normal to a straight run, a quarter bend and a vertical drop.
+// Use the same angular stations for the copper and insulation. Each shell
+// has its own bore and flat annular ends, including the cut at roof level.
+function elbow(g, m, start, y, z, x, r, outer, inner, bottom = 0) {
+  const path = [[start, y, 0]]
+  for (let i = 0; i <= 32; i++) {
+    const a = i * pi / 64
+    path.push([x - r + r * Math.sin(a), y - r + r * Math.cos(a), a])
   }
-  getPoint(t, target = new Vector3()) {
-    const a = (t * pi) / 2
-    return target.set(this.x - this.r + this.r * Math.sin(a), this.y - this.r + this.r * Math.cos(a), this.z)
+  path.push([x, bottom, pi / 2])
+  const positions = [], normals = [], uv = [], indices = []
+  const segments = 24
+  function loop(index, radius, face) {
+    const [cx, cy, angle] = path[index]
+    const startIndex = positions.length / 3
+    const s = Math.sin(angle), c = Math.cos(angle)
+    for (let j = 0; j < segments; j++) {
+      const a = j * 2 * pi / segments
+      const dx = Math.cos(a) * s, dy = Math.cos(a) * c, dz = Math.sin(a)
+      positions.push(cx + radius * dx, cy + radius * dy, z + radius * dz)
+      if (face) normals.push(face * c, -face * s, 0)
+      else {
+        const k = radius === outer ? 1 : -1
+        normals.push(dx * k, dy * k, dz * k)
+      }
+      uv.push(j / segments, index / (path.length - 1))
+    }
+    return startIndex
   }
+  function join(a, b) {
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments
+      indices.push(a + i, a + j, b + i, b + i, a + j, b + j)
+    }
+  }
+  let outside = loop(0, outer, 0), inside = loop(0, inner, 0)
+  for (let i = 1; i < path.length; i++) {
+    const nextOuter = loop(i, outer, 0), nextInner = loop(i, inner, 0)
+    join(outside, nextOuter)
+    join(nextInner, inside)
+    outside = nextOuter
+    inside = nextInner
+  }
+  const end = path.length - 1
+  join(loop(0, inner, -1), loop(0, outer, -1))
+  join(loop(end, outer, 1), loop(end, inner, 1))
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geo.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  add(g, m, geo, 0, 0, 0)
 }
-function elbow(g, m, start, y, z, x, r, outer) {
-  const path = new CurvePath()
-  const arc = new Bend(x, y, z, r)
-  path.add(new LineCurve3(v(start, y, z), arc.getPoint(0)))
-  path.add(arc)
-  path.add(new LineCurve3(arc.getPoint(1), v(x, 0, z)))
-  add(g, m, new TubeGeometry(path, 80, outer, 24, false), 0, 0, 0)
+
+function coupling(branch, y, size, radius) {
+  // The socket accepts the male end up to x=466. The smaller shoulder
+  // supports the outgoing tube without closing off the centre.
+  const hex = new Shape()
+  for (let i = 0; i < 6; i++) {
+    const a = i * pi / 3
+    hex[i ? 'lineTo' : 'moveTo'](size * Math.cos(a), size * Math.sin(a))
+  }
+  hex.closePath()
+  slot(hex, 0, 0, 10.6)
+  const shell = new ExtrudeGeometry(hex, {
+    depth: 16, bevelSize: 0.35, bevelThickness: 0.5, bevelSegments: 2,
+  })
+  add(branch, brass, shell, 460, y, portZ).rotation.y = pi / 2
+  sleeve(branch, brass, 466, y, portZ, [
+    [radius, 0], [10.7, 0], [10.7, 10.5], [9.8, 11.5], [radius, 11.5], [radius, 0],
+  ]).rotation.z = -pi / 2
 }
-function boot(parent, x, z, r) {
-  const g = group('FLASHING', parent, x, 0, z)
+const bootCut = 84
+function boot(parent, id, x, z, r, bore) {
+  const g = group('FLASHING_' + id, parent, x, 0, z)
+  // Retain the jacket inside the flashing when the upper run is exposed.
+  if (bore) sleeve(g, pipe, 0, 0, 0, [
+    [bore, 0], [r, 0], [r, bootCut], [bore, bootCut], [bore, 0],
+  ])
   sleeve(g, membrane, 0, 0, 0, [
     [r, 0],
     [r + skirt, 0],
@@ -573,24 +632,24 @@ function connections(parent) {
   for (const p of pipes) {
     const y = p.y + mount.height
     const branch = group(p.id, g)
-    const size = p.id === 'GAS' ? 15 : 13
-    cyl(branch, brass, 468, y, portZ, size, 17, 'x', 6)
-    for (const x of [459.5, 476.5]) cyl(branch, brass, x, y, portZ, size * 0.85, 2, 'x')
-    ring(branch, brass, 477, y, portZ, 9, 1.2, 'x')
-    cyl(branch, copper, 479, y, portZ, p.diameter / 2, 12, 'x')
-    cyl(branch, dark, 484, y, portZ, p.radius + 1, 4, 'x')
-    elbow(branch, pipe, 485, y, portZ, p.x, p.bend, p.radius)
-    for (const x of [490, 510, p.x - p.bend - 14]) ring(branch, lip, x, y, portZ, p.radius, 0.9, 'x')
-    cyl(branch, p.id === 'GAS' ? ink : tag, 526, y, portZ, p.radius + 0.35, 12, 'x')
-    // Finish the open lower section with an annular jacket and a visible copper bore.
     const r = p.diameter / 2
-    sleeve(branch, pipe, p.x, 0, portZ, [[r, 0], [p.radius, 0], [p.radius, 1], [r, 1], [r, 0]])
-    sleeve(branch, copper, p.x, 0, portZ, [[r - 0.8, 0], [r, 0], [r, 8], [r - 0.8, 8], [r - 0.8, 0]])
+    coupling(branch, y, p.id === 'GAS' ? 15 : 13, r)
+    elbow(branch, copper, 466, y, portZ, p.x, p.bend, r, r - 0.8)
+    elbow(branch, pipe, 485, y, portZ, p.x, p.bend, p.radius, r, bootCut)
+    sleeve(branch, dark, 482, y, portZ, [
+      [r, 0], [p.radius, 0], [p.radius + 1, 1], [p.radius + 1, 4],
+      [p.radius, 4], [p.radius, 3], [r, 3], [r, 0],
+    ]).rotation.z = -pi / 2
+    for (const x of [490, 510, p.x - p.bend - 14]) ring(branch, lip, x, y, portZ, p.radius, 0.9, 'x')
+    const band = p.id === 'GAS' ? ink : tag
+    sleeve(branch, band, 520, y, portZ, [
+      [p.radius, 0], [p.radius + 0.35, 0], [p.radius + 0.35, 12], [p.radius, 12], [p.radius, 0],
+    ]).rotation.z = -pi / 2
     batch(branch)
-    boot(g, p.x, portZ, p.radius)
+    boot(g, p.id, p.x, portZ, p.radius, r)
   }
   const flex = group('CONDUIT', g)
-  elbow(flex, hose, 437.5, 549, 90, 538, 66, 8)
+  elbow(flex, hose, 437.5, 549, 90, 538, 66, 8, 6.5)
   for (let y = 84; y < 481; y += 6) ring(flex, hose, 538, y, 90, 8, 0.91, 'y', 16)
   for (let i = 0; i < 18; i++) {
     const a = (i * pi) / 36
@@ -602,8 +661,8 @@ function connections(parent) {
     )
   }
   for (let x = 441; x < 472; x += 6) ring(flex, hose, x, 549, 90, 8, 0.91, 'x', 16)
-  cyl(flex, dark, 538, 1, 90, 8, 2)
-  boot(g, 538, 90, 8)
+  cyl(flex, dark, 538, 1, 90, 6.5, 2)
+  boot(g, 'POWER', 538, 90, 8)
   batch(flex)
 }
 const outer = group('OUTDOOR')
@@ -621,11 +680,18 @@ for (const [id, x] of [
 ]) {
   const station = group(id, pair, x)
   const unit = outer.clone()
+  const plate = unit.getObjectByName('FAN').children.find((n) => n.material?.name === 'Badge')
+  plate.material = plate.material.clone()
+  plate.material.name = id + ' badge'
   unit.position.y = mount.height
   station.add(unit, stand.clone())
   station.add(lines.clone())
 }
 const maps = {
+  Badge: badge('GF / AC'),
+  'AC_01 badge': badge('AC / 01'),
+  'AC_02 badge': badge('AC / 02'),
+  'Service plate': servicePlate(),
   Fins: [
     png(256, 256, 3, (x, y) => {
       const a = [58, 146, 173, 130, 101, 91, 73, 54][x % 8]

@@ -68,24 +68,6 @@ export function roof() {
   }
   return g
 }
-export function numberPlate(index: number) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 144
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#263840'
-  ctx.fillRect(0, 0, 512, 144)
-  ctx.fillStyle = '#f17037'
-  ctx.fillRect(0, 0, 24, 144)
-  ctx.fillStyle = '#fcfcf7'
-  ctx.font = 'bold 90px Arial'
-  ctx.fillText('AC  /  0' + (index + 1), 69, 105)
-  const map = new CanvasTexture(canvas)
-  map.colorSpace = SRGBColorSpace
-  const plate = new Mesh(new PlaneGeometry(0.148, 0.0416), new MeshStandardMaterial({ map }))
-  plate.position.set(0.269, 0.813, 0.146)
-  return plate
-}
 
 export function contact() {
   const g = new Group(),
