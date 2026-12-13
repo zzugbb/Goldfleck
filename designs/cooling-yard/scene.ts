@@ -134,7 +134,9 @@ export async function createScene(reset: () => void) {
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -0.341
   ground.receiveShadow = true
-  scene.add(ground, yard, yaw, sun, fill, new HemisphereLight(0xfffefa, 0xd7cfbb, 0.54))
+  const sky = new HemisphereLight(0xfffefa, 0xd7cfbb, 0.54)
+  for (const light of [sun, fill, sky]) light.layers.enableAll()
+  scene.add(ground, yard, yaw, sun, fill, sky)
   const shade = new MeshBasicMaterial({
     map: contactMap(),
     transparent: true,
@@ -189,6 +191,16 @@ export async function createScene(reset: () => void) {
       )
     }
     return patches
+  })
+  // Preserve layer 0 for the whole yard. In the low orthographic views,
+  // isolate complete objects so neither the pavement nor a clipped strip of
+  // paint can pass in front of a port. Feet retain the base and its shadows.
+  const unitLayer = (i: number) => 1 + i
+  const baseLayer = (i: number) => 3 + i
+  units.forEach((unit, i) => {
+    unit.traverse((n) => n.layers.enable(unitLayer(i)))
+    const foundation = yard.getObjectByName('FOUNDATION_0' + (i + 1))!
+    for (const root of [foundation, shadePads[i]]) root.traverse((n) => n.layers.enable(baseLayer(i)))
   })
   const movingBase = new Mesh(
     new PlaneGeometry(pad.width, pad.depth),
@@ -323,8 +335,9 @@ export async function createScene(reset: () => void) {
   }
   function fit(next: View) {
     view = next
-    // The condenser stubs point down. Permit a shallow upward view of the
-    // mouths here while keeping the other views above the slab.
+    const detail = view === 'anchor' || view === 'ports'
+    camera.layers.set(detail ? unitLayer(state.which) : 0)
+    if (view === 'anchor') camera.layers.enable(baseLayer(state.which))
     controls.maxPolarAngle = Math.PI / 2 + (view === 'ports' && state.which === 0 ? 0.2 : -0.03)
     const aspect = W / H,
       plan = view === 'plan'
@@ -367,8 +380,7 @@ export async function createScene(reset: () => void) {
       span = Math.max(6.8, 7.4 / aspect)
     }
     // Allocate shadow texels to the actual subject, especially at the feet.
-    const detail = view === 'anchor' || view === 'ports',
-      extent = detail ? Math.max(0.35, span * 1.25) : span ? span * 1.3 : 17
+    const extent = detail ? Math.max(0.35, span * 1.25) : span ? span * 1.3 : 17
     const focus = span ? target : v(0, 0, 0)
     sun.target.position.copy(focus)
     sun.target.updateMatrixWorld()

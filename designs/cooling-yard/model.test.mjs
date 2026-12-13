@@ -319,3 +319,41 @@ test('散热场坪 · 冷凝器两管内外壁同轴，端口留空并接至背�
     assert.ok(bounds(pipe).intersectsBox(bounds(node('Service_end_backing'))))
   }
 })
+
+test('散热场坪 · 四只单槽机脚的折弯厚度、落座与切线接缝', () => {
+  const feet = node('UNIT_01').children
+  const bends = feet.filter((n) => n.name.startsWith('Foot_bend'))
+  assert.equal(bends.length, 4)
+  for (const bend of bends) {
+    const { x, z } = point(bend)
+    const s = Math.sign(z - stations[0])
+    const foot = feet.find(
+      (n) => n.name.startsWith('Obround_anchor_slot') && point(n).distanceTo(point(bend)) < 0.00001,
+    )
+    const upright = feet.find(
+      (n) =>
+        n.name.startsWith('Slotted_folded_leg_upright') &&
+        Math.abs(point(n).x - x) < 0.00001 &&
+        Math.sign(point(n).z - stations[0]) === s,
+    )
+    const curve = bounds(bend)
+    near(curve.min.y, pad.height)
+    near(curve.max.y, bounds(upright).min.y)
+    near(curve.min.x, bounds(foot).min.x)
+    near(curve.max.x, bounds(foot).max.x)
+    near(s > 0 ? curve.min.z : curve.max.z, s > 0 ? bounds(foot).max.z : bounds(foot).min.z)
+    const center = new Vector3(x, pad.height + 0.007, z + s * 0.027)
+    // Probe both sides of the corner at three angles, away from end caps.
+    for (const angle of [15, 45, 75]) {
+      const a = (angle * Math.PI) / 180
+      const normal = new Vector3(0, -Math.cos(a), s * Math.sin(a))
+      const inner = new Raycaster(center, normal).intersectObject(bend)[0]
+      const outer = new Raycaster(
+        center.clone().addScaledVector(normal, 0.01),
+        normal.clone().negate(),
+      ).intersectObject(bend)[0]
+      near(inner.distance, 0.003)
+      near(0.01 - outer.distance - inner.distance, 0.004)
+    }
+  }
+})

@@ -158,19 +158,72 @@ function condenserFrame({ root, anchors }) {
   }
 }
 
+// Form the 4 mm sheet around a 3 mm inside radius. The straight portions
+// end at the tangencies. Keep the slot and the upright's lifting hole fixed.
+function foldedFoot(root, part) {
+  const { position: p, geometry, material } = part
+  const s = Math.sign(p.z)
+  const web = 0.03,
+    radius = 0.003,
+    wall = 0.004
+  const start = web - radius,
+    rise = radius + wall
+  const arc = (shape, r) => shape.absarc(start, rise, r, -Math.PI / 2, 0, false)
+  // Profile coordinates are outward distance from the anchor and height.
+  function across(shape, width) {
+    return new ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 6 })
+      .translate(0, 0, -width / 2)
+      .rotateY((-s * Math.PI) / 2)
+  }
+  if (part.name === 'Folded leg return') {
+    const shape = new Shape()
+    shape.moveTo(-web, wall)
+    shape.lineTo(start, wall)
+    arc(shape, radius)
+    shape.lineTo(web, 0.532)
+    shape.lineTo(-web, 0.532)
+    shape.closePath()
+    part.geometry = across(shape, wall)
+    p.set(p.x, 0, s * 0.4995)
+  } else if (part.name === 'Slotted folded leg upright') {
+    const a = geometry.attributes.position
+    for (let i = 0; i < a.count; i++) if (a.getY(i) + p.y < rise) a.setY(i, rise - p.y)
+    p.z = s * (0.4995 + web) + (s < 0 ? -wall : 0)
+  } else if (part.name === 'Obround anchor slot') {
+    // The base is rotated -90° about X, so local Y runs opposite world Z.
+    const a = geometry.attributes.position
+    for (let i = 0; i < a.count; i++) if (-s * a.getY(i) > start) a.setY(i, -s * start)
+    const bend = new Shape()
+    arc(bend, rise)
+    bend.lineTo(web, rise)
+    bend.absarc(start, rise, radius, 0, -Math.PI / 2, true)
+    bend.closePath()
+    const g = across(bend, 0.093)
+    // Smooth only the cylindrical skins. Keep the cut faces square.
+    const normals = g.attributes.normal,
+      vertices = g.attributes.position
+    for (let i = 0; i < vertices.count; i++) {
+      const ny = normals.getY(i),
+        nz = normals.getZ(i)
+      if (Math.abs(ny) < 1e-5 || Math.abs(nz) < 1e-5) continue
+      const y = vertices.getY(i) - rise,
+        z = vertices.getZ(i) - s * start
+      const k = Math.sign(ny * y + nz * z) / Math.hypot(y, z)
+      normals.setXYZ(i, 0, k * y, k * z)
+    }
+    mesh(root, 'Foot bend', g, material, p.x, 0, p.z)
+  }
+}
+
 // The source equipment is shared with other works. Refine only the copies
 // exported for this site, keeping their factory hole centres and dimensions.
 function dressUnit(unit, dry) {
   const { root } = unit
   if (!dry) {
-    for (const n of root.children) {
+    for (const n of [...root.children]) {
       const p = n.position
       const side = Math.sign(p.z)
-      if (n.name === 'Slotted folded leg upright') p.z = side * 0.4995 + (side > 0 ? 0.03 : -0.034)
-      if (n.name === 'Folded leg return') {
-        p.z = side * 0.4995
-        n.scale.z = 0.066 / 0.069
-      }
+      foldedFoot(root, n)
       if (!n.name && Math.abs(p.y - 0.503) < 0.00001 && Math.abs(Math.abs(p.z) - 0.5405) < 0.00001)
         p.z = side * (0.4995 + 0.035)
     }
@@ -320,7 +373,9 @@ function dressUnit(unit, dry) {
   }
   // Spread the local metal grain consistently across long side panels.
   const zinc = new Map()
+  const footPlate = finish('Zinc foot plate', 0x899797, 0.64, 0.68)
   root.traverse((n) => {
+    if (/^(Obround anchor slot|Equal-arm L-shaped foot|Foot bend)/.test(n.name)) n.material = footPlate
     if (!n.isMesh || n.material.metalness < 0.6 || n.material.map) return
     if (!/panel|rail|cabinet|folded|leg|foot|anchor slot|fan deck/i.test(n.name)) return
     if (!zinc.has(n.material)) {
@@ -332,8 +387,12 @@ function dressUnit(unit, dry) {
     const g = n.geometry,
       p = g.attributes.position
     const uv = []
+    const scale = /leg|foot|anchor slot/i.test(n.name) ? 0.23 : 1
     for (let k = 0; k < p.count; k++)
-      uv.push((p.getX(k) + 0.73 * p.getZ(k)) / 0.32, (p.getY(k) + 0.94 * p.getZ(k)) / 0.39)
+      uv.push(
+        (p.getX(k) + 0.73 * p.getZ(k)) / (0.32 * scale),
+        (p.getY(k) + 0.94 * p.getZ(k)) / (0.39 * scale),
+      )
     g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   })
 }

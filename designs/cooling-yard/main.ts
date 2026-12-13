@@ -153,15 +153,21 @@ async function start() {
     last.focus()
     last.scrollIntoView({ block: 'center' })
   }
-  function slide(d: number) {
-    // A parked van stops the move before the gate. Return to the plan
-    // rather than leaving the contact outside the close-up.
+  // A preset locates the subject even after orbiting or panning. Dragging
+  // keeps the chosen overview or gate close-up while the subject passes.
+  function locate(i: number) {
+    update(stops()[i])
+    show(state.moving ? 'plan' : i === 0 ? 'home' : i === 1 ? 'entry' : 'bay')
+  }
+  ends.forEach((b, i) => (b.onclick = () => locate(i)))
+  range.oninput = () => {
+    const d = Number(range.value)
+    if (d === Number(range.max) && (state.moving || current === 'entry')) return locate(2)
+    if (d === 0 && current === 'entry') return locate(0)
     if (current !== 'home' && current !== 'plan' && (current !== 'entry' || (state.moving && state.occupied)))
       show(state.moving ? 'plan' : 'home')
-    update(d)
+    update(d / 1000)
   }
-  ends.forEach((b, i) => (b.onclick = () => slide(stops()[i])))
-  range.oninput = () => slide(Number(range.value) / 1000)
   el('#reset').onclick = () => show('home')
   el('#plus').onclick = () => scene.zoom(1.35)
   el('#minus').onclick = () => scene.zoom(1 / 1.35)
