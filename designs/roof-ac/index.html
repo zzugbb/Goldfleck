@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>屋面空调 · 碎金</title>
+    <meta
+      name="description"
+      content="调整两台侧出风外机的间距，核对冷媒管、邻机和检修空间，下载独立外机、支架及屋面双机模型。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        ><a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <defs><path id="blade" d="M22 17C13 15 12 4 23 3Q36 3 39 14Q27 8 25 18Z" /></defs>
+            <g fill="currentColor">
+              <use href="#blade" />
+              <use href="#blade" transform="rotate(120 22 22)" />
+              <use href="#blade" transform="rotate(240 22 22)" />
+            </g>
+            <circle cx="22" cy="22" r="4.5" fill="#e66532" /></svg
+          >屋面空调
+        </h1>
+        <i>Rooftop AC</i>
+        <p>辅助用房　/　侧出风双机　/　屋面布置</p>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div id="scene"></div>
+            <div class="views">
+              <button data-view="home" aria-pressed="true">屋面全景</button
+              ><button data-view="plan">俯视间距</button><button data-view="gap">管线避让</button>
+            </div>
+            <div id="choose" hidden><button data-unit="0">01</button><button data-unit="1">02</button></div>
+            <svg id="overlay" aria-hidden="true">
+              <path id="rule" />
+              <path id="ink" />
+            </svg>
+            <b id="value" hidden></b>
+            <button id="detail" hidden></button>
+            <div id="status" role="status">正在装配外机…</div>
+          </div>
+          <figcaption>
+            <strong id="caption" tabindex="-1">屋面全景</strong
+            ><span>拖动旋转 · 滚轮缩放 · Shift 拖动平移</span><button id="back" hidden>返回选项</button
+            ><button id="reset">归位</button><button id="minus" aria-label="缩小">−</button
+            ><button id="plus" aria-label="放大">+</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <section id="profile">
+            <div>
+              <h2>机壳间距</h2>
+              <output for="spacing">760 mm</output>
+            </div>
+            <div class="diagram">
+              <svg
+                viewBox="-24 0 368 86"
+                aria-label="双机俯视，橙线为保温管外沿到邻机的水平距离，箭头指向出风侧"
+              >
+                <defs>
+                  <g id="machine" stroke="currentColor" fill="none" stroke-width="1.4">
+                    <rect width="96" height="34" rx="2" fill="#faf9f5" />
+                    <path d="M7 7H89M7 16H89M7 25H89M6 36H67M36 40v14m-5-5 5 5 5-5" />
+                    <path d="M96 17h45M96 22h30" stroke-width="3" />
+                    <circle cx="141.36" cy="17" r="2.04" fill="currentColor" />
+                    <circle cx="126.48" cy="22" r="2.52" fill="currentColor" />
+                  </g>
+                </defs>
+                <use id="left" href="#machine" />
+                <use id="right" href="#machine" />
+                <path id="tick" stroke="var(--accent)" fill="none" stroke-width="1.8" />
+              </svg>
+            </div>
+            <label for="spacing"><span id="label">管外余量</span><b id="free"></b></label>
+            <input id="spacing" type="range" step="1" aria-label="两台外机机壳间距，毫米" />
+            <div class="presets">
+              <button data-gap="315">紧凑摆位</button><button data-gap="395">刚好相切</button
+              ><button data-gap="760">留检修位</button>
+            </div>
+            <p id="verdict" role="status"></p>
+          </section>
+          <div class="heading">
+            <h2>构件近看</h2>
+            <small>点选定位</small>
+          </div>
+          <div class="parts">
+            <button data-view="fan">
+              <b>01</b><span>前出风面<small>护网 · 轴流扇叶</small></span>
+            </button>
+            <button data-view="coil">
+              <b>02</b><span>进风面<small>背部翅片 · 侧面百叶</small></span>
+            </button>
+            <button data-view="valve">
+              <b>03</b><span>冷媒接管<small>液管 · 气管 · 截止阀</small></span>
+            </button>
+            <button data-view="boot">
+              <b>04</b><span>穿屋面<small>防水套管 · 电气护管</small></span>
+            </button>
+            <button data-view="foot">
+              <b>05</b><span>减振支架<small>镀锌槽钢 · 垫块 · 底脚</small></span>
+            </button>
+          </div>
+        </aside>
+      </div>
+      <section id="model-download">
+        <div>
+          <h2>屋面空调模型</h2>
+          <p>米制 GLB，Y 轴朝上。双机按 760 mm 间距导出，屋面铺装和女儿墙仅作参照。</p>
+          <p>整组移动外机、支架与穿屋面点。按保温层外沿量至邻机侧面，350 mm 为本样板检修留量目标。</p>
+        </div>
+        <div class="downloads">
+          <a href="./roof-ac.glb" download="roof-ac.glb">双机组合</a
+          ><a href="./outdoor-unit.glb" download="outdoor-unit.glb">独立外机</a
+          ><a href="./roof-stand.glb" download="roof-stand.glb">减振支架</a>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
