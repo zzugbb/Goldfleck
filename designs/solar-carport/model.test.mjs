@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { inspection, moduleHit } from './inspection.ts'
+import { cableDirection, inspection, moduleHit } from './inspection.ts'
 import {
   charger,
   start,
@@ -269,7 +269,7 @@ test('光伏车棚 · 隐藏梁时留下带孔柱顶板，隔离梁柱后可恢�
   for (const model of [triple, single]) {
     const copy = model.clone()
     const { display, panels } = inspection(copy)
-    display(false)
+    display('open')
     assert.equal(panels.parent.visible, false)
     for (const frame of frames(copy)) {
       const cap = frame.children.find((n) => n.name.startsWith('CAP'))
@@ -282,7 +282,7 @@ test('光伏车棚 · 隐藏梁时留下带孔柱顶板，隔离梁柱后可恢�
       assert.equal(frame.children.filter((n) => n.name.startsWith('NUT') && n.visible).length, 4)
     }
     for (const frame of frames(copy)) {
-      display(true, frame.position.x + 0.06)
+      display({ frameX: frame.position.x + 0.06 })
       assert.deepEqual(
         frames(copy)
           .filter((n) => n.visible)
@@ -292,7 +292,7 @@ test('光伏车棚 · 隐藏梁时留下带孔柱顶板，隔离梁柱后可恢�
       assert.equal(panels.parent.visible, false)
       assert.ok(frame.children.find((n) => n.name.startsWith('CAP')).children.every((n) => n.visible))
     }
-    display(true)
+    display('full')
     copy.traverse((n) => assert.ok(n.visible, n.name))
   }
 })
@@ -314,4 +314,43 @@ test('光伏车棚 · 从上下两面点选同片组件，三只接线盒均定�
         near(pick.target.distanceTo(view === 'cable' ? hit.point : panel.getWorldPosition(new Vector3())), 0)
       }
     }
+})
+
+test('光伏车棚 · 下引立槽与柱顶板侧边留缝，护座仍完整落在底板上', () => {
+  for (const model of [triple, single]) {
+    const frame = frames(model)[0]
+    const cap = frame.children.find((n) => n.name.startsWith('CAP'))
+    const riser = model.getObjectByName('RISER')
+    const plate = bounds(material(cap, 'Galvanized'))
+    const duct = bounds(material(riser, 'Edge'))
+    near(duct.min.x - plate.max.x, 0.007)
+    const boot = bounds(material(riser, 'Junction'))
+    for (const x of [boot.min.x, boot.max.x])
+      for (const z of [boot.min.z, boot.max.z])
+        near(hit(frame, x, 0.3, z).point.y, boot.min.y)
+  }
+})
+
+test('光伏车棚 · 从走线镜头看两种棚跨，所有接线盒均无遮挡', () => {
+  for (const model of [triple, single]) {
+    const copy = model.clone()
+    const { display, panels } = inspection(copy)
+    display('array')
+    const meshes = []
+    copy.traverseVisible((n) => {
+      if (n.isMesh) meshes.push(n)
+    })
+    const direction = new Vector3(...cableDirection).normalize()
+    for (const unit of panels.children) {
+      for (const x of [-0.377, 0, 0.377]) {
+        const target = unit.localToWorld(new Vector3(x, -0.0035, 0))
+        const ray = new Raycaster(target.clone().addScaledVector(direction, 18), direction.clone().negate())
+        const hit = ray.intersectObjects(meshes, false)[0]
+        assert.ok(hit.object.parent === unit, hit.object.parent.name + ' 挡住了 ' + unit.name)
+        assert.equal(moduleHit(unit, hit.point, ray.ray.direction).view, 'cable')
+      }
+    }
+    display('full')
+    copy.traverse((n) => assert.ok(n.visible, n.name))
+  }
 })

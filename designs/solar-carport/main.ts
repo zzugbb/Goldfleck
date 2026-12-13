@@ -20,9 +20,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { headroom, onRoof, posts, rows, inset, start, end } from './layout.ts'
+import { headroom, onRoof, posts, rows, inset, start, end, slope } from './layout.ts'
 import { site } from './site.ts'
-import { inspection, moduleHit } from './inspection.ts'
+import { cableDirection, inspection, moduleHit } from './inspection.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const station = el('station') as HTMLInputElement
@@ -34,17 +34,18 @@ const status = el('status')
 const host = el('scene')
 const small = matchMedia('(max-width:860px)')
 const controls = document.querySelectorAll<HTMLButtonElement>('[data-view]')
+const moduleCenter = onRoof(0, 0, rows[2])
 const views = {
   home: ['停车区全景', [0, 1.49, 2.57], [4, 4.9, 9], 12.7, 8.7],
   open: ['棚顶已隐藏', [0, 1.22, 2.65], [0.45, 10, 2.4], 11.2, 9.45],
   under: ['棚下近景', [0, 2.68, 2.1], [0.095, -0.2, 1], 5.52, 3.11],
   measure: ['梁下净高', [-3.9, 1.62, 2.95], [-1, 0.062, 0.04], 8.8, 5.55],
-  array: ['光伏组件', onRoof(0.47, 0.02, rows[2]), [0.45, 1, 0.72], 2.8, 2.35],
+  array: ['光伏组件', moduleCenter, [0.45, 1, 0.72], 2.8, 2.35],
   beam: ['梁柱连接', [1.4, 2.63, 0.07], [1, -0.46, 0.65], 1.04, 0.8],
-  cable: ['背面走线', onRoof(0.47, -0.04, rows[1] + 0.09), [0.09, -1, -0.3], 0.83, 0.55],
+  cable: ['背面走线', onRoof(0.47, -0.04, rows[1] + 0.09), cableDirection, 0.83, 0.55],
   base: ['柱脚基础', [1.4, 0.285, 0], [-0.64, 0.65, 1], 1.25, 1.02],
   drain: ['低檐排水', [3.9, 2.765, -0.46], [0.49, 2.55, -1], 0.79, 0.63],
-  underside: ['组件背面', onRoof(0, -0.032, rows[1]), [0.02, -1, 0.13], 2.76, 2.27],
+  underside: ['组件背面', moduleCenter, [0.02, -1, 0.13], 2.76, 2.27],
   flange: ['柱顶螺栓', [1.46, headroom(0.158) + 0.03, 0.158], [1, 0.3, 0.44], 0.39, 0.297],
   riser: ['线槽下引', [-3.74, 2.79, 0], [1, -0.27, 1], 0.69, 0.59],
   anchor: ['锚栓特写', [1.557, 0.276, 0.194], [0.61, 0.65, 1], 0.199, 0.16],
@@ -202,16 +203,19 @@ async function mount() {
     // Keep the complete selected frame visible instead of slicing through
     // panels and purlins as the camera moves above the cap plate.
     const isolated = next === 'beam' || next === 'flange'
-    display(covered, isolated ? target.x : undefined)
-    lot.visible = ground.visible = !isolated
+    // Look up through the parking area without clipping the edges of the array.
+    const below = next === 'cable' || next === 'underside'
+    display(isolated ? { frameX: target.x } : below ? 'array' : covered ? 'full' : 'open')
+    lot.visible = ground.visible = !isolated && !below
     const detail = !!alternate
     const cut = next === 'anchor' ? 0.23 : 0.88
-    camera.near = detail && !isolated ? 18 - cut : 0.01
+    camera.near = detail && !isolated && !below && next !== 'array' ? 18 - cut : 0.01
     ray.near = camera.near
     // Keep the back of the array in view beyond the front lip of the purlin.
-    orbit.minPolarAngle = next === 'cable' || next === 'underside' ? Math.PI / 2 + 0.56 : 0
+    orbit.minPolarAngle = below ? Math.PI / 2 + 0.56 : 0
     const low = ['base', 'anchor', 'pipe'].includes(next)
     orbit.maxPolarAngle = detail && !low ? Math.PI - 0.08 : Math.PI / 2 + (next === 'under' ? 0.3 : 0)
+    if (next === 'array') orbit.maxPolarAngle = Math.PI / 2 - slope
     // The rear curb is 146 mm high and starts 273 mm behind the downpipe.
     if (next === 'pipe') orbit.maxPolarAngle = Math.PI / 2 - Math.atan2(0.146, 0.273 - 0.07)
     camera.position

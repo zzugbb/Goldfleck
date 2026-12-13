@@ -1,15 +1,17 @@
 import { Mesh, Vector3, type Object3D } from 'three'
 
+export const cableDirection = [-0.32, -1, -0.3] as const
+
 // The cap plate stays on its column. Its hardware spans both plate and rafter,
 // so it must follow the beam when the visitor removes the roof.
 export function inspection(model: Object3D) {
   const frames: Object3D[] = []
-  const roof: Object3D[] = []
+  const accessories: Object3D[] = []
   const connections: Object3D[] = []
   const panels = model.getObjectByName('ARRAY')!
   model.traverse((n) => {
     if (n.name.startsWith('FRAME')) frames.push(n)
-    if (/^(SLOPE|DRAIN|RISER)/.test(n.name)) roof.push(n)
+    if (/^(DRAIN|RISER|SEAT)/.test(n.name)) accessories.push(n)
     if (n.name.startsWith('BEAM')) connections.push(n)
     if (
       n.parent?.name.startsWith('CAP') &&
@@ -18,16 +20,18 @@ export function inspection(model: Object3D) {
       connections.push(n)
   })
 
-  function display(covered: boolean, isolatedX?: number) {
+  function display(mode: 'full' | 'open' | 'array' | { frameX: number }) {
     const selected =
-      isolatedX === undefined
-        ? undefined
-        : frames.reduce((a, b) =>
-            Math.abs(a.position.x - isolatedX) < Math.abs(b.position.x - isolatedX) ? a : b,
+      typeof mode === 'object'
+        ? frames.reduce((a, b) =>
+            Math.abs(a.position.x - mode.frameX) < Math.abs(b.position.x - mode.frameX) ? a : b,
           )
-    for (const frame of frames) frame.visible = !selected || frame === selected
-    for (const n of roof) n.visible = covered && !selected
-    for (const n of connections) n.visible = covered
+        : undefined
+    // The outside rafters run directly under the end modules' junction boxes.
+    for (const frame of frames) frame.visible = mode !== 'array' && (!selected || frame === selected)
+    panels.parent!.visible = mode === 'full' || mode === 'array'
+    for (const n of accessories) n.visible = mode === 'full'
+    for (const n of connections) n.visible = mode !== 'open'
   }
   return { panels, display }
 }

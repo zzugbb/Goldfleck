@@ -294,7 +294,8 @@ function frame() {
   cap.rotation.x = -slope
   const capHoles = sides.flatMap((s) => sides.map((t) => [s * 0.064, t * 0.158, 0.0105]))
   // Both plates share the same bolt axes, expressed in their own slope coordinates.
-  plate(cap, steel, 0, -0.022, 0, 0.256, 0.022, 0.4, capHoles)
+  // 10 mm overhang beyond the post leaves 7 mm to the vertical cable duct.
+  plate(cap, steel, 0, -0.022, 0, 0.224, 0.022, 0.4, capHoles)
   for (const [x, z] of capHoles) {
     nut(cap, x, 0.018, z, 0.009)
     cyl(cap, bright, x, -0.002, z, 0.009, 0.04)
