@@ -7,13 +7,45 @@ export const pad = { x: 2.2, width: 3.9, depth: 2.9, height: 0.18 }
 export const stations = [3.25, -3.9] as const
 export const lateral = pad.x - bay.x
 export const reverseDistance = road.z - bay.z
-export const westGap = bay.x - pad.width / 2 - (gate.x - gate.width / 2)
-export const eastGap = gate.x + gate.width / 2 - (bay.x + pad.width / 2)
+export const { west: westGap, east: eastGap } = gateGaps(pad.width)
 export type Station = 0 | 1
 export type Vehicle = { width: number; length: number }
 export function level(z: number) {
   return -gate.drop * Math.min(1, Math.max(0, (z - gate.start) / (gate.end - gate.start)))
 }
+export function gateGaps(width: number) {
+  return {
+    west: bay.x - width / 2 - (gate.x - gate.width / 2),
+    east: gate.x + gate.width / 2 - (bay.x + width / 2),
+  }
+}
+
+// A rolling tyre touches the highest support offered by the two flats, the
+// incline, or a grade break. At a break the contact need not be below the axle.
+function wheelHeight(z: number, r: number) {
+  const slope = gate.drop / (gate.end - gate.start)
+  const ramp = Math.min(gate.end, Math.max(gate.start, z - (r * slope) / Math.hypot(1, slope)))
+  let highest = level(z) + r
+  for (const contact of [ramp, gate.start, gate.end]) {
+    const dz = contact - z
+    if (Math.abs(dz) < r) highest = Math.max(highest, level(contact) + Math.sqrt(r * r - dz * dz))
+  }
+  return highest
+}
+export function vanPose(distance: number, front: number, wheelbase: number, radius: number) {
+  const z = road.z - distance
+  // Rotate around the axle-height origin. Solve the horizontal projection
+  // again after pitching to keep both axle centres on their support curves.
+  let pitch = 0
+  for (let i = 0; i < 3; i++) {
+    const a = wheelHeight(z + front * Math.cos(pitch), radius)
+    const b = wheelHeight(z - (wheelbase - front) * Math.cos(pitch), radius)
+    pitch = Math.asin((b - a) / wheelbase)
+  }
+  const y = wheelHeight(z + front * Math.cos(pitch), radius) + front * Math.sin(pitch)
+  return { z, y, pitch, roll: -distance / radius - pitch }
+}
+
 export function parking(z: number, vehicle: Vehicle) {
   return {
     side: (bay.width - vehicle.width) / 2,
@@ -35,5 +67,17 @@ export function route(which: Station, vehicle: Vehicle, occupied: boolean) {
     const d = Math.min(Math.max(0, distance), limit)
     return { x: pad.x - Math.min(lateral, d), z: z + Math.max(0, d - lateral), d }
   }
-  return { total, limit, point }
+  const end = point(limit)
+  const side = limit < lateral
+  const touch = occupied
+    ? {
+        x: side ? bay.x + vehicle.width / 2 : bay.x,
+        z: side
+          ? (Math.max(end.z - pad.depth / 2, bay.z - vehicle.length / 2) +
+              Math.min(end.z + pad.depth / 2, bay.z + vehicle.length / 2)) /
+            2
+          : bay.z - vehicle.length / 2,
+      }
+    : null
+  return { total, limit, point, touch }
 }

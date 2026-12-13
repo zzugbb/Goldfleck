@@ -4,7 +4,21 @@ import { readFileSync } from 'node:fs'
 import { AnimationMixer, Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { bay, gate, level, pad, road, stations, parking, route, eastGap, westGap } from './layout.ts'
+import {
+  bay,
+  gate,
+  gateGaps,
+  level,
+  vanPose,
+  reverseDistance,
+  pad,
+  road,
+  stations,
+  parking,
+  route,
+  eastGap,
+  westGap,
+} from './layout.ts'
 
 globalThis.self = globalThis
 const loader = new GLTFLoader()
@@ -56,7 +70,8 @@ test('散热场坪 · 两台机组落座，卸下紧固件测 12 个安装孔与
     const unit = node('UNIT_' + id),
       foundation = node('FOUNDATION_' + id),
       pins = node('ANCHORS_' + id)
-    const base = bounds(foundation)
+    const base = bounds(foundation.children.find((n) => n.name.startsWith('Concrete_plinth')))
+    near(base.max.y, 0.18)
     near(base.max.x - base.min.x, 3.9)
     near(base.max.z - base.min.z, 2.9)
     near(base.getCenter(new Vector3()).x, pad.x)
@@ -68,6 +83,8 @@ test('散热场坪 · 两台机组落座，卸下紧固件测 12 个安装孔与
     assert.equal(fasteners.length, studs.length * 2)
     for (const stud of studs) {
       const { x, z } = point(stud)
+      near(bounds(stud).min.y, base.max.y - 0.106)
+      near(bounds(stud).max.y, base.max.y + 0.026)
       for (const [dx, dz] of [
         [0, 0],
         [0.005, 0],
@@ -116,7 +133,19 @@ test('散热场坪 · 两条路径每毫米核对停车碰点、另一座基础�
     const gap = ({ x, z }) =>
       Math.max(x - footprint.x - parked.right, parked.back - z - footprint.z, z - footprint.z - parked.front)
     near(blocked.limit, i === 0 ? 1.697 : 5.021865)
-    near(gap(blocked.point(r.total)), 0)
+    const hit = blocked.point(r.total)
+    near(gap(hit), 0)
+    assert.equal(r.touch, null)
+    const { x, z } = blocked.touch
+    if (i === 0) {
+      near(x, hit.x - footprint.x)
+      near(x, parked.right)
+      near(z, (hit.z - footprint.z + parked.front) / 2)
+    } else {
+      near(x, hit.x)
+      near(z, parked.back)
+      near(z, hit.z + footprint.z)
+    }
     assert.ok(gap(r.point(blocked.limit + 0.001)) < 0)
     const end = r.point(r.total)
     near(end.z, road.z)
@@ -135,4 +164,65 @@ test('散热场坪 · 两条路径每毫米核对停车碰点、另一座基础�
   }
   near(westGap, 0.7)
   near(eastGap, 2.2)
+})
+
+test('散热场坪 · 车位标线在板缝处断开，接坡两侧反光块贴合坡面', () => {
+  const paint = node('SERVICE_BAY')
+  const painted = (x, z) => down(paint, x, z).length > 0
+  for (const x of [-4.15, -0.95, -0.87])
+    for (const z of [-1.41, 1.41]) {
+      assert.ok(painted(x, z - 0.02) && painted(x, z + 0.02))
+      assert.equal(painted(x, z), false)
+    }
+  for (const z of [-1.98, 4.5]) {
+    assert.equal(painted(-2.625, z), false)
+    assert.ok(painted(-2.645, z) && painted(-2.605, z))
+  }
+  const entry = node('ENTRY')
+  const reflectors = entry.children.filter((n) => n.name.startsWith('Reflector'))
+  const courses = entry.children.filter((n) => n.name.startsWith('Course'))
+  assert.equal(reflectors.length, 8)
+  for (const reflector of reflectors) {
+    const { x, y, z } = point(reflector)
+    const course = courses[x < gate.x ? 0 : 1]
+    near(down(course, x, z)[0].point.y, y)
+    const cradle = bounds(reflector.children[0])
+    assert.ok(cradle.min.x > bounds(course).min.x && cradle.max.x < bounds(course).max.x)
+  }
+})
+test('散热场坪 · 倒车全程按车轮轴心独立采样轮胎下缘和道口余量', () => {
+  const wheels = truck
+    .getObjectByName('VAN_BODY')
+    .children.filter((n) => n.name.startsWith('Commercial_road_wheel'))
+    .map(point)
+    .sort((a, b) => a.x - b.x)
+  assert.equal(wheels.length, 4)
+  const center = bounds(truck).getCenter(new Vector3()).x
+  const front = center - wheels[0].x,
+    base = wheels[3].x - wheels[0].x
+  const courses = node('ENTRY')
+    .children.filter((n) => n.name.startsWith('Course'))
+    .map(bounds)
+  const { west, east } = gateGaps(van.width)
+  near(west, bay.x - van.width / 2 - courses[0].max.x)
+  near(east, courses[1].min.x - bay.x - van.width / 2)
+  near(west, 1.547)
+  near(east, 3.047)
+  const radius = wheels[0].y
+  // Sample a circular tyre against the three nominal planes. The 2% ramp
+  // moves the contact by less than 7 mm from the vertical through its axle.
+  const offsets = Array.from({ length: 241 }, (_, i) => (i - 120) * 0.0001)
+  for (let j = 0; j <= reverseDistance * 100; j++) {
+    const distance = j / 100
+    const pose = vanPose(distance, front, base, radius)
+    near(pose.z, road.z - distance)
+    near((pose.roll + pose.pitch) * radius, -distance)
+    for (const wheel of wheels) {
+      const z = pose.z - (wheel.x - center) * Math.cos(pose.pitch)
+      const y = pose.y + (wheel.x - center) * Math.sin(pose.pitch)
+      let gap = Infinity
+      for (const t of offsets) gap = Math.min(gap, y - Math.sqrt(wheel.y ** 2 - t * t) - level(z + t))
+      near(gap, 0, 0.000002)
+    }
+  }
 })

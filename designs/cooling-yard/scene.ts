@@ -29,7 +29,7 @@ import {
   pad,
   road,
   stations,
-  lateral,
+  vanPose,
   level,
   route,
   reverseDistance,
@@ -80,13 +80,13 @@ export async function createScene(reset: () => void) {
     .getObjectByName('VAN_BODY')!
     .children.filter((n) => n.name.startsWith('Commercial_road_wheel'))
   const front = dimensions.wheelbase + dimensions.rearOverhang + centre.x
-  const rear = dimensions.wheelbase - front
+
   const yaw = new Group(),
     chassis = new Group()
   yaw.rotation.y = Math.PI / 2
   yaw.add(chassis)
   chassis.add(truck)
-  truck.position.x = -centre.x
+  truck.position.set(-centre.x, -dimensions.tireRadius, 0)
   const stage = byId('stage'),
     renderer = new WebGLRenderer({ alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(2, Math.max(1.5, devicePixelRatio)))
@@ -141,18 +141,55 @@ export async function createScene(reset: () => void) {
     depthWrite: false,
     opacity: 0.62,
   })
-  function shadow(parent: Group | Scene, w: number, h: number, x: number, y: number, z: number) {
-    const patch = new Mesh(new PlaneGeometry(w, h), shade)
+  function shadow(
+    parent: Group | Scene,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+    segments = 1,
+  ) {
+    const patch = new Mesh(new PlaneGeometry(w, h, segments), shade)
     patch.rotation.x = -Math.PI / 2
     patch.position.set(x, y, z)
     parent.add(patch)
     return patch
   }
-  shadow(chassis, length * 1.15, width * 1.35, 0, 0.005, 0)
-  for (const n of wheels) shadow(chassis, 0.48, 0.4, n.position.x - centre.x, 0.004, n.position.z)
+  // Conform the contact shadow to the apron instead of tilting a flat
+  // transparent patch through the ground as each axle passes the crest.
+  const tracks = [
+    shadow(yaw, length * 1.15, width * 1.35, 0, 0, 0, 64),
+    ...wheels.map((n) => shadow(yaw, 0.48, 0.4, n.position.x - centre.x, 0, n.position.z, 8)),
+  ]
+  function contactShadows(z: number) {
+    for (const patch of tracks) {
+      const p = patch.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) p.setZ(i, level(z - patch.position.x - p.getX(i)) + 0.002)
+      p.needsUpdate = true
+    }
+  }
   const units = ['01', '02'].map((id) => yard.getObjectByName('UNIT_' + id)!)
   const nuts = ['01', '02'].map((id) => yard.getObjectByName('FASTENERS_' + id)!)
-  const shadePads = stations.map((z) => shadow(scene, 3.65, 2.59, pad.x, pad.height + 0.001, z))
+  const shadePads = stations.map((z, i) => {
+    const patches = new Group()
+    scene.add(patches)
+    shadow(patches, 3.65, 2.59, pad.x, pad.height + 0.001, z)
+    const anchors = yard.getObjectByName('ANCHORS_0' + (i + 1))!
+    for (const n of anchors.children) {
+      if (!n.name.startsWith('Stud')) continue
+      shadow(patches, 0.19, 0.16, pad.x + n.position.x, pad.height + 0.0003, z + n.position.z)
+      shadow(
+        patches,
+        0.044,
+        0.044,
+        pad.x + n.position.x,
+        pad.height + (i ? 0.0051 : 0.0041),
+        z + n.position.z,
+      )
+    }
+    return patches
+  })
   const movingBase = new Mesh(
     new PlaneGeometry(pad.width, pad.depth),
     new MeshBasicMaterial({ color: 0x278779, transparent: true, opacity: 0.43, depthWrite: false }),
@@ -208,7 +245,8 @@ export async function createScene(reset: () => void) {
     if (view === 'entry' || view === 'home' || view === 'plan') {
       if (state.moving && view !== 'entry') {
         const { which, occupied, d } = state
-        const { x, z } = route(which, vehicle, occupied).point(d)
+        const { point, limit, touch } = route(which, vehicle, occupied)
+        const { x, z } = point(d)
         const h = 0.22
         path(
           'track',
@@ -220,15 +258,8 @@ export async function createScene(reset: () => void) {
         path('frame', outline(x, z, pad.width, pad.depth, h))
         if (occupied) {
           path('van', outline(bay.x, bay.z, width, length, h))
-          if (d >= route(which, vehicle, true).limit) {
-            const onSide = d < lateral
-            const cx = onSide ? bay.x + width / 2 : bay.x
-            const cz = onSide
-              ? (Math.max(z - pad.depth / 2, bay.z - length / 2) +
-                  Math.min(z + pad.depth / 2, bay.z + length / 2)) /
-                2
-              : bay.z - length / 2
-            const [u, t] = project(v(cx, h, cz))
+          if (touch && d >= limit) {
+            const [u, t] = project(v(touch.x, h, touch.z))
             dot.style.left = u + 'px'
             dot.style.top = t + 'px'
             dot.hidden = false
@@ -237,7 +268,11 @@ export async function createScene(reset: () => void) {
       }
       if (view !== 'entry' && state.moving) return
       const z = (gate.start + gate.end) / 2
-      measure(v(gate.x - gate.width / 2, 0, z), v(gate.x + gate.width / 2, 0, z), '道口 6.80 m')
+      measure(
+        v(gate.x - gate.width / 2, level(z), z),
+        v(gate.x + gate.width / 2, level(z), z),
+        '道口 ' + gate.width.toFixed(2) + ' m',
+      )
       if (view === 'entry') return
       let leaders = ''
       const marks = [
@@ -307,7 +342,7 @@ export async function createScene(reset: () => void) {
         .at(-1)!
       target.copy(bolt.getWorldPosition(new Vector3()))
       dir.set(-0.53, 0.29, -1)
-      target.y += 0.034
+      target.y += 0.031
       span = Math.max(0.149, 0.185 / aspect)
     } else if (view === 'entry') {
       target.set(gate.x, 0.08, 7.75)
@@ -318,6 +353,18 @@ export async function createScene(reset: () => void) {
       dir.set(-1, 1, 0.55)
       span = Math.max(6.8, 7.4 / aspect)
     }
+    // Allocate shadow texels to the actual subject, especially at the feet.
+    const detail = view === 'anchor',
+      extent = detail ? 0.35 : span ? span * 1.3 : 17
+    const focus = span ? target : v(0, 0, 0)
+    sun.target.position.copy(focus)
+    sun.target.updateMatrixWorld()
+    sun.position.copy(focus).add(v(-8, 16, -5))
+    Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = detail ? 0.00012 : span ? 0.0012 : 0.004
+    sun.shadow.bias = detail ? -0.000004 : span ? -0.00005 : -0.00018
+    renderer.shadowMap.needsUpdate = true
     camera.position.copy(target).addScaledVector(dir.normalize(), 45)
     controls.target.copy(target)
     camera.zoom = 1
@@ -348,13 +395,13 @@ export async function createScene(reset: () => void) {
   function update(s: State) {
     state = { ...s }
     yaw.visible = !s.moving || s.occupied
-    const travel = s.moving ? reverseDistance : s.d,
-      z = road.z - travel
-    const a = level(z + front),
-      b = level(z - rear)
-    yaw.position.set(bay.x, a + ((b - a) * front) / dimensions.wheelbase, z)
-    chassis.rotation.z = Math.atan2(b - a, dimensions.wheelbase)
-    for (const wheel of wheels) wheel.rotation.z = -travel / dimensions.tireRadius
+    const travel = s.moving ? reverseDistance : s.d
+    const pose = vanPose(travel, front, dimensions.wheelbase, dimensions.tireRadius)
+    yaw.position.set(bay.x, 0, pose.z)
+    chassis.position.y = pose.y
+    chassis.rotation.z = pose.pitch
+    for (const wheel of wheels) wheel.rotation.z = pose.roll
+    if (yaw.visible) contactShadows(pose.z)
     const r = route(s.which, vehicle, s.occupied)
     const p = r.point(s.d)
     movingBase.visible = s.moving && s.d > 0

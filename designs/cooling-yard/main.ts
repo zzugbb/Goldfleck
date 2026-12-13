@@ -1,5 +1,5 @@
 import { createScene, captions, type View, type State } from './scene'
-import { lateral, road, gate, reverseDistance, route, parking, westGap, eastGap } from './layout'
+import { lateral, road, gate, gateGaps, reverseDistance, route, parking, westGap, eastGap } from './layout'
 
 const el = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!
 const buttons = (s: string) => [...document.querySelectorAll<HTMLButtonElement>(s)]
@@ -56,6 +56,9 @@ async function start() {
     const title = el('#outcome'),
       note = el('#note')
     if (!moving) {
+      const crossing =
+        Math.abs(road.z - d - (gate.start + gate.end) / 2) <= (vehicle.length + gate.end - gate.start) / 2
+      const { west, east } = gateGaps(vehicle.width)
       const { side, front, rear } = parking(road.z - d, vehicle)
       title.textContent =
         front >= 0
@@ -68,11 +71,13 @@ async function start() {
             ' mm，车尾余 ' +
             mm(rear) +
             ' mm。切换「整机移出」核对通道。'
-          : '车长 ' +
-            fmt(vehicle.length) +
-            ' m，含后视镜宽 ' +
-            fmt(vehicle.width) +
-            ' m。沿车位中心线从主路直线倒入。'
+          : crossing
+            ? '含后视镜，距道口西侧 ' + mm(west) + ' mm，东侧 ' + mm(east) + ' mm。车辆沿车位中心线直退。'
+            : '车长 ' +
+              fmt(vehicle.length) +
+              ' m，含后视镜宽 ' +
+              fmt(vehicle.width) +
+              ' m。沿车位中心线从主路直线倒入。'
     } else if (taken) {
       title.textContent =
         (which ? '出场段' : '横移段') +
@@ -144,7 +149,7 @@ async function start() {
     last.scrollIntoView({ block: 'center' })
   }
   function slide(d: number) {
-    if (state.moving && current !== 'home' && current !== 'plan') show('plan')
+    if (state.moving && !['home', 'plan', 'entry'].includes(current)) show('plan')
     if (!state.moving && !['home', 'plan', 'entry'].includes(current)) show('home')
     update(d)
   }

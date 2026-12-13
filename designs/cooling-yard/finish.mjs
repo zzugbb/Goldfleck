@@ -30,44 +30,70 @@ function png(w, h, channels, sample) {
     chunk('IEND', Buffer.alloc(0)),
   ])
 }
-// Periodic granular aggregate, fine cement pores and clouding at three scales.
+// Periodic relief at a physical grain scale. Asphalt has flat, irregular
+// aggregate faces separated by binder. Slabs have tiny air voids in a brushed
+// cement paste. Height and albedo are sampled from the same inclusions.
 function surface(asphalt) {
-  let seed = asphalt ? 571 : 929
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const size = asphalt ? 256 : 512
-  const at = (x, y) => (x & (size - 1)) + (y & (size - 1)) * size
-  const field = Float32Array.from({ length: size * size }, () => random() - 0.5)
+  let seed = asphalt ? 3051 : 2007
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const size = 512,
+    count = size * size
+  const at = (x, y) => (x & 511) + (y & 511) * size
+  const field = Float32Array.from({ length: count }, () => random() - 0.5)
+  const color = new Float32Array(count),
+    height = new Float32Array(count)
   function noise(x, y, step) {
+    const u = (x % step) / step,
+      v = (y % step) / step
     const a = x - (x % step),
-      b = y - (y % step),
-      u = (x - a) / step,
-      v = (y - b) / step
+      b = y - (y % step)
     const row = (t) => field[at(a, t)] * (1 - u) + field[at(a + step, t)] * u
     return row(b) * (1 - v) + row(b + step) * v
   }
-  const height = Float32Array.from(field, (n, i) => {
-    const x = i % size,
-      y = Math.floor(i / size)
-    return (
-      n * (asphalt ? 53 : 24) +
-      noise(x, y, 2) * 17 +
-      noise(x, y, 4) * 10 -
-      (random() < (asphalt ? 0.05 : 0.016) ? random() * 77 : 0)
-    )
-  })
-  const color = png(size, size, 1, (x, y) => {
-    const macro = noise(x, y, 128) * 20 + noise(x, y, 32) * 11 + noise(x, y, 8) * 9
-    return [Math.max(0, Math.min(255, 222 + height[at(x, y)] + macro))]
-  })
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = at(x, y)
+      const dust = field[i] * 22 + noise(x, y, 2) * 17 + noise(x, y, 8) * 12
+      const paste = noise(x, y, 64) * 21 + noise(x, y, 32) * 10
+      const sweep = asphalt ? 0 : field[at(Math.floor(x / 64), y)] * 4 + field[at(0, y)] * 6
+      color[i] = (asphalt ? 188 : 217) + dust + paste + sweep
+      height[i] = dust * 0.65 + sweep
+    }
+  for (let j = 0; j < (asphalt ? 16200 : 7400); j++) {
+    const x = random() * size,
+      y = random() * size
+    const r = asphalt ? 1 + random() ** 2 * 5.9 : 0.45 + random() ** 4 * 2.45
+    const stretch = 1 + random() * 0.9,
+      angle = random() * Math.PI
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle)
+    const pit = !asphalt && random() < 0.43
+    const tone = asphalt ? random() * 82 - 8 : pit ? -42 - random() * 56 : random() * 55 - 35
+    const relief = asphalt ? 24 + random() * 33 : pit ? -45 : 6
+    for (let b = Math.floor(y - r); b <= y + r; b++)
+      for (let a = Math.floor(x - r); a <= x + r; a++) {
+        const i = at(a, b)
+        const u = (a - x) * cos + (b - y) * sin,
+          v = ((b - y) * cos - (a - x) * sin) * stretch
+        const distance = asphalt
+          ? Math.max(Math.abs(u), Math.abs(v), 0.68 * Math.abs(u + v), 0.79 * Math.abs(u - v))
+          : Math.hypot(u, v)
+        const coverage = Math.max(0, Math.min(1, (r - distance) * 1.6 + 0.2 * field[i]))
+        if (!coverage) continue
+        const value = (asphalt ? 194 : 215) + tone + field[i] * 20
+        color[i] += (value - color[i]) * coverage
+        height[i] += (relief + field[i] * 8 - height[i]) * coverage
+      }
+  }
+  const base = png(size, size, 1, (x, y) => [Math.max(0, Math.min(255, Math.round(color[at(x, y)])))])
   const normal = png(size, size, 3, (x, y) => {
-    const dx = (height[at(x - 1, y)] - height[at(x + 1, y)]) * 0.65
-    const dy = (height[at(x, y - 1)] - height[at(x, y + 1)]) * 0.65
+    const dx = height[at(x - 1, y)] - height[at(x + 1, y)]
+    const dy = height[at(x, y - 1)] - height[at(x, y + 1)]
     const s = 127 / Math.hypot(127, dx, dy)
     return [Math.round(128 + s * dx), Math.round(128 + s * dy), Math.round(128 + s * 127)]
   })
-  return [color, normal]
+  return [base, normal]
 }
-
 // Re-index only byte-identical vertices, including UVs and hard edge normals.
 // No tolerance welding: the expanded streams must exactly match the originals.
 function indexExact(g) {
@@ -140,21 +166,26 @@ export async function save(root) {
   const [base, relief] = surface(false).map((buf, i) => embed(buf, 'Concrete ' + i))
   const [road, stone] = surface(true).map((buf, i) => embed(buf, 'Asphalt ' + i))
   const { data: pixels, width, height } = brushed.image
+  // The source rolling grain spans 236–256. Its Uint8Array stored the
+  // brightest samples as zero. Saturate those peaks in this copy only.
   const grain = embed(
-    png(width, height, 1, (x, y) => [pixels[(y * width + x) * 4]]),
+    png(width, height, 1, (x, y) => [pixels[(y * width + x) * 4] || 255]),
     'Rolled grain',
   )
   for (const mat of gltf.materials) {
     const p = mat.pbrMetallicRoughness
-    if (mat.name?.startsWith('Rolled sheet')) {
+    if (mat.name?.startsWith('Rolled sheet') || mat.name?.startsWith('Zinc ')) {
       p.baseColorTexture = {
         index: grain,
         extensions: { KHR_texture_transform: { scale: brushed.repeat.toArray() } },
       }
     } else if (/^(Cast|Paint|Asphalt)/.test(mat.name)) {
-      const dark = mat.name === 'Asphalt'
+      const dark = mat.name === 'Asphalt' || mat.name.endsWith(' road')
       p.baseColorTexture = { index: dark ? road : base }
-      mat.normalTexture = { index: dark ? stone : relief, scale: dark ? 0.95 : 0.7 }
+      mat.normalTexture = {
+        index: dark ? stone : relief,
+        scale: mat.name.startsWith('Paint') ? 0.36 : dark ? 0.86 : 0.89,
+      }
     }
   }
   gltf.extensionsUsed = [...new Set([...(gltf.extensionsUsed ?? []), 'KHR_texture_transform'])]
