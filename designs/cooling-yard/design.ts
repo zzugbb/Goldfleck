@@ -1,0 +1,32 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '散热场坪',
+  englishTitle: 'Cooling Yard',
+  category: 'topology-digital-twins',
+  topologyScene: 'campus',
+  scene: '核对室外机组从基础移到主路的共用通道',
+  caption: '检修车停在两台机组外侧。沿搬运路线拖动，看哪一步会碰到车。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['场坪沙盘', '标线与路缘', '搬运投影'],
+  interactionPatterns: ['part-locate', 'clearance', 'route-trace'],
+  keywords: [
+    '散热区',
+    '室外设备',
+    '设备基础',
+    '冷凝器',
+    '干冷器',
+    '检修车',
+    '整机侧移',
+    '装卸位',
+    '园区沙盘',
+    '混凝土',
+    '道口',
+    'GLB',
+  ],
+  modelAsset: { anchor: '#model-download', contents: '散热场坪、两座基础、机组、车位标线和主路接坡' },
+  related: [
+    { id: 'heat-rejection', reason: '核对两台室外机组的管线和机房归属' },
+    { id: 'tail-lift', reason: '检修车停稳后，检查展开尾板需要的车后空间' },
+  ],
+} satisfies DesignMeta

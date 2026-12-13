@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>散热场坪 · 碎金</title>
+    <meta
+      name="description"
+      content="从设备基础横移到检修车位，沿共用道口移至主路。对照两台室外机组的搬运路径和停车占位。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        >
+        <a href="#model-download">场坪模型 <span>↓</span></a>
+      </nav>
+      <header>
+        <h1>
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="20" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path id="fin" d="M22 17 Q14 12 19 6 Q27 4 33 10 Q27 11 25 18Z" />
+            <use href="#fin" transform="rotate(72 22 22)" />
+            <use href="#fin" transform="rotate(144 22 22)" />
+            <use href="#fin" transform="rotate(216 22 22)" />
+            <use href="#fin" transform="rotate(288 22 22)" />
+            <circle cx="22" cy="22" r="3.5" /></svg
+          >散热场坪 <i lang="en">Cooling Yard</i>
+        </h1>
+        <p>检修车停好后，哪台机组还能横移到通道？</p>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div id="scene"></div>
+            <svg id="overlay" aria-hidden="true">
+              <use href="#track" class="route-shadow" />
+              <path id="track" />
+              <path id="frame" />
+              <path id="van" />
+              <path id="leaders" />
+              <path id="gauge" />
+            </svg>
+            <div id="pins">
+              <button data-focus="one" aria-label="01 号冷凝器近景" hidden>01</button
+              ><button data-focus="two" aria-label="02 号干冷器近景" hidden>02</button
+              ><button data-focus="bay" aria-label="检修车位近景" hidden>P</button>
+            </div>
+            <span id="dot" hidden></span><span id="dimension" hidden></span>
+            <div class="views">
+              <button data-view="home">总览</button><button data-view="plan">俯视</button
+              ><button data-view="entry">道口</button><button id="anchor" hidden>地脚</button>
+            </div>
+            <div id="status" role="status">正在装配场坪…</div>
+          </div>
+          <figcaption>
+            <strong id="caption" tabindex="-1">场坪总览</strong
+            ><span class="help">拖动旋转 · 滚轮缩放 · Shift 拖动平移</span>
+            <div class="tools">
+              <button id="back" hidden>返回选项</button><button id="reset">归位</button
+              ><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button>
+            </div>
+          </figcaption>
+        </figure>
+        <aside>
+          <div class="tabs">
+            <button data-mode="park" aria-pressed="true">检修车倒入</button
+            ><button data-mode="move" aria-pressed="false">整机移出</button>
+          </div>
+          <div id="choose" hidden>
+            <div class="pair">
+              <button data-station="0">01 冷凝器</button><button data-station="1">02 干冷器</button>
+            </div>
+            <label class="occupied"><input id="occupied" type="checkbox" checked />检修车停在装卸位</label>
+          </div>
+          <div class="line">
+            <label for="travel">倒车行程</label><span><output for="travel">11.00</output> m</span>
+          </div>
+          <input type="range" id="travel" value="11000" min="0" max="11000" step="1" />
+          <div class="ends"><button>主路</button><button>道口</button><button>停妥</button></div>
+          <div id="readout">
+            <strong id="outcome" aria-live="polite"></strong>
+            <p id="note"></p>
+          </div>
+          <div id="index">
+            <button data-focus="one"><b>01</b>风冷冷凝器<small>南侧机位</small></button>
+            <button data-focus="two"><b>02</b>干式冷却器<small>北侧机位</small></button>
+            <button data-focus="bay"><b>P</b>检修车位<small>3.20 × 5.80 m</small></button>
+          </div>
+          <dl>
+            <div>
+              <dt>场坪宽 × 深</dt>
+              <dd>10.50 × 14.10 m</dd>
+            </div>
+            <div>
+              <dt>单座基础</dt>
+              <dd>3.90 × 2.90 m</dd>
+            </div>
+            <div>
+              <dt>道口净宽</dt>
+              <dd>6.80 m</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+      <section id="model-download">
+        <div>
+          <h2>散热场坪与两台机组</h2>
+          <p>米制 GLB，含独立基础、机组、标线、路缘、接坡和主路。检修车与搬运标注仅在页面中显示。</p>
+          <p>沿基础外廓核对平面占位，检修车含后视镜与收起的尾板。未模拟拆管、起吊、承载或人员作业。</p>
+        </div>
+        <a href="./cooling-yard.glb" download="cooling-yard.glb">下载场坪　↓</a>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
