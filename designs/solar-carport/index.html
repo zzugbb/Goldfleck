@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>光伏车棚 · 碎金</title>
+    <meta
+      name="description"
+      content="园区三车位单坡光伏车棚。查看棚顶阵列、钢梁、柱脚与排水，沿车位测量梁下净高。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        >
+        <a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg viewBox="0 0 60 48" aria-hidden="true">
+            <circle cx="40" cy="12" r="10" fill="#efa936" />
+            <path fill="currentColor" d="m3 20 44-5 10 18-47 6z" />
+            <path stroke="#fafaf7" stroke-width="1.6" d="m5 29 49-6M16 17l9 22m5-23 11 21" /></svg
+          >光伏车棚
+        </h1>
+        <i lang="en">Solar Carport</i>
+        <p>单排三车位 <span>/</span> 后置立柱 <span>/</span> 单坡悬挑</p>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div id="scene"></div>
+            <div class="views">
+              <button data-view="home" aria-pressed="true">园区鸟瞰</button>
+              <button data-view="under">棚下近景</button>
+              <button data-view="measure">停车净空</button>
+            </div>
+            <button id="roof" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 8 12 3 22 8 12 13Z M2 12 12 17 22 12M2 16 12 21 22 16" /></svg
+              ><span>隐藏棚顶</span>
+            </button>
+            <svg id="overlay" aria-hidden="true">
+              <path id="rule" />
+              <path id="ink" />
+            </svg>
+            <b id="value" hidden></b>
+            <div id="status" role="status">正在装配车棚…</div>
+          </div>
+          <figcaption>
+            <strong id="caption" tabindex="-1">停车区全景</strong
+            ><span>拖动旋转 · 滚轮缩放 · Shift 拖动平移</span>
+            <button id="back" hidden>返回选项</button>
+            <button id="reset">归位</button><button id="minus" aria-label="缩小">−</button
+            ><button id="plus" aria-label="放大">+</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <section id="profile">
+            <div>
+              <h2>梁下净高</h2>
+              <output for="station"></output>
+            </div>
+            <svg viewBox="0 0 320 130" aria-label="车棚侧视示意，左侧为柱，右侧为车道">
+              <path fill="#e4e9e8" d="M46 33 269 14V115H46Z" />
+              <g fill="none" stroke="currentColor">
+                <path d="M6 115H314M40 108V33H52V108M32 115V108H60V115M31 34.9 269 15.1V5.4L31 25.2Z" />
+                <path d="M26 19.4 270 0" stroke-width="2" />
+                <path d="M8 119H312M88 119l-5 6m17-6-5 6m17-6-5 6m17-6-5 6" opacity=".4" />
+                <path
+                  d="M62 109V96Q63 90 72 88L119 81 143 65Q149 61 160 61H202Q210 61 218 67L244 82 262 87Q265 89 265 103L263 109H242M209 109H117M84 109H62M131 82 150 67H177V82ZM183 67H204L229 82H183Z"
+                  opacity=".5"
+                />
+                <circle cx="101" cy="101" r="14" />
+                <circle cx="225" cy="101" r="14" />
+              </g>
+              <path id="tick" stroke="#c1770d" stroke-width="2" fill="none" />
+            </svg>
+            <label for="station">距车位后边线 <b id="offset"></b></label>
+            <input type="range" min="50" max="460" step="1" value="255" id="station" />
+            <div class="presets">
+              <button data-z="50">靠柱</button><button data-z="255">车位中段</button
+              ><button data-z="460">靠车道</button>
+            </div>
+          </section>
+          <div class="heading">
+            <h2>构件近看</h2>
+            <small>点选定位</small>
+          </div>
+          <div class="parts">
+            <button data-view="array">
+              <b>01</b><span>光伏组件<small>7 列 × 3 排 · 铝边框</small></span>
+            </button>
+            <button data-view="beam">
+              <b>02</b><span>梁柱连接<small>悬挑钢梁 · 柱顶板</small></span>
+            </button>
+            <button data-view="cable">
+              <b>03</b><span>背面走线<small>接线盒 · 汇线槽</small></span>
+            </button>
+            <button data-view="base">
+              <b>04</b><span>柱脚基础<small>底板 · 加劲肋 · 锚栓</small></span>
+            </button>
+            <button data-view="drain">
+              <b>05</b><span>低檐排水<small>集水天沟 · 落水管</small></span>
+            </button>
+          </div>
+        </aside>
+      </div>
+      <section id="model-download">
+        <div>
+          <h2>车棚模型</h2>
+          <p>米制 GLB，Y 轴向上。车辆、充电桩、车挡和地坪仅作摆位参照。</p>
+          <p>量线从地坪垂直到悬挑梁底，沿车位进深移动。尺寸用于样板比对，不作工程限高依据。</p>
+        </div>
+        <div class="downloads">
+          <a href="./solar-carport.glb" download="solar-carport.glb">三车位整棚</a>
+          <a href="./single-bay.glb" download="single-bay.glb">单车位棚跨</a>
+          <a href="./pv-module.glb" download="pv-module.glb">单片组件</a>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
