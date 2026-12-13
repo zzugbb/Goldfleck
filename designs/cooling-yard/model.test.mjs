@@ -357,3 +357,71 @@ test('散热场坪 · 四只单槽机脚的折弯厚度、落座与切线接缝'
     }
   }
 })
+
+test('散热场坪 · 周边和接坡路缘的砂浆均退进石材侧面，坡层端面错开', () => {
+  for (const id of ['EDGE_STONES', 'ENTRY']) {
+    const courses = node(id).children.filter((n) => n.name.startsWith('Course'))
+    assert.equal(courses.length, id === 'ENTRY' ? 4 : 3)
+    for (const course of courses) {
+      const bed = bounds(course.children.find((n) => n.name.startsWith('Mortar')))
+      const axis = bed.max.x - bed.min.x < 0.2 ? 'x' : 'z'
+      const kerbs = course.children.filter((n) => n.name.startsWith('Chamfered_kerb'))
+      assert.ok(kerbs.length)
+      for (const kerb of kerbs) {
+        const stone = bounds(kerb)
+        near(bed.min[axis] - stone.min[axis], 0.003)
+        near(stone.max[axis] - bed.max[axis], 0.003)
+        assert.ok(bed.max.y >= stone.min.y)
+      }
+    }
+  }
+  const entry = node('ENTRY')
+  const seal = bounds(entry.children.find((n) => n.name.startsWith('Backing')))
+  const ramp = entry.children.filter((n) => /^Ramp_\d/.test(n.name)).map(bounds)
+  assert.equal(ramp.length, 4)
+  assert.ok(seal.min.x > ramp[0].min.x && seal.max.x < ramp[3].max.x)
+  assert.ok(seal.min.z > gate.start && seal.max.z < gate.end)
+})
+
+test('散热场坪 · 干冷器四个折角连续落座，八处吊孔保留原中心和孔径', () => {
+  const parts = node('UNIT_02').children
+  const bends = parts.filter((n) => n.name.startsWith('Leg_heel_bend'))
+  const wings = parts.filter((n) => n.name.includes('wing_of_folded_leg'))
+  assert.equal(bends.length, 4)
+  assert.equal(wings.length, 8)
+  for (const bend of bends) {
+    const center = point(bend)
+    const sx = Math.sign(center.x - pad.x),
+      sz = Math.sign(center.z - stations[1])
+    const heelX = pad.x + sx * 1.0855,
+      heelZ = stations[1] + sz * 0.5225
+    near(center.x, heelX - sx * 0.006)
+    near(center.z, heelZ - sz * 0.006)
+    near(bounds(bend).min.y, pad.height + 0.005)
+    near(bounds(bend).max.y, pad.height + 0.544)
+    const direction = new Vector3(sx, 0, sz).normalize()
+    center.y = pad.height + 0.25
+    const inside = new Raycaster(center, direction).intersectObject(bend)[0]
+    const outside = new Raycaster(
+      center.clone().addScaledVector(direction, 0.01),
+      direction.clone().negate(),
+    ).intersectObject(bend)[0]
+    near(inside.distance, 0.002)
+    near(0.01 - outside.distance, 0.006)
+    for (const alongX of [true, false]) {
+      const origin = new Vector3(
+        heelX + sx * (alongX ? -0.054 : 0.02),
+        pad.height + 0.393,
+        heelZ + sz * (alongX ? 0.02 : -0.054),
+      )
+      const dir = alongX ? new Vector3(0, 0, -sz) : new Vector3(-sx, 0, 0)
+      const ray = new Raycaster(origin, dir, 0, 0.03)
+      for (const dy of [0, -0.0129, 0.0129, -0.0131, 0.0131]) {
+        ray.ray.origin.y = pad.height + 0.393 + dy
+        const hits = ray.intersectObjects(wings)
+        assert.equal(hits.length > 0, Math.abs(dy) > 0.013)
+        if (hits.length) near(hits[0].distance, 0.02)
+      }
+    }
+  }
+})

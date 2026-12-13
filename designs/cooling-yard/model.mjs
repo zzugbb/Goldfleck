@@ -15,7 +15,7 @@ import {
   Path,
   Shape,
 } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { createCondenser } from '../heat-rejection/condenser.ts'
 import { createModel } from '../dry-cooler/model.ts'
@@ -129,15 +129,15 @@ function condenserFrame({ root, anchors }) {
   const zinc = root.getObjectByName('Galvanized base rail').material
   for (const { x, z } of anchors) {
     const s = Math.sign(z)
-    box(root, 'Leg seat web', zinc, x, 0.497, s * 0.5275, 0.114, 0.079, 0.004, 0.001)
+    box(root, 'Leg seat web', zinc, x, 0.499, s * 0.5275, 0.106, 0.075, 0.004, 0.001)
     box(root, 'Leg seat flange', zinc, x, 0.459, s * 0.55, 0.114, 0.005, 0.049, 0.001)
     for (const k of sides) {
-      box(root, 'Leg seat return', zinc, x + k * 0.055, 0.497, s * 0.552, 0.004, 0.077, 0.052, 0.001)
+      box(root, 'Leg seat return', zinc, x + k * 0.055, 0.4985, s * 0.552, 0.004, 0.074, 0.052, 0.001)
     }
   }
   for (const s of sides) {
     box(root, 'Intake side rail', zinc, -0.09, 0.465, s * 0.522, 2.364, 0.006, 0.104, 0.001)
-    box(root, 'Intake side fold', zinc, -0.09, 0.479, s * 0.475, 2.364, 0.03, 0.004, 0.001)
+    box(root, 'Intake side fold', zinc, -0.09, 0.479, s * 0.475, 2.36, 0.03, 0.004, 0.001)
   }
   for (const x of [-1.264, 1.084]) box(root, 'Intake end rail', zinc, x, 0.509, 0, 0.023, 0.078, 0.961, 0.002)
   // Flat passages run across the fin bank. Batch the repeated section.
@@ -149,11 +149,11 @@ function condenserFrame({ root, anchors }) {
   for (const fan of root.children.filter((n) => n.name === 'Direct-drive EC fan')) {
     const motor = fan.children.find((n) => n.geometry?.type === 'CylinderGeometry' && n.position.y < 0)
     motor.name = 'EC motor'
-    box(fan, 'Motor support rail', zinc, 0, -0.071, 0, 0.061, 0.032, 1.156, 0.003)
+    box(fan, 'Motor support rail', zinc, 0, -0.071, 0, 0.061, 0.032, 1.14, 0.003)
     mesh(fan, 'Motor saddle', new CylinderGeometry(0.094, 0.094, 0.007, 40), steel, 0, -0.056, 0)
     for (const s of sides) {
       box(fan, 'Motor end bracket', zinc, 0, -0.071, s * 0.574, 0.101, 0.091, 0.008, 0.002)
-      mesh(fan, 'Motor fixing', new CylinderGeometry(0.006, 0.006, 0.005, 6), steel, 0, -0.051, s * 0.087)
+      mesh(fan, 'Motor fixing', new CylinderGeometry(0.0055, 0.0055, 0.005, 6), steel, 0, -0.05, s * 0.088)
     }
   }
 }
@@ -180,7 +180,11 @@ function foldedFoot(root, part) {
     shape.moveTo(-web, wall)
     shape.lineTo(start, wall)
     arc(shape, radius)
-    shape.lineTo(web, 0.532)
+    // Relieve the return at the bracket, leaving the outside wall intact.
+    shape.lineTo(web, 0.4565)
+    const relief = web - wall - 0.001
+    shape.lineTo(relief, 0.4565)
+    shape.lineTo(relief, 0.532)
     shape.lineTo(-web, 0.532)
     shape.closePath()
     part.geometry = across(shape, wall)
@@ -215,6 +219,75 @@ function foldedFoot(root, part) {
   }
 }
 
+// Terminate both 108 mm wings at the tangencies of a single formed corner.
+// Keep the free ends rounded and the lifting holes in the source coordinates.
+function dryLegCorners(root) {
+  const half = 0.054,
+    thickness = 0.004,
+    outer = 0.006
+  const bottom = 0.005,
+    top = 0.544,
+    height = (top - bottom) / 2
+  for (const wing of [...root.children]) {
+    const alongX = wing.name === 'Long wing of folded leg with lifting hole'
+    if (!alongX && wing.name !== 'Short wing of folded leg with lifting hole') continue
+    const { x, z } = wing.position
+    const sx = Math.sign(x),
+      sz = Math.sign(z)
+    // Local +X on the short wing points toward world -Z.
+    const towardCorner = alongX ? sx : -sz
+    const free = -towardCorner * half,
+      tangent = towardCorner * (half - outer)
+    const r = 0.005
+    const profile = new Shape()
+    profile.moveTo(tangent, -height)
+    profile.lineTo(free + towardCorner * r, -height)
+    profile.quadraticCurveTo(free, -height, free, -height + r)
+    profile.lineTo(free, height - r)
+    profile.quadraticCurveTo(free, height, free + towardCorner * r, height)
+    profile.lineTo(tangent, height)
+    profile.closePath()
+    const hole = new Path()
+    hole.absarc(0, 0.393 - wing.position.y, 0.013, 0, 2 * Math.PI, true)
+    profile.holes.push(hole)
+    wing.geometry = toCreasedNormals(
+      new ExtrudeGeometry(profile, { depth: thickness, bevelEnabled: false, curveSegments: 26 }),
+      Math.PI / 6,
+    )
+
+    if (!alongX) continue
+    const inner = outer - thickness
+    const section = [
+      [inner, bottom],
+      [outer, bottom],
+      [outer, top],
+      [inner, top],
+      [inner, bottom],
+    ]
+    const turn = new LatheGeometry(
+      section.map(([a, b]) => new Vector2(a, b)),
+      16,
+      Math.atan2(sx, sz) - Math.PI / 4,
+      Math.PI / 2,
+    )
+    // Continue the grain along the column at the same scale as the wings.
+    const { uv, position } = turn.attributes
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, tangent + (uv.getX(i) * outer * Math.PI) / 2, position.getY(i) - wing.position.y)
+    // The radial skins are cylindrical. Keep both rims flat, without
+    // interpolating the cap normals across the full height of the column.
+    mesh(
+      root,
+      'Leg heel bend',
+      toCreasedNormals(turn, Math.PI / 6),
+      wing.material,
+      x + sx * (half - outer),
+      0,
+      z + (sz > 0 ? thickness : 0) - sz * outer,
+    )
+  }
+}
+
 // The source equipment is shared with other works. Refine only the copies
 // exported for this site, keeping their factory hole centres and dimensions.
 function dressUnit(unit, dry) {
@@ -224,6 +297,7 @@ function dressUnit(unit, dry) {
       const p = n.position
       const side = Math.sign(p.z)
       foldedFoot(root, n)
+      if (n.name === 'Galvanized base rail') n.scale.x = 2.492 / 2.5
       if (!n.name && Math.abs(p.y - 0.503) < 0.00001 && Math.abs(Math.abs(p.z) - 0.5405) < 0.00001)
         p.z = side * (0.4995 + 0.035)
     }
@@ -231,7 +305,7 @@ function dressUnit(unit, dry) {
     // Close the two reveals between the existing cover, enclosure and bottom.
     const cabinet = root.getObjectByName('Weatherproof electrical cabinet')
     box(root, 'Cover weather seal', seal, 1.326, 0.642, -0.13, 0.007, 0.249, 0.85, 0.002)
-    box(root, 'Cabinet lower fold', cabinet.material, 1.243, 0.506, -0.13, 0.159, 0.025, 0.873, 0.003)
+    box(root, 'Cabinet lower fold', cabinet.material, 1.243, 0.506, -0.13, 0.159, 0.024, 0.873, 0.003)
     // The original pipe ends are open single surfaces. Retain their centres
     // and outside diameters and turn the walls back into the bores.
     for (const [name, { position, diameter }] of Object.entries(unit.ports)) {
@@ -328,6 +402,10 @@ function dressUnit(unit, dry) {
           box(root, 'Latch slot', seal, x + k * 0.193, 0.619, s * 0.5908, 0.008, 0.0015, 0.00035, 0.0001)
         }
   } else {
+    dryLegCorners(root)
+    root.traverse((n) => {
+      if (n.name === 'Motor support between end panel and divider') n.scale.y = 0.024 / 0.026
+    })
     // The apron is recessed one millimetre behind the upper door.
     for (const n of root.children) {
       const { x, y, z } = n.position
@@ -402,7 +480,7 @@ const pavement = group(root, 'PAVEMENT')
 const half = yard.width / 2,
   edge = yard.depth / 2
 box(pavement, 'Subbase', bed, 0, -0.255, 0, yard.width, 0.17, yard.depth, 0.009)
-box(pavement, 'Seal backing', seal, 0, -0.09, 0, yard.width - 0.012, 0.16, yard.depth - 0.012)
+box(pavement, 'Seal backing', seal, 0, -0.085, 0, yard.width - 0.012, 0.15, yard.depth - 0.012)
 const cols = 4,
   rows = 5,
   w = yard.width / cols,
@@ -430,7 +508,9 @@ function kerbs(g, x, z, length, rot, limit = false) {
   course.rotation.y = rot
   const count = Math.ceil(length / 0.95),
     pitch = length / count
-  box(course, 'Mortar', bed, 0, -0.177, 0, length, 0.326, 0.164, 0.008)
+  // Recess the bed 3 mm on each side. A flush bedding face flickers
+  // against the stone wherever the two courses overlap vertically.
+  box(course, 'Mortar', bed, 0, -0.177, 0, length, 0.326, 0.158, 0.006)
   for (let k = 0; k < count; k++) {
     const stone = box(
       course,
@@ -481,10 +561,11 @@ for (let i = 0; i < 4; i++) {
 }
 // Sloped bedding and a recessed, continuous joint seal below the ramp edges.
 for (const [name, mat, y, h] of [
-  ['Ramp bed', bed, -0.252, 0.176],
-  ['Backing', seal, -0.088, 0.163],
+  ['Ramp bed', bed, -0.255, 0.17],
+  ['Backing', seal, -0.084, 0.155],
 ]) {
-  const layer = box(throat, name, mat, gate.x, y, mid, gate.width, h, run, 0.002)
+  const inset = mat === seal ? 0.012 : 0
+  const layer = box(throat, name, mat, gate.x, y, mid, gate.width - inset, h, run - inset, 0.002)
   const p = layer.geometry.attributes.position
   for (let j = 0; j < p.count; j++) {
     if (name === 'Backing' || p.getY(j) > 0) p.setY(j, p.getY(j) + level(mid + p.getZ(j)))
@@ -673,7 +754,7 @@ function stencil(g, t, x, y, z, h, color) {
   }
   for (const c of bars[t]) {
     const [dx, dz] = grid[c]
-    stripe(g, x + dx * h, z + dz * h, (dx ? 0.104 : 0.409) * h, (dx ? 0.372 : 0.104) * h, color, y)
+    stripe(g, x + dx * h, z + dz * h, (dx ? 0.104 : 0.46) * h, (dx ? 0.344 : 0.104) * h, color, y)
   }
 }
 
