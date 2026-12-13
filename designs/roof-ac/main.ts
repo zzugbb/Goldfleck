@@ -183,9 +183,12 @@ async function start() {
     overlay.toggleAttribute('hidden', !show)
     value.hidden = !show
     if (!show) return
-    const y = plan
-      ? Math.min(h - 20, Math.max(a.y, b.y) + Math.max(66, w * 0.132))
-      : Math.max(100, Math.min(a.y, b.y) - h * 0.185)
+    // Switch sides before the dimension text would cover an endpoint.
+    const top = Math.min(a.y, b.y)
+    const bottom = Math.max(a.y, b.y)
+    const below = plan ? h - bottom >= 55 : top < 110
+    const offset = plan ? Math.max(66, w * 0.132) : h * 0.185
+    const y = below ? Math.min(h - 38, bottom + offset) : Math.max(100, top - offset)
     const path =
       [a, b].map((p) => 'M' + p.x + ' ' + p.y + 'V' + y + 'v-5v10').join('') + 'M' + a.x + ' ' + y + 'H' + b.x
     for (const name of ['ink', 'rule']) el(name).setAttribute('d', path)
@@ -195,7 +198,7 @@ async function start() {
     }
     value.textContent = free < 0 ? '重叠 ' + mm(-free) : free === 0 ? '相切' : '余 ' + mm(free)
     value.style.left = Math.max(68, Math.min(w - 68, (a.x + b.x) / 2)) + 'px'
-    value.style.top = y - 19 + 'px'
+    value.style.top = y + (below ? 19 : -19) + 'px'
   }
   function fit() {
     w = host.clientWidth

@@ -19,3 +19,12 @@ export function spacing(gap: number) {
   const baseFree = 2 * offset - bootReach - baseReach
   return { left: -offset, right: offset, free, baseFree, margin: free - limits.service }
 }
+
+// Edges and interior joints of the roof finish, in mm. Both runners and
+// all three boots stay on the level face of a panel as the units move.
+export const roofFinish = {
+  x: [-1700, -720, 720, 2060],
+  z: [-845, -360, 360, 845],
+  joint: 3,
+  bevel: 2,
+}

@@ -93,7 +93,8 @@ function sleeve(g, m, x, y, z, profile) {
 function batch(g) {
   const parts = new Map()
   for (const child of g.children.slice()) {
-    if (!child.isMesh) continue
+    // A shared screw head keeps its own transform at each fixing.
+    if (!child.isMesh || child.geometry === screwHead) continue
     const m = child.material
     child.updateMatrix()
     const geo = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry
@@ -136,12 +137,34 @@ function rect(w, d) {
     b = d / 2
   return new Shape().moveTo(-a, -b).lineTo(-a, b).lineTo(a, b).lineTo(a, -b).closePath()
 }
+// A recessed drive with a floor behind the opening. Keep the bevel
+// separate from the washer so both remain visible at grazing angles.
+function fastenerHead() {
+  const head = new Shape()
+  for (let i = 0; i < 6; i++) {
+    const a = i * pi / 3
+    head[i ? 'lineTo' : 'moveTo'](3.65 * Math.cos(a), 3.65 * Math.sin(a))
+  }
+  head.closePath()
+  const r = 0.68, length = 2.45
+  const recess = new Path().moveTo(r, -r)
+    .lineTo(length, -r).lineTo(length, r).lineTo(r, r)
+    .lineTo(r, length).lineTo(-r, length).lineTo(-r, r)
+    .lineTo(-length, r).lineTo(-length, -r).lineTo(-r, -r)
+    .lineTo(-r, -length).lineTo(r, -length).closePath()
+  head.holes.push(recess)
+  return new ExtrudeGeometry(head, {
+    depth: 1.6, bevelSegments: 1, bevelSize: 0.22, bevelThickness: 0.22,
+  })
+}
+const screwHead = fastenerHead()
 function screw(g, x, y, z, axis = 'z', sign = 1) {
   const face = axis === 'z'
   const at = (h) => (face ? [x, y, z + h * sign] : [x + h * sign, y, z])
-  cyl(g, zinc, ...at(0.55), 5, 1.1, axis, 20)
-  cyl(g, zinc, ...at(2), 3.9, 2.1, axis, 6)
-  for (const width of [1, 5]) box(g, dark, ...at(3.08), face ? width : 0.16, 6 - width, face ? 0.16 : width)
+  cyl(g, drain, ...at(0.55), 5, 1.1, axis, 24)
+  cyl(g, dark, ...at(1.4), 2.75, 0.6, axis, 16)
+  const head = add(g, zinc, screwHead, ...at(1.32))
+  head.rotation.y = face ? (sign < 0 ? pi : 0) : sign * pi / 2
 }
 const { fanX: fx, fanY: fy } = body
 function rotor(g) {
@@ -227,10 +250,18 @@ function front(root) {
   const grille = group('GUARD', g)
   rotor(g)
   // Welded vertical wires terminate inside the rails, clear of the four fixing ears.
-  for (let i = -23; i <= 23; i++)
-    cyl(grille, wire, fx + i * 9.6, fy, 155.1, 1.45, 495, 'y', 8)
+  for (let i = -25; i <= 25; i++) {
+    const x = fx + i * 9.6
+    const short = Math.abs(i) > 22
+    cyl(grille, wire, x, fy, 154.5, 1.45, short ? 414 : 495, 'y', 8)
+    if (short) {
+      // Turn the ends in behind the face of each mounting ear.
+      for (const k of sides)
+        cyl(grille, wire, x, fy + k * 212, 153, 1.45, 11, 'y', 8).rotation.x = -k * Math.atan(0.3)
+    }
+  }
   for (const s of sides) {
-    cyl(grille, wire, fx, fy + s * 165, 151.9, 2, 495, 'x', 10)
+    cyl(grille, wire, fx, fy + s * 165, 151.3, 2, 495, 'x', 10)
     box(grille, wire, fx + s * 248, fy, 149, 8, 498, 14, 3)
     box(grille, wire, fx, fy + s * 248, 149, 493, 8, 14, 3)
     for (const k of sides) {
@@ -239,7 +270,6 @@ function front(root) {
       cyl(grille, lip, x, y, 155.5, 9, 1, 'z', 24)
       screw(grille, x, y, 156)
     }
-    cyl(grille, wire, fx + s * 235, fy, 155, 1.45, 430, 'y', 8)
   }
   batch(grille)
   for (let i = 0; i < 4; i++) {

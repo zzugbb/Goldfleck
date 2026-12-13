@@ -9,6 +9,7 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three'
+import { mount, roofFinish } from './layout.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 function concrete() {
@@ -29,7 +30,6 @@ function concrete() {
   const map = new CanvasTexture(tile)
   map.colorSpace = SRGBColorSpace
   map.wrapS = map.wrapT = RepeatWrapping
-  map.repeat.set(1.5, 1)
   return map
 }
 export function roof() {
@@ -49,15 +49,32 @@ export function roof() {
     r = 0,
   ) {
     const o = new Mesh(r ? new RoundedBoxGeometry(w, h, d, 2, r) : new BoxGeometry(w, h, d), m)
+    if (m === topping) {
+      // Keep the same grain scale across different panel widths.
+      const { uv, position, normal } = o.geometry.attributes
+      for (let i = 0; i < uv.count; i++) {
+        const side = Math.abs(normal.getX(i)) > 0.5
+        const flat = Math.abs(normal.getY(i)) > 0.5
+        uv.setXY(i,
+          (side ? position.getZ(i) + z : position.getX(i) + x) / 0.55,
+          (flat ? position.getZ(i) + z : position.getY(i) + y) / 0.55,
+        )
+      }
+    }
     o.position.set(x, y, z)
     if (y > 0) o.name = 'Parapet'
     g.add(o)
   }
   slab(seam, 0.18, -0.075, 0, 3.76, 0.093, 1.69, 0.007)
-  for (let i = 0; i < 4; i++)
-    for (const k of [-1, 1]) {
-      slab(topping, 0.18 + (i - 1.5) * 0.94, -0.015, k * 0.423, 0.937, 0.03, 0.844, 0.002)
-    }
+  const { x, z, joint, bevel } = roofFinish
+  for (let i = 1; i < x.length; i++)
+    for (let j = 1; j < z.length; j++)
+      slab(
+        topping,
+        (x[i] + x[i - 1]) / 2000, -0.015, (z[j] + z[j - 1]) / 2000,
+        (x[i] - x[i - 1] - joint) / 1000, 0.03, (z[j] - z[j - 1] - joint) / 1000,
+        bevel / 1000,
+      )
   slab(topping, 0.18, 0.105, -0.785, 3.76, 0.22, 0.122, 0.003)
   slab(trim, 0.18, 0.216, -0.785, 3.776, 0.016, 0.147, 0.004)
   slab(seam, 0.18, 0.038, -0.72, 3.76, 0.08, 0.011)
@@ -85,10 +102,10 @@ export function contact() {
     transparent: true,
     depthWrite: false,
   })
-  for (const x of [-0.25, 0.25]) {
+  for (const sign of [-1, 1]) {
     const m = new Mesh(new PlaneGeometry(0.23, 0.76), material)
     m.rotation.x = -Math.PI / 2
-    m.position.set(x, 0.0004, 0)
+    m.position.set(sign * mount.halfPitch / 1000, 0.0004, 0)
     g.add(m)
   }
   return g

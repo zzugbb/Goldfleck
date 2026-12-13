@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { measurementY, limits, spacing, reach, mount, portZ } from './layout.ts'
+import { measurementY, limits, spacing, reach, mount, portZ, roofFinish } from './layout.ts'
 globalThis.self = globalThis
 const loader = new GLTFLoader()
 loader.register(() => ({ name: 'NoImages', loadTexture: () => Promise.resolve(new Texture()) }))
@@ -259,4 +259,52 @@ test('屋面空调 · 双机液管和气管从阀口贯通弯头至屋面，保�
       section(x, 10, surface(boot, 'Lagging'))
     }
   }
+})
+
+test('屋面空调 · 四角护网收在固定耳背后，螺钉十字槽有深度', () => {
+  const guard = unit.getObjectByName('GUARD')
+  const wire = surface(guard, 'Enamel wire')
+  const front = (node, x, y) => axis(node, [x, y, 180], [0, 0, -1]).point.z * 1000
+  const heads = new Set()
+  for (const s of sides) for (const k of sides) {
+    const x = -97.5 + s * 231, y = 365 + k * 231
+    for (const i of [23, 24, 25]) {
+      const u = -97.5 + s * i * 9.6
+      near(front(wire, u, 365 + k * 200), 155.95)
+      near(front(wire, u, y), 155.5)
+    }
+    near(front(guard, x, y), 157.7)
+    const rim = axis(guard, [x + 1.5, y + 1.5, 180], [0, 0, -1])
+    near(rim.point.z * 1000, 159.14)
+    heads.add(rim.object.geometry)
+  }
+  assert.equal(heads.size, 1)
+})
+
+test('屋面空调 · 全程两台机的底垫及套管裙边不跨板缝和倒角', () => {
+  const { x, z, joint, bevel } = roofFinish
+  function clearance(edges, lo, hi) {
+    const i = edges.findIndex((v, j) => v <= lo && edges[j + 1] >= hi)
+    assert.ok(i >= 0, '跨缝或越界 ' + [lo, hi])
+    return Math.min(lo - edges[i], edges[i + 1] - hi) - joint / 2 - bevel
+  }
+  let min = Infinity
+  for (const station of [left, right]) {
+    const bounds = []
+    station.traverse((n) => {
+      if (n.name.startsWith('RAIL')) bounds.push(box(surface(n, 'Gasket')))
+      if (n.name.startsWith('FLASHING')) bounds.push(box(surface(n, 'Boot')))
+    })
+    assert.equal(bounds.length, 5)
+    for (let gap = limits.min; gap <= limits.max; gap++) {
+      const pos = spacing(gap)
+      const dx = (station === left ? pos.left : pos.right) - station.position.x * 1000
+      for (const b of bounds)
+        min = Math.min(min,
+          clearance(x, b.min.x * 1000 + dx, b.max.x * 1000 + dx),
+          clearance(z, b.min.z * 1000, b.max.z * 1000),
+        )
+    }
+  }
+  near(min, 34)
 })
