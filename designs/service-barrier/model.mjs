@@ -12,6 +12,7 @@ import {
   MeshStandardMaterial,
   Path,
   Shape,
+  ShapeGeometry,
   Vector3,
   Vector2,
   TorusGeometry,
@@ -21,7 +22,7 @@ import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/u
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { packGlb, readGlb, writeGlb } from '../../scripts/pack-glb.mjs'
 import { compressGeometry, unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { bays, link, rig, offset, lower } from './layout.ts'
+import { bays, link, rig, offset, lower, wheelRadius } from './layout.ts'
 
 const root = new Group()
 root.name = 'SERVICE_BARRIER'
@@ -115,12 +116,10 @@ function box(m, x, y, z, w, h, d, r = 0, rz = 0) {
   add(m, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new BoxGeometry(w, h, d), x, y, z, 0, 0, rz)
 }
 function disc(m, x, y, z, r, h, count = 36, vertical = false) {
-  let g = new CylinderGeometry(r, r, h, count)
   if (count === 6) {
-    g = g.toNonIndexed()
-    g.computeVertexNormals()
-  }
-  add(m, g, x, y, z, vertical ? 0 : pi / 2)
+    const bevel = Math.min(0.31, h * 0.18)
+    add(m, cut(hexagon(r - bevel), h, bevel), x, y, z, vertical ? -pi / 2 : 0)
+  } else add(m, new CylinderGeometry(r, r, h, count), x, y, z, vertical ? 0 : pi / 2)
 }
 function lathe(m, x, y, z, points, segments = 56) {
   const g = new LatheGeometry(
@@ -186,13 +185,17 @@ function washer(mat, x, y, z, outer, inner, depth, segments = 32) {
     segments,
   )
 }
-function nut(mat, x, y, z, r, t, bore) {
+function hexagon(r) {
   const hex = new Shape()
   for (let i = 0; i < 6; i++) {
     const a = (i * pi) / 3
-    hex[i ? 'lineTo' : 'moveTo']((r - 0.32) * Math.cos(a), (r - 0.32) * Math.sin(a))
+    hex[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a))
   }
   hex.closePath()
+  return hex
+}
+function nut(mat, x, y, z, r, t, bore) {
+  const hex = hexagon(r - 0.32)
   hole(hex, 0, 0, bore + 0.32)
   add(mat, cut(hex, t, 0.3, 10), x, y, z)
 }
@@ -295,14 +298,58 @@ function clevis(y) {
     )
   }
 }
-function makeCollar() {
+// Drill the rectangular flats without changing the rolled corners. Match the
+// actual bevel tangencies of the extrusion, including both inside faces.
+function drilled(mat, geometry, y, planes, centerY) {
+  const p = geometry.attributes.position
+  const faces = new Map(planes.map((z) => [z, []]))
+  const keep = []
+  for (let i = 0; i < p.count; i += 3) {
+    const vertices = [i, i + 1, i + 2]
+    const face = planes.find((z) => vertices.every((v) => Math.abs(p.getZ(v) - z) < 0.0001))
+    if (face === undefined) keep.push(...vertices)
+    else faces.get(face).push(...vertices)
+  }
+  geometry.setIndex(keep)
+  const radius = 3.52
+  planes.forEach((z, i) => {
+    const vertices = faces.get(z)
+    if (vertices.length !== 6) throw Error('固定孔未落在平直面')
+    const halfWidth = Math.max(...vertices.map((v) => p.getX(v)))
+    const halfHeight = Math.max(...vertices.map((v) => p.getY(v)))
+    const face = new Shape()
+    face.moveTo(-halfWidth, -halfHeight)
+    face.lineTo(halfWidth, -halfHeight)
+    face.lineTo(halfWidth, halfHeight)
+    face.lineTo(-halfWidth, halfHeight)
+    face.closePath()
+    hole(face, 0, centerY - y, radius)
+    add(mat, new ShapeGeometry(face, 20), 0, y, z, 0, i % 2 ? 0 : pi)
+    if (i % 2)
+      lathe(
+        mat,
+        0,
+        centerY,
+        0,
+        [
+          [radius, z],
+          [radius, planes[i - 1]],
+        ],
+        40,
+      )
+  })
+  add(mat, geometry, 0, y, 0)
+}
+function collarBody() {
   const section = rectangle(40, 40, 2.2)
   section.holes.push(rectangle(34, 34, 1.9))
-  add(zinc, cut(section, 36, 0.45, 6), 0, 0, 0, pi / 2)
-  clevis(0)
-  return assembly()
+  return cut(section, 36, 0.45, 6).rotateX(pi / 2)
 }
-const collar = makeCollar()
+clevis(0)
+const ears = assembly()
+add(zinc, collarBody())
+const collar = assembly()
+collar.add(ears.clone())
 // Both guide lips share the same open liner and seal.
 const lip = rectangle(36.4, 36.4, 2.3)
 lip.holes.push(rectangle(32.7, 32.7, 2.12))
@@ -315,18 +362,37 @@ const slide = new Group()
 const bottom = guide.clone()
 bottom.rotation.x = pi
 slide.add(collar.clone(), guide, bottom)
-box(red, 0, 574, 0, 32, 900, 32, 2)
+drilled(red, new RoundedBoxGeometry(32, 900, 32, 2, 2), 574, [-16, 16], lower)
 box(rubber, 0, 1024, 0, 35, 5, 35, 1.3)
 box(plastic, 0, 1027.5, 0, 34, 5, 34, 2)
-for (const s of sides) {
-  washer(zinc, 0, lower, s * 21.15, 7, 3.34, 1.4)
-  disc(dark, 0, lower, s * 20.6, 3.25, 3)
-  nut(chrome, 0, lower, s * 23.65, 5.75, 3.6, 3.26)
-  disc(zinc, 0, lower, s * 23.9, 3.24, 4.2)
-}
+drilled(zinc, collarBody(), lower, [-20.45, -16.55, 16.55, 20.45], lower)
 const post = assembly()
-collar.position.y = lower / 1000
-post.add(collar)
+ears.position.y = lower / 1000
+post.add(ears)
+// Through bolt, head on the front and a locking nut with a short exposed tail.
+for (const s of sides) washer(zinc, 0, 0, s * 21.15, 7, 3.34, 1.4)
+disc(dark, 0, 0, -2.24, 3.17, 48.6)
+disc(chrome, 0, 0, 23.68, 5.7, 3.72, 6)
+nut(zinc, 0, 0, -23.7, 5.9, 3.7, 3.26)
+washer(dark, 0, 0, -25.82, 4, 3.23, 0.54)
+lathe(
+  chrome,
+  0,
+  0,
+  0,
+  [
+    [0, -27.3],
+    [2.76, -27.3],
+    [3.14, -26.92],
+    [3.14, -26.51],
+    [0, -26.51],
+  ],
+  32,
+)
+const fastener = assembly()
+fastener.name = 'LOWER_BOLT'
+fastener.position.y = lower / 1000
+post.add(fastener)
 add(film, cut(rectangle(25.9, 95.9, 1.8), 0.24, 0.05, 5), 0, 0, 16.12)
 const patch = assembly()
 for (const y of [325, 525, 701])
@@ -407,36 +473,53 @@ function rollingAssembly() {
       disc(chrome, 6, 30, -25.4, 3.76, 1.12)
     }
     washer(plastic, 6, 30, face * 13.8, 8.7, 4.06, 2.6)
-    add(chrome, new TorusGeometry(17, 0.45, 6, 44), 6, 30, face * 11.6)
   }
   disc(dark, 6, 30, -2.5, 4, 45)
-  disc(plastic, 6, 30, 0, 20, 23)
-  for (const face of sides) {
-    disc(dark, 6, 30, face * 11.6, 14, 0.5)
-    for (let j = 0; j < 8; j++) {
-      const a = (j * pi) / 4
-      box(plastic, 6 + 11 * Math.cos(a), 30 + 11 * Math.sin(a), 12 * face, 6, 1.6, 1.8, 0.6, a)
-    }
-  }
-  lathe(rubber, 6, 30, 0, [
-    [19, -11],
-    [27, -11],
-    [29, -10.4],
-    [30, -8],
-    [30, -6],
-    [29.45, -5.5],
-    [30, -5],
-    [30, 5],
-    [29.45, 5.5],
-    [30, 6],
-    [30, 8],
-    [29, 10.4],
-    [27, 11],
-    [19, 11],
-    [19, -11],
-  ])
   const unit = assembly()
   unit.add(mount.clone())
+  // Keep the axle, fork and brake stationary. Only the wheel turns about Z.
+  const r = wheelRadius
+  washer(plastic, 0, 0, 0, 19, 4.1, 23, 56)
+  for (const face of sides) {
+    add(chrome, new TorusGeometry(17, 0.45, 6, 44), 0, 0, face * 11.6)
+    washer(dark, 0, 0, face * 11.73, 14, 4.1, 0.5)
+    washer(plastic, 0, 0, face * 12.23, 8.75, 4.1, 0.54)
+    for (let j = 0; j < 8; j++) {
+      const a = (j * pi) / 4
+      box(plastic, 11.3 * Math.cos(a), 11.3 * Math.sin(a), 12 * face, 5.6, 1.6, 1.8, 0.6, a)
+    }
+  }
+  // 128 segments bound the change in contact height during rolling to 0.01 mm.
+  lathe(
+    rubber,
+    0,
+    0,
+    0,
+    [
+      [19, -11],
+      [26.4, -11],
+      [28.5, -10.65],
+      [29.6, -9.6],
+      [r, -8],
+      [r, -6],
+      [29.45, -5.5],
+      [r, -5],
+      [r, 5],
+      [29.45, 5.5],
+      [r, 6],
+      [r, 8],
+      [29.6, 9.6],
+      [28.5, 10.65],
+      [26.4, 11],
+      [19, 11],
+      [19, -11],
+    ],
+    128,
+  )
+  const wheel = assembly()
+  wheel.name = 'WHEEL'
+  wheel.position.set(0.006, r / 1000, 0)
+  unit.add(wheel)
   return unit
 }
 const rolling = rollingAssembly()

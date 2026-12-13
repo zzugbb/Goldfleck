@@ -4,6 +4,7 @@ import type { Object3D } from 'three'
 export const bays = 5
 export const link = 820
 export const lower = 180
+export const wheelRadius = 30
 export const foot = 460
 export const curb = 2700
 export const endInset = 40
@@ -19,6 +20,14 @@ export function travel(width: number) {
 // Capture references once. GLTFLoader may rename the shared mesh primitives.
 export function rig(root: Object3D) {
   const nodes = new Map(root.children.map((node) => [node.name, node]))
+  // Reused GLB nodes can acquire numeric suffixes during import.
+  const wheels = [-1, 1].map((side) => {
+    const rims: Object3D[] = []
+    nodes.get(side === -1 ? 'BASE_L' : 'BASE_R')!.traverse((node) => {
+      if (/^WHEEL(?:_\d+)?$/.test(node.name)) rims.push(node)
+    })
+    return { side, rims }
+  })
   function place(name: string, x: number, y: number, z = 0, rotation = 0) {
     const part = nodes.get(name)
     if (!part) throw new Error('缺少围挡构件 ' + name)
@@ -27,7 +36,10 @@ export function rig(root: Object3D) {
   }
   return (width: number) => {
     const { post, pitch, rise, angle } = travel(width)
-    for (const side of [-1, 1]) {
+    for (const { side, rims } of wheels) {
+      // Signed longitudinal travel from the exported, fully extended pose.
+      const roll = (side * (3000 - width)) / (2 * wheelRadius)
+      for (const rim of rims) rim.rotation.z = roll
       const suffix = side === -1 ? '_L' : '_R'
       place('POST' + suffix, side * post, 0)
       place('BASE' + suffix, side * post, 0)

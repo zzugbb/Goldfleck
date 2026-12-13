@@ -6,6 +6,16 @@ import {
   Object3D,
   CanvasTexture,
   CylinderGeometry,
+  InstancedMesh,
+  Matrix4,
+  Path,
+  Vector3,
+  TubeGeometry,
+  CatmullRomCurve3,
+  DataTexture,
+  RepeatWrapping,
+  LinearMipMapLinearFilter,
+  LinearFilter,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -39,10 +49,39 @@ function paving() {
   return texture
 }
 
+// A seamless, fine cast finish also keeps the perimeter rings distinct under
+// the overhead light. Generate it locally, independently of the paving map.
+function castSurface() {
+  const size = 128
+  const data = new Uint8Array(size * size * 4)
+  let seed = 230
+  for (let i = 0; i < data.length; i += 4) {
+    seed = (seed * 16807) % 2147483647
+    const shade = 200 + (seed % 56)
+    data.set([shade, shade, shade, 255], i)
+  }
+  const map = new DataTexture(data, size, size)
+  map.wrapS = map.wrapT = RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = LinearMipMapLinearFilter
+  map.magFilter = LinearFilter
+  map.repeat.set(5, 5)
+  map.needsUpdate = true
+  return map
+}
+
 export function yard(single: Object3D, pavement: CanvasTexture | null = paving()) {
   const group = new Group()
-  const iron = new MeshStandardMaterial({ color: 0x434745, metalness: 0.54, roughness: 0.72 })
-  const rim = new MeshStandardMaterial({ color: 0x636560, metalness: 0.52, roughness: 0.6 })
+  const casting = castSurface()
+  const iron = new MeshStandardMaterial({
+    color: 0x565956,
+    metalness: 0.57,
+    roughness: 0.68,
+    map: casting,
+    bumpMap: casting,
+    bumpScale: 0.00042,
+  })
+  const rim = new MeshStandardMaterial({ color: 0x737673, metalness: 0.62, roughness: 0.56, map: casting })
   const concrete = new MeshStandardMaterial({ color: 0xddd8ca })
   const yellow = new MeshStandardMaterial({ color: 0xf5bd48 })
   const tape = new MeshStandardMaterial({ color: 0xd42b20 })
@@ -82,16 +121,52 @@ export function yard(single: Object3D, pavement: CanvasTexture | null = paving()
     stone.name = 'CURB_' + i
     put(group, new BoxGeometry(0.68, 0.002, 0.054), yellow, i - 2.5, 0.001, 2.58)
   }
-  put(group, new CylinderGeometry(0.47, 0.47, 0.006, 96), iron, 0, 0.003, 0)
-  for (const r of [0.446, 0.392, 0.36, 0.11]) {
-    put(group, new TorusGeometry(r, 0.008, 8, 96), rim, 0, 0.006, 0).rotation.x = Math.PI / 2
+  // Closed cover: outer seating ring, dark clearance joint and two recessed
+  // lifting pockets. Both cut-outs look down at the same backing surface.
+  const recess = new MeshStandardMaterial({ color: 0x171a19, roughness: 0.91 })
+  put(group, new CylinderGeometry(0.468, 0.47, 0.002, 128), recess, 0, 0.001, 0)
+  const frame = new Shape()
+  frame.absarc(0, 0, 0.467, 0, Math.PI * 2, false)
+  const center = new Path()
+  center.absarc(0, 0, 0.425, 0, Math.PI * 2, true)
+  frame.holes.push(center)
+  const cover = new Shape()
+  cover.absarc(0, 0, 0.414, 0, Math.PI * 2, false)
+  for (const x of [-0.303, 0.303]) {
+    const slot = new Path()
+    slot.absarc(x, 0.031, 0.015, 0, Math.PI, false)
+    slot.absarc(x, -0.031, 0.015, Math.PI, 2 * Math.PI, false)
+    slot.closePath()
+    cover.holes.push(slot)
   }
-  const tread = new BoxGeometry(0.023, 0.005, 0.042)
-  for (let i = -4; i <= 4; i++)
-    for (let j = -4; j <= 4; j++) {
-      if (Math.hypot(i, j) < 2 || Math.hypot(i, j) > 4.8) continue
-      put(group, tread, rim, i * 0.069, 0.008, j * 0.069).rotation.y = (i + j) % 2 ? -0.7 : 0.7
+  for (const shape of [cover, frame]) {
+    const g = new ExtrudeGeometry(shape, {
+      depth: 0.0045,
+      bevelThickness: 0.0014,
+      bevelSize: 0.0014,
+      bevelSegments: 2,
+      curveSegments: 64,
+    })
+    put(group, g, iron, 0, 0.00335, 0).rotation.x = -Math.PI / 2
+  }
+  for (const r of [0.45, 0.398, 0.37, 0.093]) {
+    put(group, new TorusGeometry(r, 0.0042, 8, 128), rim, 0, 0.009, 0).rotation.x = Math.PI / 2
+  }
+  // The rounded casting ribs all use the same geometry.
+  const ribs = []
+  for (let i = -5; i <= 5; i++)
+    for (let j = -5; j <= 5; j++) {
+      const x = i * 0.06,
+        z = j * 0.06,
+        r = Math.hypot(x, z)
+      if (r < 0.122 || r > 0.341 || (Math.abs(x) > 0.267 && Math.abs(z) < 0.09)) continue
+      ribs.push(new Matrix4().makeRotationY((i + j) % 2 ? -0.7 : 0.7).setPosition(x, 0.0104, z))
     }
+  const tread = new InstancedMesh(new RoundedBoxGeometry(0.016, 0.005, 0.043, 1, 0.0022), rim, ribs.length)
+  ribs.forEach((matrix, i) => tread.setMatrixAt(i, matrix))
+  tread.receiveShadow = true
+  group.add(tread)
+
   // A return length runs on the inside face of each pair of posts. Keep the
   // loops hollow, including at the two square ends where the webbing turns.
   const gap = setback / 1000
@@ -111,23 +186,56 @@ export function yard(single: Object3D, pavement: CanvasTexture | null = paving()
   const strap = new ExtrudeGeometry(profile, { depth: 0.054, bevelEnabled: false, curveSegments: 5 })
   strap.translate(0, 0, -0.027).rotateX(Math.PI / 2)
   const strapPair = new Group()
-  const clasp = new MeshStandardMaterial({ color: 0x484949, metalness: 0.58, roughness: 0.36 })
+  const clasp = new MeshStandardMaterial({ color: 0x505657, metalness: 0.75, roughness: 0.35 })
+  // One bent-wire frame, with the free end folded over the middle bar.
+  const wirePath = [
+    [0, -0.03, 0.009],
+    [0, -0.03, -0.009],
+    [0, -0.028, -0.012],
+    [0, -0.025, -0.012],
+    [0, 0.025, -0.012],
+    [0, 0.028, -0.012],
+    [0, 0.03, -0.009],
+    [0, 0.03, 0.009],
+    [0, 0.028, 0.012],
+    [0, 0.025, 0.012],
+    [0, -0.025, 0.012],
+    [0, -0.028, 0.012],
+  ].map(([x, y, z]) => new Vector3(x, y, z))
+  const buckle = new TubeGeometry(
+    new CatmullRomCurve3(wirePath, true, 'catmullrom', 0.08),
+    64,
+    0.00185,
+    10,
+    true,
+  )
+  const fold = new Shape()
+  fold.moveTo(0.01755, -0.043)
+  fold.lineTo(0.0226, -0.037)
+  fold.quadraticCurveTo(0.0245, -0.034, 0.0226, -0.031)
+  fold.lineTo(0.01755, -0.025)
+  fold.lineTo(0.01755, -0.0275)
+  fold.lineTo(0.0214, -0.032)
+  fold.quadraticCurveTo(0.0226, -0.034, 0.0214, -0.036)
+  fold.lineTo(0.01755, -0.0405)
+  fold.closePath()
+  const flap = new ExtrudeGeometry(fold, { depth: 0.052, bevelEnabled: false, curveSegments: 8 })
+  flap.translate(0, 0, -0.026).rotateX(Math.PI / 2)
+  const bar = new CylinderGeometry(0.0018, 0.0018, 0.06, 20)
   const stripe = new BoxGeometry(0.00024, 0.048, 0.035)
   const stripePoints = stripe.attributes.position
   for (let i = 0; i < stripePoints.count; i++) {
     stripePoints.setZ(i, stripePoints.getZ(i) + stripePoints.getY(i) * 0.43)
   }
+  stripe.computeVertexNormals()
   for (const y of [0.416, 0.62]) {
     put(strapPair, strap, tape, 0, y, -gap / 2).castShadow = true
     for (const k of [-1, 1]) {
       for (const z of [-0.077, -0.149, -0.221]) put(strapPair, stripe, white, 0.0178 * k, y, z)
     }
-    for (const z of [-0.027, -0.041]) {
-      put(strapPair, new RoundedBoxGeometry(0.004, 0.06, 0.004, 1, 0.001), clasp, 0.019, y, z)
-    }
-    for (const dy of [-0.028, 0.028])
-      put(strapPair, new RoundedBoxGeometry(0.004, 0.004, 0.017, 1, 0.001), clasp, 0.019, y + dy, -0.034)
-    put(strapPair, new BoxGeometry(0.002, 0.05, 0.011), tape, 0.02, y, -0.034)
+    put(strapPair, buckle, clasp, 0.0195, y, -0.034)
+    put(strapPair, bar, clasp, 0.0197, y, -0.034)
+    put(strapPair, flap, tape, 0, y, 0)
   }
   const corners = Array.from({ length: 4 }, (_, i) => {
     const corner = new Group()

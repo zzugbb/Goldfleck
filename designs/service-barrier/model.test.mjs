@@ -250,3 +250,53 @@ test('检修围挡 · 三个标注沿总览视线命中左上夹耳轴、中央�
     }
   }
 })
+
+test('检修围挡 · 两端下轴螺栓穿过固定套和立柱的同心孔', () => {
+  for (const side of ['L', 'R']) {
+    const post = detached(part('POST_' + side))
+    const bolt = post.children.find((node) => node.name.startsWith('LOWER_BOLT'))
+    near(bolt.position.y * 1000, 180)
+    post.remove(bolt)
+    for (const sign of [-1, 1]) {
+      for (const x of [0, 3.17]) assert.equal(hits(post, [x, 180, 40 * sign], [0, 0, -sign]).length, 0)
+      for (const z of [-18, 0, 18]) near(hits(post, [0, 180, z], [sign, 0, 0])[0].distance * 1000, 3.52)
+      near(hits(post, [5, 180, 40 * sign], [0, 0, -sign])[0].distance * 1000, 19.55)
+    }
+    bolt.updateMatrixWorld(true)
+    for (const z of [-20, 0, 20]) near(hits(bolt, [10, 180, z], [-1, 0, 0])[0].distance * 1000, 6.83)
+  }
+})
+
+test('检修围挡 · 四轮各自按支脚行程滚动，271 档胎面均贴地', () => {
+  const wheels = []
+  model.traverse((node) => {
+    if (node.name.startsWith('WHEEL')) wheels.push(node)
+  })
+  assert.equal(wheels.length, 4)
+  stretch(3000)
+  const start = wheels.map((w) => w.getWorldPosition(new Vector3()))
+  for (let width = 3000; width >= 300; width -= 10) {
+    stretch(width)
+    model.updateMatrixWorld(true)
+    wheels.forEach((wheel, i) => {
+      const hub = wheel.getWorldPosition(new Vector3())
+      near((hub.x - start[i].x) * 1000 + wheel.rotation.z * 30, 0)
+      near(hub.y * 1000, 30)
+      near((hub.z - start[i].z) * 1000, 0)
+      near(bounds(wheel).min.y * 1000, 0)
+    })
+  }
+})
+
+test('检修围挡 · 井盖两侧起吊槽和周边环缝低于盖面', () => {
+  const site = yard(model, null)
+  site.update(2600)
+  site.group.updateMatrixWorld(true)
+  const height = (x) => hits(site.group, [x, 100, 0], [0, -1, 0])[0].point.y * 1000
+  near(height(0), 9.25)
+  for (const sign of [-1, 1]) {
+    near(height(sign * 303), 2)
+    near(height(sign * 420), 2)
+    near(height(sign * 434), 9.25)
+  }
+})
