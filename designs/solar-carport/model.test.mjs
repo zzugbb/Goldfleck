@@ -120,7 +120,20 @@ test('光伏车棚 · 柱脚落座、锚栓轴心和天沟出水口', () => {
     const x = frames(model).at(-1).position.x,
       z = origin.z - 0.053
     const drain = model.getObjectByName('DRAIN')
-    near(hit(drain, x + 0.055, 3, z).point.y, origin.y - 0.131)
+    near(hit(drain, x + 0.063, 3, z).point.y, origin.y - 0.131)
+    near(hit(drain, x + 0.05, 3, z).point.y, origin.y - 0.128)
+    // The pipe penetrates the ground behind the pier, leaving the grout and plate clear.
+    const shoe = bounds(drain.children.find((n) => n.material?.name === 'Washer'))
+    const pier = bounds(
+      frames(model)
+        .at(-1)
+        .children.find((n) => n.material?.name === 'Pier'),
+    )
+    near(shoe.min.y, 0)
+    near(pier.min.z - shoe.max.z, 0.044)
+    assert.equal(hit(drain, x, 2.1, -0.414), undefined)
+    assert.ok(hit(drain, x + 0.041, 2.1, -0.414, 1))
+    near(bounds(model.getObjectByName('RISER')).min.y, 0.256)
     assert.ok(hit(drain, x, 3, z).point.y < 2.5)
   }
 })
@@ -137,7 +150,9 @@ test('光伏车棚 · 车辆停在车挡前，两侧柱基、充电桩和车身�
     stop.position.set(pitch * s, 0, inset + setback)
     const carBox = bounds(car)
     near(carBox.min.z, inset + state.bumperZ)
-    assert.ok(carBox.max.z < inset + 5.1)
+    near(inset + 5.1 - carBox.max.z, 0.398, 0.0001)
+    near(carBox.min.z - box.max.z, 0.1761, 0.0001)
+    near(carBox.min.z - 0.3, 0.142, 0.0001)
     assert.ok(!box.intersectsBox(carBox))
     for (const frame of frames(triple)) {
       const base = bounds(frame.children.find((n) => n.material?.name === 'Pier'))
@@ -146,6 +161,105 @@ test('光伏车棚 · 车辆停在车挡前，两侧柱基、充电桩和车身�
     for (const t of sides) {
       const h = hit(stop, pitch * s + t * 0.758, 0.2, inset + state.contactZ).point.y
       near(h, state.contactY, 0.0002)
+      const tire = hit(car, pitch * s + t * 0.758, 0, inset + state.contactZ, 1)
+      near(tire.point.y, h, 0.0006)
+    }
+  }
+})
+
+function localRay(node, owner, origin, direction, max) {
+  return new Raycaster(
+    owner.localToWorld(new Vector3(...origin)),
+    new Vector3(...direction).transformDirection(owner.matrixWorld),
+    0,
+    max,
+  ).intersectObject(node, true)[0]
+}
+const material = (g, name) => g.children.find((n) => n.material?.name === name)
+test('光伏车棚 · 柱顶板与下翼缘通孔同轴，垫圈外沿避开横向加劲板', () => {
+  for (const model of [triple, single])
+    for (const frame of frames(model)) {
+      const cap = frame.children.find((n) => n.name.startsWith('CAP'))
+      const beam = frame.children.find((n) => n.name.startsWith('BEAM'))
+      const bolts = cap.children.filter((n) => n.name.startsWith('NUT'))
+      assert.equal(bolts.length, 4)
+      for (const bolt of bolts) {
+        const { x, z } = bolt.position
+        for (const part of [cap, beam]) {
+          const plate = material(part, 'Galvanized')
+          const check = (dx) => localRay(plate, cap, [x + dx, 0.019, z], [0, -1, 0], 0.045)
+          assert.equal(check(0), undefined)
+          assert.equal(check(0.0103), undefined)
+          assert.ok(check(0.0107))
+        }
+        for (const side of sides)
+          assert.equal(
+            localRay(material(beam, 'Galvanized'), cap, [x, 0.021, z], [0, 0, side], 0.018),
+            undefined,
+          )
+        assert.ok(localRay(material(cap, 'Fixings'), cap, [x, 0.019, z], [0, -1, 0], 0.003))
+      }
+    }
+})
+test('光伏车棚 · 检查檩条座孔、螺杆、组件安装孔与压座的落点', () => {
+  for (const model of [triple, single]) {
+    const roof = model.getObjectByName('SLOPE')
+    const rails = model.getObjectByName('RAILS')
+    const seats = rails.children.filter((n) => n.name.startsWith('SEAT'))
+    const saddles = rails.children.filter((n) => n.name.startsWith('SADDLE'))
+    assert.equal(seats.length, 6 * frames(model).length)
+    for (const seat of seats) {
+      const { x, z } = seat.position
+      const frame = frames(model).find((n) => Math.abs(n.position.x - x) < 1e-6)
+      const beam = frame.children.find((n) => n.name.startsWith('BEAM'))
+      for (const s of sides) {
+        for (const part of [beam, rails]) {
+          const test = (dx) =>
+            localRay(material(part, 'Galvanized'), roof, [x + s * 0.061 + dx, -0.119, z], [0, -1, 0], 0.035)
+          assert.equal(test(0), undefined)
+          assert.ok(test(0.0082))
+        }
+        assert.ok(localRay(material(seat, 'Fixings'), roof, [x + s * 0.061, -0.119, z], [0, -1, 0], 0.005))
+      }
+    }
+    const modules = model.getObjectByName('ARRAY').children
+    assert.equal(saddles.length, modules.length * 4)
+    for (const unit of modules)
+      for (const s of sides)
+        for (const k of sides)
+          assert.ok(
+            saddles.some(
+              (n) =>
+                Math.abs(n.position.x - unit.position.x - s * 0.5475) < 1e-6 &&
+                Math.abs(n.position.z - unit.position.z - k * 0.55) < 1e-6,
+            ),
+          )
+  }
+})
+test('光伏车棚 · 两侧引线都从盒口进入线槽接头，立槽与斜槽贴合', () => {
+  for (const model of [triple, single]) {
+    const tray = model.getObjectByName('WIRING')
+    const modules = model.getObjectByName('ARRAY').children
+    const pairs = tray.children.filter((n) => n.name.startsWith('LEADS'))
+    for (const unit of modules) {
+      const pair = pairs.find((n) => n.position.distanceTo(unit.position) < 1e-6)
+      const wire = material(pair, 'Jacket')
+      const gland = material(pair, 'Junction')
+      for (const k of sides) {
+        assert.ok(localRay(material(unit, 'Jacket'), unit, [k * 0.44, -0.01, 0], [0, 1, 0], 0.022))
+        assert.ok(localRay(wire, unit, [k * 0.441, -0.01, 0], [0, 1, 0], 0.022))
+        assert.ok(localRay(wire, unit, [k * 0.451, -0.09, 0.145], [0, 1, 0], 0.022))
+        assert.ok(localRay(gland, unit, [k * 0.451, -0.09, 0.155], [0, 1, 0], 0.022))
+        near(
+          localRay(material(tray, 'Edge'), unit, [k * 0.451, -0.074, 0.15], [0, 0, 1], 0.01).distance,
+          0.0075,
+        )
+      }
+    }
+    const riser = model.getObjectByName('RISER')
+    for (const z of [-0.034, 0.034]) {
+      const x = riser.position.x
+      near(hit(riser, x, 2.9, z).point.y, hit(material(tray, 'Edge'), x, 2.7, z, 1).point.y)
     }
   }
 })

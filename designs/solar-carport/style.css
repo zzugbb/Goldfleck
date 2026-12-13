@@ -471,3 +471,26 @@ small {
     padding: 12px 6px;
   }
 }
+
+#detail {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  padding: 0 14px;
+  height: 43px;
+  font-size: 14px;
+  background: var(--navy);
+  color: white;
+  border-radius: 4px;
+}
+#detail:hover {
+  background: #325872;
+}
+@media (max-width: 510px) {
+  #detail {
+    left: 10px;
+    bottom: 10px;
+    font-size: 13px;
+    height: 44px;
+  }
+}

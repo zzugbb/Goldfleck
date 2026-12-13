@@ -28,6 +28,7 @@ const station = el('station') as HTMLInputElement
 station.min = String(start * 100)
 station.max = String(Math.round(end * 100))
 const roof = el('roof')
+const detailButton = el('detail')
 const status = el('status')
 const host = el('scene')
 const small = matchMedia('(max-width:860px)')
@@ -38,12 +39,25 @@ const views = {
   under: ['棚下近景', [0, 2.68, 2.1], [0.095, -0.2, 1], 5.52, 3.11],
   measure: ['梁下净高', [-3.9, 1.62, 2.95], [-1, 0.062, 0.04], 8.8, 5.55],
   array: ['光伏组件', onRoof(0.47, 0.02, rows[2]), [0.45, 1, 0.72], 2.8, 2.35],
-  beam: ['梁柱连接', [1.4, 2.63, 0.07], [1, -0.46, 0.65], 1.21, 0.88],
+  beam: ['梁柱连接', [1.4, 2.63, 0.07], [1, -0.46, 0.65], 1.04, 0.8],
   cable: ['背面走线', onRoof(0.47, -0.04, rows[1] + 0.09), [0.09, -1, -0.3], 0.83, 0.55],
   base: ['柱脚基础', [1.4, 0.285, 0], [-0.64, 0.65, 1], 1.25, 1.02],
-  drain: ['低檐排水', [3.9, 2.66, -0.38], [0.78, 0.92, -1], 1.32, 1.17],
+  drain: ['低檐排水', [3.9, 2.765, -0.46], [0.49, 2.55, -1], 0.79, 0.63],
+  underside: ['组件背面', onRoof(0, -0.032, rows[1]), [0.02, -1, 0.13], 2.76, 2.27],
+  flange: ['柱顶螺栓', [1.46, headroom(0.158) + 0.03, 0.158], [1, 0.3, 0.44], 0.39, 0.297],
+  riser: ['线槽下引', [-3.74, 2.79, 0], [1, -0.27, 1], 0.69, 0.59],
+  anchor: ['锚栓特写', [1.557, 0.276, 0.194], [0.61, 0.65, 1], 0.199, 0.16],
+  pipe: ['落水管脚', [3.9, 0.26, -0.414], [-0.59, 0.98, -1], 1.08, 0.94],
 } as const
 type View = keyof typeof views
+const pairs: Partial<Record<View, View>> = {
+  array: 'underside',
+  beam: 'flange',
+  cable: 'riser',
+  base: 'anchor',
+  drain: 'pipe',
+}
+const parentView = (key: View) => (Object.keys(pairs) as View[]).find((k) => pairs[k] === key)
 
 async function mount() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -101,7 +115,6 @@ async function mount() {
   canvas.setAttribute('aria-label', '光伏车棚三维视图，方向键旋转，加减键缩放，Home 归位')
   host.append(canvas)
   const orbit = new OrbitControls(camera, canvas)
-  orbit.maxPolarAngle = Math.PI - 0.08
   orbit.minZoom = 0.42
   orbit.maxZoom = 12
   orbit.screenSpacePanning = true
@@ -166,19 +179,37 @@ async function mount() {
     draw()
   }
   let selected: Vector3 | undefined
+  let parentTarget: Vector3 | undefined
+  detailButton.onclick = () => {
+    const parent = parentView(active)
+    if (parent) return show(parent, parentTarget)
+    const sub = pairs[active]
+    if (!sub) return
+    parentTarget = selected
+    const point = new Vector3(...views[sub][1])
+    if (selected && (active === 'beam' || active === 'base')) point.x += selected.x - views[active][1][0]
+    if (selected && active === 'array') point.copy(selected)
+    show(sub, point)
+  }
   function show(next: View, focus?: Vector3) {
     active = next
     selected = focus
     const covered = next !== 'open'
     for (const part of upper) part.visible = covered
+    const parent = parentView(next)
+    const alternate = parent ?? pairs[next]
+    detailButton.hidden = !alternate
+    if (alternate) detailButton.textContent = (parent ? '返回' : '查看') + views[alternate][0]
     const [title, center, dir] = views[active]
     const target = focus ?? new Vector3(...center)
     // In detail views, put the near plane just in front of the chosen assembly.
     // Otherwise an orthographic view from below would see the bottom of the lot.
-    const detail = views[next][3] < 4
-    camera.near = detail ? 17.12 : 0.01
+    const detail = !!alternate
+    const cut = next === 'flange' || next === 'anchor' ? 0.23 : next === 'beam' ? 0.46 : 0.88
+    camera.near = detail ? 18 - cut : 0.01
     ray.near = camera.near
-    orbit.maxPolarAngle = detail ? Math.PI - 0.08 : Math.PI / 2 + (next === 'under' ? 0.3 : 0)
+    const low = ['base', 'anchor', 'pipe'].includes(next)
+    orbit.maxPolarAngle = detail && !low ? Math.PI - 0.08 : Math.PI / 2 + (next === 'under' ? 0.3 : 0)
     camera.position
       .copy(new Vector3(...dir))
       .normalize()
@@ -187,7 +218,7 @@ async function mount() {
     orbit.target.copy(target)
     camera.zoom = 1
     for (const b of controls)
-      b.setAttribute('aria-pressed', String(b.dataset.view === (covered ? next : 'home')))
+      b.setAttribute('aria-pressed', String(b.dataset.view === (covered ? (parent ?? next) : 'home')))
     el('caption').textContent = title
     roof.setAttribute('aria-pressed', String(!covered))
     roof.querySelector('span')!.textContent = covered ? '隐藏棚顶' : '显示棚顶'
@@ -282,16 +313,27 @@ async function mount() {
     let n: Object3D | null = hit.object
     while (n) {
       if (n.parent === panels) return show('array', n.getWorldPosition(new Vector3()))
-      if (n.name === 'DRAIN') return show('drain', hit.point.clone())
+      if (n.name === 'DRAIN') {
+        parentTarget = undefined
+        return show(hit.point.y < 2.5 ? 'pipe' : 'drain', hit.point.clone())
+      }
       if (n.name === 'WIRING') return show('cable', hit.point.clone())
-      if (n.name === 'RISER') return show('cable', hit.point.clone())
+      if (n.name === 'RISER') {
+        parentTarget = undefined
+        return show('riser', hit.point.clone())
+      }
       if (n.name.startsWith('FRAME')) {
         const key = hit.point.y < 1.5 ? 'base' : 'beam'
         const center = new Vector3(...views[key][1])
         center.x = n.position.x
         return show(key, center)
       }
-      if (n.name === 'RAILS') return show('beam', hit.point.clone())
+      if (n.name === 'RAILS') {
+        const x = posts.reduce((best, p) =>
+          Math.abs(p - hit.point.x) < Math.abs(best - hit.point.x) ? p : best,
+        )
+        return show('beam', new Vector3(x, views.beam[1][1], views.beam[1][2]))
+      }
       n = n.parent
     }
   })

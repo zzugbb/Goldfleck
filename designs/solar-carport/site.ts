@@ -12,6 +12,7 @@ import {
   type Object3D,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { vehicle as carBody } from '../ev-charger/layout.ts'
 import { parking } from '../ev-charger/parking.ts'
 import { parkingAt } from '../wheel-stop/layout.ts'
 import profile from '../wheel-stop/profile.json' with { type: 'json' }
@@ -134,7 +135,7 @@ export function site(stop: Object3D, ev: Object3D) {
     g.add(mark)
     if (!i) continue
     const vehicle = car.clone()
-    vehicle.position.set(x, 0, parkingAt(setback).bumperZ - 0.66)
+    vehicle.position.set(x, 0, parkingAt(setback).bumperZ - carBody.front / 1000)
     if (i > 0)
       vehicle.traverse((n) => {
         if (n instanceof Mesh && n.material.color.getHexString() === '829da6') {

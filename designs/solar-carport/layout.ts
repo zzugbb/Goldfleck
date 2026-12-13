@@ -12,7 +12,7 @@ export const depth = rows[2] + panel.length / 2
 export const start = 0.5,
   end = 4.6
 export const inset = 0.14
-export const setback = 0.8
+export const setback = 0.9
 export const charger = { x: -2.2, z: -0.4 }
 
 export function onRoof(x: number, y: number, z: number): [number, number, number] {
