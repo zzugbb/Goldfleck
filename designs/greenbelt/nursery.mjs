@@ -48,6 +48,16 @@ function spray(seed, lite) {
   }
   return g.geo()
 }
+// Keep hardscape independent of the sampling density of gravel and foliage.
+export const pitRadius = 0.695
+export const fieldstones = [
+  [-5.78, 0.61, 0.36],
+  [-5.96, 1.16, 0.16],
+  [-2.16, 0.95, 0.38],
+  [-1.75, 1.21, 0.16],
+  [1.73, -1.12, 0.25],
+  [5.94, 1.22, 0.205],
+]
 export const trees = [
   [-4.41, -0.65, 0.98, 0xb0c74b, 25],
   [-0.73, -0.42, 0.84, 0x759d3f, 58],
@@ -69,18 +79,19 @@ function tree(root, [x, z, scale, color, seed], sprays, lite) {
   ]
   wood.branch(axis, [0.205, 0.153, 0.121, 0.108, 0.086, 0.055, 0.018], stem, lite ? 7 : 11)
   for (let i = 0; i < 8; i++) {
-    const a = gold * i
+    const a = gold * i + 0.21 * Math.sin(seed + i * 3.2)
+    const length = 0.27 + r() * 0.12
     wood.branch(
-      [axis[1], polar(a, 0.17, 0.047), polar(a, 0.27 + r() * 0.12, -0.027)],
-      [0.076, 0.062, 0.016],
+      [axis[1], polar(a, 0.14, 0.092), polar(a + 0.12, length * 0.73, 0.021), polar(a + 0.2, length, -0.028)],
+      [0.088, 0.064, 0.037, 0.012],
       stem,
-      5,
+      lite ? 5 : 8,
     )
   }
   const tint = shade(color)
   for (let i = 0; i < 11; i++) {
     const a = gold * i + r() * 0.48 + (seed === 88 ? 1.15 : seed === 58 ? -0.56 : 0)
-    const start = mix(axis[2 + Math.floor(i / 4)], axis[3 + Math.floor(i / 4)], 0.62 + 0.09 * (i % 4))
+    const start = mix(axis[2 + Math.floor(i / 4)], axis[3 + Math.floor(i / 4)], 0.44 + 0.17 * (i % 4))
     const height = 2.68 + i * 0.216 + 0.45 * r() + (seed === 88 ? Math.max(0, 1.65 - i * 0.185) : 0)
     const radius = (1.43 + r() * 0.56) * Math.sqrt(1 - (i / 10.1) ** 2)
     const end = polar(a, radius, height)
@@ -173,26 +184,26 @@ function bush(lite, clipped) {
 function tuft(lite, plumes) {
   const g = new Surface(),
     r = rng(plumes ? 71 : 17)
-  const n = lite ? 33 : 93
+  const n = lite ? 33 : plumes ? 161 : 96
   for (let i = 0; i < n; i++) {
     const a = i * gold + r() * 0.44,
       t = Math.sqrt((i + 0.5) / n)
-    const c = shade(0xffffff, 0.57 + r() * 0.5)
+    const c = shade(plumes && i % 3 ? 0xd6ea97 : 0xffffff, 0.55 + r() * 0.49)
     const segments = lite ? 3 : 6,
       h = 0.62 + r() * 0.32,
       bend = 0.3 + 0.64 * t
-    const start = polar(a, 0.166 * t, 0)
-    const width = (plumes ? 0.016 : 0.026) * (lite ? 1.72 : 1) * (0.77 + 0.52 * r())
+    const start = polar(a, (0.076 + 0.048 * Math.sin(i * 31.3)) * t, 0)
+    const width = (plumes ? 0.0105 : 0.017) * (lite ? 1.72 : 1) * (0.77 + 0.52 * r())
     let row
     for (let j = 0; j <= segments; j++) {
       const u = j / segments
-      const p = add(start, polar(a, 0.414 * bend * u ** 1.45, h * u * (1.4 - u * bend * 1.41)))
+      const p = add(start, polar(a, 0.452 * bend * u ** 1.22, h * u * (1.44 - u * bend * 1.46)))
       const tone = c.clone().multiplyScalar(0.22 + u * 0.97)
       if (j === segments) {
         g.tri(row, row + 1, g.vertex(p, tone))
         break
       }
-      const w = polar(a + 1.57 + u * 0.53, width * (1 - 0.81 * u), 0)
+      const w = polar(a + 1.57 + u * 0.53, width * (0.66 + 0.37 * Math.sin(u * Math.PI) - 0.54 * u), 0)
       const index = g.vertex(add(p, w), tone)
       g.vertex(p.clone().sub(w), tone)
       if (j) g.strip(row, index)
@@ -212,16 +223,33 @@ function spikes(lite) {
       joint = mix(start, tip, 0.58).add(polar(a, -0.08, 0.06))
     g.branch([start, joint, tip], [0.004, 0.003, 0.002], shade(0xbd9756), 3)
     const end = add(tip, polar(a, reach * 0.44, 0.12 + 0.087 * r()))
-    const c = shade(0xffedae, 0.72 + 0.38 * r())
-    g.branch([tip, mix(tip, end, 0.28), mix(tip, end, 0.8), end], [0.005, 0.019, 0.016, 0.003], c, 5)
-    if (!lite)
-      for (let j = 0; j < 23; j++) {
-        const p = mix(tip, end, j / 25),
-          i = g.vertex(p, c)
-        g.vertex(add(p, polar(j * gold, 0.028, 0.018)), c)
-        g.vertex(mix(p, end, 0.14), shade(0xfff2c7))
-        g.tri(i, i + 1, i + 2)
-      }
+    const c = shade(0xffe6a9, 0.72 + 0.38 * r())
+    g.branch(
+      [tip, mix(tip, end, 0.28), mix(tip, end, 0.8), end],
+      [0.003, lite ? 0.014 : 0.009, lite ? 0.011 : 0.007, 0.0015],
+      c,
+      5,
+    )
+    if (lite) continue
+    // Bristles lean along the spike, tapering towards its tip.
+    const axis = end.clone().sub(tip).normalize()
+    const side = polar(a + Math.PI / 2, 1, 0)
+    const up = axis.clone().cross(side)
+    for (let j = 0; j < 56; j++) {
+      const t = (j + 0.5) / 56
+      const p = mix(tip, end, t)
+      const spread = 0.009 + 0.013 * Math.sin(t * Math.PI)
+      const angle = j * gold
+      const point = p
+        .clone()
+        .addScaledVector(side, Math.sin(angle) * spread)
+        .addScaledVector(up, Math.cos(angle) * spread)
+        .addScaledVector(axis, 0.021 + 0.012 * Math.sin(j * 1.7))
+      const i = g.vertex(p, c)
+      g.vertex(point, shade(0xfff1cf))
+      g.vertex(p.clone().addScaledVector(axis, 0.012), c)
+      g.tri(i, i + 1, i + 2)
+    }
   }
   return g.geo()
 }
@@ -246,13 +274,12 @@ export function nursery(root, lite) {
   for (let i = 0; i < 12; i++) plant(-6.44 + 0.664 * i, -2.41)
   for (let i = 0; i < 5; i++) plant(4.17 + 0.558 * i, -2.455)
   for (let i = 0; i < 5; i++) plant(6.39, -1.88 + i * 0.635, true)
-  hedges.flush(hedge, 'Clipped')
   const bushes = new Copies(bush(lite, false), leaves)
   const palette = [0x738e37, 0xa7b34d, 0xb16132, 0x49682f, 0xc18a35]
   for (const [x, z, size, t] of [
     [-6.18, -1.4, 0.93, 3],
     [-6.2, -0.68, 1, 2],
-    [-6.14, 0.15, 0.69, 4],
+    [-6.25, -0.02, 0.64, 4],
     [-5.54, -0.05, 0.74, 1],
     [-3.68, -1.35, 1.05, 0],
     [-2.87, -1.48, 0.79, 3],
@@ -263,12 +290,12 @@ export function nursery(root, lite) {
     [-2.11, -0.41, 0.82, 1],
     [0.04, -1.57, 1.03, 1],
     [0.77, -1.47, 0.94, 3],
-    [1.34, -1.76, 0.7, 0],
+    [1.22, -1.79, 0.7, 0],
     [0.45, -0.85, 0.72, 0],
-    [1.34, -0.61, 0.64, 4],
+    [1.24, -0.53, 0.64, 4],
     [4.12, -0.27, 0.54, 1],
-    [5.52, -1.42, 0.76, 3],
-    [5.42, -0.66, 0.79, 1],
+    [5.65, -1.42, 0.76, 3],
+    [5.59, -0.66, 0.79, 1],
     [5.69, 0.07, 0.72, 0],
     [-0.1, 0.4, 0.54, 2],
     [0.66, 0.51, 0.71, 3],
@@ -276,7 +303,6 @@ export function nursery(root, lite) {
   ]) {
     bushes.place(v(x, 0, z), r() * 6.28, v(size * 1.04, size * (0.69 + 0.35 * r()), size), shade(palette[t]))
   }
-  bushes.flush(shrubs, 'Mixed')
   const blades = new Copies(tuft(lite, true), leaves),
     flowers = new Copies(spikes(lite), leaves)
   for (const [x, z, s] of [
@@ -290,7 +316,7 @@ export function nursery(root, lite) {
     [1.4, 1.08, 0.78],
     [4.22, 1.14, 0.72],
     [4.8, 0.78, 1],
-    [5.39, 1.07, 0.82],
+    [5.33, 1.07, 0.82],
     [5.06, 0.28, 0.74],
   ]) {
     const p = v(x, 0, z),
@@ -298,8 +324,26 @@ export function nursery(root, lite) {
     blades.place(p, a, s, shade(0xe3c566, 0.72 + r() * 0.32))
     flowers.place(p, a, s)
   }
-  blades.flush(grass, 'Blades')
-  flowers.flush(grass, 'Seedheads')
+  // Reserve the root zone even for plants whose leaves may overhang the mulch.
+  const occupied = []
+  function groundPoint(anchor) {
+    for (let i = 0; i < 420; i++) {
+      const p = add(anchor, polar(i * gold, 0.058 * Math.sqrt(i), 0))
+      if (Math.abs(p.x) > 6.65 || p.z > 1.27 || p.z < -2.65 || Math.abs(p.x - 2.83) < 1.15) continue
+      if (trees.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < pitRadius + 0.19)) continue
+      if (fieldstones.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 0.265)) continue
+      if (occupied.some((q) => p.distanceTo(q) < 0.172)) continue
+      if (
+        [bushes, blades, hedges].some((group) =>
+          group.items.some(([m]) => Math.hypot(p.x - m.elements[12], p.z - m.elements[14]) < 0.19),
+        )
+      )
+        continue
+      occupied.push(p)
+      return p
+    }
+    throw new Error('No room for ground cover near ' + anchor.toArray())
+  }
   const under = new Copies(tuft(lite, false), leaves)
   for (const [x, z, n] of [
     [-6.29, 0.91, 10],
@@ -329,9 +373,13 @@ export function nursery(root, lite) {
   ]) {
     for (let i = 0; i < n; i++) {
       const p = add(v(x, 0, z), polar(i * gold, 0.145 * Math.sqrt(i), 0))
-      under.place(p, 6 * r(), 0.34 + 0.26 * r(), shade(i % 3 === 0 ? 0xc5c879 : 0x96a64b))
+      under.place(groundPoint(p), 6 * r(), 0.34 + 0.26 * r(), shade(i % 3 === 0 ? 0xc5c879 : 0x96a64b))
     }
   }
+  hedges.flush(hedge, 'Clipped')
+  bushes.flush(shrubs, 'Mixed')
+  blades.flush(grass, 'Blades')
+  flowers.flush(grass, 'Seedheads')
   under.flush(ground, 'Sedges')
   return { canopies, hedge, shrubs, grass, ground }
 }

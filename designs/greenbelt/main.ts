@@ -62,12 +62,24 @@ function start(renderer: WebGLRenderer) {
   renderer.shadowMap.type = PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
   const canvas = renderer.domElement
+  const status = el('status')
+  let paused = false
+  let loadMessage = ''
+  let failed = false
+  function showStatus(message = loadMessage, error = failed) {
+    loadMessage = message
+    failed = error
+    status.hidden = !paused && !message
+    status.querySelector('span')!.textContent = paused ? '三维预览暂停，等待恢复…' : message
+    el('retry').hidden = paused || !error
+  }
   canvas.addEventListener('webglcontextlost', () => {
-    el('status').hidden = false
-    el('status').querySelector('span')!.textContent = '三维预览暂停，等待恢复…'
+    paused = true
+    showStatus()
   })
   canvas.addEventListener('webglcontextrestored', () => {
-    el('status').hidden = el('retry').hidden
+    paused = false
+    showStatus()
     renderer.shadowMap.needsUpdate = true
     draw()
   })
@@ -177,7 +189,7 @@ function start(renderer: WebGLRenderer) {
   }
   const basis = new Matrix4()
   function draw() {
-    if (mode < 0 || !bounds.length || width < 1 || height < 1) return
+    if (paused || mode < 0 || !bounds.length || width < 1 || height < 1) return
     basis
       .makeRotationFromQuaternion(camera.quaternion.clone().invert())
       .multiply(matrix.makeTranslation(-center.x, -center.y, -center.z))
@@ -235,7 +247,7 @@ function start(renderer: WebGLRenderer) {
     el('near').hidden = !close
     el('near').textContent = closeUp ? '整组' : '近看'
     root.getObjectByName('SITE')!.visible = !close
-    shadow.position.y = close ? -0.035 : -0.492
+    shadow.position.y = close ? -0.001 : -0.492
     buttons('eye').forEach((b, i) => {
       const visible = close ? part === i : !hidden.has(i)
       root.getObjectByName(layers[i][0])!.visible = visible
@@ -414,10 +426,7 @@ function start(renderer: WebGLRenderer) {
   async function select(i: number) {
     const token = ++request
     pending = i
-    const status = el('status')
-    status.hidden = false
-    el('retry').hidden = true
-    status.querySelector('span')!.textContent = i ? '正在载入轻量版…' : '正在载入精细版…'
+    showStatus(i ? '正在载入轻量版…' : '正在载入精细版…', false)
     try {
       const root =
         models[i] ??
@@ -440,11 +449,10 @@ function start(renderer: WebGLRenderer) {
       root.visible = true
       if (first) placeContacts(root)
       update(first)
-      status.hidden = true
+      showStatus('', false)
     } catch (err) {
       if (token !== request) return
-      status.querySelector('span')!.textContent = '模型加载失败'
-      el('retry').hidden = false
+      showStatus('模型加载失败', true)
       console.error(err)
     }
   }

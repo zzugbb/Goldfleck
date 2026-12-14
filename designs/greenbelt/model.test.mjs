@@ -43,7 +43,7 @@ function eachTriangle(mesh, visit) {
       read(tri.a, j)
       read(tri.b, j + 1)
       read(tri.c, j + 2)
-      visit(tri)
+      visit(tri, k)
     }
   }
 }
@@ -100,6 +100,82 @@ test('乔木根颈对齐树池圆心，三处树池共用几何', () => {
   }
 })
 
+test('树池覆土衔接钢边，树皮覆盖物贴合土面', () => {
+  for (const scene of [full, lite]) {
+    const pit = scene.getObjectByName('PIT_0')
+    const [rim, earth, chips] = pit.children
+    const extent = (o) => bounds(o).translate(pit.position.clone().negate())
+    const soil = extent(earth),
+      steel = extent(rim)
+    near(soil.min.y, steel.min.y)
+    near(soil.max.x, 0.69)
+    near(steel.max.y, 0.02)
+    const p = rim.geometry.attributes.position
+    const radii = Array.from({ length: p.count }, (_, i) => Math.hypot(p.getX(i), p.getZ(i)))
+    near(Math.min(...radii), soil.max.x)
+    const lo = Array(chips.count).fill(Infinity),
+      hi = Array(chips.count).fill(-Infinity)
+    eachTriangle(chips, (tri, k) => {
+      for (const v of [tri.a, tri.b, tri.c]) {
+        v.sub(pit.position)
+        assert.ok(Math.hypot(v.x, v.z) < soil.max.x)
+        lo[k] = Math.min(lo[k], v.y)
+        hi[k] = Math.max(hi[k], v.y)
+      }
+    })
+    assert.ok(lo.every((y) => y <= soil.max.y) && hi.every((y) => y > soil.max.y))
+  }
+})
+
+test('低草避让树池和相邻根部，两档植物与碎石均避开六块景石', () => {
+  for (const scene of [full, lite]) {
+    const trees = scene.getObjectByName('GROVE').children
+    const m = new Matrix4()
+    const sedges = scene.getObjectByName('Sedges')
+    const roots = []
+    for (let i = 0; i < sedges.count; i++) {
+      sedges.getMatrixAt(i, m)
+      const p = new Vector3().setFromMatrixPosition(m)
+      near(p.y, 0)
+      assert.ok(trees.every((t) => p.distanceTo(t.position) > 0.88))
+      assert.ok(roots.every((q) => p.distanceTo(q) > 0.17))
+      roots.push(p)
+    }
+    const rocks = scene.getObjectByName('Fieldstone')
+    const frames = Array.from({ length: rocks.count }, (_, i) => {
+      rocks.getMatrixAt(i, m)
+      return {
+        inverse: m.clone().invert(),
+        center: new Vector3().setFromMatrixPosition(m),
+        radius: m.getMaxScaleOnAxis(),
+      }
+    })
+    // A sphere in local space encloses the entire deformed stone, including the buried foot.
+    const origin = new Vector3(),
+      nearest = new Vector3(),
+      local = new Triangle(),
+      box = new Box3()
+    const positions = rocks.geometry.attributes.position
+    let bound = 0
+    for (let i = 0; i < positions.count; i++)
+      bound = Math.max(bound, nearest.fromBufferAttribute(positions, i).length())
+    for (const name of ['Clipped', 'Mixed', 'Sedges', 'Blades', 'Seedheads', 'PeaGravel', 'Fieldstone']) {
+      eachTriangle(scene.getObjectByName(name), (tri, k) => {
+        box.setFromPoints([tri.a, tri.b, tri.c])
+        for (const [j, { inverse, center, radius }] of frames.entries()) {
+          if ((name === 'Fieldstone' && k === j) || box.distanceToPoint(center) > radius * bound) continue
+          local.copy(tri)
+          for (const p of [local.a, local.b, local.c]) p.applyMatrix4(inverse)
+          assert.ok(
+            local.closestPointToPoint(origin, nearest).length() > bound,
+            name + ' ' + k + ' vs rock ' + j,
+          )
+        }
+      })
+    }
+  }
+})
+
 test('分组下载与精细版的几何、实例颜色及摆位一致', () => {
   const parts = ['GROVE', 'HEDGE', 'SHRUBS', 'GRASSES', 'PIT_0']
   for (const [i, name] of parts.entries()) {
@@ -124,7 +200,14 @@ test('分组下载与精细版的几何、实例颜色及摆位一致', () => {
 })
 
 test('轻量版沿用主要种植坐标，按实例展开的三角面数低于精细版三成', () => {
-  for (const [id, n] of Object.entries({ Clipped: 22, Mixed: 23, Blades: 12, Seedheads: 12, Sedges: 162 })) {
+  for (const [id, n] of Object.entries({
+    Clipped: 22,
+    Mixed: 23,
+    Blades: 12,
+    Seedheads: 12,
+    Sedges: 162,
+    Fieldstone: 6,
+  })) {
     const base = full.getObjectByName(id)
     assert.equal(base.count, n)
     assert.deepEqual(base.instanceMatrix.array, lite.getObjectByName(id).instanceMatrix.array)
