@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>工具柜 · 碎金</title>
+    <meta
+      name="description"
+      content="打开三列工业工具柜，升降层板，试取工具箱，对照柜前推车与检修台的空间。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span>返回目录</a
+        ><a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg
+            viewBox="0 0 52 44"
+            fill="none"
+            aria-hidden="true"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M3 3H49V39H3ZM18 3V39M34 3V39M5 40V43M47 40V43M7 8H14V23H7ZM23 18V25M29 18V25M35 24H49M35 31H49M39 14H44M39 10H44"
+            /></svg
+          >工具柜
+        </h1>
+        <i>Tool Cabinet</i>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div class="views">
+              <button data-view="0" aria-pressed="true">柜体总览</button
+              ><button data-view="1">调层取箱</button><button data-view="2">柜前停靠</button>
+            </div>
+            <div id="scene">
+              <div id="pins"></div>
+              <div class="ruler" hidden aria-hidden="true"><b></b></div>
+              <div class="ruler" hidden aria-hidden="true"><b></b></div>
+            </div>
+            <div id="status" role="status">正在装配工具柜…</div>
+          </div>
+          <figcaption>
+            <span id="hint">拖动旋转 · 滚轮缩放</span><button id="back" hidden>返回选项</button
+            ><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset">↺ 归位</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <section id="doors">
+            <h2>双开门 <small>单列宽 848 mm</small></h2>
+            <div class="pair">
+              <button data-bay="0">料盒柜</button><button data-bay="1">工具箱柜</button
+              ><button data-bay="2">抽屉柜</button>
+            </div>
+            <div class="read"><strong id="degrees"></strong><small id="which"></small></div>
+            <input type="range" id="angle" aria-label="柜门开角" min="0" max="90" value="90" />
+            <div class="pair"><button id="close">合门</button><button id="open">开到 90°</button></div>
+          </section>
+          <section id="trays" hidden>
+            <h2>分隔抽屉<small id="stroke"></small></h2>
+            <div class="pair">
+              <button data-row="0">上层</button><button data-row="1">中层</button
+              ><button data-row="2">下层</button>
+            </div>
+            <div class="pair"><button id="shut">收回</button><button id="extend">全伸出</button></div>
+          </section>
+          <section id="inspect">
+            <h2>构件近看</h2>
+            <div id="parts"></div>
+          </section>
+          <section id="pick" hidden>
+            <h2>上层板高度<small>每档 25 mm</small></h2>
+            <div class="read"><strong id="height"></strong><small>距地面</small></div>
+            <input id="level" type="range" min="0" max="5" value="0" aria-label="上层板高度" />
+            <div class="pair"><button id="lower">降低一档</button><button id="higher">升高一档</button></div>
+            <h2>提箱越过挡边<small>挡边高 24 mm</small></h2>
+            <div class="pair"><button id="return">放回</button><button id="take">取箱</button></div>
+            <dl>
+              <dt>箱顶初始余量</dt>
+              <dd id="room"></dd>
+              <dt>已提起</dt>
+              <dd id="lift"></dd>
+              <dt>已移出</dt>
+              <dd id="travel"></dd>
+            </dl>
+            <p id="feedback" role="status"></p>
+            <button class="detail" id="lip">近看挡边　↗</button>
+          </section>
+          <section id="parking" hidden>
+            <h2>推车距柜前沿<small>含闭门把手</small></h2>
+            <div class="read"><strong id="distance"></strong></div>
+            <input type="range" id="dist" aria-label="推车距柜前沿" min="120" max="600" value="180" />
+            <div class="pair"><button data-dist="180">靠柜</button><button data-dist="460">靠台</button></div>
+            <h2>工具箱柜开角<small>两扇同步</small></h2>
+            <div class="pair">
+              <button data-goal="0">合门</button><button data-goal="90">尝试全开</button>
+            </div>
+            <dl>
+              <dt>实际开角</dt>
+              <dd id="actual"></dd>
+              <dt>门到推车</dt>
+              <dd id="space"></dd>
+              <dt>推车到台端</dt>
+              <dd id="rear"></dd>
+            </dl>
+            <p id="obstacle" role="status"></p>
+            <button class="detail" id="plan">俯视柜前间距　↗</button>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download" aria-label="下载模型">
+        <a href="./tool-cabinet.glb" download="tool-cabinet.glb">三联柜　↓</a>
+        <a href="./bins.glb" download="bins.glb">料盒柜　↓</a>
+        <a href="./tools.glb" download="tools.glb">工具箱柜　↓</a>
+        <a href="./drawers.glb" download="drawers.glb">抽屉柜　↓</a>
+        <a href="./shelf.glb" download="shelf.glb">层板　↓</a>
+        <a href="./toolbox.glb" download="toolbox.glb">工具箱　↓</a>
+        <a href="./bin.glb" download="bin.glb">零件盒　↓</a>
+      </section>
+      <p class="note">
+        米制 GLB · 三联柜 2550 × 640 × 1830 mm，含闭门把手。推车和检修台另见相关作品。间距按样板水平投影计算。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

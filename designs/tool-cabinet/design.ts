@@ -1,0 +1,36 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '工具柜',
+  englishTitle: 'Tool Cabinet',
+  category: 'topology-digital-twins',
+  topologyScene: 'campus',
+  kind: 'page',
+  scene: '在运维支持区布置三联工具柜，核对取箱和柜前停放空间',
+  caption: '把层板升高一档，提箱越过挡边，再看推车停在哪里才能让柜门开足。',
+  styleFamilies: ['industrial', 'object'],
+  interactionPatterns: ['part-locate', 'clearance', 'compare', 'live-preview'],
+  styles: ['钢板折边', '透视柜门', '分隔抽屉'],
+  keywords: [
+    '检修工具',
+    '储物柜',
+    '工业柜',
+    '工具箱',
+    '备件柜',
+    '料盒',
+    '可调层板',
+    '三联柜',
+    '双开门',
+    '检修工作台',
+    '检修推车',
+    'Mirage',
+    'GLB',
+  ],
+  modelAsset: {
+    anchor: '#model-download',
+    contents: '三联工具柜、料盒柜、工具箱柜、抽屉柜、层板、工具箱和零件盒',
+  },
+  related: [
+    { id: 'workbench', reason: '取出工具后，核对台上机箱与上方料盒的间隙' },
+    { id: 'service-cart', reason: '转到推车近景，检查脚轮、推把和另一种柜前停放方式' },
+  ],
+} satisfies DesignMeta

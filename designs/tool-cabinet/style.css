@@ -1,0 +1,139 @@
+@import '../workbench/style.css';
+:root {
+  --green: #114c56;
+}
+#stage {
+  background: radial-gradient(ellipse at 44% 48%, #f6f5ee, #bfced0);
+}
+.views button[aria-pressed='true'],
+.pair button[aria-pressed='true'],
+#take,
+#open,
+.detail {
+  background: var(--green);
+  color: #fff;
+  border-color: transparent;
+}
+#take:hover,
+#open:hover {
+  background: #216571;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+#trays,
+#inspect {
+  flex: 1;
+}
+#trays:not([hidden]) + #inspect {
+  flex: initial;
+}
+#parts button {
+  min-height: 43px;
+}
+aside:has(#trays:not([hidden])) {
+  gap: 14px;
+  padding-block: 15px;
+}
+aside:has(#trays:not([hidden])) .pair {
+  margin-top: 8px;
+}
+aside:has(#trays:not([hidden])) .read {
+  margin-top: 5px;
+}
+#scene {
+  isolation: isolate;
+}
+#status.retry {
+  inset: auto 0 0;
+  background: #fff1e1;
+  color: #993b17;
+  padding: 6px;
+}
+@media (min-width: 861px) {
+  #trays:not([hidden]) + #inspect #parts {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 9px;
+  }
+  #trays:not([hidden]) + #inspect #parts button {
+    font-size: 14px;
+    gap: 6px;
+  }
+  #trays:not([hidden]) + #inspect #parts b {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 380px) {
+  .pair {
+    gap: 5px;
+  }
+  .pair button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 760px) and (min-width: 961px) {
+  #stage {
+    min-height: 482px;
+  }
+  aside {
+    gap: 15px;
+    padding: 14px 18px;
+  }
+  #parts button {
+    min-height: 40px;
+  }
+  .read strong {
+    font-size: 36px;
+  }
+  aside .pair + h2 {
+    margin-top: 14px;
+  }
+  dl {
+    margin-block: 8px;
+  }
+}
+.ruler {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border-left: 2px solid #0b5457;
+}
+.ruler:before,
+.ruler:after {
+  content: '';
+  position: absolute;
+  height: 2px;
+  left: -7px;
+  width: 16px;
+  background: #0b5457;
+}
+.ruler:before {
+  top: 0;
+}
+.ruler:after {
+  bottom: 0;
+}
+.ruler b {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 9px;
+  padding: 3px 6px;
+  background: #fffdf8f5;
+  color: #114c56;
+  white-space: nowrap;
+  font-size: 13px;
+  border-radius: 3px;
+}
+@media (max-width: 580px) {
+  .ruler b {
+    right: 6px;
+    font-size: 11px;
+    padding: 2px 4px;
+  }
+}
+.ruler.inward b {
+  left: 9px;
+  right: auto;
+}
