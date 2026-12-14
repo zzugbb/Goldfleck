@@ -191,7 +191,7 @@ async function start() {
   const local = (n: Object3D, ...v: number[]) => n.localToWorld(point(...v))
 
   function targets() {
-    const show = progress[0] > 0.1 ? 0 : 1
+    const show = progress[1] > progress[0] ? 1 : 0
     return [
       local(lid, -420, -41, 18),
       local(filters[show], 0, -47, 248),
@@ -381,7 +381,7 @@ async function start() {
   function update() {
     const d = offset.valueAsNumber,
       [gas, liquid] = risers(0, d)
-    const state = pose(angle, progress[0], progress[1], view === 1 ? vane.valueAsNumber : Math.min(33, angle))
+    const state = pose(angle, progress[0], progress[1], view === 1 ? vane.valueAsNumber : undefined)
     lid.rotation.x = state.lid
     flap.rotation.x = state.vane
     filters.forEach((n, i) => {

@@ -256,3 +256,57 @@ test('壁挂空调 · 园区弯头切点接直段，重叠颜色止于机壳右�
     }
   }
 })
+
+test('壁挂空调 · 检修时导风板保持收起，合盖遮住螺钉并露出接收窗', () => {
+  for (let lift = 0; lift <= 80; lift++) {
+    near(pose(lift, 0, 0).vane, find('VANE').rotation.x)
+    near(pose(lift, 1, 0).vane, find('VANE').rotation.x)
+  }
+  for (const x of [-516, -30, 456]) {
+    for (const y of [-72, -67, -62]) {
+      const hit = ray(indoor, [x, y, 310], [0, 0, -1])
+      assert.equal(hit.object.parent.name, 'LID')
+    }
+  }
+  assert.equal(ray(indoor, [461, -82, 310], [0, 0, -1]).object.material.name, 'Smoked lens')
+  const light = ray(indoor, [512, -82, 310], [0, 0, -1]).object.material
+  assert.equal(light.name, 'Indicator')
+  assert.equal(light.emissive.getHex(), 0)
+})
+
+test('壁挂空调 · 弧面标识笔画连续，电控盒通风槽露出内衬', () => {
+  for (let i = -2; i <= 2; i++) {
+    const half = 6 - Math.abs(i) * 1.5
+    for (let dy = -half; dy <= half; dy += 0.25) {
+      const hit = ray(find('LID'), [i * 7 + dy * Math.sin(0.26), 94 + dy * Math.cos(0.26), 300], [0, 0, -1])
+      assert.equal(hit.object.material.name, 'Satin')
+      assert.ok(mm(hit.point.z) <= unit.depth)
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const hit = ray(find('FAN_MOTOR'), [518, 64 + i * 6, 250], [0, 0, -1])
+    assert.equal(hit.object.material.name, 'Air guide')
+    near(mm(hit.point.z), 214.4)
+  }
+})
+
+test('壁挂空调 · 冷媒弯头与排水弯头内壁连续，径向和轴向开口一致', () => {
+  for (const { name, x, y, r, outer } of lines) {
+    const pipe = pair.getObjectByName(name)
+    const insulation = pipe.children.find((n) => n.material?.name === 'EPDM')
+    const elbow = 65
+    for (let i = 0; i <= 32; i++) {
+      const a = (i * Math.PI) / 64
+      const row = [x + elbow * (1 - Math.cos(a)), y + elbow * (1 - Math.sin(a))]
+      const bore = ray(pipe, [...row, 70], [0, 0, 1])
+      assert.equal(bore.object.material.name, 'Copper')
+      near(mm(bore.distance), r - 0.85)
+      const surface = ray(insulation, [...row, 110], [0, 0, -1])
+      near(mm(surface.point.z), 70 + outer)
+    }
+    near(mm(ray(pipe, [-600, y, 70 + r], [-1, 0, 0]).point.x), -603)
+  }
+  for (const p of drainRoute().slice(3, -1)) {
+    near(mm(ray(find('HOSE'), p, [0, 0, 1]).distance), 8)
+  }
+})

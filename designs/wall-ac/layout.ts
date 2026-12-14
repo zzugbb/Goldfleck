@@ -6,7 +6,8 @@ export const lines = [
 ]
 export const rad = (a: number) => (a * Math.PI) / 180
 // Extract only after raising the lid. Clear the lower guide before descending.
-export function pose(lift: number, left: number, right: number, tilt: number) {
+// The outlet stays parked during service, independent of the access panel.
+export function pose(lift: number, left: number, right: number, tilt = 0) {
   const filter = (t: number) => [0, -211 * Math.max(0, (t - 0.25) / 0.75), 60 * Math.min(1, t * 4) + 37 * t]
   return {
     lid: -rad(Math.max(lift, left > 0 || right > 0 ? 72 : 0)),
@@ -65,11 +66,12 @@ export const drainProfile = {
   slope,
   wallY: -66 - slope * (571 - startX),
   tangentX: turnX + radius * Math.sin(alpha),
+  arc: Array.from({ length: 33 }, (_, i) => {
+    const a = alpha + ((Math.PI / 2 - alpha) * i) / 32
+    return [turnX + radius * Math.sin(a), cy + radius * Math.cos(a), a]
+  }),
 }
 export function drainRoute() {
-  const arc = Array.from({ length: 33 }, (_, i) => {
-    const a = alpha + ((Math.PI / 2 - alpha) * i) / 32
-    return [turnX + radius * Math.sin(a), cy + radius * Math.cos(a), 196]
-  })
+  const arc = drainProfile.arc.map(([x, y]) => [x, y, 196])
   return [[-505, -57, 196], [489, -66, 196], [startX, -66, 196], ...arc, [678, -299, 196]]
 }

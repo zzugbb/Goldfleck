@@ -14,10 +14,11 @@ import {
   CylinderGeometry,
   BoxGeometry,
   PlaneGeometry,
-  TorusGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { png } from '../../scripts/glb-surfaces.mjs'
 import { unit, lines, rad, drainProfile } from './layout.ts'
@@ -193,8 +194,7 @@ const cu = mat('Copper', 0xc47749, 0.305, 0.74)
 const brass = mat('Brass', 0xd4a15c, 0.32, 0.76)
 const glass = mat('Smoked lens', 0x1b3233, 0.14, 0.18)
 const tape = mat('Jacket', 0xd2cdc1, 0.72, 0)
-const lit = mat('Indicator', 0x60ecb7, 0.2, 0.04)
-lit.emissive.setHex(0x2fa375)
+const indicator = mat('Indicator', 0x577571, 0.19, 0.04)
 const screwHead = fastener()
 const enamel = mat('Motor enamel', 0x617578, 0.39, 0.25)
 const bushing = mat('Bearing bronze', 0xad8054, 0.36, 0.64)
@@ -213,10 +213,53 @@ function tube(g, m, r, points, n = 32) {
   const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)))
   return add(g, m, new TubeGeometry(curve, n, r, 20, false), 0, 0, 0)
 }
-function bend(g, m, x, y, z, r, t, start, span) {
-  const part = add(g, m, new TorusGeometry(r, t, 24, 32, span), x, y, z)
-  part.rotation.z = start
-  return part
+// Sweep the same section through straight runs and bends. Each station
+// carries the tangent angle, so the two adjoining spans share a single rim.
+function pipeWall(g, material, stations, z, inner, outer) {
+  const positions = [],
+    normals = [],
+    indices = []
+  const count = 40
+  function rim([x, y, a], radius, radial, axial) {
+    const start = positions.length / 3
+    for (let i = 0; i < count; i++) {
+      const t = (i * 2 * pi) / count
+      const nx = -Math.sin(a) * Math.sin(t),
+        ny = Math.cos(a) * Math.sin(t),
+        nz = Math.cos(t)
+      positions.push(x + nx * radius, y + ny * radius, z + nz * radius)
+      normals.push(radial * nx + axial * Math.cos(a), radial * ny + axial * Math.sin(a), radial * nz)
+    }
+    return start
+  }
+  function join(from, to) {
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count
+      indices.push(from + i, to + i, from + j, from + j, to + i, to + j)
+    }
+  }
+  let outside, inside
+  for (const station of stations) {
+    const next = rim(station, outer, 1, 0),
+      bore = rim(station, inner, -1, 0)
+    if (outside !== undefined) {
+      join(outside, next)
+      join(bore, inside)
+    }
+    outside = next
+    inside = bore
+  }
+  // Duplicate the lip vertices for flat end normals.
+  const a = stations[0],
+    b = stations.at(-1)
+  join(rim(a, inner, 0, -1), rim(a, outer, 0, -1))
+  join(rim(b, outer, 0, 1), rim(b, inner, 0, 1))
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('uv', new Float32BufferAttribute(new Float32Array((positions.length / 3) * 2), 2))
+  geometry.setIndex(indices)
+  add(g, material, geometry, 0, 0, 0)
 }
 function ring(g, m, x, y, z, r, outer, length, axis = 'x') {
   const lip = Math.min(0.5, (outer - r) * 0.4, length * 0.32)
@@ -377,7 +420,7 @@ function chassis(parent) {
     side.lineTo(-39, -161)
     side.quadraticCurveTo(-21, -161, -21, -142)
     side.closePath()
-    side.userData = { segments: 6 }
+    side.userData = { segments: 12 }
     // A recessed, slotted side intake with a dark inner baffle.
     for (let i = 0; i < 5; i++) {
       const y = 113 - i * 7
@@ -386,8 +429,12 @@ function chassis(parent) {
       slot.absarc(-156, y, 2.55, -pi / 2, pi / 2, false)
       side.holes.push(slot.closePath())
     }
-    section(skin, abs, a < 0 ? -580 : 564, 16, side, 1, holes)
-    section(skin, casework, a < 0 ? -564 : 561, 3, side, 0.65, holes)
+    // Keep flat faces separate from the 22.5° bevels around the slots.
+    for (const piece of [
+      section(skin, abs, a < 0 ? -580 : 564, 16, side, 1, holes),
+      section(skin, casework, a < 0 ? -564 : 561, 3, side, 0.65, holes),
+    ])
+      piece.geometry = toCreasedNormals(piece.geometry, rad(18))
     box(skin, liner, 560 * a, 99, 179, 2, 42, 64, 1)
     for (const [y, z, r] of ports) {
       ring(skin, liner, a < 0 ? -580 : 561, y, z, r, r + 3.5, 19)
@@ -402,11 +449,11 @@ function chassis(parent) {
   box(trim, liner, 0, -64, 257, 1117, 2, 7, 1)
   box(trim, casework, 0, -68, 239, 1122, 8, 12, 2)
   for (const x of [-516, -30, 456]) {
-    screw(trim, x, -68, 261.5)
-    ring(trim, casework, x, -68, 261.5, 5.2, 6, 3.3, 'z')
+    screw(trim, x, -67, 261.5)
+    ring(trim, casework, x, -67, 261.5, 5.2, 5.9, 3.3, 'z')
   }
   box(trim, glass, 479, -82, 254, 123, 13, 4, 2)
-  for (let i = 0; i < 3; i++) cylinder(trim, i ? mesh : lit, 512 - i * 15, -82, 256, 2.2, 1, 'z')
+  for (let i = 0; i < 3; i++) cylinder(trim, indicator, 512 - i * 15, -82, 256, 2.2, 1, 'z')
   box(trim, abs, -541, 43, 236, 42, 213, 27, 5)
   box(trim, abs, 510, 43, 238, 102, 213, 23, 5)
   for (const x of [-541, 510]) for (const y of [-44, 125]) screw(trim, x, y, 249.5)
@@ -488,18 +535,33 @@ function chassis(parent) {
 function panel(parent) {
   const g = group('LID', parent)
   g.position.set(...unit.panel)
+  const crown = (y) => 14 + 7 * Math.sin((pi * (11 - y)) / 220)
   const curve = Array.from({ length: 33 }, (_, i) => {
-    const t = i / 32
-    return [11 - 220 * t, 14 + 7 * Math.sin(pi * t)]
+    const y = 11 - (220 * i) / 32
+    return [y, crown(y)]
   })
-  section(g, abs, -560, 1120, [...curve, ...curve.map(([y, z]) => [y, z - 6]).reverse()], 2)
+  // Continue the same moulding over the service screws, keeping the receiver clear.
+  const front = [...curve, [-221.2, 12.7]]
+  const face = section(g, abs, -560, 1120, [...front, ...front.map(([y, z]) => [y, z - 6]).reverse()], 2)
+  face.geometry = toCreasedNormals(face.geometry, rad(18))
+  box(g, abs, 0, 10, 5.75, 1114, 3, 9.5, 1)
+  box(g, casework, 0, -207, 3, 1113, 3, 14, 1)
   for (const s of signs) {
     section(
       g,
       abs,
       s < 0 ? -560 : 556,
       4,
-      [...curve.map(([y, z]) => [y, z - 6]), [-209, -6], [-35, -5], [0, 0], [11, 3]],
+      [
+        ...curve.map(([y, z]) => [y, z - 6]),
+        [-220, 6.8],
+        [-220, 3],
+        [-209, 2],
+        [-204, -6],
+        [-35, -5],
+        [0, 0],
+        [11, 3],
+      ],
       0.65,
     )
     box(g, casework, s * 475, -202, 3, 28, 10, 17, 2)
@@ -516,8 +578,16 @@ function panel(parent) {
     [-183, 7.7],
   ])
     box(g, casework, 0, y, z, 1114, 2.2, 4, 0.85)
-  for (let i = -2; i <= 2; i++)
-    box(g, edge, i * 7, -99, 22.4, 4, 14 - Math.abs(i) * 3, 1.2, 0.55).rotation.z = -0.26
+  // Seat each stroke on the curved front without exceeding the casing depth.
+  for (let i = -2; i <= 2; i++) {
+    const mark = box(g, edge, i * 7, -55, 0, 4, 14 - Math.abs(i) * 3, 1.1, 0.48)
+    mark.geometry.rotateZ(-0.26)
+    const p = mark.geometry.attributes.position
+    for (let j = 0; j < p.count; j++) {
+      p.setZ(j, p.getZ(j) + crown(mark.position.y + p.getY(j)) + 2.22)
+    }
+    mark.geometry = toCreasedNormals(mark.geometry, rad(35))
+  }
   return batch(g)
 }
 function filter() {
@@ -693,7 +763,16 @@ function core(parent) {
   ring(drive, liner, 515, -11, 146, 3.3, 6, 6, 'z')
   batch(drive)
   box(motor, casework, 518, 83, 128, 77, 117, 172, 8)
-  box(motor, edge, 518, 84, 216, 72, 111, 4, 1)
+  const servicePlate = rect(70, 109)
+  for (let i = 0; i < 6; i++) {
+    const slot = new Path(),
+      y = -20 + i * 6
+    slot.absarc(19, y, 1.6, -pi / 2, pi / 2, false)
+    slot.absarc(-19, y, 1.6, pi / 2, (3 * pi) / 2, false)
+    servicePlate.holes.push(slot.closePath())
+  }
+  extrude(motor, edge, servicePlate, 518, 84, 214, 4, 0.5)
+  box(motor, liner, 518, 79, 214.2, 47, 38, 0.4)
   for (const y of [42, 126]) screw(motor, 518, y, 218)
   tube(motor, seal, 3.2, [
     [515, -11, 146],
@@ -703,7 +782,6 @@ function core(parent) {
     [516, 30, 168],
   ])
   box(motor, liner, 516, 25, 168, 17, 6, 14, 2)
-  for (let i = 0; i < 6; i++) box(motor, liner, 518, 64 + i * 6, 218.1, 40, 2, 1, 0.5)
   batch(motor)
 }
 function drain(parent) {
@@ -740,21 +818,18 @@ function drain(parent) {
       [-51, 221],
     ],
     0.6,
-    [[-66, 196, 8]],
+    [[-66, 196, 8.8]],
   )
   ring(tray, casework, 495, -66, 196, 8, 11, 29)
   batch(tray)
   const hose = group('HOSE', g)
   // Straight fall, quarter bend, open drain tail
-  const { startX: start, turnX, radius, cy, alpha, slope, tangentX } = drainProfile
-  ring(hose, tape, start, -66, 196, 8, 12, (tangentX - start) / Math.cos(alpha)).rotation.z =
-    -pi / 2 - Math.atan(slope)
-  bend(hose, tape, turnX, cy, 196, radius, 12, 0, pi / 2 - alpha)
-  const bore = bend(hose, liner, turnX, cy, 196, radius, 8, 0, pi / 2 - alpha)
-  const indices = bore.geometry.index.array
-  for (let i = 0; i < indices.length; i += 3) [indices[i], indices[i + 1]] = [indices[i + 1], indices[i]]
-  bore.geometry.attributes.normal.array.forEach((v, i, a) => (a[i] = -v))
-  ring(hose, tape, 678, -285, 196, 8, 12, 285 + cy, 'y')
+  const { startX: start, turnX, radius, cy, alpha, slope } = drainProfile
+  const arc = drainProfile.arc.map(([x, y, a]) => [x, y, -a])
+  pipeWall(hose, tape, [[start, -66, 0], ...arc, [678, -285, -pi / 2]], 196, 8, 12)
+  // A moulded cuff seats around the spigot and overlaps the first rib.
+  ring(hose, casework, 511, -66, 196, 11, 13, 14)
+  ring(hose, casework, 513, -66, 196, 12.9, 13.6, 2)
   const corrugation = group('RIB')
   ring(corrugation, casework, 0, 0, 0, 11.7, 13.3, 2.2)
   batch(corrugation)
@@ -778,12 +853,12 @@ function pipes() {
     const end = x + elbow
     flare(p, -623, y, 70, r, r + 7, 20)
     ring(p, brass, -628, y, 70, r - 0.85, r + 4, 5)
-    ring(p, cu, end, y, 70, r - 0.85, r, -628 - end)
-    bend(p, cu, end, y + elbow, 70, elbow, r, pi, pi / 2)
-    ring(p, cu, x, y + elbow, 70, r - 0.85, r, 306 - y - elbow, 'y')
-    ring(p, seal, end, y, 70, r, outer, -641 - end)
-    bend(p, seal, end, y + elbow, 70, elbow, outer, pi, pi / 2)
-    ring(p, seal, x, y + elbow, 70, r, outer, 291 - y - elbow, 'y')
+    const arc = Array.from({ length: 33 }, (_, i) => {
+      const a = (i * pi) / 64
+      return [end - elbow * Math.cos(a), y + elbow * (1 - Math.sin(a)), a - pi / 2]
+    })
+    pipeWall(p, cu, [[x, 306, -pi / 2], ...arc, [-628, y, 0]], 70, r - 0.85, r)
+    pipeWall(p, seal, [[x, 291, -pi / 2], ...arc, [-641, y, 0]], 70, r, outer)
     const wrap = outer + 0.9
     const collar = group('WRAP')
     ring(collar, tape, 0, 0, 0, outer - 0.2, wrap, 16.97, 'y')
