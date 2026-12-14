@@ -17,7 +17,7 @@ import { makeBin } from '../workbench/storage.mjs'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { axis, levels, shelfTop, thickness, mm } from './layout.ts'
 import { shell, door, shelf, supports, tag } from './fittings.mjs'
-import { instrument, perforated, slides } from './contents.mjs'
+import { instrument, perforated, slides, stock } from './contents.mjs'
 
 const full = group('TOOL_CABINET')
 const bays = [0, 1, 2].map((i) => {
@@ -66,13 +66,15 @@ for (const i of [0, 1, 2]) {
   instance(c, outer, 0, y, 0)
   instance(c, middle, 0, y, 0, 'MID_' + i)
   const tray = instance(c, inner, 0, y, 0, 'TRAY_' + i)
-  tag(tray, -218, -32, 216, 3 + i)
-  batch(tray)
+  stock(tray, i)
+  const card = group('INDEX_' + i, tray)
+  tag(card, -218, -32, 216, 3 + i)
+  batch(card)
 }
 row(c, 925, 1)
 row(c, 1150, 0)
 level(c, 1400)
-instance(c, kit, 0, 1400, -12)
+instance(c, kit, 0, 1400, -12, 'SPARE_KIT')
 const files = [
   [full, 'tool-cabinet'],
   [a, 'bins'],

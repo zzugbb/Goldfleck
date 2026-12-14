@@ -26,6 +26,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 import {
   sides,
+  axis,
+  hinge,
   opening,
   mm,
   boxLift,
@@ -164,6 +166,7 @@ async function start() {
     level = 0,
     dist = 180,
     goal = 90,
+    swing = 90,
     progress = 0,
     want = 0,
     anim = 0,
@@ -179,7 +182,6 @@ async function start() {
     shelf = find('ADJUSTABLE')
   const top = Math.round(new Box3().setFromObject(kit, true).max.y * 1000)
   const room = () => levels[level] - thickness - top
-  const inside = (n: Object3D, o: Object3D) => !!n.getObjectById(o.id)
   const trays = strokes.map((_, i) => find('TRAY_' + i))
   const mids = strokes.map((_, i) => find('MID_' + i))
   const pins = names.map((name, i) => {
@@ -203,35 +205,42 @@ async function start() {
     return new Vector2(((p.x + 1) * width) / 2, ((1 - p.y) * height) / 2)
   }
 
+  // Classify each pickable surface once, keeping the physical bay and hinge side.
+  type Detail = { index: number; cabinet: number; layer?: number; side?: number }
+  const hits = new Map<Object3D, Detail>()
   const surfaces: Mesh[] = []
-  root.traverse((n) => {
-    if (n instanceof Mesh) surfaces.push(n)
-  })
+  for (let cabinet = 0; cabinet < 3; cabinet++) {
+    const bayRoot = find('BAY_' + (cabinet + 1))
+    bayRoot.traverse((n) => {
+      if (!(n instanceof Mesh)) return
+      surfaces.push(n)
+      for (let node: Object3D | null = n; node; node = node.parent) {
+        const name = node.name
+        const pivot = /^(?:PIVOT|HINGES)_([LR])_/.exec(name)
+        const tray = /^(?:MID|TRAY)_(\d+)/.exec(name)
+        if (pivot) hits.set(n, { index: 3, cabinet, side: pivot[1] === 'L' ? -1 : 1 })
+        else if (name.startsWith('LATCH_')) hits.set(n, { index: 5, cabinet })
+        else if (tray) hits.set(n, { index: 4, cabinet, layer: Number(tray[1]) })
+        else if (name === 'SERVICE_KIT' || name === 'SPARE_KIT') hits.set(n, { index: 2, cabinet })
+        else if (name === 'TOOL_WALL') hits.set(n, { index: 1, cabinet })
+        else if (node === bayRoot && cabinet === 0) hits.set(n, { index: 0, cabinet })
+        else continue
+        break
+      }
+    })
+  }
   function pick(objects: Mesh[]) {
     const hit = ray.intersectObjects(objects, false)[0]
-    if (!hit) return
-
-    const layer = trays.findIndex((t, i) => inside(t, hit.object) || inside(mids[i], hit.object))
-    const index = inside(find('HINGES_L_1'), hit.object)
-      ? 3
-      : inside(find('BAY_1'), hit.object)
-        ? 0
-        : inside(find('TOOL_WALL'), hit.object)
-          ? 1
-          : inside(kit, hit.object)
-            ? 2
-            : inside(find('LATCH_3'), hit.object)
-              ? 5
-              : layer >= 0
-                ? 4
-                : -1
-    if (index >= 0) return { index, point: hit.point, layer }
+    const detail = hit && hits.get(hit.object)
+    if (detail) return { ...detail, point: hit.point }
   }
+  let hingeSide = -1,
+    hingeHeight = 1690
   function targets() {
     return [
-      pairs[0][1].localToWorld(point(-348, 950, 33)),
+      pairs[0][1].localToWorld(point(-180, 950, -9.5)),
       point(-76, 1500, -249),
-      point(0, 966, 189),
+      point(0, 970, 195),
       pairs[0][0].localToWorld(point(0, 1690, 7)),
       trays[row].localToWorld(point(100, 48, 233)),
       pairs[2][1].localToWorld(point(-348, 950, -47)),
@@ -391,15 +400,20 @@ async function start() {
       case 1:
         return aim(point(0, 1470, -263), [0.055, 0.1, 1], 0.91, 0.67)
       case 2:
-        return aim(point(0, 919, 87), [0.14, 0.106, 1], 0.77, 0.45)
+        return aim(bay === 2 ? point(axis(2), 1494, 43) : point(0, 919, 87), [0.14, 0.106, 1], 0.71, 0.414)
       case 3:
-        return aim(point(-1252, 1690, 287), [-0.76, 0.35, 1], 0.235, 0.192)
+        return aim(
+          point(axis(bay) + hingeSide * hinge.x, hingeHeight, hinge.z),
+          [hingeSide * 0.76, 0.35, 1],
+          0.208,
+          0.17,
+        )
       case 4:
         return aim(point(851, 740 - row * 200, 504), [0.56, 0.83, 1], 1.11, 0.8)
       case 5:
-        return aim(point(1208, 955, 632), [-0.75, 0.13, 1], 0.44, 0.63)
+        return aim(point(axis(bay) + 357, 955, 632), [-0.75, 0.13, 1], 0.36, 0.46)
       case 6:
-        return aim(point(173, 850, 216), [0.19, 0.06, 1], 0.415, 0.205)
+        return aim(point(165, 850, 216), [0.1, 0.015, 1], 0.33, 0.174)
       case 7:
         return aim(point(0, 600, 976), [0, 1, 0.001], 2.14, 2.06)
     }
@@ -425,7 +439,7 @@ async function start() {
     if (cart) cart.visible = view === 2
     if (bench) bench.visible = view === 2
     below.visible = deskShadow.visible = view === 2
-    const parking = clearance(shapes, dist, goal)
+    const parking = clearance(shapes, dist, swing)
     pairs.forEach((pair, i) => {
       const angle = view === 0 ? doors[i] : i !== 1 ? 0 : view === 1 ? 90 : parking.angle
       pair.forEach((d, j) => (d.rotation.y = opening(j, angle)))
@@ -447,6 +461,7 @@ async function start() {
       el('height').textContent = levels[level] + ' mm'
       ;(el('higher') as HTMLButtonElement).disabled = level === levels.length - 1
       ;(el('lower') as HTMLButtonElement).disabled = level === 0
+      el('lip').textContent = progress > 0 && room() >= boxLift ? '放回并近看挡边　↗' : '近看挡边　↗'
       el('room').textContent = room() + ' mm'
       el('lift').textContent = m.lift + ' mm'
       el('travel').textContent = m.travel + ' mm'
@@ -504,17 +519,25 @@ async function start() {
   // Restore the pre-inspection pose when leaving a detail unless the operator
   // explicitly changes a drawer or the door opening.
   let saved: { angles: number[]; bay: number; row: number; want: number } | undefined
-  function focusPart(i: number, layer = -1) {
+  function focusPart(i: number, hit?: Detail & { point: Vector3 }) {
     if (part < 0 && view === 0) saved = { angles: desired.slice(), bay, row, want }
 
     if (part < 0) orbit.saveState()
     part = i
     if (i < 6) {
-      bay = i === 0 || i === 3 ? 0 : i <= 2 ? 1 : 2
+      bay = hit?.cabinet ?? (i === 0 || i === 3 ? 0 : i <= 2 ? 1 : 2)
+      if (i === 3) {
+        hingeSide = hit?.side ?? -1
+        const y = hit ? hit.point.y * 1000 : 1690
+        hingeHeight = y < 580 ? 210 : y < 1320 ? 950 : 1690
+        // Keep the neighbouring open door out of the close-up.
+        const neighbor = bay + hingeSide
+        if (neighbor >= 0 && neighbor < 3) desired[neighbor] = 0
+      }
       desired[bay] = i === 0 ? 0 : i === 3 ? 34 : 90
-      if (layer >= 0) row = layer
+      if (hit?.layer !== undefined) row = hit.layer
       if (i === 4) want = slide
-      if (i === 5) want = 0
+      if (i === 5 || desired[2] < 90) want = 0
       animate(true)
     }
     home()
@@ -580,7 +603,7 @@ async function start() {
   el('higher').onclick = () => storeAt(level + 1)
   el('lower').onclick = () => storeAt(level - 1)
   input('level').oninput = () => storeAt(+input('level').value)
-  function take(out: boolean) {
+  function take(out: boolean, done?: () => void) {
     cancelAnimationFrame(anim)
     if (part === 6 && out && room() >= boxLift) leave()
     const end = out ? (room() < boxLift ? room() + 1 : boxLift + reach) : 0
@@ -602,6 +625,7 @@ async function start() {
             : next
       update()
       if (progress !== end) anim = requestAnimationFrame(tick)
+      else done?.()
     }
     tick()
   }
@@ -609,23 +633,39 @@ async function start() {
   el('return').onclick = () => take(false)
   for (const [i, id] of ['lip', 'plan'].entries())
     el(id).onclick = () => {
-      if (i === 0 && (progress > boxLift || room() >= boxLift)) storeAt(level)
-      focusPart(i + 6)
-      locate(el(id))
+      const show = () => {
+        focusPart(i + 6)
+        locate(el(id))
+      }
+      if (i === 0 && room() >= boxLift) take(false, show)
+      else show()
     }
-  input('dist').oninput = () => {
-    dist = +input('dist').value
+  function parkAt(distance: number) {
+    cancelAnimationFrame(anim)
+    dist = distance
+    swing = goal
     update()
   }
-  for (const b of buttons('dist'))
-    b.onclick = () => {
-      dist = Number(b.dataset.dist)
-      update()
-    }
+  input('dist').oninput = () => parkAt(+input('dist').value)
+  for (const b of buttons('dist')) b.onclick = () => parkAt(Number(b.dataset.dist))
   for (const b of buttons('goal'))
     b.onclick = () => {
+      cancelAnimationFrame(anim)
+      swing = clearance(shapes, dist, swing).angle
       goal = Number(b.dataset.goal)
-      update()
+      const start = performance.now(),
+        from = swing
+      function move() {
+        const end = clearance(shapes, dist, goal).angle
+        const step = Math.round((performance.now() - start) * 1.9) / 10
+        swing =
+          reduced.matches || Math.abs(end - from) <= step
+            ? goal
+            : Math.round((from + Math.sign(end - from) * step) * 10) / 10
+        update()
+        if (swing !== goal) anim = requestAnimationFrame(move)
+      }
+      move()
     }
   async function select(next: number) {
     const token = ++ticket
@@ -658,6 +698,7 @@ async function start() {
     cancelAnimationFrame(anim)
     if (saved) resetView()
     view = next
+    swing = goal
     part = -1
     progress = 0
     el('back').hidden = true
@@ -722,7 +763,7 @@ async function start() {
     )
     const hit = pick(surfaces)
     if (hit) {
-      focusPart(hit.index, hit.layer)
+      focusPart(hit.index, hit)
     }
   }
   orbit.addEventListener('change', draw)

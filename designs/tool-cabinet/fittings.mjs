@@ -6,6 +6,7 @@ import {
   cyl,
   plate,
   rect,
+  polygon,
   hole,
   ring,
   bolt,
@@ -33,7 +34,7 @@ const code = [
   '0100100',
   '1101011',
   '1101101',
-  '0111010',
+  '0111100',
   '1011101',
   '1011111',
   '1100100',
@@ -102,6 +103,9 @@ for (const [y, dir] of [
   box(fixed, coat, 0, y + dir * 15, 279, 816, 30, 2, 0.75)
   plate(fixed, coat, 0, y + dir * 29, -19.75, hole(rect(816, 595.5), 53, -271.75, 7), 2, 'y')
   // Perforated receivers behind header and sill for the withdrawn lock bars.
+  // Recessed magnetic catch against the return fold of the passive leaf.
+  box(fixed, jamb, -58, y + dir * 38, 249, 46, 16, 18, 2)
+  for (const x of [-70, -46]) box(fixed, black, x, y + dir * 41, 259, 15, 9, 6, 1)
   const keeper = hole(rect(45, 34), 0, 0, 6.6)
   plate(fixed, steel, 53, y + dir * 31, 252, keeper, 2, 'y')
   for (const x of [39, 67]) bolt(fixed, x, y + dir * 32, 252, 'y', dir, 3)
@@ -110,19 +114,60 @@ const levels = [210, 950, 1690]
 for (const s of signs)
   for (const y of levels) {
     const x = s * hinge.x
-    box(fixed, alu, 415 * s, y, 282, 16, 82, 4, 1)
+    const pin = group('PIVOT_' + (s < 0 ? 'L' : 'R') + '_' + y, fixed)
+    box(pin, alu, 415 * s, y, 282, 16, 82, 4, 1)
     for (const d of signs) {
-      box(fixed, alu, 411 * s, y + d * 28, 286, 12, 21, 5, 1)
-      ring(fixed, alu, x, y + d * 28, hinge.z, 3.3, 7, 21)
-      cyl(fixed, steel, x, y + d * 40, hinge.z, 5, 3)
-      bolt(fixed, 416 * s, y + d * 10, 284, 'z', 1, 3.5)
+      box(pin, alu, 411 * s, y + d * 28, 286, 12, 21, 5, 1)
+      ring(pin, alu, x, y + d * 28, hinge.z, 3.3, 7, 21)
+      cyl(pin, steel, x, y + d * 40, hinge.z, 5, 3)
+      bolt(pin, 416 * s, y + d * 10, 284, 'z', 1, 3.5)
     }
-    cyl(fixed, steel, x, y, hinge.z, 3, 78)
+    cyl(pin, steel, x, y, hinge.z, 3, 78)
+    batch(pin)
   }
 batch(fixed)
 export function shell(parent) {
   return instance(parent, fixed, 0, 0, 0)
 }
+const vent = group('LOUVRE')
+plate(
+  vent,
+  paint,
+  0,
+  0,
+  0,
+  polygon([
+    [7.1, 5.2],
+    [1, 2],
+    [-0.4, 0.2],
+    [-0.4, -3],
+    [1, -3],
+    [1, 0],
+    [2, 1],
+    [7.1, 3.6],
+  ]),
+  214,
+  'x',
+  0.22,
+)
+for (const s of signs)
+  plate(
+    vent,
+    paint,
+    106.5 * s,
+    0,
+    0,
+    polygon([
+      [7.2, 4],
+      [1, 0.55],
+      [1, -2.9],
+      [7.2, -2.9],
+    ]),
+    1.6,
+    'x',
+    0.2,
+  )
+batch(vent)
 export function door(parent, s, number) {
   const g = group('DOOR_' + (s < 0 ? 'L' : 'R') + '_' + number, parent, s * hinge.x, 0, hinge.z)
   // Coordinates in the closed leaf, measured from its pin.
@@ -148,8 +193,8 @@ export function door(parent, s, number) {
     for (const a of signs)
       for (let i = 0; i < 5; i++) {
         const y = 950 + a * (605 + 21 * i)
-        box(g, paint, x, y + 3.5, -3.5, 216, 2, 9, 1).rotation.x = 0.38
-        for (const k of signs) box(g, paint, x + k * 107, y + 1, -4, 2, 6, 7, 0.7)
+        // Inclined hood with a downturned edge and closed cheeks.
+        instance(g, vent, x, y, 0)
       }
     for (const k of s > 0 ? [1] : signs) {
       box(g, paint, x + k * 137, 950, -23, 39, 1550, 2, 0.7)
@@ -173,7 +218,8 @@ export function door(parent, s, number) {
   else {
     // Handle, spindle, gearbox, pair of guides and rods in their unlocked position.
     const lock = group('LATCH_' + number, g, -348, 950, 0)
-    box(lock, black, 0, 0, -3, 52, 162, 8, 4)
+    plate(lock, black, 0, 0, -3, hole(rect(49, 159), 0, 0, 12), 8, 'z', 1.5)
+    for (const s of signs) bolt(lock, 0, s * 69, 1, 'z', 1, 3)
     ring(lock, alu, 0, 0, 2, 10.4, 20, 4, 'z')
     cyl(lock, steel, 0, 0, -5, 9, 42, 'z')
     cyl(lock, black, 0, 0, 17, 17, 26, 'z')
@@ -181,11 +227,16 @@ export function door(parent, s, number) {
     box(lock, paint, 0, -60, 32.55, 15, 76, 0.5, 0.3)
     cyl(lock, nut, 0, 0, 31, 8, 3.9, 'z')
     box(lock, black, 0, 0, 32.95, 2.1, 12, 0.1)
-    box(lock, jamb, 0, 0, -26, 49, 116, 34, 3)
-    box(lock, steel, 0, 0, -45, 27, 74, 4, 1.5)
+    plate(lock, jamb, 0, 0, -12, hole(rect(53, 124), 0, 0, 11), 6, 'z', 0.8)
+    box(lock, jamb, 0, 0, -29, 45, 100, 28, 3)
+    box(lock, steel, 0, 0, -44.5, 39, 94, 3, 1.4)
+    box(lock, alu, 0, 0, -46.5, 25, 75, 1, 0.5)
     for (const k of signs) {
       bolt(lock, 0, k * 28, -47, 'z', -1, 4)
-      cyl(lock, steel, 0, k * 440, -35, 4.5, 784)
+      ring(lock, black, 0, k * 55, -35, 5, 7.5, 10)
+      ring(lock, steel, 0, k * 52, -35, 7.5, 9.5, 5)
+      for (const a of signs) bolt(lock, 18 * a, k * 55, -15, 'z', -1, 3)
+      cyl(lock, steel, 0, k * 441, -35, 4.5, 782)
       for (const t of [230, 740]) {
         const y = t * k
         ring(lock, nut, 0, y, -35, 5.2, 9, 20)
@@ -208,7 +259,12 @@ export function shelf() {
     box(g, coat, 0, 1, s * 241, 766, 2, 14, 0.8)
     box(g, coat, s * 384, 14, 0, 2, 27, 496, 0.7)
     box(g, coat, s * 377, 1, 0, 12, 2, 466, 0.7)
-    box(g, coat, 0, 13.5, 109 * s + 60, 730, 27, 27, 1.4)
+    const z = 109 * s + 60
+    box(g, coat, 0, 1, z, 730, 2, 27, 0.8)
+    for (const a of signs) {
+      box(g, coat, 0, 14, z + 12.5 * a, 730, 25, 2, 0.6)
+      box(g, coat, 0, 26, z + 17 * a, 730, 2, 9, 0.65)
+    }
   }
   return batch(g)
 }

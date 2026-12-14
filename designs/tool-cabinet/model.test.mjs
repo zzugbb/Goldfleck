@@ -226,3 +226,66 @@ test('工具柜 · 冲孔板的 247 个方孔贯通，锁杆接收孔对齐', ()
     assert.ok(ray(shell, [62, h, 252], [0, s, 0], 18))
   }
 })
+
+test('工具柜 · 箱体加强筋避开密封条，箱扣、提手和后铰链的轴均穿入支座', async () => {
+  const kit = await load('toolbox')
+  for (const s of [-1, 1]) {
+    for (const z of [0, 75, -75, 129, -129]) {
+      const hit = ray(kit, [s * 240, 115, z], [-s, 0, 0])
+      assert.equal(hit.object.material.name, 'Graphite rubber')
+      near(Math.abs(mm(hit.point.x)), 231)
+    }
+    for (const [x, y, z, r, bore] of [
+      [62 + 14, 73, 170, 3.2, 3.6],
+      [122 + 31, 97, 169, 3, 3.4],
+      [122 - 31, 142, 169, 3, 3.4],
+      [122, 115, -164, 4, 4.4],
+      [122 + 28, 115, -164, 4, 4.4],
+      [122 - 28, 115, -164, 4, 4.4],
+    ]) {
+      // Probe the annular clearance from both sides of the same point.
+      const p = [x * s, y + (r + bore) / 2, z]
+      const shaft = ray(kit, p, [0, -1, 0], 1),
+        wall = ray(kit, p, [0, 1, 0], 1)
+      near(mm(shaft.point.y) - y, r)
+      near(mm(wall.point.y) - y, bore)
+      assert.equal(wall.object.material.name, 'Impact polypropylene')
+    }
+  }
+})
+test('工具柜 · 抽屉底板封到前壁，三层导轨的挂耳穿过立柱槽位', () => {
+  const cabinet = find('BAY_3')
+  const runners = cabinet.children.filter((n) => n.name.startsWith('RUNNER'))
+  const shell = cabinet.children.find((n) => n.name.startsWith('SHELL'))
+  assert.equal(runners.length, 3)
+  for (const [i, runner] of runners.entries()) {
+    const y = mm(runner.position.y),
+      tray = find('TRAY_' + i)
+    near(mm(tray.position.y), y)
+    for (const x of [-300, 0, 300])
+      for (const z of [198.5, 199, 199.9])
+        near(mm(ray(tray, [axis(2) + x, y - 80, z], [0, 1, 0], 25).point.y), y - 64)
+    for (const s of [-1, 1])
+      for (const z of [-234, 178])
+        for (const offset of [-25, 25]) {
+          const p = [axis(2) + s * 400, y + offset, z]
+          assert.equal(ray(shell, p, [-s, 0, 0], 20), undefined)
+          near((mm(ray(runner, p, [-s, 0, 0], 15).point.x) - axis(2)) * s, 396)
+          assert.ok(ray(runner, [axis(2) + s * 390, y + offset + 6, z], [0, -1, 0], 4))
+        }
+  }
+})
+test('工具柜 · 四扇实门的百叶均有穿孔、遮檐及下方出风间隙', () => {
+  for (const i of [2, 3])
+    for (const [j, leaf] of pair(i).entries()) {
+      const x = axis(i - 1) + (j ? 1 : -1) * (hinge.x - 204)
+      for (const s of [-1, 1])
+        for (let k = 0; k < 5; k++) {
+          const y = 950 + s * (605 + k * 21)
+          assert.equal(ray(leaf, [x, y, 275], [0, 0, 1], 6), undefined)
+          assert.ok(ray(leaf, [x, y, 275], [0, 0, 1], 15))
+          assert.equal(ray(leaf, [x, y - 6, 283], [0, 1, 0], 6), undefined)
+          assert.ok(ray(leaf, [x, y - 6, 283], [0, 1, 0], 13))
+        }
+    }
+})
