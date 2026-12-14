@@ -22,6 +22,8 @@
 
 ## 作品配图与参考资料
 
+[《园区主入口》](designs/campus-entrance/README.md#构造与素材)的默认园名由 Google 与 Adobe 的 [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 渲染，字体采用 [SIL OFL 1.1](https://github.com/google/fonts/blob/main/ofl/notosanssc/OFL.txt)。作品保留默认园名的灰度图和挤出的金属字网格，未打包字体文件。
+
 项目的独立配图包括以文字提示生成的 ImageGen 图片，以及用脚本生成的噪点纹理。作品封面用于展示页面实景。
 
 部分自建模型参考了公开的设备规格、安装手册和照片。对应链接放在作品说明中，便于核对场景依据和模型处理方式。

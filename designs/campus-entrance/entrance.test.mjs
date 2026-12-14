@@ -1,0 +1,140 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Vector3, Texture, Raycaster } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
+import { readGlb } from '../../scripts/pack-glb.mjs'
+import { travel, beamLength, wheelRadius, positionEntry } from './motion.ts'
+import { relief } from './letters.ts'
+import { personalize } from './personalize.ts'
+
+globalThis.self = globalThis
+const loader = new GLTFLoader()
+loader.register(() => ({ name: 'SkipBrowserImages', loadTexture: () => Promise.resolve(new Texture()) }))
+const ids = ['entrance', 'monument', 'gate', 'booth', 'barriers', 'pedestrian']
+const bytes = (id) => readFileSync(new URL(id + '.glb', import.meta.url))
+const array = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
+async function parse(raw) {
+  const data = await unpackGeometry(raw)
+  const { gltf } = readGlb(data)
+  assert.ok(gltf.images.every((im) => im.bufferView != null && !im.uri))
+  const { scene } = await loader.parseAsync(array(data), '')
+  scene.updateMatrixWorld(true)
+  return scene
+}
+const [root, ...components] = await Promise.all(ids.map((id) => parse(bytes(id))))
+const find = (id) => root.getObjectByName(id)
+const bounds = (o) => new Box3().setFromObject(o, true)
+const near = (a, b, tol = 1e-5) => assert.ok(Math.abs(a - b) < tol, a + ' ≠ ' + b)
+test('入口与五个独立构件使用同一比例，各自落地，表面朝向一致', () => {
+  near(bounds(find('Plaza')).max.x, 11.4)
+  near(bounds(find('Plaza')).min.z, -5)
+  for (const [i, scene] of components.entries()) {
+    const id = ids[i + 1],
+      box = bounds(scene)
+    near(box.min.y, 0)
+    // Standalone barrier cabinets have their own kerb-height plinths.
+    if (id === 'barriers') {
+      for (const name of ['WestPlinth', 'EastPlinth']) {
+        const p = scene.getObjectByName(name)
+        near(bounds(p).max.y, 0.12)
+        p.removeFromParent()
+      }
+      box.setFromObject(scene, true)
+    }
+    const assembled = bounds(find(id))
+    for (const axis of ['x', 'y', 'z'])
+      for (const side of ['min', 'max'])
+        near(box[side][axis] + find(id).position[axis], assembled[side][axis])
+  }
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3(),
+    sum = new Vector3(),
+    n = new Vector3()
+  root.traverse((o) => {
+    if (!o.isMesh) return
+    const {
+      index,
+      attributes: { position, normal },
+    } = o.geometry
+    for (let t = 0; t < (index?.count ?? position.count); t += 3) {
+      const vertex = (j) => (index ? index.getX(t + j) : t + j)
+      a.fromBufferAttribute(position, vertex(0))
+      b.fromBufferAttribute(position, vertex(1)).sub(a)
+      c.fromBufferAttribute(position, vertex(2)).sub(a)
+      sum.set(0, 0, 0)
+      for (let j = 0; j < 3; j++) sum.add(n.fromBufferAttribute(normal, vertex(j)))
+      assert.ok(b.cross(c).lengthSq() > 1e-21 && b.dot(sum) >= 0, o.name)
+    }
+  })
+})
+test('沿轨道逐步收门，两侧滚轮夹持上梁，闸杆抬升让开檐口和中岛', () => {
+  const rail = bounds(find('gate_Steel'))
+  const eave = bounds(find('Eaves'))
+  const wheels = ['WHEEL_L', 'WHEEL_R'].map(find)
+  const guides = find('gate').children.filter((o) => o.name.startsWith('ROLLER_F'))
+  const leaf = find('SLIDING_LEAF')
+  const width = bounds(leaf).max.x
+  near(width, 3.65)
+  near(rail.max.y, 0.032)
+  const beams = ['WEST_PIVOT', 'EAST_PIVOT'].map(find)
+  const rollerRadius = bounds(guides[0]).getSize(new Vector3()).x / 2
+  near(rollerRadius, 0.033)
+  const start = beams.map((o, i) => o.localToWorld(new Vector3((1 - 2 * i) * beamLength, 0, 0)))
+  try {
+    for (let step = 0; step <= 200; step++) {
+      const f = step / 200
+      positionEntry(root, f, f)
+      root.updateMatrixWorld(true)
+      const left = leaf.position.x - width,
+        right = leaf.position.x + width
+      assert.ok(left >= -11.03001 && right <= 3.65001)
+      assert.ok(guides.some((o) => o.position.x > left && o.position.x < right))
+      for (const wheel of wheels) {
+        const p = wheel.getWorldPosition(new Vector3())
+        near(p.y - wheelRadius, rail.max.y)
+        assert.ok(p.x >= rail.min.x && p.x <= rail.max.x)
+        near(wheel.rotation.z * wheelRadius, travel * f)
+      }
+      for (const [i, pivot] of beams.entries()) {
+        const tip = pivot.localToWorld(new Vector3((1 - 2 * i) * beamLength, 0, 0))
+        const beam = bounds(pivot)
+        assert.ok(beam.min.z > eave.max.z)
+        assert.ok(i ? beam.min.x > 0.17 : beam.max.x < -0.17)
+        near(tip.y, start[i].y + beamLength * Math.sin((f * Math.PI) / 2))
+        if (!step) near(tip.y - 0.068, 0.962)
+      }
+    }
+    assert.ok(bounds(leaf).max.x < -3.6)
+    assert.ok(bounds(beams[0]).max.x < -3.6 && bounds(beams[1]).min.x > 3.6)
+  } finally {
+    positionEntry(root, 0, 0)
+    root.updateMatrixWorld(true)
+  }
+})
+test('整套与拆件换字只更新立体字，字腔保留，原图像、节点及装配不变', async () => {
+  const mask = Uint8Array.from({ length: 400 }, (_, i) =>
+    i % 20 < 4 || i % 20 >= 16 || i < 80 || i >= 320 ? 255 : 0,
+  )
+  const geometry = relief(mask, 20)
+  for (const id of ['entrance', 'monument']) {
+    const original = bytes(id)
+    const changed = Buffer.from(await personalize(array(original), geometry).arrayBuffer())
+    const before = readGlb(original),
+      after = readGlb(changed)
+    for (const k of ['materials', 'nodes', 'meshes', 'images', 'textures'])
+      assert.deepEqual(before.gltf[k], after.gltf[k])
+    assert.ok(after.binary.subarray(0, before.binary.length).equals(before.binary))
+    const scene = await parse(changed)
+    const mesh = scene.getObjectByName('LETTERING')
+    const local = mesh.getWorldPosition(new Vector3())
+    const hits = (x) =>
+      new Raycaster(local.clone().add(new Vector3(x, 0, 1)), new Vector3(0, 0, -1)).intersectObject(mesh)
+    assert.equal(hits(0).length, 0)
+    assert.ok(hits(0.28).length > 0)
+    near(bounds(mesh).min.z, bounds(scene.getObjectByName('Quarried')).max.z)
+    assert.deepEqual(mesh.geometry.attributes.position.array, geometry.attributes.position.array)
+  }
+})
