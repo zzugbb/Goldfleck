@@ -1,0 +1,33 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '园区景观喷泉',
+  englishTitle: 'Plaza Fountain',
+  category: 'topology-digital-twins',
+  topologyScene: 'campus',
+  scene: '园区入口前庭与楼前广场的浅水景观布置',
+  caption: '调节五组喷流的高度，在昼夜间切换环灯颜色，近看喷头与回水构造。',
+  kind: 'page',
+  styleFamilies: ['stage'],
+  styles: ['建筑沙盘', '水面倒影', '昼夜光影'],
+  keywords: [
+    '喷泉',
+    '水景',
+    '水池',
+    '广场',
+    '喷头',
+    '环灯',
+    '水下灯',
+    '涟漪',
+    '景观池',
+    '回水格栅',
+    'Mirage',
+    'Fountain',
+    'GLB',
+  ],
+  interactionPatterns: ['part-locate', 'live-preview'],
+  modelAsset: { anchor: '#model-download', contents: '整套喷泉、景观水池、冠状喷头和水下环灯' },
+  related: [
+    { id: 'campus-entrance', reason: '与主入口组合布置园区前庭' },
+    { id: 'greenbelt', reason: '沿水池两侧布置绿化和步道' },
+  ],
+} satisfies DesignMeta

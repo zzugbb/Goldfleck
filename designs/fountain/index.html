@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>园区景观喷泉 · 碎金</title>
+    <meta
+      name="description"
+      content="调整五组喷泉的高度与灯光，查看水池、喷头、环灯及回水构造，下载米制 GLB 模型。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="../../" class="gallery-return" aria-label="返回目录"
+          ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8" /></svg
+          ><span>返回目录</span></a
+        >
+        <h1>园区景观喷泉<i lang="en">Plaza Fountain</i></h1>
+        <a href="#model-download"
+          ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-7-7 7 7 7-7M2 16v5h20v-5" /></svg
+          >下载模型</a
+        >
+      </header>
+      <div class="work">
+        <section id="scene" class="night" aria-label="喷泉三维预览">
+          <div class="views">
+            <button data-view="0" aria-pressed="true">斜视</button
+            ><button data-view="1" aria-pressed="false">正面</button
+            ><button data-view="2" aria-pressed="false">俯视</button>
+          </div>
+          <div class="lights">
+            <button data-mode="0" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"
+                /></svg
+              >日景
+            </button>
+            <button data-mode="1" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M9 2a10 10 0 1 0 13 13A10 10 0 0 1 9 2Z" /></svg
+              >夜景
+            </button>
+          </div>
+          <button id="back" hidden>返回全景</button>
+          <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
+          <div class="tools">
+            <button id="minus" aria-label="缩小">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button
+            ><button id="plus" aria-label="放大">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+            </button>
+            <button id="reset" aria-label="回到整体斜视">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0 0 5m0-11v6h-6" /></svg>
+            </button>
+          </div>
+          <div id="status" role="status">
+            <span>正在载入喷泉模型…</span><button id="retry" hidden>重试</button>
+          </div>
+        </section>
+        <aside>
+          <h2>水景调节</h2>
+          <div class="switches">
+            <button id="pump" role="switch" aria-checked="true">喷泉</button>
+            <button id="power" role="switch" aria-checked="true">水下灯</button>
+          </div>
+          <div class="edit">
+            <label for="height">主喷高度 <output for="height" id="reading"></output></label>
+            <input type="range" id="height" step="0.1" />
+          </div>
+          <div class="tones" role="group" aria-label="灯光颜色">
+            <button data-tone="0" aria-pressed="true">冰蓝</button
+            ><button data-tone="1" aria-pressed="false">暖白</button
+            ><button data-tone="2" aria-pressed="false">紫罗兰</button>
+          </div>
+          <h2>构件查看</h2>
+          <div class="parts">
+            <button data-part="basin" aria-pressed="false">
+              <b>01</b>景观水池<svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m8 4 8 8-8 8" />
+              </svg></button
+            ><button data-part="nozzle" aria-pressed="false">
+              <b>02</b>冠状喷头<svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m8 4 8 8-8 8" />
+              </svg></button
+            ><button data-part="light" aria-pressed="false">
+              <b>03</b>水下环灯<svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m8 4 8 8-8 8" />
+              </svg></button
+            ><button data-part="overflow" aria-pressed="false">
+              <b>04</b>溢流槽<svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m8 4 8 8-8 8" />
+              </svg></button
+            ><button data-part="collector" aria-pressed="false">
+              <b>05</b>回水格栅<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8" /></svg>
+            </button>
+          </div>
+        </aside>
+      </div>
+      <section id="model-download">
+        <h2>GLB 模型</h2>
+        <a href="./fountain.glb" download="fountain.glb"
+          ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-7-7 7 7 7-7M2 16v5h20v-5" /></svg
+          >整套喷泉</a
+        ><a href="./basin.glb" download="basin.glb"
+          ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-7-7 7 7 7-7M2 16v5h20v-5" /></svg
+          >景观水池</a
+        ><a href="./nozzle.glb" download="nozzle.glb"
+          ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-7-7 7 7 7-7M2 16v5h20v-5" /></svg
+          >冠状喷头</a
+        ><a href="./light.glb" download="light.glb"
+          ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-7-7 7 7 7-7M2 16v5h20v-5" /></svg
+          >水下环灯</a
+        >
+      </section>
+      <p id="note">整套模型含可隐藏的静态水景。喷流动画、高度和灯光调节仅用于预览。</p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
