@@ -12,6 +12,7 @@ import {
   OrthographicCamera,
   PCFSoftShadowMap,
   Plane,
+  PlaneGeometry,
   PMREMGenerator,
   Raycaster,
   Scene,
@@ -26,7 +27,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { direction, facade, floors, ports, size, type Role } from './layout.ts'
+import { direction, facade, floors, placeLabels, ports, size, type Role } from './layout.ts'
 import { wall, sectionCaps } from './wall.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -99,6 +100,14 @@ async function start() {
   const louver = find('LOUVER'),
     screen = find('SCREEN'),
     sleeve = find('SLEEVE')
+  // Pick the woven panel as a whole, including the gaps between its 0.5 mm wires.
+  // The invisible material leaves depth, shadows and the exported GLBs unchanged.
+  const meshPick = new Mesh(
+    new PlaneGeometry(0.555, 0.185),
+    new MeshBasicMaterial({ visible: false, side: DoubleSide }),
+  )
+  meshPick.position.z = -0.064
+  screen.add(meshPick)
   const flange = find('FLANGE'),
     duct = find('DUCT')
   const hangers = unit.children.filter((n) => n.name.startsWith('HANGER'))
@@ -108,7 +117,6 @@ async function start() {
   scene.add(root, block, caps, flow)
   const plane = new Plane(new Vector3(-1, 0, 0), 0)
   // Painted direction labels follow the straight duct even in the exploded view.
-
   const print = new MeshBasicMaterial({ color: 0xffffff, side: DoubleSide })
   const arrow = new Shape()
     .moveTo(-0.043, -0.005)
@@ -203,20 +211,33 @@ async function start() {
     raf = requestAnimationFrame(() => {
       raf = 0
       renderer.render(scene, camera)
-      for (const { button, anchor, offset } of pins) {
-        const p = anchor.clone().project(camera)
-        const x = ((p.x + 1) * width) / 2,
-          y = ((1 - p.y) * height) / 2
-        const radius = mobile.matches ? 13 : 16
-        const space = offset > 0 ? y - 74 : height - 56 - y
-        const len = Math.min(Math.abs(offset), height * 0.15, space - radius)
-        const cy = y - Math.sign(offset) * (len + radius)
-        const side = button.classList.contains('port') ? 32 : 15
-        button.hidden = x < side || x > width - side || len < 9
-        button.style.left = x + 'px'
-        button.style.top = cy + 'px'
+      if (!pins.length) return
+      const projected = pins
+        .map(({ button, anchor, offset }) => {
+          const p = anchor.clone().project(camera)
+          const x = ((p.x + 1) * width) / 2,
+            y = ((1 - p.y) * height) / 2
+          const radius = mobile.matches ? 13.5 : 16
+          const space = offset > 0 ? y - 74 : height - 56 - y
+          const len = Math.min(Math.abs(offset), height * 0.15, space - radius)
+          const cy = y - Math.sign(offset) * (len + radius)
+          const hidden = x < 5 || x > width - 5 || y < 5 || y > height - 5 || len < 9
+          if (button.hidden !== hidden) button.hidden = hidden
+          return { button, x, y: cy, len, offset }
+        })
+        .filter((p) => !p.button.hidden)
+      if (!projected.length) return
+      const w = Math.max(...projected.map((p) => p.button.offsetWidth))
+      const centers = placeLabels(projected, width, w, projected[0].button.offsetHeight)
+      projected.forEach(({ button, x, y, len, offset }, i) => {
+        const delta = x - centers[i]
+        button.style.left = centers[i] + 'px'
+        button.style.top = y + 'px'
         button.style.setProperty('--length', len + 'px')
-      }
+        button.style.setProperty('--dx', delta + 'px')
+        button.style.setProperty('--line-size', Math.hypot(delta, len) + 'px')
+        button.style.setProperty('--turn', Math.atan2(-Math.sign(offset) * delta, len) + 'rad')
+      })
     })
   }
   function fit() {

@@ -205,18 +205,22 @@ canvas {
   top: 100%;
   background: #344e51;
   width: 1px;
-  height: var(--length);
+  height: var(--line-size);
+  transform-origin: top center;
+  transform: translateX(-50%) rotate(var(--turn));
   pointer-events: none;
 }
 .pin::before {
+  pointer-events: auto;
   top: calc(100% + var(--length));
-  transform: translate(-45%, -50%);
+  transform: translate(calc(var(--dx) - 50%), -50%);
   width: 7px;
   height: 7px;
   border-radius: 100%;
   outline: 1.5px solid #fff;
 }
 .pin.down::after {
+  transform-origin: bottom center;
   top: auto;
   bottom: 100%;
 }

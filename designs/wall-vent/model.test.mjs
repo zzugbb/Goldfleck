@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { direction, facade, ports, size } from './layout.ts'
+import { direction, facade, placeLabels, ports, size } from './layout.ts'
 
 globalThis.self = globalThis
 const loader = new GLTFLoader()
@@ -204,5 +204,20 @@ test('外墙风口 · 西立面同轴切层，顶面和侧面箭头均指向对�
         .applyAxisAngle(x, -Math.PI / 2).z,
       sign,
     )
+  }
+})
+
+test('外墙风口 · 侧视标牌让开，靠边编号不越界，错行不挪位', () => {
+  const pair = (x, y) => ({ x, y })
+  assert.deepEqual(placeLabels([pair(150, 120), pair(150, 114)], 300, 56, 27), [119, 181])
+  const staggered = [pair(100, 160), pair(100, 80), pair(215, 160)]
+  assert.deepEqual(placeLabels(staggered, 300, 27, 27), [100, 100, 215])
+  for (const center of [5, 150, 295]) {
+    const cluster = [1, -1, 2, 0, -2].map((dx) => pair(center + dx, 105 + dx))
+    const xs = placeLabels(cluster, 300, 27, 27)
+    for (const [i, x] of xs.entries()) {
+      assert.ok(x >= 16.5 && x <= 283.5)
+      for (const [j, p] of cluster.entries()) if (p.x < cluster[i].x) assert.ok(x - xs[j] >= 33)
+    }
   }
 })
