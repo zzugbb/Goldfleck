@@ -12,13 +12,15 @@ import {
   Vector2,
   CylinderGeometry,
   BoxGeometry,
+  PlaneGeometry,
   BufferGeometry,
   Float32BufferAttribute,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { png } from '../../scripts/glb-surfaces.mjs'
+import { plates } from './plates.mjs'
 import { fan, flexCenter, reducerStart } from './layout.ts'
 const pi = Math.PI
 const signs = [-1, 1]
@@ -29,6 +31,14 @@ const seal = mat('EPDM', 0x242e31, 0.83, 0)
 const zinc = mat('Galvanized', 0xbfc6c6, 0.54, 0.67)
 const nut = mat('Bright steel', 0xbec4c6, 0.29, 0.83)
 const rail = mat('Steel web', 0x959fa2, 0.52, 0.68)
+const dataPlate = mat('Duct plate', 0xffffff, 0.46, 0.18)
+const boxPlate = mat('Motor plate', 0xffffff, 0.49, 0.12)
+function inscription(parent, m, x, y, z, w, h) {
+  const geo = new PlaneGeometry(w, h)
+  const uv = geo.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
+  return add(parent, m, geo, x, y, z)
+}
 function group(name, parent) {
   const obj = new Group()
   obj.name = name
@@ -182,7 +192,6 @@ function fastener() {
   cylinder(g, seal, x, y, z + 1, 2.5, 0.6, 'z')
   return batch(g)
 }
-const screwHead = fastener()
 // Merge by material within each selectable subassembly. Generate physical-scale UVs.
 function batch(g) {
   const bins = new Map()
@@ -192,11 +201,13 @@ function batch(g) {
     const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry
     geo.applyMatrix4(obj.matrix)
     const { position: p, normal: n, uv } = geo.attributes
-    for (let i = 0; i < p.count; i++) {
-      const side = Math.abs(n.getX(i)) > 0.65,
-        horizontal = Math.abs(n.getY(i)) > 0.65
-      uv.setXY(i, (side ? p.getZ(i) : p.getX(i)) / 230, (horizontal ? p.getZ(i) : p.getY(i)) / 230)
-    }
+    const period = obj.material === fabric ? 56 : 230
+    if (obj.material !== dataPlate && obj.material !== boxPlate)
+      for (let i = 0; i < p.count; i++) {
+        const side = Math.abs(n.getX(i)) > 0.65,
+          horizontal = Math.abs(n.getY(i)) > 0.65
+        uv.setXY(i, (side ? p.getZ(i) : p.getX(i)) / period, (horizontal ? p.getZ(i) : p.getY(i)) / period)
+      }
     if (!bins.has(obj.material)) bins.set(obj.material, [])
     bins.get(obj.material).push(geo)
     g.remove(obj)
@@ -211,6 +222,7 @@ const polymer = mat('Polyamide', 0xbfc2b9, 0.47, 0.06)
 const fabric = mat('PVC cloth', 0x425156, 0.76, 0.02)
 const label = mat('Direction', 0xebeee7, 0.48, 0.17)
 
+const screwHead = fastener()
 function instance(parent, template, x = 0, y = 0, z = 0) {
   const copy = template.clone()
   copy.position.set(x, y, z)
@@ -297,7 +309,7 @@ function skin(g, m, rings) {
   geo.setAttribute('position', new Float32BufferAttribute(v, 3))
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geo.computeVertexNormals()
-  add(g, m, geo, 0, 0, 0)
+  add(g, m, toCreasedNormals(geo, pi / 4), 0, 0, 0)
 }
 function flexible() {
   const g = group('FLEX')
@@ -317,7 +329,10 @@ function flexible() {
     rim(g, shadow, s > 0 ? 34 : -36, 508, 258, 504, 254, 2, 0.3)
     for (const k of signs) {
       for (const x of [-208, -104, 0, 104, 208]) cylinder(g, nut, x, 130.8 * k, 43 * s, 3.4, 1.6, 'y')
-      for (const y of [-93, 0, 93]) cylinder(g, nut, 255.8 * k, y, 43 * s, 3.4, 1.6, 'x')
+      for (const y of [-93, 0, 93]) {
+        cylinder(g, nut, 255.8 * k, y, 43 * s, 3.4, 1.6, 'x')
+        cylinder(g, shadow, 256.75 * k, y, 43 * s, 1.25, 0.3, 'x')
+      }
     }
   }
   return batch(g)
@@ -370,6 +385,9 @@ function hanger() {
   cylinder(mount, seal, 0, 182, 0, 5, 12)
   for (const y of [125, 131, 160, 198, 344]) washer(mount, nut, 0, y, 0, 5, 11, 2, 'y')
   for (const y of [118, 133, 153, 200, 337, 352]) hex(mount, 0, y, 0, 8.5, 7, 'y', 5)
+  const lowerThread = thread(4, 1.25, 4.9)
+  lowerThread.position.y = 112
+  mount.add(lowerThread)
   for (const y of [141, 208, 324, 359.5]) {
     const crest = thread(6, 1.5, 4.9)
     crest.position.y = y
@@ -427,14 +445,11 @@ function shell() {
       box(g, zinc, 253 * s, 0, z, 2, 194, 9, 0.96)
       for (const y of [-89, 89]) cylinder(g, nut, 255 * s, y, z, 3.4, 2, 'x')
     }
-    // Identification plate with a punched corner at each fixing.
+    // The two outward faces have opposite reading directions in local Z.
     box(g, shadow, 252.5 * s, 27, -88, 1, 79, 96, 0.47)
     box(g, edge, 253.5 * s, 27, -88, 1, 76, 93, 0.48)
     for (const y of [-4, 58]) for (const z of [-128, -48]) cylinder(g, nut, 254.8 * s, y, z, 2.3, 1.6, 'x')
-    for (let j = 0; j < 6; j++) {
-      const w = [63, 35, 58, 50, 45, 61][j]
-      box(g, shadow, 254.25 * s, 51 - j * 9, -88 + (s * (63 - w)) / 2, 0.5, j === 0 ? 5 : 1.6, w)
-    }
+    inscription(g, dataPlate, 254.08 * s, 27, -88, 72, 54).rotation.y = (s * pi) / 2
     const mark = polygon([
       [-60 * s, 0],
       [-27 * s, 20],
@@ -465,6 +480,20 @@ function shell() {
   baffle.holes.push(throat)
   plate(air, rail, baffle, 76, 2, -56)
   box(air, zinc, 0, -23.5, 151, 500, 203, 2)
+  // The plenum divider crosses the hatch cutout. Close the last 6 mm down to the lid.
+  box(air, rail, 0, -123.5, 155, 426, 3, 6)
+  // Step out under the sill to meet the perimeter gasket on both sides.
+  const dividerSeal = polygon([
+    [-213, -125],
+    [213, -125],
+    [213, -128],
+    [214, -128],
+    [214, -131],
+    [-214, -131],
+    [-214, -128],
+    [-213, -128],
+  ])
+  extrude(air, seal, dividerSeal, 0, 0, 150, 8)
   // Close the intake plenum above the discharge. Otherwise air bypasses the impeller.
   box(air, zinc, 0, 101.5, -261, 500, 47, 2)
   box(air, rail, 0, 119, -258, 500, 12, 4)
@@ -537,11 +566,56 @@ function rotor() {
     }
     pts.push(...(d ? edge.reverse() : edge))
   }
-  const blade = extrude(vane, coat, polygon(pts), 0, 4, 0, 128, 0.23)
+  const bevel = 0.23
+  const blade = extrude(vane, coat, polygon(pts), 0, 4, 0, 128, bevel)
+  // Extrusion bevel is centred on the local Z axis before the blade is turned upright.
+  blade.position.set(0, 4 + bevel, 0)
   blade.rotation.x = -pi / 2
+  blade.geometry = toCreasedNormals(blade.geometry, pi / 6)
   batch(vane)
   for (let i = 0; i < 11; i++) instance(g, vane).rotation.y = (i * 2 * pi) / 11
 
+  // Rolled intake lip and the ring of rivets fastening the shroud to the vane tabs.
+  turned(
+    g,
+    edge,
+    [
+      [74, 134],
+      [74, 136],
+      [77, 137.39],
+      [76.5, 138.1],
+      [74, 137.3],
+      [73.1, 136],
+      [73.1, 134],
+      [74, 134],
+    ],
+    0,
+    0,
+    112,
+  )
+  const rivet = group('SHROUD_RIVET')
+  turned(
+    rivet,
+    nut,
+    [
+      [0, 0],
+      [3.4, 0],
+      [3.4, 0.65],
+      [3, 1.05],
+      [1.4, 1.4],
+      [0, 1.4],
+    ],
+    0,
+    0,
+    18,
+  )
+  batch(rivet)
+  const t = (122 - 75) / 61,
+    phi = 0.12 * t + 0.42 * t * t + 0.9 / 122
+  for (let i = 0; i < 11; i++) {
+    const a = phi + (2 * pi * i) / 11
+    instance(g, rivet, 122 * Math.cos(a), 136.4, -122 * Math.sin(a))
+  }
   turned(g, shadow, [
     [0, -6],
     [45, -6],
@@ -610,6 +684,7 @@ function hatch(fixed) {
   const panel = rect(462, 445)
   // Z runs from −244 to 201.
   drill(panel, 0, 36.5, 13)
+  for (const x of [-221, 221]) for (const z of [-211, -22, 157]) drill(panel, x, -21.5 - z, 3.25)
   plate(door, zinc, panel, -134, 3, -21.5)
   for (const s of signs) {
     box(door, rail, 229 * s, -140, -21.5, 4, 12, 443, 0.7)
@@ -624,6 +699,7 @@ function hatch(fixed) {
     for (const z of [-211, -22, 157]) {
       washer(door, shadow, 221 * s, -135, z, 3, 6, 1, 'y')
       hex(door, 221 * s, -139, z, 5, 4, 'y')
+      cylinder(door, nut, 221 * s, -133, z, 2.95, 4)
     }
   }
   const drive = group('DRIVE', door)
@@ -658,8 +734,7 @@ function hatch(fixed) {
   box(terminals, seal, 133, -175, 124, 105, 2, 80, 0.9)
   box(terminals, polymer, 133, -180, 124, 108, 8, 83, 3)
   box(terminals, edge, 133, -184.25, 124, 56, 0.5, 26, 0.22)
-  for (const [i, width] of [38, 28, 33, 23].entries())
-    box(terminals, shadow, 115 + width / 2, -184.65, 117 + i * 4, width, 0.3, 1)
+  inscription(terminals, boxPlate, 133, -184.58, 124, 54, 24).rotation.x = pi / 2
   for (const a of signs) for (const b of signs) screw(terminals, 133 + 43 * a, -184, 124 + 31 * b, 'y', -1)
   for (const [x, y, z, axis] of [
     [0, -134, -58, 'y'],
@@ -717,7 +792,7 @@ for (const s of signs) {
 let seed = 119
 const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24) / 255
 const cloth = png(128, 128, 1, (x, y) => [
-  218 + Math.round(13 * Math.sin((x * pi) / 2) + 11 * Math.cos((y * pi) / 2) + 10 * noise()),
+  220 + Math.round(6 * Math.cos(((x + y) * pi) / 2) + 4 * Math.cos(((x - y) * pi) / 2) + 13 * noise()),
 ])
 const grain = png(128, 128, 1, () => [242 + Math.round(13 * noise())])
 const converted = new Set()
@@ -735,6 +810,7 @@ for (const [root, id] of [
     }
   })
   await saveMetalwork(root, id, import.meta.url, {
+    ...plates,
     'PVC cloth': [cloth, 'Woven coating'],
     'Petrol enamel': [grain, 'Enamel'],
   })

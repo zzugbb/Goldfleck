@@ -184,3 +184,70 @@ test('管道风机 · 两层 1002 个摆位均相对隔墙完成面量取', () =
     assert.equal(fitRun(level, 774).gap, 200)
   }
 })
+
+test('管道风机 · 十一片叶片贴合前盖和后盘，铆点落在叶片上', () => {
+  for (const assembly of [unit, full]) {
+    const rotor = assembly.getObjectByName('ROTOR')
+    const vanes = rotor.children.filter((n) => n.name.startsWith('VANE'))
+    const rivets = rotor.children.filter((n) => n.name.startsWith('SHROUD_RIVET'))
+    assert.equal(vanes.length, 11)
+    assert.equal(rivets.length, vanes.length)
+    const rear = ray(rotor, [100, -30, -58], [0, -1, 0])
+    const front = ray(rotor, [100, -30, -58], [0, 1, 0])
+    near(mm(rear.point.y), -90)
+    near(mm(front.point.y), 38)
+    for (const [i, vane] of vanes.entries()) {
+      const limits = box(vane)
+      near(mm(limits.min.y), mm(rear.point.y))
+      near(mm(limits.max.y), mm(front.point.y))
+      const rivet = rivets[i]
+      const p = rivet.getWorldPosition(new Vector3()).multiplyScalar(1000)
+      near(mm(ray(vane, [p.x, 60, p.z], [0, -1, 0]).point.y), 38)
+      const cover = ray(
+        rotor.children.find((n) => n.isMesh && n.material.name === 'Petrol enamel'),
+        [p.x, 60, p.z],
+        [0, -1, 0],
+      )
+      assert.ok(cover.point.y >= box(rivet).min.y && cover.point.y < box(rivet).max.y)
+    }
+  }
+})
+
+test('管道风机 · 隔板压条封至关合盖板，六个留置紧固件穿过板孔', () => {
+  const air = find('INLET'),
+    panel = find('PANEL')
+  for (const x of [-211, -120, 0, 120, 211]) {
+    const lip = ray(air, [x, -140, 154], [0, 1, 0])
+    assert.equal(lip.object.material.name, 'EPDM')
+    near(mm(lip.point.y), -131)
+    near(mm(ray(panel, [x, -120, 154], [0, -1, 0]).point.y), -131)
+    for (const y of [-130, -128, -126]) {
+      near(mm(ray(air, [x, y, 180], [0, 0, -1]).point.z), 158)
+    }
+  }
+  for (const x of [-213.5, 213.5]) {
+    near(mm(ray(air, [x, -130, 180], [0, 0, -1]).point.z), 158)
+  }
+  for (const x of [-221, 221])
+    for (const z of [-211, -22, 157]) {
+      const fastener = ray(panel, [x, -124, z], [0, -1, 0])
+      assert.equal(fastener.object.material.name, 'Bright steel')
+      near(mm(fastener.point.y), -131)
+      near(mm(ray(panel, [x - Math.sign(x) * 4, -124, z], [0, -1, 0]).point.y), -131)
+    }
+})
+
+test('管道风机 · 两侧铭牌正读，接线盒标签位于外侧', () => {
+  for (const assembly of [unit, full]) {
+    for (const side of signs) {
+      const hit = ray(assembly, [300 * side, 44, -88 - side * 20], [-side, 0, 0])
+      assert.equal(hit.object.material.name, 'Duct plate')
+      near(hit.uv.x, 0.5 + 20 / 72)
+      near(hit.uv.y, 0.5 - 17 / 54)
+    }
+    const hit = ray(assembly, [142, -210, 130], [0, 1, 0])
+    assert.equal(hit.object.material.name, 'Motor plate')
+    near(hit.uv.x, 0.5 + 9 / 54)
+    near(hit.uv.y, 0.25)
+  }
+})

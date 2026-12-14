@@ -541,3 +541,40 @@ label input {
     font-size: 11px;
   }
 }
+/* A consistent, inset thumb keeps the active track legible in WebKit as well. */
+input[type='range'] {
+  appearance: none;
+  background: transparent;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--green) var(--progress), #d3dad7 var(--progress));
+  border-radius: 3px;
+  height: 5px;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow:
+    0 0 0 2px white,
+    0 1px 5px #112d2755;
+}
+input[type='range']::-moz-range-track {
+  height: 5px;
+  border-radius: 3px;
+  background: #d3dad7;
+}
+input[type='range']::-moz-range-progress {
+  background: var(--green);
+  height: 5px;
+}
+input[type='range']::-moz-range-thumb {
+  background: var(--green);
+  border: 2px solid white;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}

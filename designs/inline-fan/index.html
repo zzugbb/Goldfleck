@@ -62,7 +62,7 @@
           <section id="service">
             <h2>检修开度 <small id="state">停机示意</small></h2>
             <div class="read"><span id="drop"></span><strong id="angle"></strong></div>
-            <input id="swing" type="range" min="0" max="90" value="76" aria-label="检修开度" />
+            <input id="swing" type="range" min="0" max="90" step="0.1" value="76" aria-label="检修开度" />
             <div class="pair"><button id="shut">闭合</button><button id="open">展开</button></div>
             <label><input type="checkbox" id="tray" />下方加设桥架 <span id="clearance"></span></label>
           </section>
@@ -76,7 +76,7 @@
             <input type="range" id="offset" min="475" max="975" value="774" aria-label="风机中心至隔墙" />
             <div class="pair">
               <button data-offset="475">原位</button><button data-offset="574">齐平</button
-              ><button data-offset="774">留 200</button>
+              ><button data-offset="774">留 200 mm</button>
             </div>
             <p id="run"></p>
           </section>

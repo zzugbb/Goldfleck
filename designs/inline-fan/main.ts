@@ -38,6 +38,15 @@ const sceneBox = el('scene'),
 function pressed(key: string, selected: number) {
   for (const b of buttons(key)) b.setAttribute('aria-pressed', String(Number(b.dataset[key]) === selected))
 }
+function distanceToLeader(point: Vector2, a: Vector2, b: Vector2) {
+  const line = b.clone().sub(a)
+  const t = point.clone().sub(a).dot(line) / line.lengthSq()
+  return point.distanceTo(line.multiplyScalar(Math.max(0, Math.min(1, t))).add(a))
+}
+function crosses(a: Vector2, b: Vector2, c: Vector2, d: Vector2) {
+  const side = (u: Vector2, v: Vector2, p: Vector2) => (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x)
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+}
 function vertices(object: Object3D) {
   const list: number[][] = [],
     p = new Vector3()
@@ -67,7 +76,7 @@ async function start() {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), 2))
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.06
+  renderer.toneMappingExposure = 1.13
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -81,11 +90,11 @@ async function start() {
   const env = new RoomEnvironment(),
     pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(env, 0.035).texture
-  scene.environmentIntensity = 0.54
-  scene.environmentRotation.y = -0.6
+  scene.environmentIntensity = 0.49
+  scene.environmentRotation.set(0.23, -0.6, -0.18)
   env.dispose()
   pmrem.dispose()
-  const sun = new DirectionalLight(0xfff6e9, 2.35)
+  const sun = new DirectionalLight(0xfff6e9, 2.65)
   sun.shadow.mapSize.set(2048, 2048)
   sun.castShadow = true
   sun.shadow.bias = -0.0001
@@ -93,9 +102,14 @@ async function start() {
   Object.assign(sun.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, near: 0.05, far: 10 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.position.set(2.1, 2.4, -2.6)
-  const fill = new DirectionalLight(0xf0faff, 1.55)
-  fill.position.set(-1, -2, -1)
-  scene.add(root, sun, fill, new HemisphereLight(0xf0fbff, 0xffefe5, 0.48))
+  const fill = new DirectionalLight(0xecf5ff, 1.65)
+  fill.position.set(1.6, -2.4, -1.1)
+  fill.castShadow = true
+  fill.shadow.camera.copy(sun.shadow.camera)
+  fill.shadow.mapSize.set(1024, 1024)
+  fill.shadow.normalBias = 0.0009
+  fill.shadow.bias = -0.00015
+  scene.add(root, sun, fill, new HemisphereLight(0xf0fbff, 0xffefe5, 0.31))
   root.traverse((n) => {
     if (n instanceof Mesh) {
       n.castShadow = n.receiveShadow = true
@@ -120,6 +134,7 @@ async function start() {
       new MeshStandardMaterial({ color, roughness: 0.64 }),
     )
     mesh.position.copy(point(x, y, z))
+    mesh.receiveShadow = parent === bridge
     parent.add(mesh)
     return mesh
   }
@@ -211,7 +226,7 @@ async function start() {
     }
     const anchors = targets()
     const points = anchors.map((p) => project(p.clone())),
-      placed: Vector2[] = []
+      placed: { tip: Vector2; badge: Vector2 }[] = []
     const surfaces: Mesh[] = []
     scene.traverseVisible((n) => {
       if (n instanceof Mesh) surfaces.push(n)
@@ -260,7 +275,13 @@ async function start() {
           if (!el('contact').hidden && q.y > height - 65 && q.x > width - 165) continue
           if (
             placed.some(
-              (v) => Math.abs(q.x - v.x) < 2 * radius + 2 && Math.abs(q.y - v.y) < 2 * radius + 2,
+              ({ tip, badge }) =>
+                (Math.abs(q.x - badge.x) < 2 * radius + 2 && Math.abs(q.y - badge.y) < 2 * radius + 2) ||
+                distanceToLeader(q, tip, badge) < radius + 3 ||
+                distanceToLeader(badge, p, q) < radius + 3 ||
+                distanceToLeader(p, tip, badge) < 6 ||
+                distanceToLeader(tip, p, q) < 6 ||
+                crosses(p, q, tip, badge),
             ) ||
             points.some((v) => v.distanceTo(q) < radius + 6)
           )
@@ -272,7 +293,7 @@ async function start() {
             width: len + 'px',
             transform: 'rotate(' + (a + Math.PI) + 'rad)',
           })
-          placed.push(q)
+          placed.push({ tip: p, badge: q })
           return
         }
     })
@@ -346,7 +367,7 @@ async function start() {
     root.rotation.y = flow * Math.PI
     root.updateMatrixWorld(true)
     bridge.visible = view === 0 && tray.checked && part < 0
-    site.visible = view === 2
+    site.visible = view === 2 && part < 0
     wall.position.z = -(d + 97) / 1000
     face.position.z = -(d + 2) / 1000
     wall.material.opacity = d < end ? 0.36 : 0.95
@@ -361,7 +382,13 @@ async function start() {
     const { drop } = motion.contact(angle)
     const hit = tray.checked && angle >= motion.limit - 0.00001
     el('angle').textContent = Number(angle.toFixed(1)) + '°'
-    swing.value = String(Math.round(angle))
+    swing.max = tray.checked ? motion.limit.toFixed(1) : '90'
+    swing.value = angle.toFixed(1)
+    for (const control of [swing, offset]) {
+      const fraction =
+        (control.valueAsNumber - Number(control.min)) / (Number(control.max) - Number(control.min))
+      control.style.setProperty('--progress', 100 * fraction + '%')
+    }
     swing.setAttribute('aria-valuetext', el('angle').textContent!)
     el('drop').textContent = '轴线下方 ' + Math.round(drop) + ' mm'
     el('clearance').textContent = tray.checked
@@ -375,13 +402,13 @@ async function start() {
     el('distance').textContent = d + ' mm'
     el('run').textContent = '外墙管端至组合 ' + run.upstream + ' mm　·　' + gapLabel()
     el('run').classList.toggle('warn', run.gap < 0)
-    el('contact').hidden = view === 2 ? terminal : !hit || view !== 0 || part >= 0 || spot
+    el('contact').hidden = view === 2 ? terminal || part >= 0 : !hit || view !== 0 || part >= 0 || spot
     el('contact').textContent = view === 2 ? '近看管端　↗' : '近看接触处　↗'
     el('reset').textContent = part >= 0 || spot || terminal ? '返回全景' : '↺ 归位'
     let hint = mobile.matches ? '拖动旋转 · 双指缩放' : '拖动旋转　·　滚轮缩放　·　Shift 平移'
     if (view === 0 && hit) hint = '检修板接触桥架'
     if (view === 1) hint = flow ? '排风　室内 → 室外' : '送风　室外 → 室内'
-    if (view === 2) hint = terminal ? '管端与隔墙' : '外墙管端　｜　风机　｜　隔墙'
+    if (view === 2) hint = terminal ? '管端与隔墙' : '外墙管端 · 风机 · 隔墙'
     if (part >= 0) hint = names[part]
     if (spot) hint = '接触处 · ' + motion.limit.toFixed(1) + '°'
     el('hint').textContent = hint
@@ -418,14 +445,14 @@ async function start() {
       ]
       const v = dirs[part]
 
-      const size = [0.394, 0.202, 0.355, 0.38, 0.32][part]
+      const size = [0.394, 0.17, 0.33, 0.39, 0.32][part]
       const focus = targets()
       focus[0] = local(drive, 0, 77, 0)
       focus[2] = local(panel, 84, -165, 53)
       const hand = choiceSide
       if (part === 1) focus[1] = local(root, 158 * hand, -136, 210)
       if (part === 3) focus[3] = local(root, 257 * hand, 0, (chosen?.position.z ?? 0.33) * 1000)
-      if (part === 4) focus[4] = local(root, 270 * hand, 180, (chosen?.position.z ?? -0.182) * 1000)
+      if (part === 4) focus[4] = local(root, 270 * hand, 238, (chosen?.position.z ?? -0.182) * 1000)
       if (part === 1 || part === 3 || part === 4) v[0] *= hand
       aim(focus[part], [v[0] * turn, v[1], v[2] * turn], size, size * 0.96)
     } else if (view === 0) aim(point(0, -103, 0), [turn, -0.24, -0.98 * turn], 1.4, 1.14)
@@ -436,7 +463,7 @@ async function start() {
     }
   }
   function select(v: number) {
-    if (v !== view) el('back').hidden = true
+    el('back').hidden = true
     cancelAnimationFrame(anim)
     view = v
     part = -1
@@ -451,7 +478,6 @@ async function start() {
     spot = false
     terminal = false
     cancelAnimationFrame(anim)
-    if (view === 2) view = 1
     part = i
     home()
   }
@@ -468,6 +494,7 @@ async function start() {
       from = angle,
       target = Math.min(to, tray.checked ? motion.limit : 90)
     if (part >= 0 || spot) {
+      el('back').hidden = true
       part = -1
       spot = false
       terminal = false
