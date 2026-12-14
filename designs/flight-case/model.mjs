@@ -119,6 +119,32 @@ function stud(g, x, y, z, angle = 0) {
   cyl(g, nut, x, y, z, 4.2, 2, axis, 12)
   cyl(g, dark, x + (side ? dir : 0), y, z + (side ? 0 : dir), 1.25, 0.3, axis, 10)
 }
+// One bent section around the panel edge. The extrusion's XY plane is
+// (-Z,Y), (X,-Z) or (X,Y) depending on the long axis.
+function edging(g, x, y, z, axis, length, u, v, thickness) {
+  const r = 0.35,
+    a = -30,
+    b = thickness
+  // Model the roll and chamfers directly in the section, leaving square cut ends.
+  const bend = Array.from({ length: 9 }, (_, i) => [
+    b * Math.cos((i * Math.PI) / 16),
+    b * Math.sin((i * Math.PI) / 16),
+  ])
+  const profile = [
+    [a, r],
+    [a + r, 0],
+    [0, 0],
+    [0, a + r],
+    [r, a],
+    [b - r, a],
+    [b, a + r],
+    ...bend,
+    [a + r, b],
+    [a, b - r],
+  ]
+  plate(g, alu, x, y, z, polygon(profile.map(([i, j]) => [u * i, v * j])), length, axis)
+}
+
 function build(i) {
   const { width: w, height: h, seam } = cases[i],
     d = depth,
@@ -162,15 +188,14 @@ function build(i) {
         }
       }
       // Angles on all twelve edges, separate rolled tongues at the mating faces.
-      box(g, alu, 0, edge - sense * 15, s * (d / 2 + 1.2), w, 30, 2.4, 0.7)
-      box(g, alu, 0, edge + sense * 1.2, s * (d / 2 - 15), w, 2.4, 30, 0.7)
-      box(g, alu, s * (w / 2 + 1.2), edge - sense * 15, 0, 2.4, 30, d, 0.7)
-      box(g, alu, s * (w / 2 - 15), edge + sense * 1.2, 0, 30, 2.4, d - 60, 0.7)
+      edging(g, 0, edge, (s * d) / 2, 'x', w + 4.8, -s, sense, 2.4)
+      edging(g, (s * w) / 2, edge, 0, 'z', d - 60, s, sense, 2.4)
       for (const a of signs) {
+        // The end return stops against the full-width front or rear section.
+        box(g, alu, s * (w / 2 + 1.2), edge - sense * 15, a * (d / 2 - 15), 2.4, 30, 30, 0.35)
         const u = instance(g, cap, (s * w) / 2, edge, (a * d) / 2)
         u.scale.set(s, sense, a)
-        box(g, alu, s * (w / 2 - 15), y - sense * 2, a * (d / 2 + 1.25), 30, span - 56, 2.5, 0.8)
-        box(g, alu, s * (w / 2 + 1.25), y - sense * 2, a * (d / 2 - 15), 2.5, span - 56, 30, 0.8)
+        edging(g, (s * w) / 2, y - sense * 2, (a * d) / 2, 'y', span - 56, s, -a, 2.5)
       }
       if (!isTop) {
         for (const a of signs) {
@@ -194,10 +219,13 @@ function build(i) {
           ? [[0, w]]
           : [[0, 2 * holeX - 128], ...signs.map((a) => [(a * (w / 2 + holeX + 64)) / 2, w / 2 - holeX - 64])]
       for (const [x, len] of ranges) {
-        box(g, alu, x, seam + sense * 0.65, s * (d / 2 - 3), len, 1.1, 12, 0.32)
+        // Extend only the outside ends across the side profiles, leaving the lock cutouts clear.
+        const ends = s < 0 ? 2 : x === 0 ? 0 : 1
+        const center = x + Math.sign(x) * 1.5
+        box(g, alu, center, seam + sense * 0.65, s * (d / 2 - 3), len + 3 * ends, 1.1, 12, 0.32)
         if (!isTop) box(g, black, x, seam - 0.02, s * (d / 2 - 4), len, 0.2, 5)
-        box(g, alu, x, ym, s * (d / 2 + 1.5), len, 26, 3, 0.6)
-        box(g, nut, x, seam + sense * 6, s * (d / 2 + 3), len, 5, 1.2, 0.5)
+        box(g, alu, center, ym, s * (d / 2 + 1.5), len + 3 * ends, 26, 3, 0.6)
+        box(g, nut, x + Math.sign(x) * 1.8, seam + sense * 6, s * (d / 2 + 3), len + 3.6 * ends, 5, 1.2, 0.5)
       }
       for (let j = -2; j <= 2; j++) {
         const xp = (j * (w / 2 - 95)) / 2,

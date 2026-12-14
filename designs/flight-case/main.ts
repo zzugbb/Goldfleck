@@ -466,17 +466,18 @@ async function start() {
       angles.forEach((a, i) => articulate(i, a))
       const v = angles[which]
       text('dims', dims(sizes[which]))
-      text('angle', +pose(v).angle.toFixed(1) + '°')
+      const current = pose(v)
+      text('angle', +current.angle.toFixed(1) + '°')
       text(
         'step',
         v === 0
           ? '已上锁'
           : v < 9
-            ? '转动蝶翼'
+            ? '蝶翼 ' + Math.round(current.turn / rad(1)) + '°'
             : v < 14
-              ? '提起锁钩'
+              ? '锁钩抬升 ' + mmText(current.rise)
               : v < 24
-                ? '锁钩外翻'
+                ? '锁钩外翻 ' + +(current.swing / rad(1)).toFixed(1) + '°'
                 : v === 100
                   ? '已全开'
                   : '已解锁',
@@ -537,12 +538,12 @@ async function start() {
   }
   let saved: { angles: number[]; which: number } | undefined
   function focusPart(i: number, hit?: Pick & { point: Vector3 }, alternate?: boolean) {
-    if (part < 0) {
-      orbit.saveState()
-      if (view === 0) saved = { angles: angles.slice(), which }
+    if (part < 0) orbit.saveState()
+    // A manual latch movement commits its pose even if the close-up stays active.
+    if (view === 0) {
+      if (saved) angles.splice(0, 2, ...saved.angles)
+      else saved = { angles: angles.slice(), which }
     }
-    // Do not carry a temporary close-up pose into another component.
-    if (saved) angles.splice(0, 2, ...saved.angles)
     part = i
     if (view === 0) {
       cancelAnimationFrame(anim)
@@ -649,6 +650,7 @@ async function start() {
     }
     cancelAnimationFrame(anim)
     if (part >= 0) resetView()
+    el('back').hidden = true
     view = next
     drop = travel = 0
     update()
@@ -716,6 +718,16 @@ async function start() {
       focusPart(k + 6)
       locate(el(id))
     }
+
+  // On short touch screens the action buttons can be a whole screen below the model.
+  for (const id of ['open', 'close', 'insert', 'liftOut', 'lower', 'raise']) {
+    const button = el(id)
+    button.addEventListener('click', () => {
+      if (!mobile.matches) return
+      const rect = canvas.getBoundingClientRect()
+      if (rect.top < -1 || rect.bottom > innerHeight + 1) locate(button)
+    })
+  }
 
   function locate(row: HTMLElement) {
     if (!mobile.matches) return

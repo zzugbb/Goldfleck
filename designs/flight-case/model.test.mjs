@@ -291,3 +291,43 @@ test('橡胶脚垫的螺栓头沉入脚底，实际接触面保留环形胶垫',
         assert.equal(foot.object.material.name, 'Graphite rubber')
       }
 })
+
+test('从斜向看两箱所有棱边和箱口转角，最外层均有铝型材覆盖', () => {
+  for (const [i, model] of [large, small].entries()) {
+    const { width, height, seam } = cases[i]
+    const expectMetal = (start, dir) => {
+      const hit = ray(model, start, new Vector3(...dir).normalize().toArray(), 20)
+      assert.equal(hit?.object.material.name, 'Satin aluminium', start.join(','))
+    }
+    for (const s of [-1, 1]) {
+      for (const [y, t] of [
+        [height - 12, 1],
+        [18, -1],
+      ]) {
+        expectMetal([0, y + t * 10, s * 395], [0, -t, -s])
+        expectMetal([s * (width / 2 + 10), y + t * 10, 0], [-s, -t, 0])
+      }
+      for (const a of [-1, 1]) {
+        for (const y of [seam / 2, seam - 16, seam + 16, seam + 37])
+          expectMetal([s * (width / 2 + 10), y, a * 395], [-s, 0, -a])
+      }
+    }
+  }
+})
+
+test('四把锁的双钩均落在销轴顶面，提起后留出外翻间隙', () => {
+  for (const [i, model] of [large, small].entries()) {
+    const lid = model.getObjectByName('LID_' + i)
+    for (const side of ['L', 'R']) {
+      const hook = model.getObjectByName('HOOK_' + i + '_' + side)
+      const p = hook.getWorldPosition(new Vector3()).multiplyScalar(1000)
+      for (const x of [p.x - 15, p.x + 15]) {
+        const y = mm(ray(lid, [x, cases[i].seam + 32, p.z], [0, -1, 0]).point.y)
+        const bearing = ray(hook, [x, y - 2, p.z], [0, 1, 0])
+        near(mm(bearing.point.y), y)
+        const lip = ray(hook, [x, p.y + 75, p.z - 7], [0, 1, 0])
+        assert.ok(mm(lip.point.y) < y && mm(lip.point.y) + pose(14).rise > y)
+      }
+    }
+  }
+})

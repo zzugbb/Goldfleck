@@ -146,12 +146,15 @@ batch(grip)
 
 export const keeper = group('KEEPER')
 dish(keeper, 127, 62, 32)
+// The underside of the bevelled hook bears on the crown of the keeper pin.
+const pinRadius = 3.7,
+  pinY = -65 + 91 - 0.7 - pinRadius
 for (const s of signs) {
-  box(keeper, steel, 27 * s, 33, -6, 9, 23, 14, 3)
-  ring(keeper, nut, 27 * s, 20, 2, 4.1, 8, 9, 'x')
+  box(keeper, steel, 27 * s, 32, -8.5, 9, 25, 11, 2)
+  ring(keeper, nut, 27 * s, pinY, 2, 4.1, 8, 9, 'x')
 }
-cyl(keeper, steel, 0, 20, 2, 3.7, 67, 'x')
-for (const s of signs) cyl(keeper, nut, s * 33, 20, 2, 5, 2, 'x')
+cyl(keeper, steel, 0, pinY, 2, pinRadius, 67, 'x')
+for (const s of signs) cyl(keeper, nut, s * 33, pinY, 2, 5, 2, 'x')
 batch(keeper)
 export const strike = group('DISH')
 dish(strike, 127, 116, -59)
@@ -186,7 +189,7 @@ for (const s of signs) {
       [5, 83],
       [5, 91],
       [-6, 91],
-      [-5.8, 78],
+      [-6, 78],
       [0, 30],
     ]),
     10,
