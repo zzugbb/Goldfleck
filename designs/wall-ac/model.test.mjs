@@ -5,7 +5,19 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { unit, lines, pose, risers, edgeX, floors, roof, rad, drainRoute, drainProfile } from './layout.ts'
+import {
+  unit,
+  lines,
+  pose,
+  risers,
+  edgeX,
+  floors,
+  roof,
+  rad,
+  drainRoute,
+  drainProfile,
+  exitInspection,
+} from './layout.ts'
 
 globalThis.self = globalThis
 const loader = new GLTFLoader()
@@ -36,6 +48,18 @@ function miss(hit) {
   assert.ok(!hit, hit?.object.material.name + ' at ' + hit?.point.toArray())
 }
 const boundary = (node) => box(node).getSize(new Vector3()).multiplyScalar(1000)
+test('壁挂空调 · 从检修进入导风特写，调送风或结束排水留在机内，主动返回恢复检修', () => {
+  const service = { view: 0, cut: false }
+  assert.deepEqual(exitInspection(1, service, 'adjust'), { view: 1, cut: false, restoreCamera: false })
+  assert.deepEqual(exitInspection(1, service, 'return'), { ...service, restoreCamera: true })
+  for (const cut of [true, false]) {
+    const inside = { view: 1, cut }
+    for (const action of ['adjust', 'return']) {
+      assert.deepEqual(exitInspection(1, inside, action), { ...inside, restoreCamera: true })
+    }
+  }
+  assert.deepEqual(exitInspection(1, undefined, 'return'), { view: 1, cut: false, restoreCamera: false })
+})
 test('壁挂空调 · 四件解压后独立载入并按同一墙面基准重合', () => {
   for (const obj of [indoor, plate, pair, full]) {
     obj.traverse((n) => {

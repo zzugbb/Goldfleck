@@ -17,6 +17,16 @@ export function pose(lift: number, left: number, right: number, tilt = 0) {
   }
 }
 
+// A drive close-up can temporarily switch from service to the inside controls.
+// Only an explicit return should undo that switch.
+export type Overview = { view: number; cut: boolean }
+export function exitInspection(view: number, origin: Overview | undefined, action: 'return' | 'adjust') {
+  if (origin && (action === 'return' || origin.view === view)) {
+    return { ...origin, restoreCamera: true }
+  }
+  return { view, cut: false, restoreCamera: false }
+}
+
 export const floors = [
   { x: 5250, y: 2270, z: -8405, w: 1160, h: 330, d: 285 },
   { x: 3400, y: 7270, z: -7405, w: 1750, h: 580, d: 410 },

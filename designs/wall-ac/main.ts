@@ -28,7 +28,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { siteModel } from './site.ts'
-import { pose, risers, edgeX, rad, drainRoute, floors } from './layout.ts'
+import { pose, risers, edgeX, rad, drainRoute, floors, exitInspection, type Overview } from './layout.ts'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const buttons = (key: string) => document.querySelectorAll<HTMLButtonElement>('button[data-' + key + ']')
@@ -136,8 +136,7 @@ async function start() {
   const fixings = find('WALL_FIXINGS')
   const site = siteModel()
   scene.add(site.group)
-  let restoreCut = false,
-    restoreView = 0
+  let origin: Overview | undefined
   let stop = 1,
     cut = false,
     side = 0
@@ -450,7 +449,7 @@ async function start() {
     }
     el('contact').hidden = view !== 2
     el('contact').textContent = stop === 3 ? '返回二层　↗' : '全楼管路　↗'
-    el('reset').textContent = part >= 0 && restoreCut ? '返回剖面' : part >= 0 || cut ? '返回全景' : '↺ 归位'
+    el('reset').textContent = origin?.cut ? '返回剖面' : part >= 0 || cut ? '返回全景' : '↺ 归位'
     el('service').hidden = view !== 0
     el('inside').hidden = view !== 1
     el('position').hidden = el('routes').hidden = view !== 2
@@ -529,8 +528,7 @@ async function start() {
     angle = targetAngle
     side = s
     if (part < 0) {
-      restoreView = view
-      restoreCut = cut
+      origin = { view, cut }
       orbit.saveState()
     }
     if (i === 6) view = 1
@@ -540,7 +538,7 @@ async function start() {
   }
   function select(v: number) {
     view = v
-    restoreCut = false
+    origin = undefined
     part = -1
     stop = 1
     cut = false
@@ -591,20 +589,20 @@ async function start() {
   for (const b of buttons('view')) b.onclick = () => select(Number(b.dataset.view))
   function tilt(v: number) {
     vane.value = String(v)
-    if (part >= 0 && part !== 6) resetView()
+    if (part >= 0 && part !== 6) resetView('adjust')
     else update()
   }
   vane.oninput = () => tilt(vane.valueAsNumber)
   for (const b of buttons('tilt')) b.onclick = () => tilt(Number(b.dataset.tilt))
   el('cut').onclick = () => {
     cut = !cut
-    restoreCut = false
+    origin = undefined
     part = -1
     home()
     locate(el('cut'))
   }
   el('drain').onclick = () => {
-    if (part === 4) resetView()
+    if (part === 4) resetView('adjust')
     else focusPart(4)
     locate(el('drain'))
   }
@@ -650,17 +648,17 @@ async function start() {
     camera.updateProjectionMatrix()
     draw()
   }
-  function resetView() {
-    const returning = part >= 0
-    if (returning) view = restoreView
-    cut = returning && restoreCut
-    restoreCut = false
+  function resetView(action: 'return' | 'adjust') {
+    const next = exitInspection(view, origin, action)
+    view = next.view
+    cut = next.cut
+    origin = undefined
     part = -1
     el('back').hidden = true
     home()
-    if (returning) orbit.reset()
+    if (next.restoreCamera) orbit.reset()
   }
-  el('reset').onclick = resetView
+  el('reset').onclick = () => resetView('return')
   el('minus').onclick = () => zoom(0.8)
   el('plus').onclick = () => zoom(1.25)
   canvas.onkeydown = (e) => {
