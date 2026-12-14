@@ -1,0 +1,176 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Raycaster, Texture, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
+import { unit, lines, pose, risers, edgeX, floors, roof, rad } from './layout.ts'
+
+globalThis.self = globalThis
+const loader = new GLTFLoader()
+loader.register(() => ({ name: 'NoImages', loadTexture: () => Promise.resolve(new Texture()) }))
+async function load(file) {
+  const buf = await unpackGeometry(readFileSync(new URL(file + '.glb', import.meta.url)))
+  const { scene } = await loader.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), '')
+  scene.updateMatrixWorld(true)
+  return scene
+}
+
+const indoor = await load('indoor-unit'),
+  plate = await load('wall-plate'),
+  pair = await load('line-set'),
+  full = await load('wall-ac')
+const find = (name) => full.getObjectByName(name)
+const mm = (x) => 1000 * x
+const near = (a, b, eps = 0.001) => assert.ok(Math.abs(a - b) < eps, a + ' vs ' + b)
+const box = (obj) => new Box3().setFromObject(obj, true)
+const ray = (obj, origin, direction, limit = 3000) =>
+  new Raycaster(
+    new Vector3(...origin).multiplyScalar(0.001),
+    new Vector3(...direction),
+    0,
+    limit * 0.001,
+  ).intersectObject(obj, true)[0]
+function miss(hit) {
+  assert.ok(!hit, hit?.object.material.name + ' at ' + hit?.point.toArray())
+}
+const boundary = (node) => box(node).getSize(new Vector3()).multiplyScalar(1000)
+test('壁挂空调 · 四件解压后独立载入并按同一墙面基准重合', () => {
+  for (const obj of [indoor, plate, pair, full]) {
+    obj.traverse((n) => {
+      if (!n.isMesh) return
+      const { index, attributes } = n.geometry
+      for (const a of Object.values(attributes)) assert.ok(a.array.every(Number.isFinite))
+      assert.ok(!index || index.array.every((i) => i < attributes.position.count))
+    })
+    near(mm(box(obj).min.z), 0)
+  }
+  for (const [obj, key] of [
+    [indoor, 'INDOOR'],
+    [plate, 'WALL_PLATE'],
+    [pair, 'LINE_SET'],
+  ]) {
+    for (const end of ['min', 'max']) near(mm(box(obj)[end].distanceTo(box(find(key))[end])), 0)
+  }
+  near(mm(box(indoor).max.z), unit.depth)
+  near(boundary(full).distanceTo(new Vector3(1589.05, 607, 285)), 0)
+  near(mm(box(find('INTAKE')).max.y - box(find('CHASSIS')).min.y), unit.height)
+  near(mm(ray(find('BEZEL'), [700, 50, 161], [-1, 0, 0]).point.x), unit.width / 2)
+})
+test('壁挂空调 · 左右网、翅片组、贯流叶轮和波纹圈复用网格', () => {
+  for (const [key, prefix, num] of [
+    ['FILTER_L', 'WEAVE', 24],
+    ['EVAPORATOR', 'FIN_BANK', 20],
+    ['CROSS_FLOW', 'IMPELLER', 10],
+    ['HOSE', 'RIB', 47],
+  ]) {
+    const items = find(key).children.filter((c) => c.name.startsWith(prefix))
+    assert.equal(items.length, num)
+    assert.equal(new Set(items.map((n) => n.children[0].geometry)).size, 1)
+  }
+  assert.equal(
+    find('FILTER_L').children[0].children[0].geometry,
+    find('FILTER_R').children[0].children[0].geometry,
+  )
+})
+test('壁挂空调 · 背挂板长孔贯通、两侧挂舌及折边到位', () => {
+  for (const a of [-1, 1]) {
+    for (const x of [118, 225, 314, 445]) {
+      for (const dx of [-11, 0, 11]) miss(ray(plate, [a * x + dx, 105, -5], [0, 0, 1]))
+      assert.ok(ray(plate, [a * x, 113, -5], [0, 0, 1]))
+    }
+    for (const x of [198, 418]) {
+      const contact = ray(find('CHASSIS'), [x * a, 141, 11], [0, 1, 0])
+      near(mm(contact.point.y), mm(box(plate).max.y))
+    }
+  }
+})
+test('壁挂空调 · 两条接头同轴对接，立管露铜且末端开口', () => {
+  for (const { x, r, outer, y, name } of lines) {
+    near(mm(box(find(name)).max.x), -603)
+    near(mm(box(find(name + '_TAIL')).min.x), -603)
+    miss(ray(full, [-640, y, 70], [1, 0, 0], 48))
+    assert.ok(ray(pair, [-640, y + r + 2, 70], [1, 0, 0], 24))
+    miss(ray(pair, [x, 320, 70], [0, -1, 0], 175))
+    near(mm(ray(pair, [x + r - 0.67, 320, 70], [0, -1, 0]).point.y), 306)
+    near(mm(ray(pair, [x + outer - 1, 320, 70], [0, -1, 0]).point.y), 291)
+  }
+})
+test('壁挂空调 · 接水盘坡向右端，出水孔、波纹管和尾管内部贯通', () => {
+  const floor = (x) => mm(ray(find('PAN'), [x, 0, 197], [0, -1, 0]).point.y)
+  near(floor(-500) - floor(470), 9700 / 1011, 0.01)
+  miss(ray(full, [488, -66, 196], [1, 0, 0], 45))
+  miss(ray(full, [532, -66.5, 196], [1, -6.25 / 110, 0], 105))
+  miss(ray(full, [678, -315, 196], [0, 1, 0], 205))
+  near(mm(ray(full, [688, -315, 196], [0, 1, 0]).point.y), -301)
+})
+test('壁挂空调 · 翻盖、左右网抽取和复位的几何顺序', () => {
+  const lid = find('LID')
+  near(
+    lid.position
+      .clone()
+      .multiplyScalar(1000)
+      .distanceTo(new Vector3(...unit.panel)),
+    0,
+  )
+  const left = box(find('FILTER_L')),
+    right = box(find('FILTER_R'))
+  near(mm(right.min.x - left.max.x), 3)
+  const bottom = mm(left.min.y),
+    top = mm(left.max.y)
+  const z = mm(left.max.z)
+  const localTop = unit.panel[1] - top
+  for (let n = 0; n <= 100; n++) {
+    const t = n / 100
+    const {
+      left: [, dy, dz],
+      lid: angle,
+      right: other,
+    } = pose(0, t, 0, 0)
+    near(other[1], 0)
+    if (t > 0) near(angle, -rad(72))
+    // Transform the upper forward corner back into lid coordinates.
+    assert.ok((z + dz - unit.panel[2]) * Math.cos(angle) + (localTop - dy) * Math.sin(angle) < 0)
+    if (bottom + dy < -63) assert.ok(mm(left.min.z) + dz > 257)
+    assert.deepEqual(pose(0, 0, t, 0).right, [0, dy, dz])
+  }
+  near(pose(0, 0, 0, 0).lid, 0)
+})
+test('壁挂空调 · 导风板闭合姿态与下载件一致，扫过 76 个开度不侵入前梁', () => {
+  const vane = find('VANE')
+  near(vane.rotation.x, pose(0, 0, 0, 0).vane)
+  near(
+    vane.position
+      .clone()
+      .multiplyScalar(1000)
+      .distanceTo(new Vector3(...unit.vane)),
+    0,
+  )
+  const saved = vane.rotation.x
+  for (let i = 0; i <= 75; i++) {
+    vane.rotation.x = pose(0, 0, 0, i).vane
+    const b = box(vane)
+    assert.ok(mm(b.max.y) < -95)
+    assert.ok(mm(b.min.z) > 117)
+  }
+  vane.rotation.x = saved
+  vane.updateMatrixWorld(true)
+})
+test('壁挂空调 · 两层立管逐毫米偏移，管径、机壳边线、转折和屋面端点一致', () => {
+  assert.equal(edgeX, 4275)
+  for (let move = 0; move <= 150; move++) {
+    const [gas, liquid] = risers(0, move)
+    assert.equal(gas.gap, 78 + move)
+    assert.equal(liquid.gap, move - 78)
+    assert.equal(gas.x - liquid.x, 170)
+    for (const p of [gas, liquid]) {
+      assert.equal(p.path[0][0], 4670)
+      assert.equal(p.path[2][2] - p.path[1][2], 1000)
+      assert.ok(p.z - p.r >= floors[1].z && p.z + p.r <= floors[1].z + floors[1].d)
+      assert.deepEqual(p.path.at(-1), [p.x, roof, -10510])
+      for (let i = 1; i < p.path.length; i++)
+        assert.equal(p.path[i].filter((v, k) => v !== p.path[i - 1][k]).length, 1)
+    }
+    assert.deepEqual(risers(1, move), risers(1, 0))
+  }
+})

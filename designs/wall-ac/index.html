@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>壁挂空调 · 碎金</title>
+    <meta name="description" content="翻盖抽网，剖看贯流风轮与冷凝水出口，对照两层机位调整冷媒立管。" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span>返回目录</a
+        ><a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg
+            viewBox="0 0 50 44"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+          >
+            <rect x="2" y="4" width="46" height="22" rx="4" />
+            <path d="M8 20h34M15 32q0 7-7 7m17-7v9m10-9q0 7 7 7" /></svg
+          >壁挂空调
+        </h1>
+        <i>Wall-mounted AC</i>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div class="views">
+              <button data-view="0">滤网检修</button><button data-view="1">机内剖视</button
+              ><button data-view="2">跨层避让</button>
+            </div>
+            <button id="contact" hidden>全楼管路　↗</button>
+            <div id="scene">
+              <div id="pins"></div>
+              <div id="measure" hidden><span></span></div>
+            </div>
+            <div id="status" role="status">正在装配室内机…</div>
+          </div>
+          <figcaption>
+            <span id="hint">拖动旋转　·　滚轮缩放　·　Shift 平移</span
+            ><button id="back" hidden>返回选项</button> <button id="minus" aria-label="缩小">−</button
+            ><button id="plus" aria-label="放大">+</button><button id="reset">↺ 归位</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <section id="service">
+            <h2>前盖与滤网 <small>停机示意</small></h2>
+            <div class="read"><span>面板开度</span><strong id="angle"></strong></div>
+            <input id="swing" type="range" min="0" max="80" value="72" aria-label="面板开度" />
+            <div class="pair"><button id="shut">合盖</button><button id="open">掀开</button></div>
+            <div class="pair">
+              <button data-filter="0">抽出左网</button><button data-filter="1">抽出右网</button>
+            </div>
+          </section>
+          <section id="inside" hidden>
+            <h2>出风与排水 <small>移除前壳及滤网</small></h2>
+            <div class="read"><span>导风板开度</span><strong id="tilt"></strong></div>
+            <input id="vane" type="range" min="0" max="75" value="52" aria-label="导风板开度" />
+            <div class="pair">
+              <button data-tilt="0">收起</button><button data-tilt="75">向下送风</button>
+            </div>
+            <div class="pair"><button id="cut">横切机身</button><button id="drain">追踪排水</button></div>
+          </section>
+          <section id="position" hidden>
+            <h2>一层立管右移 <small>Mirage · A 栋</small></h2>
+            <div class="read"><span>双管同步平移</span><strong id="distance"></strong></div>
+            <input type="range" id="offset" min="0" max="150" value="0" aria-label="立管右移" />
+            <div class="pair">
+              <button data-offset="0">原位</button><button data-offset="78">相切</button
+              ><button data-offset="128">留 50 mm</button>
+            </div>
+            <div class="gaps">
+              <p>液管与二层机壳 <b id="liquid"></b></p>
+              <p>气管与二层机壳 <b id="gas"></b></p>
+            </div>
+            <p id="run">按园区机位和保温外径量距。仅比较横向间隙，未核算安装余量。</p>
+          </section>
+          <section id="inspect">
+            <h2>构件近看</h2>
+            <div id="parts"></div>
+          </section>
+          <section id="routes" hidden>
+            <h2>沿管线查看</h2>
+            <button data-stop="0">一层 · 运维区接管</button><button data-stop="1">二层 · 配电区避让</button
+            ><button data-stop="2">屋面 · 双路引出</button>
+            <p class="legend"><i></i>液管　<i></i>气管　<i></i>重叠段</p>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download" aria-label="下载模型">
+        <a href="./wall-ac.glb" download="wall-ac.glb">安装组合　↓</a>
+        <a href="./indoor-unit.glb" download="indoor-unit.glb">室内机　↓</a>
+        <a href="./wall-plate.glb" download="wall-plate.glb">背挂板　↓</a>
+        <a href="./line-set.glb" download="line-set.glb">冷媒双管　↓</a>
+      </section>
+      <p class="note">
+        米制 GLB · 机身 1160 × 330 × 285 mm，背墙投影中心为原点。跨层视图采用园区占位尺寸，独立于下载模型。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
