@@ -17,6 +17,7 @@ import {
   Raycaster,
   Vector2,
   Spherical,
+  Quaternion,
   type Object3D,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -226,18 +227,22 @@ function start(renderer: WebGLRenderer) {
   function pressed(key: string, n: number) {
     buttons(key).forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)))
   }
-  const dirs = [
-    [0.32, 0.36, 1],
-    [0, 1, 0.00001],
-    [0, 0.04, 1],
-  ]
+  const dirs = [new Vector3(0.32, 0.36, 1), new Vector3(0, 1, 0.00001), new Vector3(0, 0.04, 1)]
+  const rotations = dirs.map((dir) =>
+    new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(dir, new Vector3(), camera.up)),
+  )
+  // A top view can spin around the vertical axis without changing its viewing direction.
+  function syncView() {
+    const active = rotations.findIndex((q) => camera.quaternion.angleTo(q) < 0.001)
+    if (active >= 0) view = active
+    pressed('view', active)
+  }
   function aim(i: number) {
-    view = i
-    pressed('view', i)
     orbit.target.copy(center)
-    camera.position.copy(center).add(new Vector3(...dirs[i]).normalize().multiplyScalar(32))
+    camera.position.copy(center).addScaledVector(dirs[i], 32 / dirs[i].length())
     camera.zoom = 1
     orbit.update()
+    syncView()
     draw()
   }
   function update(reframe = true) {
@@ -371,7 +376,6 @@ function start(renderer: WebGLRenderer) {
     else if (['+', '='].includes(e.key)) zoom(1.25)
     else if (e.key === '-') zoom(0.8)
     else if (e.key.startsWith('Arrow')) {
-      pressed('view', -1)
       const angles = new Spherical().setFromVector3(camera.position.clone().sub(orbit.target))
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
         angles.theta += e.key === 'ArrowLeft' ? -0.15 : 0.15
@@ -413,10 +417,7 @@ function start(renderer: WebGLRenderer) {
     }
   }
   orbit.addEventListener('change', draw)
-  orbit.addEventListener('change', () => {
-    const dir = camera.position.clone().sub(orbit.target).normalize()
-    if (dir.distanceTo(new Vector3(...dirs[view]).normalize()) > 0.001) pressed('view', -1)
-  })
+  orbit.addEventListener('change', syncView)
   narrow.addEventListener('change', () => {
     el('back').hidden = true
     update(false)

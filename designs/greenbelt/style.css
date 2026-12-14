@@ -425,7 +425,7 @@ h3 {
     font-size: 11px;
   }
 }
-@media (max-height: 560px) and (max-width: 960px) {
+@media (max-height: 560px) {
   nav {
     height: 40px;
   }
@@ -443,6 +443,7 @@ h3 {
     width: 32px;
   }
   figure {
+    min-height: 0;
     height: max(194px, calc(100svh - 104px));
   }
   .views {
@@ -454,6 +455,37 @@ h3 {
   }
   figcaption {
     bottom: 4px;
+  }
+}
+@media (min-width: 961px) and (max-height: 560px) {
+  figure {
+    align-self: start;
+    position: sticky;
+    top: 5px;
+  }
+  aside {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px 14px;
+    align-items: center;
+    align-content: start;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  .modes {
+    margin: 0;
+    font-size: 14px;
+  }
+  .modes button {
+    padding: 0 4px;
+  }
+  #layers,
+  #summary {
+    grid-column: 1 / -1;
+  }
+  #summary {
+    margin-top: 0;
   }
 }
 
