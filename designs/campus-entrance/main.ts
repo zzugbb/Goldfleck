@@ -29,6 +29,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { defaultName, positionEntry } from './motion'
 import { relief } from './letters'
+import { onTap, stoneDownload } from './interactions'
 import { personalize } from './personalize'
 
 const el = (id: string) => document.getElementById(id)!
@@ -415,15 +416,9 @@ async function init(context: WebGL2RenderingContext) {
     } else return
     e.preventDefault()
   }
-  const pointer = new Vector2(),
-    ray = new Raycaster()
-  let pick = false
-  canvas.addEventListener('pointerdown', (e) => {
-    pick = e.isPrimary && e.button === 0
-    pointer.set(e.clientX, e.clientY)
-  })
-  canvas.addEventListener('pointerup', (e) => {
-    if (!pick || pointer.distanceTo(new Vector2(e.clientX, e.clientY)) > 5 || part !== -1) return
+  const ray = new Raycaster()
+  onTap(canvas, (e) => {
+    if (part !== -1) return
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera(
       new Vector2(
@@ -472,13 +467,11 @@ async function init(context: WebGL2RenderingContext) {
   })
   const letters = root.getObjectByName('LETTERING') as Mesh
   const original = letters.geometry
-  let pending: Promise<ArrayBuffer> | undefined
-  let stone: ArrayBuffer | undefined,
-    revision = 0
-  const note = el('note'),
-    hint = note.textContent
-  async function rename() {
-    const turn = ++revision
+  const note = el('note')
+  const [entrance, monument] = links
+  const stone = stoneDownload(monument, note, () => read(urls[1]))
+  function rename() {
+    stone.reset()
     const name = input.value.trim() || defaultName
     if (part !== -1 && part !== 0) choose(0)
     if (letters.geometry !== original) letters.geometry.dispose()
@@ -487,7 +480,6 @@ async function init(context: WebGL2RenderingContext) {
       if (a.href.startsWith('blob:')) URL.revokeObjectURL(a.href)
       a.href = urls[i]
     }
-    note.textContent = hint
     if (name !== defaultName) {
       const mask = document.createElement('canvas')
       mask.width = 2200
@@ -509,25 +501,18 @@ async function init(context: WebGL2RenderingContext) {
     dirty = true
     draw()
     if (letters.geometry === original) return
-    links.forEach((a) => a.removeAttribute('href'))
-    note.textContent = '正在更新两份模型中的立体字…'
-    try {
-      stone ??= await (pending ??= read(urls[1]))
-      if (turn !== revision) return
-      for (const [i, buffer] of [source, stone].entries())
-        links[i].href = URL.createObjectURL(personalize(buffer, letters.geometry))
-      note.textContent = hint
-    } catch {
-      pending = undefined
-      if (turn === revision) note.textContent = '换字模型生成失败，请重新编辑园名或清空恢复默认下载。'
-    }
+    // The full model is already in memory. Only the standalone stone needs a fetch.
+    const geometry = letters.geometry
+    entrance.href = URL.createObjectURL(personalize(source, geometry))
+    stone.update((buffer) => personalize(buffer, geometry))
   }
   let timer = 0
   function schedule() {
+    stone.cancel()
     clearTimeout(timer)
     timer = window.setTimeout(() => {
       timer = 0
-      void rename()
+      rename()
     }, 120)
   }
   input.oninput = (e) => {
@@ -539,7 +524,7 @@ async function init(context: WebGL2RenderingContext) {
     if (timer) {
       clearTimeout(timer)
       timer = 0
-      void rename()
+      rename()
     }
   }
   canvas.addEventListener('webglcontextlost', (e) => {

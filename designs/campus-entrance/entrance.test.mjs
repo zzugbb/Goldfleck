@@ -7,6 +7,7 @@ import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
 import { readGlb } from '../../scripts/pack-glb.mjs'
 import { travel, beamLength, wheelRadius, positionEntry } from './motion.ts'
 import { relief } from './letters.ts'
+import { onTap, stoneDownload } from './interactions.ts'
 import { personalize } from './personalize.ts'
 
 globalThis.self = globalThis
@@ -170,4 +171,78 @@ test('尾挡两脚跨轨，轮缘低于轨顶，拉手避开导向柱', () => {
   const z = find('gate').position.z
   assert.ok(bounds(find('FrontPull')).max.z < z + 0.1235)
   assert.ok(bounds(find('RearPull')).min.z > z - 0.1235)
+})
+
+test('旋转后回到起点、取消手势和双指缩放均不选中构件', () => {
+  const canvas = new EventTarget()
+  let taps = 0
+  onTap(canvas, () => taps++)
+  const send = (type, x = 12, id = 1) =>
+    canvas.dispatchEvent(
+      Object.assign(new Event('pointer' + type), {
+        clientX: x,
+        clientY: 45,
+        pointerId: id,
+        isPrimary: id === 1,
+        button: 0,
+      }),
+    )
+  send('down')
+  send('move', 43)
+  send('move')
+  send('up')
+  send('down')
+  send('cancel')
+  send('up')
+  send('down')
+  send('down', 90, 2)
+  send('up', 90, 2)
+  send('up')
+  assert.equal(taps, 0)
+  send('down')
+  send('up', 14)
+  assert.equal(taps, 1)
+})
+
+test('首次换字等待下载时只保留当前园名的点击，读取失败可以重试', async () => {
+  const link = new EventTarget()
+  let count = 0
+  link.removeAttribute = (key) => delete link[key]
+  link.hasAttribute = (key) => key in link
+  link.setAttribute = (key, value) => {
+    link[key] = value
+  }
+  link.click = () => {
+    if (link.dispatchEvent(new Event('click', { cancelable: true }))) count++
+  }
+  let attempt = 0
+  const note = { textContent: '就绪' }
+  const stone = stoneDownload(link, note, async () => {
+    if (!attempt++) throw Error('离线')
+    return new ArrayBuffer(0)
+  })
+  const ready = () => new Promise((resolve) => setImmediate(resolve))
+  stone.update(() => new Blob(['甲']))
+  await ready()
+  assert.match(note.textContent, /重试/)
+  link.click()
+  stone.update(() => new Blob(['乙']))
+  await ready()
+  assert.equal(count, 0)
+  assert.equal(await (await fetch(link.href)).text(), '乙')
+  URL.revokeObjectURL(link.href)
+  stone.update(() => new Blob(['丙']))
+  link.click()
+  link.click()
+  await ready()
+  assert.equal(count, 1)
+  assert.equal(await (await fetch(link.href)).text(), '丙')
+  URL.revokeObjectURL(link.href)
+  stone.update(() => new Blob(['丁']))
+  link.click()
+  stone.reset()
+  await ready()
+  assert.equal(count, 1)
+  assert.equal(attempt, 2)
+  assert.equal(note.textContent, '就绪')
 })
