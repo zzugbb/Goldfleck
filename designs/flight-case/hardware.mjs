@@ -8,6 +8,7 @@ import {
   turn,
   plate,
   rect,
+  hole,
   polygon,
   signs,
   batch,
@@ -19,6 +20,68 @@ import {
   amber,
   wire,
 } from '../workbench/parts.mjs'
+
+import { armLength, stayBase, stayTop, stayAngles, pivotZ } from './layout.ts'
+
+// The two leaves fold into the space between side panel and foam.
+// Rotate the upper leaf relative to the lid, the lower relative to the shell.
+function makeArm(lower) {
+  const arm = group(lower ? 'STAY_BASE' : 'STAY_TOP')
+  const profile = []
+  for (const [end, sign] of [
+    [0, -1],
+    [armLength, 1],
+  ]) {
+    for (let i = 0; i <= 10; i++) {
+      const a = (Math.PI * i) / 10
+      profile.push([sign * 9 * Math.cos(a), end + sign * 9 * Math.sin(a)])
+    }
+  }
+  const strap = polygon(profile)
+  for (const y of [0, armLength]) hole(strap, 0, y, 3.8)
+  plate(arm, steel, 0, 0, 0, strap, 3, 'x', 0.45)
+  box(arm, alu, 0, armLength / 2, 0, 3.8, armLength - 38, 7, 1.5)
+  if (lower) {
+    cyl(arm, nut, 2, armLength, 0, 3, 9, 'x')
+    for (const x of [-2.5, 6.5]) cyl(arm, nut, x, armLength, 0, 5.6, 1.7, 'x')
+    ring(arm, black, 2, armLength, 0, 3.1, 7, 0.9, 'x')
+  }
+  return batch(arm)
+}
+const stays = [makeArm(true), makeArm(false)]
+function mount(lower) {
+  const g = group('STAY_MOUNT')
+  const reach = lower ? 10.5 : 6.5
+  box(g, alu, -1.5, 0, 0, 3, 30, 49, 1.4)
+  for (const z of [-17, 17]) {
+    cyl(g, nut, -3.7, 0, z, 4, 1.6, 'x')
+    cyl(g, dark, -4.5, 0, z, 1.25, 0.3, 'x')
+  }
+  cyl(g, nut, -reach / 2, 0, 0, 3, reach + 5, 'x')
+  ring(g, black, -(reach + 1) / 2, 0, 0, 3.1, 6, reach - 5, 'x')
+  cyl(g, nut, -reach - 2.5, 0, 0, 5.8, 1.7, 'x')
+  return batch(g)
+}
+const mounts = [mount(true), mount(false)]
+export function fitStays(bottom, upper, w, seam, i) {
+  const closed = stayAngles(0)
+  for (const s of signs)
+    for (const [j, part] of [bottom, upper].entries()) {
+      const { y, z } = j ? stayTop : stayBase
+      const side = s < 0 ? 'L' : 'R'
+      instance(part, mounts[j], s * (w / 2 - 9), seam + y, pivotZ + z).scale.x = s
+      const arm = instance(
+        part,
+        stays[j],
+        s * (w / 2 - (j ? 15.5 : 19.5)),
+        seam + y,
+        pivotZ + z,
+        stays[j].name + '_' + i + '_' + side,
+      )
+      arm.scale.x = s
+      arm.rotation.x = j ? closed.upper : closed.lower
+    }
+}
 
 // Mounting plane z=0, +Z outward. The dish flange sits on the outside of the panel.
 function rivet(g, x, y, z = 0) {
@@ -57,7 +120,8 @@ export const grip = group('RECESSED_HANDLE')
 dish(grip, 178, 124, 0, 18)
 for (const s of signs) {
   for (const y of [-27, 0, 27]) rivet(grip, s * 83, y, 2)
-  box(grip, steel, s * 58, 32, -12, 30, 29, 7, 2)
+  box(grip, steel, s * 58, 32, -13, 30, 29, 6.4, 2)
+  for (const a of signs) cyl(grip, nut, s * 58 + a * 15.7, 29, -4, 5.2, 1.8, 'x')
   for (const offset of [-10, 10]) ring(grip, nut, s * 58 + offset, 29, -4, 4.3, 8, 6, 'x')
   cyl(grip, steel, s * 58, 29, -4, 4, 30, 'x')
   ring(grip, steel, s * 58, 29, -4, 4.3, 7, 13, 'x')
@@ -87,6 +151,7 @@ for (const s of signs) {
   ring(keeper, nut, 27 * s, 20, 2, 4.1, 8, 9, 'x')
 }
 cyl(keeper, steel, 0, 20, 2, 3.7, 67, 'x')
+for (const s of signs) cyl(keeper, nut, s * 33, 20, 2, 5, 2, 'x')
 batch(keeper)
 export const strike = group('DISH')
 dish(strike, 127, 116, -59)
@@ -101,6 +166,7 @@ batch(strike)
 export const draw = group('DRAW_HOOK')
 cyl(draw, nut, 0, 0, 0, 4, 89, 'x')
 for (const s of signs) {
+  cyl(draw, nut, s * 44, 0, 0, 6, 3, 'x')
   ring(draw, steel, 26 * s, 0, 0, 4.25, 8, 7, 'x')
   box(draw, steel, 26 * s, 20, 0, 7, 29, 6, 2)
   plate(
@@ -131,6 +197,7 @@ for (const s of signs) {
 box(draw, steel, 0, 28, 0, 59, 14, 7, 2)
 box(draw, alu, 0, 28, 4, 41, 9, 3, 1)
 box(draw, steel, 0, 76, 7.4, 39, 6, 2.6, 1)
+for (const s of signs) rivet(draw, s * 13, 28, 5.5)
 ring(draw, steel, 0, 0, 0, 4.3, 9, 42, 'x')
 batch(draw)
 export const key = group('BUTTERFLY')
@@ -173,6 +240,7 @@ for (const top of [false, true]) {
     s = top ? 1 : -1
   box(g, alu, 0, 40.5 * s, 6.9, 92, 26, 2.2, 0.5)
   box(g, steel, 0, 31 * s, 4.8, 94, 46, 2.4, 1.2)
+  for (const x of [-35, 35]) for (const y of [17, 43]) cyl(g, steel, x, y * s, 11.8, 2.2, 16.5, 'z')
   box(g, steel, 0, 30 * s, 18.5, 90, 42, 3, 1)
   for (const x of [-35, 35])
     for (const y of [17, 43]) {

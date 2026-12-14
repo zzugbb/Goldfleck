@@ -33,6 +33,7 @@ import {
   pocket,
   mm,
   pose,
+  stayAngles,
   rad,
   packing,
   pan,
@@ -146,25 +147,31 @@ async function start() {
 
   const floor = shadeFloor(0, 0, 5.5, 2.16, 0.71)
   const contact = [-1.74, 0, 1.74].flatMap((x) => [-0.462, 0.462].map((z) => shadeFloor(x, z, 0.48, 0.39, 1)))
-  for (const c of cases) {
+  const caseShadows = cases.map((c) => {
     const shade = shadeFloor(mm(c.x), 0, mm(c.width * 1.46), 1.08, 0.92)
     shade.position.y += mm(deck)
-    contact.push(shade)
+    const shadows = [shade]
     for (const s of [-1, 1])
       for (const a of [-1, 1]) {
         const foot = shadeFloor(mm(c.x + s * (c.width / 2 - 73)), mm(a * 312), 0.21, 0.21, 1)
         foot.position.y += mm(deck)
-        contact.push(foot)
+        shadows.push(foot)
       }
-  }
+    return shadows
+  })
   const cargo = ['LARGE', 'SMALL', 'CARRIER'].map(find)
   const sizes = cargo.map(envelope)
-  const handle = cargo[1].children
-    .flatMap((o) => o.children)
-    .find((o) => o.name.startsWith('RECESSED_HANDLE') && o.position.x > 0)!
+  const handle = find('SHELL_1').children.find(
+    (o) => o.name.startsWith('RECESSED_HANDLE') && o.position.x > 0,
+  )!
   const lids = cases.map((_, i) => find('LID_' + i))
   const hooks = cases.map((_, i) =>
-    ['L', 'R'].map((s) => ({ hook: find('HOOK_' + i + '_' + s), key: find('WING_' + i + '_' + s) })),
+    ['L', 'R'].map((s) => ({
+      hook: find('HOOK_' + i + '_' + s),
+      key: find('WING_' + i + '_' + s),
+      lower: find('STAY_BASE_' + i + '_' + s),
+      upper: find('STAY_TOP_' + i + '_' + s),
+    })),
   )
   const angles = [100, 0]
   const ray = new Raycaster(),
@@ -198,7 +205,10 @@ async function start() {
   function articulate(i: number, percent: number) {
     const p = pose(percent)
     lids[i].rotation.x = -rad(p.angle)
-    for (const { hook, key } of hooks[i]) {
+    const stay = stayAngles(p.angle)
+    for (const { hook, key, lower, upper } of hooks[i]) {
+      lower.rotation.x = stay.lower
+      upper.rotation.x = stay.upper
       key.rotation.z = p.turn
       hook.position.y = mm(-65 + p.rise)
       hook.rotation.x = p.swing
@@ -233,8 +243,8 @@ async function start() {
     /^LATCH_|^KEEPER/,
     /^RECESSED_HANDLE/,
     /^BALL_CORNER/,
-    /^CARRIER|^SUPPORT|^DIVIDERS/,
-    /^PIN_BLOCK|^HINGE_LEAF/,
+    /^CARRIER|^SUPPORT|^DIVIDERS|^LID_CUSHIONS/,
+    /^PIN_BLOCK|^HINGE_LEAF|^STAY_/,
     /^STAGING/,
   ]
   root.traverse((o) => {
@@ -289,7 +299,7 @@ async function start() {
       const picked = pick(surfaces)
       if (picked?.index !== i || picked.point.distanceTo(anchors[i]) > 0.038) return
       const b = pins[i]
-      b.onclick = () => focusPart(i)
+      b.onclick = () => focusPart(i, picked)
       const [dx, dy] = offsets[i]
       const start = Math.atan2(dy, dx)
       for (const factor of [1, 0.65, 0.43])
@@ -384,7 +394,9 @@ async function start() {
   }
 
   let detail = point(0, 0, 0),
-    side = 1
+    side = 1,
+    stayDetail = false,
+    padDetail = false
   const bench = find('STAGING')
   function home() {
     if (part >= 0) {
@@ -392,13 +404,13 @@ async function start() {
         [0.18, 0.18, 1],
         [side, 0.26, 0.4],
         [side, detail.y > 0.96 ? 0.7 : 0.14, Math.sign(detail.z) || 1],
-        [0.16, 1, 0.46],
-        [-0.36, 0.16, -1],
+        padDetail ? [0.19, 0.42, 1] : [0.16, 1, 0.46],
+        stayDetail ? [-side * 0.82, 0.65, 1] : [-0.36, 0.16, -1],
         [0.62, 0.38, Math.sign(detail.z)],
         [0, 1, 0.001],
         [0.54, 0.28, 1],
       ]
-      const widths = [0.34, 0.32, 0.25, 1.14, 0.28, 1.05, 1.06, 0.86]
+      const widths = [0.34, 0.32, 0.25, 1.14, stayDetail ? 0.61 : 0.28, 1.05, 1.06, 0.86]
       const w = widths[part]
       return aim(detail, dirs[part], w, w * (part === 6 ? 0.87 : 0.77))
     }
@@ -425,11 +437,18 @@ async function start() {
     text(
       'hint',
       part >= 0
-        ? [...names, '俯视定位槽', '上盘卷边'][part]
+        ? part === 4 && stayDetail
+          ? '限位撑杆'
+          : part === 3 && padDetail
+            ? '箱盖衬垫'
+            : [...names, '俯视定位槽', '上盘卷边'][part]
         : mobile.matches
           ? '拖动旋转 · 双指缩放'
           : '拖动旋转 · 滚轮缩放',
     )
+    el('alternate').hidden = !(part === 4 || (part === 3 && which === 0))
+    if (!el('alternate').hidden)
+      text('alternate', part === 4 ? (stayDetail ? '看铰链' : '看撑杆') : padDetail ? '看内托' : '看盖垫')
     root.visible = view !== 2
     root.position.x = view === 1 ? mm(-cases[0].x) : 0
     bench.visible = view === 0
@@ -439,6 +458,7 @@ async function start() {
     floor.visible = view !== 1
     floor.scale.x = view === 0 ? 1 : 0.4
     contact.forEach((o) => (o.visible = view === 0))
+    caseShadows.forEach((shadows, i) => shadows.forEach((o) => (o.visible = view === 0 && cargo[i].visible)))
     if (cart) cart.visible = view === 2
     if (server) server.visible = view === 1
     goods.forEach((o, i) => (o.visible = view === 2 && load === i))
@@ -516,21 +536,26 @@ async function start() {
     draw()
   }
   let saved: { angles: number[]; which: number } | undefined
-  function focusPart(i: number, hit?: Pick & { point: Vector3 }) {
+  function focusPart(i: number, hit?: Pick & { point: Vector3 }, alternate?: boolean) {
     if (part < 0) {
       orbit.saveState()
       if (view === 0) saved = { angles: angles.slice(), which }
     }
+    // Do not carry a temporary close-up pose into another component.
+    if (saved) angles.splice(0, 2, ...saved.angles)
     part = i
     if (view === 0) {
       cancelAnimationFrame(anim)
-      if (i !== 5) which = hit?.box ?? (i === 3 || i === 4 ? 0 : 1)
+      if (i !== 5 && hit) which = hit.box
+      stayDetail = i === 4 && (alternate || !!hit?.node.name.startsWith('STAY_'))
+      padDetail = i === 3 && (alternate || !!hit?.node.name.startsWith('LID_CUSHIONS'))
       const c = cases[which],
         x = c.x,
         y = deck + c.seam
-      if (i === 3) angles[which] = 100
-      if (i === 0 || i === 2 || i === 4) angles[which] = 0
-      side = (hit ? hit.point.x < mm(x) : i === 4) ? -1 : 1
+      if (i === 3 || stayDetail) angles[which] = 100
+      if (i === 0 || i === 2 || (i === 4 && !stayDetail)) angles[which] = 0
+      if (hit) side = hit.point.x < mm(x) ? -1 : 1
+      else if (alternate === undefined) side = i === 4 ? -1 : 1
       const near = hit?.point
       detail = [
         point(x + side * c.width * 0.307, y - 26, 388),
@@ -540,8 +565,10 @@ async function start() {
           deck + (hit && hit.node.position.y < mm(c.seam) ? 18 : c.height - 12),
           hit && hit.node.position.z < 0 ? -385 : 385,
         ),
-        point(x, y - 60, 0),
-        point(x + side * c.width * 0.275, y, pivotZ),
+        padDetail ? point(x, y + 380, -400) : point(x, y - 60, 0),
+        stayDetail
+          ? point(x + side * (c.width / 2 - 19), y + 69, pivotZ + 8)
+          : point(x + side * c.width * 0.275, y, pivotZ),
         point(near ? Math.round((near.x * 1000) / 1740) * 1740 : 1740, 389, near && near.z < 0 ? -462 : 462),
       ][i]
     } else
@@ -552,6 +579,7 @@ async function start() {
     update()
     home()
   }
+  el('alternate').onclick = () => focusPart(part, undefined, !(padDetail || stayDetail))
   function resetView() {
     const restore = part >= 0
     if (saved) {
@@ -566,10 +594,7 @@ async function start() {
     update()
   }
   function leave() {
-    if (part >= 0) {
-      saved = undefined
-      resetView()
-    }
+    if (part >= 0) resetView()
   }
   function run(from: number, to: number, duration: number, set: (value: number) => void, done?: () => void) {
     cancelAnimationFrame(anim)
@@ -609,6 +634,11 @@ async function start() {
         } else {
           opening = pan(asset)
           cart = asset
+          for (const n of asset.getObjectsByProperty('isObject3D', true)) {
+            if (!/^(BRAKED|FIXED)_CASTER_(NEAR|FAR)$/.test(n.name)) continue
+            const pos = n.getWorldPosition(new Vector3())
+            asset.add(shadeFloor(pos.x, pos.z, 0.34, 0.23, 1))
+          }
         }
         scene.add(asset)
         status.hidden = true
@@ -634,8 +664,8 @@ async function start() {
     }
   function openTo(v: number, instant = false) {
     cancelAnimationFrame(anim)
-    if (part !== 0) leave()
     saved = undefined
+    if (part !== 0) leave()
     const i = which
     run(angles[i], v, instant ? 0 : Math.max(250, Math.abs(angles[i] - v) * 14), (n) => (angles[i] = n))
   }
@@ -644,8 +674,8 @@ async function start() {
   el('open').onclick = () => {
     if (angles[which] === 100) {
       const i = which
-      if (part !== 0) leave()
       saved = undefined
+      if (part !== 0) leave()
       run(
         100,
         0,

@@ -178,3 +178,21 @@ dl {
     padding-block: 8px;
   }
 }
+figcaption #alternate {
+  font-size: 13px;
+  padding-inline: 10px;
+  border-color: var(--green);
+  color: var(--green);
+}
+@media (max-width: 400px) {
+  figcaption #alternate {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  figcaption:has(#alternate:not([hidden])):has(#back:not([hidden])) #hint {
+    white-space: nowrap;
+    max-width: none;
+    line-height: 1.2;
+    font-size: 11px;
+  }
+}

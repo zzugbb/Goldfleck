@@ -22,10 +22,11 @@ import {
   white,
   maps,
 } from '../workbench/parts.mjs'
+import { chassis } from '../workbench/layout.ts'
 import { png } from '../../scripts/glb-surfaces.mjs'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { deck, cases, depth, pivotZ, trayY, seat, pocket, liner, mm } from './layout.ts'
-import { grip, cap, latch, keeper, hingeBase, hingeTop } from './hardware.mjs'
+import { fitStays, grip, cap, latch, keeper, hingeBase, hingeTop } from './hardware.mjs'
 const navy = material('Marine phenolic', 0x153e55, 0.41, 0.15),
   ochre = material('Signal phenolic', 0xd86518, 0.45, 0.11)
 const foam = material('Charcoal PE', 0x30363d, 0.93, 0.0),
@@ -83,17 +84,28 @@ function insert() {
     polygon(
       [
         [-x, -z],
+        [-60, -z],
+        [-60, -263],
+        [-49, -275],
+        [49, -275],
+        [60, -263],
+        [60, -z],
         [x, -z],
         [x, z],
+        [60, z],
+        [60, 263],
+        [49, 275],
+        [-49, 275],
+        [-60, 263],
+        [-60, z],
         [-x, z],
       ],
       true,
     ),
   )
-  for (const s of signs) cut.holes.push(rect(97, 24, 0, 260 * s, true))
   plate(g, foam, 0, (h + seat) / 2, 0, cut, h - seat, 'y', 0.7)
   for (const s of signs) {
-    box(g, amber, 0, seat + 0.55, s * 260, 96, 1.1, 23, 0.5)
+    box(g, amber, 0, seat + 0.55, s * 256, 88, 1.1, 16, 0.5)
     for (const x of [-320, 320]) box(g, amber, x, h + 0.25, 258 * s, 63, 0.5, 9)
   }
   return batch(g)
@@ -116,6 +128,7 @@ function build(i) {
   const bottom = group('SHELL_' + i, body)
   const lid = group('LID_' + i, body, 0, seam, pivotZ)
   const upper = group('CAP_' + i, lid, 0, -seam, -pivotZ)
+  fitStays(bottom, upper, w, seam, i)
   const holeX = w * 0.307,
     hingeX = w * 0.275,
     hy = seam / 2
@@ -156,8 +169,8 @@ function build(i) {
       for (const a of signs) {
         const u = instance(g, cap, (s * w) / 2, edge, (a * d) / 2)
         u.scale.set(s, sense, a)
-        box(g, alu, s * (w / 2 - 15), y, a * (d / 2 + 1.25), 30, span - 57, 2.5, 0.8)
-        box(g, alu, s * (w / 2 + 1.25), y, a * (d / 2 - 15), 2.5, span - 57, 30, 0.8)
+        box(g, alu, s * (w / 2 - 15), y - sense * 2, a * (d / 2 + 1.25), 30, span - 56, 2.5, 0.8)
+        box(g, alu, s * (w / 2 + 1.25), y - sense * 2, a * (d / 2 - 15), 2.5, span - 56, 30, 0.8)
       }
       if (!isTop) {
         for (const a of signs) {
@@ -166,11 +179,16 @@ function build(i) {
         }
       }
       // Return over the exposed plywood, with a compressible strip on the bottom half.
-      box(g, alu, s * (w / 2 - 3), seam + sense * 0.65, 0, 12, 1.1, d - 20, 0.32)
-      if (!isTop) box(g, black, s * (w / 2 - 4), seam - 0.02, 0, 5, 0.2, d - 20)
+      box(g, alu, s * (w / 2 - 3), seam + sense * 0.65, 0, 12, 1.1, d - 18, 0.32)
+      if (!isTop) box(g, black, s * (w / 2 - 4), seam - 0.02, 0, 5, 0.2, d - 18)
       const ym = seam + sense * 14
       box(g, alu, s * (w / 2 + 1.5), ym, 0, 3, 26, d, 0.6)
       box(g, nut, s * (w / 2 + 3), seam + sense * 6, 0, 1.2, 5, d, 0.5)
+      // Narrow returns between the case cutout and the recessed latch flange.
+      if (s > 0)
+        for (const a of signs)
+          for (const b of signs)
+            box(g, alu, a * holeX + b * 60, seam + sense * 0.65, d / 2 - 4.5, 8, 1.1, 9, 0.2)
       const ranges =
         s === -1
           ? [[0, w]]
@@ -202,9 +220,11 @@ function build(i) {
     for (const a of signs) {
       const x = s * (w / 2 - 73),
         z = a * (d / 2 - 73)
-      ring(bottom, black, x, 9, z, 7, 26, 18)
-      cyl(bottom, steel, x, 11, z, 6.8, 14)
-      cyl(bottom, nut, x, 4, z, 5, 3, 'y', 6)
+      ring(bottom, black, x, 7, z, 9, 24, 14)
+      ring(bottom, black, x, 16, z, 4, 26, 4)
+      ring(bottom, steel, x, 13, z, 3.4, 8.8, 2)
+      cyl(bottom, steel, x, 16, z, 3.2, 12)
+      cyl(bottom, nut, x, 10, z, 5, 4, 'y', 6)
     }
   }
   // Handling marks on the lid, printed on a wear plate.
@@ -237,9 +257,44 @@ function build(i) {
   for (let k = 0; k < 15; k++)
     box(upper, black, cx + 26 + 4 * k, t + 2.35, cz, k % 3 === 0 ? 3 : 1.4, 0.3, 76)
   label(bottom, hy + 2, d / 2, i)
-  // A foam-lined cavity and friction-fit locating pads.
+  // Locate the removable packing against the plywood, clear of handles and stays.
+  const baseHeight = i ? 87 : trayY
+  for (const s of signs) {
+    for (const a of signs) {
+      box(
+        bottom,
+        foam,
+        s * (w / 2 - (i ? 18.5 : 18)),
+        (27 + baseHeight) / 2,
+        a * 275,
+        i ? 19 : 18,
+        baseHeight - 35,
+        92,
+        3,
+      )
+      box(bottom, foam, a * 88, (27 + baseHeight) / 2, s * (d / 2 - 18.5), 110, baseHeight - 35, 19, 3)
+    }
+  }
   box(upper, foam, 0, t - 23, 0, w - 56, 28, d - 56, 6)
-  for (let j = -3; j <= 3; j++) box(upper, pad, 0, t - 47, j * 90, w - 83, 20, 70, 8)
+  if (i) {
+    for (let j = -3; j <= 3; j++) box(upper, pad, 0, t - 47, j * 90, w - 83, 20, 70, 8)
+  } else {
+    // The four pads clear the top release and screw strips on the reference chassis.
+    const linerTop = t - 37
+    const padFace = trayY + seat + chassis.height + 0.5
+    const pads = group('LID_CUSHIONS', upper)
+    for (const s of signs) {
+      box(pads, pad, 0, linerTop - 11, s * 276, w - 98, 22, 80, 9)
+      for (const a of signs) {
+        const x = s * 164,
+          z = a * 130
+        box(pads, pad, x, linerTop - 27, z, 245, 54, 136, 11)
+        box(pads, foam, x, (linerTop - 54 + padFace + 12) / 2, z, 222, linerTop - 54 - padFace - 12, 110, 6)
+        box(pads, pad, x, padFace + 6, z, 218, 12, 106, 5)
+      }
+    }
+    batch(pads)
+  }
   if (!i) {
     box(bottom, foam, 0, (trayY + 27) / 2, 0, w - 54, trayY - 27, d - 56, 6)
     block(
@@ -279,30 +334,31 @@ function staging() {
   const g = group('STAGING')
   box(g, birch, 0, deck - 20, 0, 3797, 40, 1097, 5)
   for (const s of signs) {
-    box(g, frame, 0, 697, s * 462, 3480, 86, 52, 4)
-    box(g, steel, 0, 735, s * 462, 3500, 10, 66, 3)
+    box(g, frame, 0, 692, s * 462, 3466, 76, 52, 4)
+    box(g, steel, 0, 735, s * 462, 3466, 10, 66, 3)
     box(g, dark, 0, 758, s * 548, 3790, 26, 4, 1.8)
-    box(g, frame, s * 1760, 697, 0, 54, 86, 960, 4)
+    box(g, frame, s * 1760, 697, 0, 54, 86, 976, 4)
     box(g, dark, s * 1898, 758, 0, 4, 26, 1089, 1.8)
-    box(g, frame, 0, 193, s * 325, 3500, 54, 42, 3)
+    for (const a of signs) box(g, frame, 870 * a, 195, s * 325, 1688, 54, 42, 3)
   }
   for (const x of [-1740, 0, 1740]) {
-    box(g, frame, x, 195, 0, 52, 60, 850, 4)
-    box(g, frame, x, 712, 0, 55, 56, 868, 3)
+    box(g, frame, x, 195, 0, 52, 60, 848, 3)
+    if (x === 0) box(g, frame, x, 712, 0, 55, 56, 858, 3)
     for (const s of signs) {
       const z = s * 462
-      box(g, frame, x, 345, z, 76, 618, 76, 5)
+      box(g, frame, x, 341, z, 76, 610, 76, 5)
       box(g, steel, x, 42, z, 77, 13, 77, 3)
       cyl(g, nut, x, 26, z, 13, 34)
+      for (const h of [19, 22, 25]) ring(g, steel, x, h, z, 12.5, 14.5, 1.8, 'y', 16)
       cyl(g, steel, x, 31, z, 22, 10, 'y', 6)
       cyl(g, black, x, 6, z, 45, 12)
       cyl(g, alu, x, 14, z, 41, 6)
-      box(g, frame, x, 651, z, 104, 8, 85, 2)
+      box(g, frame, x, 650, z, 104, 8, 85, 2)
       box(g, frame, x, 697, s * 491, 100, 85, 6, 2)
       for (const a of signs) for (const y of [675, 719]) bolt(g, x + a * 29, y, s * 494, 'z', s, 5)
     }
   }
-  for (const x of [-1300, -870, -435, 435, 870, 1300]) box(g, frame, x, 718, 0, 36, 44, 870, 3)
+  for (const x of [-1300, -870, -435, 435, 870, 1300]) box(g, frame, x, 718, 0, 36, 44, 858, 3)
   return batch(g)
 }
 const full = group('TRANSFER_STATION'),

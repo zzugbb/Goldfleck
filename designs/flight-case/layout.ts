@@ -13,12 +13,32 @@ export const pocket = { width: 656, depth: 468 },
 export const mm = (n: number) => n / 1000
 export const rad = (n: number) => (n * Math.PI) / 180
 const phase = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)))
+// Y/Z coordinates about the rear hinge. Two equal links unfold towards the front.
+export const lidLimit = 102
+export const stayBase = { y: -55, z: 95 }
+export const stayTop = { y: 46, z: 185 }
+function stayVector(angle: number) {
+  const c = Math.cos(rad(angle)),
+    s = Math.sin(rad(angle))
+  return {
+    y: stayTop.y * c + stayTop.z * s - stayBase.y,
+    z: stayTop.z * c - stayTop.y * s - stayBase.z,
+  }
+}
+const limit = stayVector(lidLimit)
+export const armLength = Math.hypot(limit.y, limit.z) / 2
+export function stayAngles(angle: number) {
+  const { y, z } = stayVector(angle)
+  const axis = Math.atan2(z, y)
+  const bend = Math.acos(Math.min(1, Math.hypot(y, z) / (2 * armLength)))
+  return { lower: axis + bend, upper: axis - bend + Math.PI + rad(angle) }
+}
 export function pose(percent: number) {
   return {
     turn: rad(90) * phase(percent, 0, 9),
     rise: 12 * phase(percent, 9, 14),
     swing: rad(54) * phase(percent, 14, 24),
-    angle: 102 * phase(percent, 24, 100),
+    angle: lidLimit * phase(percent, 24, 100),
   }
 }
 export function envelope(obj: Object3D) {

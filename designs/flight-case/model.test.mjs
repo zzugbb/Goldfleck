@@ -12,6 +12,8 @@ import {
   seat,
   pocket,
   pose,
+  stayAngles,
+  armLength,
   rad,
   envelope,
   pan,
@@ -143,7 +145,8 @@ test('蝶翼、锁钩和上盖按顺序动作，左右两片活动铰链始终�
 test('实际槽壁、承托层、内托口与左右取放边界', () => {
   for (const s of [-1, 1]) {
     near(mm(ray(carrier, [0, 90, 0], [s, 0, 0]).distance), pocket.width / 2)
-    near(mm(ray(carrier, [0, 90, 0], [0, 0, s]).distance), pocket.depth / 2)
+    near(mm(ray(carrier, [0, 90, 0], [0, 0, s]).distance), 274.3)
+    near(mm(ray(carrier, [100, 90, 0], [0, 0, s]).distance), pocket.depth / 2)
   }
   near(mm(ray(carrier, [0, 200, 0], [0, -1, 0]).point.y), seat)
   near(mm(ray(carrier, [355, 200, 0], [0, -1, 0]).point.y), 146)
@@ -219,4 +222,72 @@ test('导出几何均有有限坐标、法线和非零面积，重复实例共�
       }
     })
   assert.ok(count > seen.size)
+})
+
+test('两箱四副折叠撑杆的中销对齐，完全展开时两臂共线', () => {
+  for (const [i, model] of [large, small].entries()) {
+    const g = model.clone()
+    const lid = g.getObjectByName('LID_' + i)
+    for (const s of ['L', 'R']) {
+      const lower = g.getObjectByName('STAY_BASE_' + i + '_' + s)
+      const upper = g.getObjectByName('STAY_TOP_' + i + '_' + s)
+      const joint = (arm, x) => arm.localToWorld(new Vector3(x, armLength, 0).multiplyScalar(0.001))
+      const offset = (arm) => arm.getWorldPosition(new Vector3())
+      lid.rotation.x = 0
+      near(mm(joint(lower, 2).distanceTo(joint(upper, -2))), 0)
+      for (let step = 0; step <= 400; step++) {
+        const { angle } = pose(step / 4)
+        const r = stayAngles(angle)
+        lid.rotation.x = -rad(angle)
+        lower.rotation.x = r.lower
+        upper.rotation.x = r.upper
+        const elbow = joint(lower, 2)
+        near(mm(elbow.distanceTo(joint(upper, -2))), 0)
+        const from = offset(lower),
+          to = offset(upper)
+        const span = mm(Math.hypot(to.y - from.y, to.z - from.z))
+        if (step === 400) near(span, 2 * armLength)
+        else assert.ok(span < 2 * armLength)
+        assert.ok(Math.abs(mm(elbow.x)) > cases[i].width / 2 - 27)
+      }
+    }
+  }
+})
+
+test('合盖后四块定位垫对准机箱平面，避开扳手与侧边紧固件', () => {
+  const pads = large.getObjectByName('LID_CUSHIONS')
+  const y = seat + trayY
+  const server = chassis.clone()
+  server.position.y = y / 1000
+  server.updateMatrixWorld(true)
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      const x = a * 164,
+        z = b * 130
+      const face = ray(pads, [x, y, z], [0, 1, 0])
+      const top = ray(server, [x, 400, z], [0, -1, 0])
+      near(mm(face.point.y - top.point.y), 0.5)
+    }
+  for (const [x, z] of [
+    [160, 0],
+    [-220, 198],
+    [226, -198],
+  ]) {
+    const hit = ray(large.getObjectByName('LID_0'), [x, y, z], [0, 1, 0])
+    assert.ok(mm(hit.point.y) > y + envelope(server).height)
+  }
+})
+
+test('橡胶脚垫的螺栓头沉入脚底，实际接触面保留环形胶垫', () => {
+  for (const [i, obj] of [large, small].entries())
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        const x = a * (cases[i].width / 2 - 73),
+          z = b * 312
+        const bolt = ray(obj, [x, -10, z], [0, 1, 0])
+        const foot = ray(obj, [x + 16, -10, z], [0, 1, 0])
+        near(mm(bolt.point.y), 8)
+        near(mm(foot.point.y), 0)
+        assert.equal(foot.object.material.name, 'Graphite rubber')
+      }
 })
