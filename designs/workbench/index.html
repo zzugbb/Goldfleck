@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>检修工作台 · 碎金</title>
+    <meta
+      name="description"
+      content="抽出三层工具柜，调节工作灯，核对机箱上盖、零件盒和停靠推车之间的间隙。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span>返回目录</a
+        ><a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg
+            viewBox="0 0 52 43"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M5 15V4H47V15M2 15H50V19H2ZM5 19V39H9V19M47 19V39H43V19M9 33H43M9 29H43M27 19V29M32 24H38"
+            /></svg
+          >检修工作台
+        </h1>
+        <i>Service Workbench</i>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div class="views">
+              <button data-view="0" aria-pressed="true">工位总览</button
+              ><button data-view="1">机箱检修</button><button data-view="2">推车停靠</button>
+            </div>
+            <div id="scene">
+              <div id="pins"></div>
+              <span id="marker" hidden></span>
+            </div>
+            <div id="status" role="status">正在装配工作台…</div>
+          </div>
+          <figcaption>
+            <span id="hint">拖动旋转 · 滚轮缩放</span><button id="back" hidden>返回选项</button
+            ><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset">↺ 归位</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <section id="drawers">
+            <h2>抽屉行程</h2>
+            <div class="pair">
+              <button data-row="0">上层</button><button data-row="1">中层</button
+              ><button data-row="2">下层</button>
+            </div>
+            <div class="read"><strong id="travel">180 mm</strong><small id="limit"></small></div>
+            <input id="extension" type="range" aria-label="抽屉行程" value="180" max="508" />
+            <div class="pair"><button id="shut">收回</button><button id="extend">全伸出</button></div>
+          </section>
+          <section id="server" hidden>
+            <h2>机箱前移 <small>2U 样板</small></h2>
+            <div class="read"><strong id="shiftVal"></strong></div>
+            <input id="shift" type="range" aria-label="机箱前移" value="0" max="60" />
+            <div class="pair">
+              <button data-shift="0">原位</button><button data-shift="60">前移 60 mm</button>
+            </div>
+            <h2>上盖行程 <small>先后移，再抬起</small></h2>
+            <div class="pair"><button id="close">合盖</button><button id="lift">拆盖</button></div>
+            <dl>
+              <dt>后移</dt>
+              <dd id="slide"></dd>
+              <dt>抬起</dt>
+              <dd id="raise"></dd>
+              <dt>后移到位后与料盒</dt>
+              <dd id="gap"></dd>
+              <dt>机身距台前沿</dt>
+              <dd id="edge"></dd>
+            </dl>
+            <p id="feedback" role="status"></p>
+            <button class="detail" id="inspectCase">近看盖板后缘　↗</button>
+          </section>
+          <section id="parking" hidden>
+            <h2>推车距台前沿</h2>
+            <div class="read"><strong id="distVal"></strong></div>
+            <input id="dist" type="range" aria-label="推车距台前沿" value="180" min="40" max="600" />
+            <div class="pair"><button data-dist="180">靠近</button><button data-dist="540">退开</button></div>
+            <dl>
+              <dt>拉手与立柱余量</dt>
+              <dd id="space"></dd>
+              <dt>台面高于上盘</dt>
+              <dd id="rise"></dd>
+            </dl>
+            <p id="obstacle" role="status"></p>
+            <button class="detail" id="inspectCart">近看拉手与立柱　↗</button>
+          </section>
+          <section id="lighting" hidden>
+            <h2>工作灯俯仰 <small>绕两侧转轴</small></h2>
+            <div class="read"><strong id="angleVal"></strong></div>
+            <input id="angle" type="range" aria-label="工作灯俯仰" min="-35" max="35" value="0" />
+            <div class="pair">
+              <button data-angle="-30">向前</button><button data-angle="0">垂直</button
+              ><button data-angle="30">向后</button>
+            </div>
+            <button class="detail" id="switch">开启工作灯</button>
+          </section>
+          <section id="inspect">
+            <h2>构件近看</h2>
+            <div id="parts"></div>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download" aria-label="下载模型">
+        <a href="./workbench.glb" download="workbench.glb">完整工位　↓</a>
+        <a href="./base.glb" download="base.glb">基础台　↓</a>
+        <a href="./drawers.glb" download="drawers.glb">抽屉柜　↓</a>
+        <a href="./light.glb" download="light.glb">工作灯　↓</a>
+        <a href="./pegboard.glb" download="pegboard.glb">挂板总成　↓</a>
+        <a href="./bin.glb" download="bin.glb">料盒　↓</a>
+        <a href="./chassis.glb" download="chassis.glb">机箱　↓</a>
+      </section>
+      <p class="note">
+        米制 GLB · 单段台面 1500 × 1000 mm，台高 920 mm。完整工位不含机箱和推车。间隙仅按样板几何计算。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
