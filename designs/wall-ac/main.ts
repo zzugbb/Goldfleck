@@ -35,7 +35,7 @@ const buttons = (key: string) => document.querySelectorAll<HTMLButtonElement>('b
 const mobile = matchMedia('(max-width:860px),(max-width:960px) and (max-height:560px)')
 const point = (...coords: number[]) => new Vector3(...coords).multiplyScalar(0.001)
 
-const names = ['前盖转轴', '左右滤网', '蒸发器与风轮', '冷媒接头', '接水盘与排水管', '背挂板']
+const names = ['前盖转轴', '左右滤网', '蒸发器与风轮', '冷媒接头', '接水盘与排水管', '背挂板', '导风板与驱动']
 const keys = [
   ['LID'],
   ['FILTER_L', 'FILTER_R'],
@@ -43,6 +43,7 @@ const keys = [
   ['STUBS', 'LINE_SET', 'JOINT_COVERS'],
   ['DRAIN'],
   ['WALL_PLATE'],
+  ['OUTLET', 'VANE'],
 ]
 const sceneBox = el('scene'),
   swing = input('swing'),
@@ -122,6 +123,7 @@ async function start() {
   let view = 0,
     part = -1,
     angle = Number(swing.value),
+    targetAngle = angle,
     raf = 0,
     width = 1,
     height = 1,
@@ -134,7 +136,8 @@ async function start() {
   const fixings = find('WALL_FIXINGS')
   const site = siteModel()
   scene.add(site.group)
-  let restoreCut = false
+  let restoreCut = false,
+    restoreView = 0
   let stop = 1,
     cut = false,
     side = 0
@@ -199,6 +202,7 @@ async function start() {
       point(-614, 54, installed.visible ? 92 : 81),
       point(678, -174, 196),
       point(258, 91, 0),
+      ...(view === 1 ? [local(flap, 467, 4, 52)] : []),
     ]
   }
   function identify(n: Object3D | null) {
@@ -275,6 +279,7 @@ async function start() {
       [-1, 1],
       [1, 1],
       [1, -1],
+      [1, 1],
     ]
     points.forEach((p, i) => {
       if (p.x < 3 || p.y < 3 || p.x > width - 3 || p.y > height - 3) return
@@ -402,6 +407,7 @@ async function start() {
       ['LINE_SET', 'STUBS', 'EVAPORATOR'],
       ['DRAIN'],
       ['WALL_PLATE'],
+      ['OUTLET', 'VANE', 'FAN_MOTOR'],
     ]
     for (const key of [
       'BEZEL',
@@ -414,6 +420,7 @@ async function start() {
       'EVAPORATOR',
       'CROSS_FLOW',
       'FAN_MOTOR',
+      'OUTLET',
       'VANE',
     ]) {
       find(key).visible = overview ? view === 0 || key !== 'BEZEL' : visible[part].includes(key)
@@ -479,11 +486,18 @@ async function start() {
     if (innerWidth <= 420 && !el('back').hidden) {
       if (view === 2) hint = ['一层接管', '二层避让', '屋面引出', '全楼管路'][stop]
       if (part >= 0)
-        hint = ['前盖转轴', side ? '右侧滤网' : '左侧滤网', '机内总成', '冷媒接头', '右侧下排', '背挂板'][
-          part
-        ]
+        hint = [
+          '前盖转轴',
+          side ? '右侧滤网' : '左侧滤网',
+          '机内总成',
+          '冷媒接头',
+          '右侧下排',
+          '背挂板',
+          '导风驱动',
+        ][part]
       if (cut) hint = '机身横剖'
     }
+    if (part === 6) hint += ' · ' + vane.value + '°'
     el('hint').textContent = hint
     renderer.shadowMap.needsUpdate = true
     draw()
@@ -505,15 +519,21 @@ async function start() {
     if (part === 3) return shot([-655, 55, 73], [-0.27, 0.24, 1], 0.48, 0.4)
     if (part === 4) return shot([78, -155, 196], [0.24, 1.7, 1], 1.36, 0.58)
     if (part === 5) return shot([0, 0, 0], [0.23, 0.44, 1], 1.13, 0.52)
+    if (part === 6) return shot([469, -137, 146], [1, -0.32, 0.85], 0.235, 0.182)
     shot([-102, -9, 169], [-0.59, 0.16, 1], 1.71, 0.85)
   }
   function focusPart(i: number, s = 0) {
-    // Finish an interrupted extraction before framing the moving screen.
+    // Settle both lid and screens before changing the inspection camera.
     cancelAnimationFrame(anim)
     progress.forEach((_, j) => (progress[j] = +out[j]))
-    angle = out.some(Boolean) ? Math.max(angle, 72) : angle
+    angle = targetAngle
     side = s
-    if (part < 0) restoreCut = cut
+    if (part < 0) {
+      restoreView = view
+      restoreCut = cut
+      orbit.saveState()
+    }
+    if (i === 6) view = 1
     part = i
     cut = false
     home()
@@ -531,6 +551,7 @@ async function start() {
   // command starts at the current pose, including part-way through reinsertion.
   function move(to: number, animate = true) {
     cancelAnimationFrame(anim)
+    targetAngle = to
     if (part === 0) angle = 72
     if (part >= 0) select(0)
     const start = performance.now(),
@@ -570,7 +591,7 @@ async function start() {
   for (const b of buttons('view')) b.onclick = () => select(Number(b.dataset.view))
   function tilt(v: number) {
     vane.value = String(v)
-    if (part >= 0) resetView()
+    if (part >= 0 && part !== 6) resetView()
     else update()
   }
   vane.oninput = () => tilt(vane.valueAsNumber)
@@ -630,11 +651,14 @@ async function start() {
     draw()
   }
   function resetView() {
-    cut = part >= 0 && restoreCut
+    const returning = part >= 0
+    if (returning) view = restoreView
+    cut = returning && restoreCut
     restoreCut = false
     part = -1
     el('back').hidden = true
     home()
+    if (returning) orbit.reset()
   }
   el('reset').onclick = resetView
   el('minus').onclick = () => zoom(0.8)

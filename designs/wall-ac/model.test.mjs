@@ -58,9 +58,10 @@ test('壁挂空调 · 四件解压后独立载入并按同一墙面基准重合'
   near(mm(box(find('INTAKE')).max.y - box(find('CHASSIS')).min.y), unit.height)
   near(mm(ray(find('BEZEL'), [700, 50, 161], [-1, 0, 0]).point.x), unit.width / 2)
 })
-test('壁挂空调 · 左右网、翅片组、贯流叶轮和波纹圈复用网格', () => {
+test('壁挂空调 · 左右网、导流片、翅片组、贯流叶轮和波纹圈复用网格', () => {
   for (const [key, prefix, num] of [
     ['FILTER_L', 'WEAVE', 24],
+    ['OUTLET', 'GUIDE', 21],
     ['EVAPORATOR', 'FIN_BANK', 20],
     ['CROSS_FLOW', 'IMPELLER', 10],
     ['HOSE', 'RIB', 58],
@@ -308,5 +309,51 @@ test('壁挂空调 · 冷媒弯头与排水弯头内壁连续，径向和轴向�
   }
   for (const p of drainRoute().slice(3, -1)) {
     near(mm(ray(find('HOSE'), p, [0, 0, 1]).distance), 8)
+  }
+})
+
+test('壁挂空调 · 拆前框后保留出风框、导风驱动和回风栅支脚', () => {
+  for (const scene of [indoor, full]) {
+    const body = scene.getObjectByName('INDOOR')
+    const outlet = body.getObjectByName('OUTLET')
+    assert.equal(outlet.parent.name, 'INDOOR')
+    const drive = outlet.getObjectByName('VANE_DRIVE')
+    near(mm(ray(drive, [560, -125, 133], [-1, 0, 0]).point.x), 518.25)
+    const plug = ray(drive, [544, 35, 164], [0, -1, 0])
+    const socket = ray(body.getObjectByName('FAN_MOTOR'), [544, 10, 164], [0, 1, 0])
+    near(plug.point.y, socket.point.y, 1e-6)
+    for (const x of [-526, 526]) {
+      const clip = ray(body.getObjectByName('INTAKE'), [x, 148, 0], [0, 0, 1])
+      const back = ray(body.getObjectByName('CHASSIS'), [x, 148, 40], [0, 0, -1])
+      near(mm(clip.point.z), mm(back.point.z))
+    }
+  }
+})
+test('壁挂空调 · 导风板的轴销和联轴套在开合全程与固定轴座同心', () => {
+  const vane = find('VANE'),
+    outlet = find('OUTLET')
+  const [, y, z] = unit.vane
+  const saved = vane.rotation.x
+  try {
+    for (const [x, r, bore] of [
+      [-537, 2.5, 2.6],
+      [477, 2.5, 2.6],
+      [485, 2.5, 2.7],
+      [491, 3, 3.2],
+    ]) {
+      for (const sign of [-1, 1]) {
+        near(mm(ray(outlet, [x, y, z], [0, 0, sign]).distance), bore, 0.01)
+        for (let tilt = 0; tilt <= 75; tilt++) {
+          vane.rotation.x = pose(0, 0, 0, tilt).vane
+          vane.updateMatrixWorld(true)
+          // Cast toward the axis from the gap, outside the solid shaft.
+          const hit = ray(vane, [x, y, z + sign * bore], [0, 0, -sign], 1)
+          near(bore - mm(hit.distance), r, 0.015)
+        }
+      }
+    }
+  } finally {
+    vane.rotation.x = saved
+    vane.updateMatrixWorld(true)
   }
 })

@@ -404,6 +404,8 @@ function chassis(parent) {
   batch(rib)
   for (let i = -10; i <= 10; i++) instance(top, rib, 52 * i, 162, 137)
   for (const s of signs) box(top, abs, s * 540, 158, 131, 42, 10, 172, 3)
+  // The top grille stays clipped to the back when the front is removed.
+  for (const x of [-526, 526]) box(top, casework, x, 149, 26, 26, 10, 10, 1)
   const trim = group('BEZEL', parent)
   for (const a of signs) {
     const skin = group(a < 0 ? 'LEFT_CHEEK' : 'RIGHT_CHEEK', trim)
@@ -476,46 +478,26 @@ function chassis(parent) {
     }
     cylinder(trim, edge, x, 149, 262, 3, 48, 'x', 36)
   }
-  // End lands and sockets for the discharge flap
-  for (const x of [-547, 517]) {
-    const w = x < 0 ? 28 : 88
-    section(
-      trim,
-      casework,
-      x - w / 2,
-      w,
-      [
-        [-96, 118],
-        [-96, 231],
-        [-140, 158],
-        [-150, 141],
-        [-161.8, 135],
-        [-161.8, 118],
-      ],
-      0.7,
-      [[-158, 126, 3.55]],
-    )
-    // End bosses keep the flap spindle seated when the housing is closed.
-    ring(trim, liner, x < 0 ? -542 : 473, -158, 126, 2.6, 3.3, 9)
-  }
-  const guide = group('GUIDE')
-  box(guide, liner, -2.7, -12, -16, 2, 25, 39, 0.9).rotation.y = 0.17
-  cylinder(guide, liner, 0, 0, 0, 2.1, 16)
-  batch(guide)
-  for (let i = 0; i < 21; i++) instance(trim, guide, -510 + i * 48, -95, 173)
-  box(trim, liner, -30, -94, 172, 1007, 5, 13, 1)
+  // The removable right fairing follows the discharge opening, leaving the
+  // drive cavity behind it. Neither bearing is attached to this cover.
   section(
     trim,
-    liner,
-    -533,
-    1006,
+    casework,
+    481,
+    80,
     [
-      [-94, 159],
-      [-94, 236],
-      [-89, 236],
-      [-89, 159],
+      [-96, 231],
+      [-140, 158],
+      [-150, 141],
+      [-164, 135],
+      [-164, 118],
+      [-163, 118],
+      [-163, 133],
+      [-148, 139],
+      [-138, 156],
+      [-96, 225],
     ],
-    1,
+    0.4,
   )
   for (const x of [-510, -30, 450]) {
     box(trim, casework, x, -60.5, 236, 17, 7, 12, 1)
@@ -531,6 +513,106 @@ function chassis(parent) {
   batch(top)
   batch(g)
   batch(trim)
+}
+
+function outlet(parent) {
+  const frame = group('OUTLET', parent)
+  const [, y, z] = unit.vane
+  // End lands, lined pivots and ties into the bottom of the chassis.
+  for (const [x, w] of [
+    [-561, 28],
+    [473, 8],
+  ]) {
+    section(
+      frame,
+      casework,
+      x,
+      w,
+      [
+        [-96, 118],
+        [-96, 231],
+        [-140, 158],
+        [-150, 141],
+        [-161.8, 135],
+        [-161.8, 118],
+      ],
+      0.7,
+      [[y, z, 3.55]],
+    )
+    ring(frame, liner, x < 0 ? -541 : x, y, z, 2.6, 3.45, 8)
+    box(frame, casework, x + w / 2, -152, 114.5, w - 1, 8, 9, 1)
+    box(frame, casework, x + w / 2, -118, 115, w - 2, 61, 7, 1)
+  }
+  const guide = group('GUIDE')
+  box(guide, liner, -2.7, -12, -16, 2, 25, 39, 0.9).rotation.y = 0.17
+  cylinder(guide, liner, 0, 0, 0, 2.1, 16)
+  batch(guide)
+  for (let i = 0; i < 21; i++) instance(frame, guide, -510 + i * 48, -95, 173)
+  box(frame, liner, -30, -94, 172, 1007, 5, 13, 1)
+  for (const x of [-532, 472]) box(frame, liner, x, -95, 176, 6, 6, 26, 1)
+  section(
+    frame,
+    liner,
+    -533,
+    1006,
+    [
+      [-94, 159],
+      [-94, 234],
+      [-89, 234],
+      [-89, 159],
+    ],
+    1,
+  )
+  batch(frame)
+  const drive = group('VANE_DRIVE', frame)
+  // The small geared actuator sits to the right of the fixed socket.
+  // The output hub and shaft turn together. The can and cable stay fixed.
+  section(
+    drive,
+    casework,
+    481,
+    16,
+    [
+      [-108, 123],
+      [-108, 141],
+      [-129, 149],
+      [-146, 134],
+      [-151, 128],
+      [-151, 122],
+      [-147, 118],
+      [-119, 118],
+    ],
+    1.2,
+  )
+  box(drive, casework, 489, -151, 126, 15, 7, 10, 1)
+  ring(drive, casework, 481, y, z, 2.7, 4.2, 8)
+  ring(drive, liner, 489, y, z, 3.2, 4.2, 3)
+  cylinder(drive, enamel, 507, -125, 133, 14.5, 20, 'x', 48)
+  ring(drive, edge, 497, -125, 133, 14.3, 15.25, 2)
+  ring(drive, edge, 515, -125, 133, 14.3, 15, 2.5)
+  cylinder(drive, edge, 517.5, -125, 133, 8, 1.5, 'x', 40)
+  for (const [yy, zz] of [
+    [-103, 130],
+    [-145, 126],
+  ]) {
+    box(drive, casework, 489.25, yy, zz, 16.5, 12, 14, 2)
+    screw(drive, 497.5, yy, zz, 'x')
+  }
+  box(drive, casework, 513, -125, 150, 10, 10, 9, 1.5)
+  box(drive, liner, 514, -125, 155, 7, 6, 3, 1)
+  tube(drive, seal, 1.85, [
+    [514, -125, 155],
+    [517, -124, 160],
+    [540, -119, 163],
+    [548, -102, 163],
+    [548, -69, 163],
+    [550, -29, 164],
+    [545, 1, 164],
+    [544, 23, 164],
+  ])
+  box(drive, casework, 544, 21, 164, 11, 7, 10, 1)
+  ring(drive, liner, 544, 16, 164, 2, 4, 2, 'y')
+  batch(drive)
 }
 function panel(parent) {
   const g = group('LID', parent)
@@ -630,7 +712,9 @@ function flap(parent) {
   for (const x of [-496, 496]) box(g, casework, x, 2, 21, 4, 8, 38, 2)
   for (const x of [-260, 0, 260]) box(g, casework, x, 2, 22, 3, 5, 40, 1)
   cylinder(g, casework, 0, 0, 0, 4, 1004, 'x')
-  cylinder(g, nut, 0, 0, 0, 2.5, 1022, 'x')
+  cylinder(g, nut, 4, 0, 0, 2.5, 1030, 'x', 32)
+  // The steel shaft ends at X = 489 inside the drive socket.
+  cylinder(g, bushing, 521, 0, 0, 3, 4, 'x', 40)
   batch(g)
 }
 function core(parent) {
@@ -893,6 +977,7 @@ panel(indoor)
 const screen = filter()
 instance(indoor, screen, -275).name = 'FILTER_L'
 instance(indoor, screen, 215).name = 'FILTER_R'
+outlet(indoor)
 flap(indoor)
 core(indoor)
 drain(indoor)
