@@ -26,7 +26,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { floors, ports, size } from './layout.ts'
+import { direction, facade, floors, ports, size, type Role } from './layout.ts'
 import { wall, sectionCaps } from './wall.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -42,9 +42,15 @@ const parts = [
   ['FLANGE', '法兰连接', '角螺栓 · 密封垫 · 夹条'],
   ['HANGER', '风管吊架', '丝杆 · 槽钢 · 隔振垫'],
 ] as const
+const details = [
+  ['排水口', point(261, -101, 12), [0.32, 0.115, 1], 0.154, 0.116],
+  ['压框', point(254, 91, -63), [0.25, 0.32, 1], 0.132, 0.108],
+  ['内侧收口', point(277, 81, -220), [0.68, 0.45, -1], 0.34, 0.25],
+  ['角螺栓', point(239, 99, -400), [0.51, 0.34, -1], 0.136, 0.113],
+  ['吊杆下端', point(266, -120, -600), [0.78, -1, 0.105], 0.133, 0.111],
+] as const
 const views = { explode: '装配分解', front: '外立面', cut: '墙体剖面', inside: '室内接管' }
 type View = keyof typeof views
-type Role = 'supply' | 'exhaust'
 const roles: Role[] = ['exhaust', 'supply']
 const title = (r: Role) => (r === 'supply' ? '送风' : '排风')
 for (const [i, [, name, note]] of parts.entries()) {
@@ -98,30 +104,11 @@ async function start() {
   const hangers = unit.children.filter((n) => n.name.startsWith('HANGER'))
   const block = wall(),
     caps = sectionCaps()
-  const facades = floors.map((_, i) => {
-    const loc = ports(i)
-    const group = new Group()
-    group.add(wall(loc.pitch))
-    for (const r of roles) {
-      const copy = unit.clone()
-      copy.position.x = loc[r] / 1000
-      copy.userData.role = r
-      group.add(copy)
-    }
-    return group
-  })
   const flow = new Group()
-  scene.add(root, block, caps, ...facades, flow)
-  const materials = new Set<Material>()
-  scene.traverse((n) => {
-    if (!(n instanceof Mesh)) return
-    n.castShadow = n.receiveShadow = true
-    if (n.material.map) n.material.map.anisotropy = 8
-    materials.add(n.material)
-  })
+  scene.add(root, block, caps, flow)
   const plane = new Plane(new Vector3(-1, 0, 0), 0)
   // Painted direction labels follow the straight duct even in the exploded view.
-  const badge = new MeshBasicMaterial({ side: DoubleSide })
+
   const print = new MeshBasicMaterial({ color: 0xffffff, side: DoubleSide })
   const arrow = new Shape()
     .moveTo(-0.043, -0.005)
@@ -133,32 +120,64 @@ async function start() {
     .lineTo(-0.043, 0.005)
     .closePath()
   const stencil = new ShapeGeometry(arrow)
-  const decals: Mesh[] = []
-  for (const z of [-732, -1253]) {
-    for (const side of [-1, 1]) {
-      const strip = new Mesh(new BoxGeometry(0.001, 0.05, 0.112), badge)
-      strip.position.set(0.2365 * side, 0, z / 1000)
-      duct.add(strip)
+  const sideStrip = new BoxGeometry(0.001, 0.05, 0.112)
+  const topStrip = new BoxGeometry(0.05, 0.001, 0.112)
+  function marking(role: Role) {
+    const { sign, turn } = direction(role)
+    const badge = new MeshBasicMaterial({ color: sign < 0 ? 0x16676a : 0xa64922 })
+    const decals = new Group()
+    for (const z of [-732, -1253]) {
+      for (const side of [-1, 1]) {
+        const strip = new Mesh(sideStrip, badge)
+        strip.position.set(0.2365 * side, 0, z / 1000)
+        decals.add(strip)
+        const label = new Mesh(stencil, print)
+        label.position.set(0.2373 * side, 0, z / 1000)
+        decals.add(label)
+        label.rotation.y = turn
+      }
+      const strip = new Mesh(topStrip, badge)
+      strip.position.set(0, 0.0965, z / 1000)
+      decals.add(strip)
       const label = new Mesh(stencil, print)
-      label.position.set(0.2373 * side, 0, z / 1000)
-      duct.add(label)
-      decals.push(label)
+      label.position.set(0, 0.0973, z / 1000)
+      label.rotation.x = -Math.PI / 2
+      decals.add(label)
+      label.rotation.z = turn
     }
-    const strip = new Mesh(new BoxGeometry(0.05, 0.001, 0.112), badge)
-    strip.position.set(0, 0.0965, z / 1000)
-    duct.add(strip)
-    const label = new Mesh(stencil, print)
-    label.position.set(0, 0.0973, z / 1000)
-    label.rotation.x = -Math.PI / 2
-    duct.add(label)
-    decals.push(label)
+    return decals
   }
+  const markings = { supply: marking('supply'), exhaust: marking('exhaust') }
+  const facades = floors.map((_, i) => {
+    const loc = ports(i)
+    const group = new Group()
+    group.add(wall([loc.supply, loc.exhaust]))
+    group.position.y = loc.elevation / 1000
+    for (const r of roles) {
+      const copy = unit.clone()
+      copy.position.x = loc[r] / 1000
+      copy.userData.role = r
+      copy.getObjectByName('DUCT')!.add(markings[r].clone())
+      group.add(copy)
+    }
+    return group
+  })
+  scene.add(...facades)
+  const materials = new Set<Material>()
+  scene.traverse((n) => {
+    if (!(n instanceof Mesh) || n.material instanceof MeshBasicMaterial) return
+    n.castShadow = n.receiveShadow = true
+    if (n.material.map) n.material.map.anisotropy = 8
+    materials.add(n.material)
+  })
+  duct.add(markings.supply, markings.exhaust)
   const arrows = Array.from({ length: 4 }, () => {
     const a = new Mesh(stencil, new MeshBasicMaterial({ side: DoubleSide }))
     a.scale.set(2.15, 1.7, 1)
     flow.add(a)
     return a
   })
+  let closeup = false
   let floor = 0,
     role: Role = 'supply',
     view: View = 'explode',
@@ -230,7 +249,10 @@ async function start() {
     const supply = role === 'supply'
     document.documentElement.style.setProperty('--accent', supply ? '#106f71' : '#aa4925')
     el('tag').textContent = '0' + (floor + 1) + 'F · ' + floors[floor].name + ' · ' + name
-    el('flow').textContent = supply ? '室外 → 室内' : '室内 → 室外'
+    el('flow').textContent = direction(role).text
+    el('height').textContent = (facade.axisHeight / 1000).toFixed(2) + ' m'
+    el('closeup').hidden = part < 0
+    if (part >= 0) el('closeup').textContent = closeup ? '返回构件' : '查看' + details[part][0]
     el('selected').textContent = name + '口　' + (supply ? 'SA' : 'EA') + '-0' + (floor + 1)
     const dims = [
       '面框 ' + size.face.join(' × ') + ' mm',
@@ -247,22 +269,27 @@ async function start() {
           : view === 'inside'
             ? '风管内口 ' + size.duct.join(' × ') + ' mm'
             : ''
-    el('caption').textContent = part >= 0 ? parts[part][1] : views[view]
+    el('caption').textContent = closeup ? details[part][0] : part >= 0 ? parts[part][1] : views[view]
     el('dims').textContent = note
     el('dims').hidden = !note
     el('pitch').textContent = '中心距 ' + (loc.pitch / 1000).toFixed(2) + ' m'
-    const x = loc.pitch * 0.016
-    el('measure').setAttribute('d', 'M' + (160 - x) + ' 41V12v19h' + x * 2 + 'V12v29')
+    // The diagram uses a 320-unit viewBox, with the same datum as the model.
+    const coord = (r: Role) => 160 + loc[r] * 0.032
+    const x1 = coord('exhaust'),
+      x2 = coord('supply')
+    el('pitch').setAttribute('x', String((x1 + x2) / 2))
+    el('measure').setAttribute('d', 'M' + x1 + ' 41V12v19H' + x2 + 'V12v29')
     for (const b of all('[data-role]')) {
       const r = b.dataset.role as Role
-      b.style.left = 50 + loc[r] * 0.01 + '%'
+      b.style.left = (coord(r) / 320) * 100 + '%'
       press(b, r === role)
     }
     for (const b of all('[data-level]')) press(b, Number(b.dataset.level) === floor)
     for (const b of all('[data-view]')) press(b, b.dataset.view === view && part < 0)
     for (const b of all('[data-part]')) press(b, Number(b.dataset.part) === part)
   }
-  function show(next: View, index = -1) {
+  function show(next: View, index = -1, detail = false, keepCamera = false) {
+    closeup = detail
     view = next
     part = index
     ui()
@@ -291,22 +318,19 @@ async function start() {
       g.position.z = size.hangers[i] / 1000 + duct.position.z
     })
     flow.visible = cut
-    const sign = role === 'supply' ? -1 : 1
-    badge.color.setHex(sign < 0 ? 0x16676a : 0xa64922)
-    for (const label of decals) {
-      if (label.rotation.x === 0) label.rotation.y = (-sign * Math.PI) / 2
-      else label.rotation.z = (-sign * Math.PI) / 2
-    }
-    for (const obj of duct.children)
-      if (obj instanceof Mesh && (obj.material === badge || obj.material === print)) obj.visible = !cut
+    const { sign, turn } = direction(role)
+    for (const r of roles) markings[r].visible = !cut && role === r
     arrows.forEach((a, i) => {
       a.material.color.setHex(sign < 0 ? 0x007976 : 0xc25628)
-      a.rotation.y = (-sign * Math.PI) / 2
+      a.rotation.y = turn
       a.position.set(0.001, 0, -0.2 - 0.32 * i)
     })
     const shadow = front ? 4.7 : 2
     const reverse = (view === 'inside' && part < 0) || part === 2 || part === 3
-    sun.position.set(reverse ? -3 : 3, 6, reverse ? -4 : 2.5)
+    const level = front ? ports(floor).elevation / 1000 : 0
+    sun.target.position.set(0, level, 0)
+    sun.target.updateMatrixWorld()
+    sun.position.set(reverse ? -3 : 3, level + 6, reverse ? -4 : 2.5)
     Object.assign(sun.shadow.camera, {
       left: -shadow,
       right: shadow,
@@ -317,7 +341,14 @@ async function start() {
     })
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate = true
-    if (part >= 0) {
+    if (keepCamera) {
+      draw()
+      return
+    }
+    if (closeup) {
+      const [, target, dir, w, h] = details[part]
+      aim(target, [...dir], w, h)
+    } else if (part >= 0) {
       const focus: [Vector3, number[], number, number][] = [
         [point(0, 0, 0), [0.42, 0.14, 1], 0.82, 0.46],
         [point(0, 0, -64), [-0.25, 0.15, 1], 0.74, 0.36],
@@ -338,9 +369,9 @@ async function start() {
       targets.forEach((p, i) => pin(p, '0' + (i + 1), [58, -50, 89, -60, 52][i], () => show('explode', i)))
     } else if (front) {
       const loc = ports(floor)
-      aim(point(0, 0, 0), [0, 0.06, 1], (loc.pitch + 2030) / 1000, 1.94)
+      aim(point(0, loc.elevation, 0), [0, 0.06, 1], (facade.width + 430) / 1000, 1.94)
       for (const r of roles)
-        pin(point(loc[r], 120, 14), title(r) + ' 0' + (floor + 1), 56, () => select(r), r)
+        pin(point(loc[r], loc.elevation + 120, 14), title(r) + ' 0' + (floor + 1), 56, () => select(r), r)
     } else if (cut) aim(point(-60, 20, -646), [1, 0.19, 0.18], 1.97, 1.13)
     else aim(point(0, 35, -739), [-1.17, 0.67, -1], 2.02, 1.45)
   }
@@ -371,7 +402,8 @@ async function start() {
   for (const b of all('[data-role]'))
     b.onclick = () => {
       role = b.dataset.role as Role
-      show(view === 'inside' ? 'inside' : 'cut')
+      const target = view === 'inside' ? 'inside' : 'cut'
+      show(target, -1, false, part < 0 && view === target)
       locate(b)
     }
   el('back').onclick = () => {
@@ -385,11 +417,12 @@ async function start() {
     camera.updateProjectionMatrix()
     draw()
   }
-  el('reset').onclick = () => show(view, part)
+  el('closeup').onclick = () => show(view, part, !closeup)
+  el('reset').onclick = () => show(view, part, closeup)
   el('plus').onclick = () => zoom(1.25)
   el('minus').onclick = () => zoom(0.8)
   canvas.onkeydown = (e) => {
-    if (e.key === 'Home') show(view, part)
+    if (e.key === 'Home') show(view, part, closeup)
     else if (['+', '='].includes(e.key)) zoom(1.25)
     else if (e.key === '-') zoom(0.8)
     else if (e.key.startsWith('Arrow')) {

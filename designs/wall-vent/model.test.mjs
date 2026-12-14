@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { ports, size } from './layout.ts'
+import { direction, facade, ports, size } from './layout.ts'
 
 globalThis.self = globalThis
 const loader = new GLTFLoader()
@@ -151,5 +151,58 @@ test('外墙风口 · 从室外看西立面，排风在左，楼层中心距分�
     const p = ports(floor)
     assert.equal(p.supply - p.exhaust, pitch)
     assert.equal(p.pitch, pitch)
+  }
+})
+
+test('外墙风口 · 五道集水槽两端均开向边框，竖向水路直达下槛', () => {
+  const face = find('LOUVER')
+  for (const k of signs) {
+    const x = k * 291
+    for (let i = 0; i < 5; i++) {
+      const y = -95 + i * 38
+      near(mm(ray(face, [x, y, -10], [-k, 0, 0]).point.x), k * 286)
+    }
+    near(mm(ray(full, [x, 90, -10], [0, -1, 0]).point.y), -102 - (44 * 6) / 51)
+  }
+})
+
+test('外墙风口 · 四处吊杆上端连通，两侧穿栓均落入安装板孔内', () => {
+  for (const z of size.hangers)
+    for (const k of signs) {
+      const top = (x) => mm(ray(full, [k * 269 + x, 400, z], [0, -1, 0]).point.y)
+      near(top(0), 372)
+      for (const dx of [-27, 27]) {
+        near(top(dx), 352)
+        near(top(dx + 5.2), 346)
+        near(top(dx + 6.2), 352)
+      }
+    }
+})
+
+test('外墙风口 · 西立面同轴切层，顶面和侧面箭头均指向对应管端', () => {
+  const centers = [
+    [9350, 12950, 2510],
+    [9000, 15500, 7510],
+  ]
+  for (const [i, expected] of centers.entries()) {
+    const p = ports(i)
+    assert.deepEqual([facade.centerX - p.supply, facade.centerX - p.exhaust, p.elevation], expected)
+  }
+  const x = new Vector3(1, 0, 0),
+    y = new Vector3(0, 1, 0),
+    z = new Vector3(0, 0, 1)
+  for (const [role, sign] of [
+    ['supply', -1],
+    ['exhaust', 1],
+  ]) {
+    const { turn } = direction(role)
+    near(x.clone().applyAxisAngle(y, turn).z, sign)
+    near(
+      x
+        .clone()
+        .applyAxisAngle(z, turn)
+        .applyAxisAngle(x, -Math.PI / 2).z,
+      sign,
+    )
   }
 })

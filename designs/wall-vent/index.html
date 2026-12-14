@@ -36,6 +36,7 @@
               <button data-view="explode">装配分解</button><button data-view="front">外立面</button
               ><button data-view="cut">墙体剖面</button><button data-view="inside">室内接管</button>
             </div>
+            <button id="closeup" hidden></button>
             <div id="dims" hidden></div>
             <div id="legend"><strong id="tag"></strong><span id="flow"></span></div>
             <div id="status" role="status">正在装配风口…</div>
@@ -72,7 +73,7 @@
               <button data-role="supply" aria-label="选择送风口"><i></i><span>送风</span></button>
             </div>
             <div class="reading">
-              <span id="selected"></span><span>本层中心高　<b>2.51 m</b></span>
+              <span id="selected"></span><span>本层中心高　<b id="height"></b></span>
             </div>
           </section>
           <div class="heading">

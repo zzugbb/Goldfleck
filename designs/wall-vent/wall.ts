@@ -12,7 +12,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { size } from './layout.ts'
+import { facade, size } from './layout.ts'
 
 function concrete() {
   const tile = document.createElement('canvas')
@@ -60,12 +60,12 @@ function rectangle(width: number, height: number, x = 0) {
     [-1, 1],
   ].map(([sx, sy]) => new Vector2(x + (sx * width) / 2, (sy * height) / 2))
 }
-export function wall(pitch = 0) {
+export function wall(openings?: number[]) {
   const g = new Group()
-  const width = pitch ? pitch + 1600 : 922,
-    height = pitch ? 1480 : 590
+  const width = openings ? facade.width : 922,
+    height = openings ? 1480 : 590
   const profile = new Shape(rectangle(width, height))
-  for (const x of pitch ? [-pitch / 2, pitch / 2] : [0]) profile.holes.push(new Path(rectangle(w, h, x)))
+  for (const x of openings ?? [0]) profile.holes.push(new Path(rectangle(w, h, x)))
   const geo = new ExtrudeGeometry(profile, { depth: size.wall, bevelEnabled: false })
   const { position, normal, uv } = geo.attributes
   for (let i = 0; i < position.count; i++)
@@ -82,9 +82,9 @@ export function wall(pitch = 0) {
     obj.position.set(x, y, z)
     g.add(obj)
   }
-  if (pitch) {
-    const panels = Math.round(pitch / 1200)
-    for (let i = 0; i < panels; i++) bar(line, -pitch / 2 + (pitch * (i + 0.5)) / panels, 0, 1, 7, height, 3)
+  if (openings) {
+    // Common panel joints on both storeys, clear of all four openings.
+    for (const x of [-2450, -1350, -50, 1150, 2220]) bar(line, x, 0, 1, 7, height, 3)
     for (const s of [-1, 1]) {
       bar(line, 0, s * 514, 1, width, 8, 3)
       bar(cap, 0, (s * height) / 2, -96, width + 12, 28, 262)
