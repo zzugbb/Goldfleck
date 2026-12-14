@@ -314,7 +314,12 @@ function louver() {
     [2, -113.7],
     [0, -109.95],
     [-3, -109.7],
-    [-56, -103.7],
+    // Fold under the back dam to meet the screen gasket below the screw heads.
+    [-54, -103.7],
+    [-54, -109],
+    [-58, -109],
+    [-58, -107],
+    [-56, -107],
   ])
   fold(g, frame, 650, 0, [
     [12, -114],

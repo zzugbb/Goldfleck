@@ -86,6 +86,28 @@ test('外墙风口 · 百叶坡向室外，两侧排水孔开通，背网交叉�
   near(mm(box(screen).min.z), -68)
 })
 
+test('外墙风口 · 独立百叶的下槛与背网底部密封条贴合，避让四颗螺钉', () => {
+  const louver = vent.getObjectByName('LOUVER')
+  const screen = vent.getObjectByName('SCREEN')
+  const seal = surface(screen, 'EPDM')
+  for (const x of [-295, -246, -82, 0, 82, 246, 295]) {
+    const bottom = ray(louver, [x, -118, -57], [0, 1, 0], 12)
+    assert.ok(bottom, '下槛后沿在 X = ' + x + ' mm 处留缝')
+    near(mm(bottom.point.y), -109)
+    const contact = ray(louver, [x, -108, -61], [0, 0, 1])
+    const gasket = ray(seal, [x, -108, -55], [0, 0, -1])
+    near(mm(contact.point.z), -58)
+    near(mm(gasket.point.z), mm(contact.point.z))
+  }
+  for (const x of [-246, -82, 82, 246]) {
+    // Sample the head outside the cross recess, facing the back dam.
+    const origin = [x + 1.7, -98.3, -56.2]
+    const screw = ray(screen, origin, [0, 0, -1])
+    const dam = ray(louver, origin, [0, 0, 1])
+    near(mm(dam.point.z - screw.point.z), 0.4)
+  }
+})
+
 test('外墙风口 · 开孔密封、变径和方管贯通，法兰与压筋不侵入内口', () => {
   const seal = box(surface(find('SLEEVE'), 'EPDM'))
   near(mm(seal.max.z), 0)
