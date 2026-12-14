@@ -33,7 +33,7 @@ import { wall, sectionCaps } from './wall.ts'
 const el = (id: string) => document.getElementById(id)!
 const all = (selector: string) => document.querySelectorAll<HTMLButtonElement>(selector)
 const press = (button: HTMLElement, on: boolean) => button.setAttribute('aria-pressed', String(on))
-const mobile = matchMedia('(max-width:860px)')
+const mobile = matchMedia('(max-width: 860px), (max-width: 960px) and (max-height: 560px)')
 const point = (x: number, y: number, z: number) => new Vector3(x, y, z).multiplyScalar(0.001)
 const sceneBox = el('scene')
 const parts = [
@@ -212,13 +212,15 @@ async function start() {
       raf = 0
       renderer.render(scene, camera)
       if (!pins.length) return
+      // Reserve the actual legend band on short screens so lower pins stay reachable.
+      const lowerLimit = mobile.matches ? el('legend').offsetTop - 18 : height - 56
       const projected = pins
         .map(({ button, anchor, offset }) => {
           const p = anchor.clone().project(camera)
           const x = ((p.x + 1) * width) / 2,
             y = ((1 - p.y) * height) / 2
           const radius = mobile.matches ? 13.5 : 16
-          const space = offset > 0 ? y - 74 : height - 56 - y
+          const space = offset > 0 ? y - 74 : lowerLimit - y
           const len = Math.min(Math.abs(offset), height * 0.15, space - radius)
           const cy = y - Math.sign(offset) * (len + radius)
           const hidden = x < 5 || x > width - 5 || y < 5 || y > height - 5 || len < 9

@@ -432,7 +432,7 @@ aside > .heading {
     gap: 18px;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 560px) {
   main {
     width: min(94%, 680px);
   }
@@ -578,7 +578,7 @@ aside > .heading {
 #closeup:hover {
   background: var(--accent);
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 560px) {
   #closeup {
     top: 10px;
     right: 10px;
@@ -593,5 +593,34 @@ aside > .heading {
     right: 10px;
     font-size: 12px;
     padding: 9px 8px;
+  }
+}
+
+/* Keep the view switcher, model and zoom controls together on short screens. */
+@media (max-width: 960px) and (max-height: 560px) and (orientation: landscape) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  nav,
+  header {
+    grid-area: 1 / 1;
+    height: 42px;
+  }
+  header {
+    justify-self: center;
+  }
+  h1 {
+    gap: 8px;
+    font-size: 19px;
+  }
+  header i {
+    display: none;
+  }
+  #stage {
+    height: max(232px, calc(100svh - 90px));
+  }
+  figcaption {
+    margin-top: 5px;
   }
 }
