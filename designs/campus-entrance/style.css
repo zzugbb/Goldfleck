@@ -38,6 +38,9 @@ label {
   text-decoration: none;
   white-space: nowrap;
 }
+[hidden] {
+  display: none;
+}
 button:disabled {
   cursor: default;
 }
@@ -486,4 +489,46 @@ input {
 a[download]:not([href]) {
   opacity: 0.4;
   cursor: wait;
+}
+
+.inspecting .views {
+  background: var(--chip);
+  padding: 0 0.43em;
+  border-radius: 4px;
+}
+#scene.inspecting {
+  --chip: #fffffff0;
+}
+#scene.night.inspecting {
+  --chip: #141e2ef0;
+}
+#detail:not([hidden]) {
+  position: absolute;
+  left: var(--pad);
+  bottom: 1.05rem;
+  padding: 0 0.93em;
+  background: var(--chip);
+  border: 1px solid #8889;
+  border-radius: 4px;
+  height: 2.43em;
+  font-size: 0.86em;
+}
+#detail:not([hidden]) + .hint {
+  display: none;
+}
+#detail[aria-pressed='true'] {
+  border-color: currentColor;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #detail:not([hidden]) {
+    bottom: 0.5rem;
+  }
+}
+@media (max-width: 860px) {
+  #detail:not([hidden]) {
+    height: 35px;
+  }
+  input {
+    font-size: 16px;
+  }
 }

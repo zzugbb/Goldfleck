@@ -11,6 +11,7 @@ import {
   DirectionalLight,
   HemisphereLight,
   PointLight,
+  SpotLight,
   PCFSoftShadowMap,
   Vector3,
   Box3,
@@ -90,6 +91,8 @@ async function init(context: WebGL2RenderingContext) {
       o.castShadow = !o.material.transparent
       o.receiveShadow = true
       if (o.material.name === 'Diffuser') lamps.add(o.material)
+      if (o.material.transparent) o.material.depthWrite = false
+      if (o.material.map) o.material.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
     }
   })
   const key = new DirectionalLight(0xffefda, 3.2),
@@ -146,27 +149,37 @@ async function init(context: WebGL2RenderingContext) {
     shadows.add(mesh)
   }
   scene.add(shadows)
-  const pools = [
-    [-9.2, 0.8, 4.72, 3.5, 3.6],
-    [-6.68, 0.8, 4.72, 3.5, 3.6],
-    [-4.25, 2.42, 1.32, 2, 2.7],
-    [4.25, 2.42, 1.32, 2, 2.7],
-    [0, 3.92, 0, 18, 7],
-    [6.24, 2.53, 0.57, 10, 4],
-    [9.05, 2.42, 1.61, 3, 3.9],
-    ...[-5.14, 5.01, 10.75].map((x) => [x, 0.92, 4.68, 1.7, 2.39]),
-  ].map(([x, y, z, power, d]) => {
-    const lamp = new PointLight(0xffbf72, power, d)
-    lamp.position.set(x, y, z)
+  // Luminaires in the model supply the positions. Move the light just clear of the diffuser.
+  const pools: { lamp: PointLight | SpotLight; owner: string; day: number; dusk: number }[] = []
+  function mount(owner: string, position: Vector3, day: number, dusk: number, range: number, aim?: Vector3) {
+    const lamp = aim ? new SpotLight(0xffcd87, day, range, 1.05, 0.86) : new PointLight(0xffcd87, day, range)
+    if (aim && lamp instanceof SpotLight) {
+      lamp.target.position.copy(aim)
+      scene.add(lamp.target)
+    }
+    lamp.position.copy(position)
     scene.add(lamp)
-    return lamp
-  })
+    pools.push({ lamp, owner, day, dusk })
+  }
+  const worldPosition = (name: string) => root.getObjectByName(name)!.getWorldPosition(new Vector3())
+  for (const id of ['WestUplight', 'EastUplight']) {
+    const top = worldPosition(id).add(new Vector3(0, 0.08, 0))
+    mount('monument', top, 0, 8.2, 4.4, new Vector3((top.x - 7.98) / 2, 1.65, 3.36))
+  }
+  for (const side of [-1, 1]) {
+    for (const face of [-1, 1])
+      mount('Portico', new Vector3(4.25 * side, 2.35, 0.24 + face * 1.06), 0.34, 2.8, 2.8)
+    mount('Portico', new Vector3(side * 1.86, 4.35, 0), 0, 35, 7, new Vector3(side * 1.86, 0, -0.25))
+  }
+  mount('booth', worldPosition('booth').add(new Vector3(0, 2.65, 0.22)), 2.8, 11, 4.5)
+  for (const x of [-5.14, 5.01, 10.75]) mount('Plaza', new Vector3(x, 0.89, 4.68), 0, 2.35, 2.6)
   let part = -1,
+    close = false,
     view = 0,
     night = false,
     frame = 0,
     dirty = true
-  const states = [0, 0],
+  const states: [number, number] = [0, 0],
     targets = [0, 0]
   function draw() {
     if (!frame) frame = requestAnimationFrame(render)
@@ -181,14 +194,14 @@ async function init(context: WebGL2RenderingContext) {
     night = dark
     stage.classList.toggle('night', night)
     press(modes, +night)
-    key.intensity = night ? 0.82 : 3.09
+    key.intensity = night ? 0.78 : 3.15
     key.color.set(night ? 0x9ebdff : 0xfff0dc)
-    sky.intensity = night ? 0.53 : 1.09
+    sky.intensity = night ? 0.59 : 1.18
     sky.color.set(night ? 0x789ccc : 0xfffcf8)
-    scene.environmentIntensity = night ? 0.22 : 0.43
-    for (const [i, lamp] of pools.entries()) {
-      lamp.visible = night || [2, 3, 5].includes(i)
-      if (i === 5) lamp.intensity = night ? 12 : 4
+    scene.environmentIntensity = night ? 0.24 : 0.46
+    for (const { lamp, owner, day, dusk } of pools) {
+      lamp.intensity = night ? dusk : day
+      lamp.visible = lamp.intensity > 0 && (part < 0 || parts[part].dataset.part === owner)
     }
     for (const m of lamps) m.emissiveIntensity = night ? 2.15 : 0.64
     draw()
@@ -197,7 +210,7 @@ async function init(context: WebGL2RenderingContext) {
     return root.getObjectByName(parts[i].dataset.part!)!
   }
   const dir = [
-    [-0.38, 0.014, 1],
+    [-0.395, 0.105, 1],
     [0, 0, 1],
     [0, 1, 0.0001],
   ]
@@ -208,10 +221,71 @@ async function init(context: WebGL2RenderingContext) {
     [-0.23, 0.42, 1],
     [0.57, 0.23, 1],
   ]
+  const inspection = [
+    {
+      title: '立体字',
+      node: 'LETTERING',
+      offset: [0, 0, 0.05],
+      eye: [-0.45, 0.19, 1],
+      width: 4.35,
+      height: 1.2,
+    },
+    { title: '轮轨', node: 'WHEEL_R', offset: [0, 0.039, 0], eye: [0.44, 0.17, 1], width: 0.8, height: 0.53 },
+    {
+      title: '后门拉手',
+      node: 'OuterLever',
+      offset: [-0.04, 0.015, -0.082],
+      eye: [-0.6, 0.3, -1],
+      width: 0.69,
+      height: 0.48,
+    },
+    {
+      title: '闸杆承托',
+      node: 'barriers',
+      offset: [0, 0.879, 0],
+      eye: [-0.36, 0.31, 1],
+      width: 1.66,
+      height: 1.14,
+    },
+    {
+      title: '门锁与拉手',
+      node: 'pedestrian',
+      offset: [0.626, 1.165, 0.12],
+      eye: [-0.51, 0.23, 1],
+      width: 1.05,
+      height: 1.05,
+    },
+  ]
+  const detailButton = el('detail')
+  function inspect(w: number, h: number) {
+    const { node, offset, eye, width, height } = inspection[part]
+    const center = worldPosition(node).add(new Vector3(...offset))
+    const distance = width * 1.45
+    camera.aspect = w / h
+    camera.fov =
+      (360 / Math.PI) *
+      Math.atan(
+        Math.max(width / camera.aspect, (height * h) / (h - 2 * Math.min(70, h * 0.18))) / (2 * distance),
+      )
+    camera.near = 0.015
+    camera.updateProjectionMatrix()
+    controls.minDistance = distance * 0.24
+    controls.maxDistance = distance * 5
+    camera.position
+      .set(...(eye as [number, number, number]))
+      .normalize()
+      .multiplyScalar(distance)
+      .add(center)
+    controls.target.copy(center)
+    controls.update()
+    press(views, -1)
+    draw()
+  }
   // Fit all visible submeshes in camera space. Isolated moving parts include both end positions.
   function frameView() {
     const w = stage.clientWidth,
       h = stage.clientHeight
+    if (close) return inspect(w, h)
     camera.position
       .set(...((view === 0 && part !== -1 ? detail[part] : dir[view]) as [number, number, number]))
       .normalize()
@@ -243,7 +317,7 @@ async function init(context: WebGL2RenderingContext) {
       measure()
       positionEntry(root, 1, 1)
       measure()
-      positionEntry(root, ...(states as [number, number]))
+      positionEntry(root, ...states)
     } else measure()
     const center = bounds.getCenter(new Vector3())
     const distance = view === 0 ? bounds.getSize(new Vector3()).length() * (part < 0 ? 1.29 : 1.63) : 380
@@ -270,12 +344,18 @@ async function init(context: WebGL2RenderingContext) {
     controls.update()
     draw()
   }
-  function choose(index: number, angle = 0) {
+  function choose(index: number, angle = 0, inspectPart = false) {
+    close = inspectPart
+    stage.classList.toggle('inspecting', close)
+    detailButton.hidden = index < 0
+    detailButton.setAttribute('aria-pressed', String(close))
+    if (index >= 0) detailButton.textContent = close ? '返回构件' : inspection[index].title + '特写'
     part = index
     shadows.visible = index < 0
     view = angle
     for (const child of root.children) child.visible = part === -1 || child === object(part)
     shadow.position.y = part < 0 ? -0.283 : object(part).position.y - 0.002
+    changeLight(night)
     press(parts, part)
     press(views, view)
     dirty = true
@@ -291,6 +371,7 @@ async function init(context: WebGL2RenderingContext) {
   }
   controls.addEventListener('change', draw)
   controls.addEventListener('change', () => {
+    if (close) return
     const axis = camera.position.clone().sub(controls.target).normalize()
     const match = dir.findIndex(
       (d, i) => axis.distanceTo(new Vector3(...(part !== -1 && !i ? detail[part] : d)).normalize()) < 0.001,
@@ -306,6 +387,7 @@ async function init(context: WebGL2RenderingContext) {
   )
   views.forEach((button, i) => (button.onclick = () => choose(part, i)))
   modes.forEach((button, i) => (button.onclick = () => changeLight(!!i)))
+  detailButton.onclick = () => choose(part, 0, !close)
   el('reset').onclick = () => choose(-1)
   for (const id of ['minus', 'plus'])
     el(id).onclick = () => {
@@ -373,7 +455,14 @@ async function init(context: WebGL2RenderingContext) {
             ? 1
             : Math.min(1, Math.max(0, (now - start) / ((i ? 1050 : 2350) * Math.abs(distance))))
         states[i] = from + distance * t * t * (3 - 2 * t)
+        const followWheel = close && part === 1
+        const x = followWheel ? worldPosition('WHEEL_R').x : 0
         positionEntry(root, states[0], states[1])
+        if (followWheel) {
+          const dx = worldPosition('WHEEL_R').x - x
+          camera.position.x += dx
+          controls.target.x += dx
+        }
         dirty = true
         draw()
         if (t < 1) raf = requestAnimationFrame(advance)

@@ -34,15 +34,6 @@ test('入口与五个独立构件使用同一比例，各自落地，表面朝�
     const id = ids[i + 1],
       box = bounds(scene)
     near(box.min.y, 0)
-    // Standalone barrier cabinets have their own kerb-height plinths.
-    if (id === 'barriers') {
-      for (const name of ['WestPlinth', 'EastPlinth']) {
-        const p = scene.getObjectByName(name)
-        near(bounds(p).max.y, 0.12)
-        p.removeFromParent()
-      }
-      box.setFromObject(scene, true)
-    }
     const assembled = bounds(find(id))
     for (const axis of ['x', 'y', 'z'])
       for (const side of ['min', 'max'])
@@ -137,4 +128,46 @@ test('整套与拆件换字只更新立体字，字腔保留，原图像、节�
     near(bounds(mesh).min.z, bounds(scene.getObjectByName('Quarried')).max.z)
     assert.deepEqual(mesh.geometry.attributes.position.array, geometry.attributes.position.array)
   }
+})
+
+test('道闸机箱落在齐平垫座上，门卫室执手穿过金属门梃', () => {
+  for (const side of ['West', 'East']) {
+    const pad = bounds(find(side + 'Plinth'))
+    const motor = find(side + 'Motor')
+    near(pad.min.y, 0)
+    near(pad.max.y, 0.12)
+    near(bounds(motor).min.y, pad.max.y)
+    const center = pad.getCenter(new Vector3())
+    const base = motor.getWorldPosition(new Vector3())
+    near(center.x, base.x)
+    near(center.z, base.z)
+  }
+  for (const side of [-1, 1]) {
+    const lever = find(side < 0 ? 'OuterLever' : 'InnerLever')
+    const axis = lever.getWorldPosition(new Vector3())
+    // Probe beside the spindle, inside the rosette.
+    const ray = new Raycaster(axis.clone().add(new Vector3(0, 0.018, side * 0.2)), new Vector3(0, 0, -side))
+    const stile = ray
+      .intersectObject(find('ServiceDoor'))
+      .find((hit) => hit.object.material.name === 'Anodized')
+    near(stile.point.z, axis.z + side * 0.055)
+    const trim = bounds(lever)
+    assert.ok(trim.min.z <= stile.point.z && trim.max.z >= stile.point.z)
+  }
+})
+
+test('尾挡两脚跨轨，轮缘低于轨顶，拉手避开导向柱', () => {
+  const stop = find('EndStop')
+  const hit = (z) =>
+    new Raycaster(stop.localToWorld(new Vector3(0, 0.05, z)), new Vector3(0, -1, 0)).intersectObject(stop)
+  assert.equal(hit(0).length, 0)
+  for (const side of [-1, 1]) near(hit(side * 0.111)[0].point.y, 0.018)
+  const rail = bounds(find('gate_Steel'))
+  for (const id of ['WHEEL_R', 'WHEEL_L']) {
+    const flange = bounds(find(id)).min.y
+    assert.ok(flange > 0.016 && flange < rail.max.y)
+  }
+  const z = find('gate').position.z
+  assert.ok(bounds(find('FrontPull')).max.z < z + 0.1235)
+  assert.ok(bounds(find('RearPull')).min.z > z - 0.1235)
 })

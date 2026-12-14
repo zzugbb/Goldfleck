@@ -20,6 +20,31 @@ import { relief } from './letters.ts'
 import { beamLength, travel, wheelRadius } from './motion.ts'
 
 const textures = {}
+// Tileable bands of minerals broken up at several scales, across the whole cut face.
+function granite() {
+  const random = rng(907),
+    n = 384
+  const field = Float32Array.from({ length: n * n }, random)
+  function noise(x, y, step) {
+    const u = x / step,
+      v = y / step,
+      a = Math.floor(u),
+      b = Math.floor(v)
+    const at = (i, j) => field[((i + n / step) % (n / step)) + n * ((j + n / step) % (n / step))]
+    const row = (j) => at(a, j) * (1 - u + a) + at(a + 1, j) * (u - a)
+    return row(b) * (1 - v + b) + row(b + 1) * (v - b)
+  }
+  return png(n, n, 1, (x, y) => {
+    const bend = 43 * noise(x, y, 96) + 11 * noise(x, y, 24) + 3 * noise(x, y, 6)
+    const vein = Math.cos(((y * 5 - x * 2 + bend * 2) * Math.PI * 2) / n)
+    const grain = random()
+    return [
+      Math.round(
+        108 + grain * 62 + noise(x, y, 3) * 32 + noise(x, y, 48) * 29 + vein * 10 + (vein > 0.96 ? 12 : 0),
+      ),
+    ]
+  })
+}
 function finish(name, color, roughness = 0.65, metalness = 0, amount = 0, extra = {}) {
   if (amount) {
     const random = rng(431),
@@ -41,13 +66,13 @@ function finish(name, color, roughness = 0.65, metalness = 0, amount = 0, extra 
 }
 const stone = finish('Limestone', 0xded4c7, 0.82, 0, 55),
   sidewalk = finish('Paving', 0xd0cbc3, 0.84, 0, 74),
-  ash = finish('Gneiss', 0x9d9083, 0.87, 0, 115, { vertexColors: true }),
+  ash = finish('Gneiss', 0xa39583, 0.89, 0, 0, { vertexColors: true }),
   road = finish('Asphalt', 0x5c5b5e, 0.91, 0, 94),
   turf = finish('Grass', 0x87964a, 0.91, 0, 124),
-  dark = finish('Anodized', 0x414141, 0.37, 0.55, 21),
+  dark = finish('Anodized', 0x383b3d, 0.34, 0.55, 21),
   steel = finish('Steel', 0xbcbdb8, 0.32, 0.75),
   brass = finish('Bronze', 0xcf904e, 0.35, 0.63),
-  gold = finish('SatinBrass', 0xffbe64, 0.36, 0.39),
+  gold = finish('SatinBrass', 0xffbf61, 0.29, 0.49),
   rubber = finish('Gasket', 0x1e2124, 0.86),
   wood = finish('Cedar', 0xc48b52, 0.63, 0, 72),
   white = finish('Enamel', 0xfaf8ed, 0.44, 0.12),
@@ -55,6 +80,7 @@ const stone = finish('Limestone', 0xded4c7, 0.82, 0, 55),
   glass = finish('Glass', 0x839d9f, 0.095, 0.41, 0, { transparent: true, opacity: 0.16, side: DoubleSide }),
   light = finish('Diffuser', 0xffefd5, 0.33, 0, 0, { emissive: 0xffca83, emissiveIntensity: 0.7 }),
   screen = finish('Screen', 0x344c58, 0.26, 0.27)
+textures.Gneiss = [granite(), 'Banded stone']
 const root = group(null, 'CampusEntrance')
 const parts = {}
 function part(id, ...xyz) {
@@ -149,10 +175,24 @@ function paving(x0, x1, z0, z1) {
 box(ground, sidewalk, 0, -0.172, 0, 22.8, 0.22, 10, 0.014)
 box(ground, road, 0, -0.031, 0, 22.8, 0.062, 10)
 paving(-11.4, -3.6, -5, -3.02)
-paving(-5.03, -3.6, -2.48, 4.44)
+// Kerb-height foundations replace the paving below the cabinets.
+const motorX = 3.86,
+  motorZ = 1.911,
+  padWidth = 0.52,
+  padDepth = 0.56
+const south = motorZ + padDepth / 2,
+  north = motorZ - padDepth / 2
+for (const s of [-1, 1]) {
+  const edge = s < 0 ? -5.03 : 11.4,
+    curb = s * 3.6,
+    end = s < 0 ? 4.44 : 5
+  const strip = (x, z0, z1) => paving(Math.min(edge, x), Math.max(edge, x), z0, z1)
+  strip(curb, -2.48, north)
+  strip(s * (motorX + padWidth / 2), north, south)
+  strip(curb, south, end)
+}
 paving(-11.4, -3.6, 4.44, 5)
 paving(3.6, 11.4, -5, -3.02)
-paving(3.6, 11.4, -2.48, 5)
 paving(4, 11.4, -3.02, -2.48)
 box(ground, turf, -8.215, 0.067, -2.48 + 3.46, 6.37, 0.134, 6.92, 0.02)
 for (const [x, z, w, d] of [
@@ -207,12 +247,42 @@ masonry(arch, -4.42, -1.95, 0.72, 1.88, 0.29, 0.12, 3)
 box(arch, dark, -4.42, 2.03, -1.95, 0.72, 0.06, 0.36, 0.009)
 masonry(arch, 4.42, -1.95, 0.72, 1.88, 0.29, 0.12, 3)
 box(arch, dark, 4.42, 2.03, -1.95, 0.72, 0.06, 0.36, 0.009)
+// Returns between the rear piers and the guide posts. Keep the moving leaf corridor open.
+for (const s of [-1, 1]) {
+  box(arch, dark, s * 3.94, 1.06, -1.95, 0.24, 1.88, 0.182, 0.008)
+  for (const height of [0.35, 1.76]) box(arch, dark, s * 3.84, height, -2.226, 0.16, 0.102, 0.55, 0.007)
+}
 const roof = group(arch, 'Eaves', 1.43, 4.56, -0.16)
-box(roof, dark, 0, 0.257, 0, 14.66, 0.346, 4.32, 0.028)
+box(roof, dark, 0, 0.257, 0, 14.66, 0.346, 4.32, 0.009)
 box(roof, brass, 0, 0.062, 0, 14.68, 0.052, 4.34, 0.008)
-box(roof, dark, 0, 0.447, 0, 14.7, 0.038, 4.36, 0.008)
 for (let j = 0; j < 28; j++) box(roof, wood, 0, 0.018, (j - 13.5) * 0.15, 14.5, 0.04, 0.135, 0.005)
-for (let i = -12; i <= 12; i++) box(roof, dark, i * 0.57, 0.482, 0, 0.032, 0.035, 4.31, 0.006)
+// Standing-seam skin falls to a folded trough along the rear edge.
+const skin = group(roof, 'StandingSeam', 0, 0.466, 0.095)
+skin.rotation.x = -0.015
+box(skin, dark, 0, 0, 0, 14.64, 0.012, 4.159, 0.003)
+for (let i = -12; i <= 12; i++) box(skin, dark, i * 0.57, 0.021, 0, 0.032, 0.032, 4.16, 0.005)
+for (const side of [-1, 1]) box(roof, dark, side * 7.335, 0.454, 0, 0.03, 0.102, 4.36, 0.005)
+box(roof, dark, 0, 0.455, 2.168, 14.66, 0.097, 0.024, 0.004)
+for (let i = -3; i <= 3; i++) box(roof, rubber, i * 2, 0.255, 2.161, 0.012, 0.332, 0.004)
+const trough = group(roof, 'RainChannel', 0, 0.433, -2.085)
+box(trough, dark, 0, 0.036, -0.085, 14.66, 0.095, 0.02, 0.003)
+box(trough, dark, 0, -0.007, 0, 14.66, 0.011, 0.196)
+for (const s of [-1, 1]) {
+  const x = s * 4.59
+  const drain = group(arch, s < 0 ? 'WestDrain' : 'EastDrain', x, 0, -0.568)
+  // Perforated intake above the roof plenum and drop pipe on the column back.
+  box(drain, rubber, 0, 4.995, -1.674, 0.207, 0.009, 0.135, 0.003)
+  for (let i = -4; i <= 4; i++) box(drain, steel, i * 0.021, 5, -1.674, 0.01, 0.005, 0.128)
+  pin(drain, dark, 0, 2.34, 0, 0.054, 4.44, 'y', 24)
+  for (const y of [0.36, 1.98, 3.83, 4.48]) {
+    pin(drain, steel, 0, y, 0, 0.06, 0.043, 'y', 24)
+    box(drain, dark, 0, y, 0.082, 0.06, 0.041, 0.068)
+    box(drain, dark, 0, y, 0.114, 0.162, 0.09, 0.012, 0.003)
+    for (const side of [-1, 1]) pin(drain, steel, side * 0.06, y, 0.104, 0.01, 0.009, 'z', 6)
+  }
+  pin(drain, dark, 0, 0.192, 0, 0.084, 0.144, 'y', 24)
+  pin(drain, steel, 0, 0.26, 0, 0.087, 0.019, 'y', 24)
+}
 for (const s of [-1, 1])
   for (const t of [-1, 1]) {
     box(roof, steel, s * 1.86 - 1.43, -0.01, t * 1.18, 1.24, 0.036, 0.228, 0.009)
@@ -228,6 +298,13 @@ function bollard(x, y, z) {
       pin(ground, steel, x + 0.082 * s, y + 0.072, z + 0.082 * t, 0.009, 0.009, 'y', 6)
     }
   box(ground, dark, x, y + 0.935, z, 0.155, 0.04, 0.155, 0.009)
+}
+for (const x of [-9.18, -6.78]) {
+  const well = group(ground, x < -8 ? 'WestUplight' : 'EastUplight', x, 0.134, 4.313)
+  pin(well, dark, 0, 0.017, 0, 0.112, 0.034, 'y', 32)
+  pin(well, steel, 0, 0.034, 0, 0.103, 0.009, 'y', 32)
+  pin(well, light, 0, 0.039, 0, 0.083, 0.006, 'y', 32)
+  for (const sign of [-1, 1]) pin(well, dark, 0.094 * sign, 0.04, 0, 0.005, 0.004, 'y', 6)
 }
 for (const x of [-5.14, 5.01, 10.75]) bollard(x, 0.12, 4.68)
 
@@ -265,8 +342,8 @@ for (const [k, [r, depth]] of rings.entries()) {
     rock.vertex(
       v(px, py, pz),
       shade(0xffffff, k === 0 || k === rings.length - 1 ? 0.78 : 0.73 + rand() * 0.27),
-      px + pz * 0.34,
-      py + pz * 0.89,
+      (px + pz * 0.34) / 2.75,
+      (py + pz * 0.89) / 2.75,
     )
     const b = k * count + i,
       c = k * count + ((i + 1) % count)
@@ -280,7 +357,12 @@ for (const [k, z] of [
   [0, 0.816],
   [rings.length - 1, -1.06],
 ]) {
-  const center = rock.vertex(v(0, 1.12, z), shade(0xffffff, 0.78), z * 0.34, 1.12 + z * 0.89)
+  const center = rock.vertex(
+    v(0, 1.12, z),
+    shade(0xffffff, 0.78),
+    (z * 0.34) / 2.75,
+    (1.12 + z * 0.89) / 2.75,
+  )
   for (let i = 0; i < count; i++) {
     const a = i + k * count,
       b = ((i + 1) % count) + k * count
@@ -388,9 +470,14 @@ for (let i = 0; i < 37; i++)
   for (const s of [-1, 1]) pin(gate, dark, -10.88 + i * 0.4, 0.019, s * 0.044, 0.008, 0.007, 'y', 6)
 for (const y of [0.313, 2.161]) box(leaf, dark, 0, y, 0, 7.3, 0.124, 0.108, 0.006)
 for (const s of [-1, 1]) {
+  const grip = group(leaf, s > 0 ? 'FrontPull' : 'RearPull', 3.594, 1.18, s * 0.082)
+  for (const end of [-1, 1]) pin(grip, steel, 0, 0.183 * end, -s * 0.009, 0.018, 0.068)
+  pin(grip, steel, 0, 0, s * 0.021, 0.013, 0.39, 'y')
   box(leaf, dark, s * 3.594, 1.237, 0, 0.112, 1.724, 0.108, 0.005)
   const wheel = group(leaf, 'WHEEL_' + (s < 0 ? 'L' : 'R'), 2.92 * s, 0.032 + wheelRadius, 0)
   pin(wheel, rubber, 0, 0, 0, wheelRadius, 0.068, 'z', 48)
+  // Flanges run on either side of the 38 mm rail head.
+  for (const side of [-1, 1]) pin(wheel, steel, 0, 0, side * 0.026, wheelRadius + 0.007, 0.009, 'z', 48)
   pin(wheel, steel, 0, 0, 0, 0.073, 0.078, 'z', 32)
   pin(wheel, dark, 0, 0, 0, 0.033, 0.09)
   for (const t of [-1, 1]) {
@@ -433,14 +520,23 @@ for (const x of [-4.03, -3.76, 3.76]) {
   if (stop) box(gate, rubber, x - 0.024, 1.22, 0, 0.172, 1.74, 0.254, 0.009)
 }
 // At full travel the right edge is still held between the two west guides.
-box(gate, dark, -11.116, 0.204, 0, 0.122, 0.408, 0.194, 0.011)
-box(gate, rubber, -11.042, 0.308, 0, 0.024, 0.122, 0.113)
+// The end stop straddles the rail. Its two bolted feet bear on the apron.
+const stopFrame = group(gate, 'EndStop', -11.116, 0, 0)
+box(stopFrame, dark, 0, 0.237, 0, 0.122, 0.342, 0.262, 0.008)
+for (const s of [-1, 1]) {
+  box(stopFrame, dark, 0, 0.046, s * 0.102, 0.122, 0.066, 0.058, 0.004)
+  box(stopFrame, dark, 0, 0.009, s * 0.111, 0.196, 0.018, 0.093, 0.003)
+  for (const x of [-0.079, 0.079]) pin(stopFrame, steel, x, 0.026, s * 0.111, 0.012, 0.016, 'y', 6)
+}
+box(gate, rubber, -11.0435, 0.308, 0, 0.027, 0.122, 0.113)
 const barriers = part('barriers', 0, 0, 2.19)
 
-box(barriers, sidewalk, 0, 0.078, -0.12, 0.607, 0.156, 2.09, 0.073)
+box(barriers, sidewalk, 0, 0.078, -0.12, 0.607, 0.156, 2.09, 0.033)
 for (const s of [-1, 1]) {
-  const x = s * 3.86
-  const cabinet = group(barriers, s < 0 ? 'WestMotor' : 'EastMotor', x, 0.12, -0.279)
+  const x = s * motorX
+  box(barriers, sidewalk, x, 0.06, motorZ - barriers.position.z, padWidth, 0.12, padDepth, 0.008).name =
+    s < 0 ? 'WestPlinth' : 'EastPlinth'
+  const cabinet = group(barriers, s < 0 ? 'WestMotor' : 'EastMotor', x, 0.12, motorZ - barriers.position.z)
   box(cabinet, dark, 0, 0.034, 0, 0.458, 0.068, 0.456, 0.01)
   box(cabinet, dark, 0, 0.535, 0, 0.357, 0.95, 0.369, 0.025)
   box(cabinet, steel, 0, 1.035, 0, 0.367, 0.069, 0.386, 0.025)
@@ -449,22 +545,26 @@ for (const s of [-1, 1]) {
   pin(cabinet, steel, 0, 0.721, 0.205, 0.026, 0.02)
   pin(cabinet, rubber, 0, 0.721, 0.217, 0.014, 0.008)
   box(cabinet, red, 0, 0.611, 0.199, 0.105, 0.044, 0.008, 0.003)
+  for (const y of [0.27, 0.645]) pin(cabinet, steel, 0.146, y, 0.198, 0.011, 0.072, 'y')
   for (let i = 0; i < 7; i++) box(cabinet, rubber, 0, 0.166 + i * 0.033, -0.186, 0.197, 0.013, 0.009, 0.003)
   for (const a of [-1, 1])
     for (const b of [-1, 1]) pin(cabinet, steel, 0.196 * a, 0.078, 0.193 * b, 0.012, 0.02, 'y', 6)
   pin(cabinet, steel, 0, 0.91, 0.211, 0.086, 0.061)
   const pivot = group(barriers, s < 0 ? 'WEST_PIVOT' : 'EAST_PIVOT', x, 1.03, 0)
-  pin(pivot, dark, 0, 0, 0, 0.114, 0.082)
+  pin(pivot, dark, 0, 0, 0, 0.114, 0.09, 'z', 32)
+  pin(pivot, steel, 0, 0, 0.051, 0.067, 0.015, 'z', 32)
+  pin(pivot, dark, 0, 0, 0.061, 0.048, 0.009, 'z', 24)
   box(pivot, white, (-s * beamLength) / 2, 0, 0, beamLength, 0.103, 0.062, 0.014)
   box(pivot, rubber, (-s * beamLength) / 2, -0.059, 0, beamLength, 0.018, 0.043, 0.007)
   box(pivot, dark, -s * 0.137, 0, 0, 0.343, 0.145, 0.097, 0.011)
   for (const t of [-1, 1]) {
     for (let i = 0; i < 7; i++)
       box(pivot, red, -s * (0.51 + i * 0.468), 0, 0.032 * t, 0.228, 0.072, 0.003, 0.001)
-    for (const a of [0.045, 0.215]) pin(pivot, steel, -s * a, 0, 0.053 * t, 0.021, 0.012, 'z', 6)
+    for (const a of [0.105, 0.235]) pin(pivot, steel, -s * a, 0, 0.053 * t, 0.021, 0.012, 'z', 6)
   }
-  const post = s * 0.234
-  box(barriers, dark, post, 0.185, 0, 0.118, 0.058, 0.227, 0.008)
+  const post = s * 0.217
+  box(barriers, dark, post, 0.185, 0, 0.103, 0.058, 0.227, 0.008)
+  for (const t of [-1, 1]) pin(barriers, steel, post, 0.22, 0.081 * t, 0.011, 0.013, 'y', 6)
   box(barriers, dark, post, 0.577, 0, 0.075, 0.732, 0.086, 0.006)
   box(barriers, rubber, post, 0.952, 0, 0.105, 0.02, 0.132, 0.006)
   for (const t of [-1, 1]) box(barriers, steel, post, 0.981, t * 0.068, 0.092, 0.118, 0.015, 0.006)
@@ -479,28 +579,50 @@ for (const s of [-1, 1]) {
     box(booth, dark, s * 1.426, 1.622, t * 1.428, 0.149, 2.879, 0.15, 0.006)
   }
   box(booth, dark, s * 1.43, 0.857, 0, 0.205, 0.076, 2.699, 0.008)
-  box(booth, glass, s * 1.444, 1.88, 0, 0.022, 1.97, 2.712)
+  for (const [z, d] of [
+    [-0.967, 0.777],
+    [0, 1.044],
+    [0.967, 0.777],
+  ])
+    box(booth, glass, s * 1.444, 1.88, z, 0.022, 1.97, d)
   for (const z of [-0.55, 0.55]) box(booth, dark, s * 1.443, 1.88, z, 0.119, 1.97, 0.061, 0.004)
   for (const h of [0.911, 2.85]) box(booth, rubber, s * 1.444, h, 0, 0.055, 0.032, 2.706)
 }
 box(booth, dark, 0, 0.858, 1.44, 2.705, 0.076, 0.195, 0.006)
-box(booth, glass, 0, 1.88, 1.445, 2.708, 1.97, 0.022)
+for (const [x, w] of [
+  [-1.112, 0.486],
+  [0, 1.62],
+  [1.112, 0.486],
+])
+  box(booth, glass, x, 1.88, 1.445, w, 1.97, 0.022)
 for (const h of [0.91, 2.85]) box(booth, rubber, 0, h, 1.445, 2.708, 0.03, 0.055)
 for (const x of [-0.84, 0.84]) box(booth, dark, x, 1.88, 1.444, 0.063, 1.97, 0.128, 0.004)
 box(booth, wood, 0.503, 1.536, -1.429, 1.697, 2.705, 0.15)
+for (let i = 0; i < 6; i++) box(booth, dark, 0.5, 0.55 + i * 0.395, -1.506, 1.685, 0.011, 0.009, 0.003)
 for (let i = 0; i < 25; i++) box(booth, wood, -0.3 + i * 0.067, 1.53, -1.34, 0.052, 2.692, 0.03, 0.004)
 const door = group(booth, 'ServiceDoor', -0.849, 0.184, -1.429)
 for (const sign of [-1, 1]) {
   box(door, dark, sign * 0.466, 1.338, 0, 0.077, 2.676, 0.161, 0.006)
   box(door, dark, sign * 0.395, 1.114, 0, 0.059, 2.228, 0.11, 0.005)
-  for (const x of [-0.106, 0.106]) pin(door, steel, 0.233 + x, 0.997, 0.095 * sign, 0.019, 0.083)
-  box(door, steel, 0.233, 0.997, 0.135 * sign, 0.28, 0.029, 0.034, 0.009)
+  // Mount the lever to the free stile, with a spindle joining the escutcheons.
+  const handle = group(door, sign < 0 ? 'OuterLever' : 'InnerLever', 0.395, 0.997, 0)
+  pin(handle, steel, 0, 0, 0.061 * sign, 0.028, 0.014, 'z', 28)
+  pin(handle, steel, 0, 0, 0.092 * sign, 0.014, 0.062)
+  box(handle, steel, -0.064, 0, 0.124 * sign, 0.157, 0.029, 0.031, 0.009)
+  pin(handle, steel, 0, -0.092, 0.059 * sign, 0.021, 0.013)
+  pin(handle, dark, 0, -0.092, 0.067 * sign, 0.01, 0.006)
 }
+pin(door, dark, 0.395, 0.997, 0, 0.009, 0.111)
+box(door, steel, 0, 0.008, 0, 0.85, 0.016, 0.16, 0.004)
+for (const s of [-1, 1]) box(door, rubber, s * 0.426, 1.114, 0, 0.005, 2.228, 0.08)
 for (const y of [0.069, 2.18]) box(door, dark, 0, y, 0, 0.736, 0.102, 0.11)
 box(door, glass, 0, 1.128, 0, 0.736, 2.017, 0.019)
 box(door, dark, 0, 2.267, 0, 0.855, 0.072, 0.14)
 box(door, glass, 0, 2.495, 0, 0.855, 0.384, 0.019)
-for (const y of [0.29, 1.09, 1.97]) pin(door, steel, -0.424, y, -0.079, 0.018, 0.129, 'y')
+for (const y of [0.29, 1.09, 1.97]) {
+  pin(door, steel, -0.424, y, -0.079, 0.018, 0.129, 'y')
+  box(door, dark, -0.424, y, -0.066, 0.096, 0.105, 0.029, 0.004)
+}
 box(booth, dark, 0, 2.923, 0, 3.06, 0.117, 3.054, 0.01)
 box(booth, wood, 0, 2.853, 0, 2.7, 0.03, 2.7)
 box(booth, light, 0, 2.825, 0, 0.883, 0.033, 0.447, 0.014)
@@ -526,6 +648,24 @@ box(desk, wood, 0, 0.463, 0.24, 2.218, 0.533, 0.041)
 box(desk, dark, -0.19, 0.823, 0.05, 0.302, 0.055, 0.219, 0.014)
 box(desk, dark, -0.19, 1.012, 0.05, 0.082, 0.326, 0.05)
 box(desk, dark, -0.19, 1.153, -0.006, 0.649, 0.409, 0.069, 0.018)
+// Rear vents and strain relief above a through-desk cable grommet.
+for (let i = -8; i <= 8; i++) box(desk, rubber, -0.19 + i * 0.027, 1.307, 0.029, 0.014, 0.031, 0.003)
+pin(desk, rubber, 0.013, 0.798, 0.115, 0.033, 0.008, 'y', 24)
+const cord = new Surface()
+cord.branch(
+  [
+    v(0.014, 1.052, 0.022),
+    v(0.014, 1.052, 0.062),
+    v(0.014, 1.037, 0.091),
+    v(0.014, 1.012, 0.114),
+    v(0.014, 0.968, 0.124),
+    v(0.014, 0.798, 0.115),
+  ],
+  [0.005, 0.005, 0.005, 0.005, 0.005, 0.005],
+  shade(0xffffff),
+  8,
+)
+cord.mesh(desk, 'MonitorCable', rubber)
 box(desk, screen, -0.19, 1.153, -0.043, 0.613, 0.372, 0.008)
 box(desk, rubber, -0.19, 0.8135, -0.218, 0.52, 0.034, 0.146, 0.01)
 for (let i = -6; i <= 6; i++)
@@ -557,8 +697,11 @@ const pedestrian = part('pedestrian', 8.935, 0.12, 0.56)
 for (const s of [-1, 1]) {
   masonry(pedestrian, 0.814 * s, 0, 0.37, 2.155, 0.484, 0, 4)
   box(pedestrian, dark, 0.814 * s, 2.182, 0, 0.394, 0.054, 0.506, 0.008)
-  box(pedestrian, dark, s * 0.575, 1.064, 0, 0.088, 2.128, 0.104, 0.006)
-  box(pedestrian, dark, 0, 1.057 + s * 0.948, 0, 1.062, 0.079, 0.079, 0.005)
+  box(pedestrian, dark, s * 0.58, 1.064, 0, 0.098, 2.128, 0.104, 0.006)
+  for (const height of [0.26, 1.05, 1.89])
+    pin(pedestrian, steel, s * 0.58, height, -0.053, 0.012, 0.009, 'z', 6)
+  box(pedestrian, dark, s * 0.491, 1.057, 0, 0.054, 1.975, 0.081, 0.004)
+  box(pedestrian, dark, 0, 1.057 + s * 0.948, 0, 0.928, 0.079, 0.079, 0.005)
   if (s === 1)
     for (const y of [0.283, 1.06, 1.877]) {
       pin(pedestrian, steel, -0.528, y, 0.065, 0.022, 0.136, 'y')
@@ -567,10 +710,16 @@ for (const s of [-1, 1]) {
   for (const y of [0.89, 1.241]) pin(pedestrian, brass, 0.409, y, 0.087 * s, 0.015, 0.101)
   pin(pedestrian, brass, 0.409, 1.063, s * 0.139, 0.018, 0.404, 'y')
 }
-for (let i = -7; i <= 7; i++) box(pedestrian, dark, 0.071 * i, 1.057, 0, 0.037, 1.817, 0.062, 0.004)
-box(pedestrian, dark, 0.467, 1.063, 0, 0.13, 0.518, 0.084, 0.004)
+for (let i = -6; i <= 6; i++) box(pedestrian, dark, 0.069 * i, 1.057, 0, 0.037, 1.817, 0.062, 0.004)
+box(pedestrian, dark, 0.446, 1.063, 0, 0.122, 0.518, 0.09, 0.004)
+pin(pedestrian, steel, 0.492, 0.934, 0.049, 0.017, 0.014)
+box(pedestrian, steel, 0.544, 1.062, 0, 0.034, 0.195, 0.108, 0.004)
+box(pedestrian, steel, 0.523, 1.062, 0, 0.023, 0.046, 0.022)
 box(pedestrian, dark, 0.81, 1.315, 0.269, 0.143, 0.318, 0.065, 0.016)
 box(pedestrian, screen, 0.81, 1.339, 0.303, 0.115, 0.193, 0.009, 0.004)
+for (const s of [-1, 1]) pin(pedestrian, steel, 0.81 + s * 0.048, 1.183, 0.303, 0.005, 0.005)
+pin(pedestrian, dark, 0.81, 1.392, 0.311, 0.019, 0.009, 'z', 24)
+pin(pedestrian, glass, 0.81, 1.392, 0.317, 0.014, 0.005, 'z', 24)
 box(pedestrian, light, 0.81, 1.209, 0.303, 0.069, 0.009, 0.009)
 masonry(arch, 10.667, 0.56, 1.466, 2.074, 0.26, 0.12, 3)
 box(arch, dark, 10.667, 2.224, 0.56, 1.466, 0.06, 0.318)
@@ -579,9 +728,5 @@ await saveMetalwork(root, 'entrance', import.meta.url, textures)
 for (const [id, object] of Object.entries(parts)) {
   const local = object.clone()
   local.position.set(0, 0, 0)
-  if (id === 'barriers')
-    for (const s of [-1, 1])
-      box(local, sidewalk, 3.86 * s, 0.06, -0.279, 0.487, 0.12, 0.49, 0.01).name =
-        s < 0 ? 'WestPlinth' : 'EastPlinth'
   await saveMetalwork(local, id, import.meta.url, textures)
 }

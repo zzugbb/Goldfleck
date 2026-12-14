@@ -44,6 +44,7 @@
               >夜景
             </button>
           </div>
+          <button id="detail" hidden aria-pressed="false"></button>
           <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
           <div class="tools">
             <button id="minus" aria-label="缩小">
@@ -87,7 +88,14 @@
               >园区名称
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15 16 3l5 5L9 20l-6 1zM13 6l5 5" /></svg
             ></label>
-            <input id="name" value="云栖科技园" maxlength="10" autocomplete="off" placeholder="云栖科技园" />
+            <input
+              id="name"
+              value="云栖科技园"
+              maxlength="10"
+              title="最多 10 个汉字，下载保留新园名"
+              autocomplete="off"
+              placeholder="云栖科技园"
+            />
           </div>
           <div class="switches">
             <button id="gate" role="switch" aria-checked="false">大门</button
