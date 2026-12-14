@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>园区绿化带 · 碎金</title>
+    <meta
+      name="description"
+      content="旋转园区入口的绿化样段，对照乔灌草的层次和轻量模型，下载整段或分组 GLB。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        ><a href="#model-download">下载模型 ↓</a>
+      </nav>
+      <header>
+        <svg
+          viewBox="0 0 64 68"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.7"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M20 50C5 55 0 34 13 30Q8 17 21 15C24 1 42 1 44 15Q56 16 52 30C66 36 58 56 44 50M32 44V64M29 64H35M23 49L32 53L41 49"
+          />
+        </svg>
+        <h1>园区绿化带<i>Campus Greenbelt</i></h1>
+      </header>
+      <div class="work">
+        <figure>
+          <div id="scene"></div>
+          <div class="views" aria-label="视角">
+            <button data-view="0" aria-pressed="true">斜视</button><button data-view="1">俯视</button
+            ><button data-view="2">平视</button>
+          </div>
+          <div id="status" role="status">
+            <span>正在载入绿化带…</span><button id="retry" hidden>重试</button>
+          </div>
+          <figcaption>
+            <span id="hint">拖动旋转 · 滚轮缩放</span><button hidden id="near">近看</button
+            ><button hidden id="back">返回选项</button><button id="minus" aria-label="缩小">−</button
+            ><button id="plus" aria-label="放大">+</button><button id="reset">↺ 归位</button>
+          </figcaption>
+        </figure>
+        <aside>
+          <h2>种植组合</h2>
+          <div class="modes">
+            <button data-mode="0" aria-pressed="true">精细版</button><button data-mode="1">轻量版</button>
+          </div>
+          <div id="layers"></div>
+          <section id="summary" aria-live="polite">
+            <h3>当前视图</h3>
+            <strong>14 × 6 m</strong>
+            <p>园区道路旁的复层种植，步道连接入口。</p>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download" aria-label="下载模型">
+        <a href="./greenbelt.glb" download="greenbelt.glb">完整样段 ↓</a>
+        <a href="./greenbelt-lite.glb" download="greenbelt-lite.glb">轻量样段 ↓</a>
+        <a href="./grove.glb" download="grove.glb">乔木组 ↓</a>
+        <a href="./hedge.glb" download="hedge.glb">转角绿篱 ↓</a>
+        <a href="./shrubs.glb" download="shrubs.glb">灌木丛 ↓</a>
+        <a href="./grass.glb" download="grass.glb">观赏草 ↓</a>
+        <a href="./pit.glb" download="pit.glb">树池 ↓</a>
+      </section>
+      <p class="note">
+        米制 GLB · 整段含路面与步道，分组保留种植位置，单个树池以圆心定位。下载内容不随图层显隐改变。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
