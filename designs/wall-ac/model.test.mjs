@@ -1,10 +1,11 @@
+import { siteModel } from './site.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
-import { unit, lines, pose, risers, edgeX, floors, roof, rad } from './layout.ts'
+import { unit, lines, pose, risers, edgeX, floors, roof, rad, drainRoute, drainProfile } from './layout.ts'
 
 globalThis.self = globalThis
 const loader = new GLTFLoader()
@@ -62,7 +63,7 @@ test('壁挂空调 · 左右网、翅片组、贯流叶轮和波纹圈复用网�
     ['FILTER_L', 'WEAVE', 24],
     ['EVAPORATOR', 'FIN_BANK', 20],
     ['CROSS_FLOW', 'IMPELLER', 10],
-    ['HOSE', 'RIB', 47],
+    ['HOSE', 'RIB', 58],
   ]) {
     const items = find(key).children.filter((c) => c.name.startsWith(prefix))
     assert.equal(items.length, num)
@@ -172,5 +173,86 @@ test('壁挂空调 · 两层立管逐毫米偏移，管径、机壳边线、转�
         assert.equal(p.path[i].filter((v, k) => v !== p.path[i - 1][k]).length, 1)
     }
     assert.deepEqual(risers(1, move), risers(1, 0))
+  }
+})
+test('壁挂空调 · 弯头与直管相切，轨迹不逆坡，逐段通孔', () => {
+  const route = drainRoute()
+  const { cy, slope, tangentX, turnX, radius } = drainProfile
+  near(route[3][0], tangentX)
+  near((tangentX - turnX) / (route[3][1] - cy), slope)
+  for (const [x, y] of route.slice(3, -1)) near(Math.hypot(x - turnX, y - cy), radius)
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1],
+      b = route[i]
+    assert.ok(b[1] <= a[1])
+    const v = new Vector3(...b).sub(new Vector3(...a))
+    const distance = v.length()
+    miss(ray(full, a, v.normalize().toArray(), distance))
+  }
+})
+test('壁挂空调 · 组合保温套、挂装垫片和侧壳真开孔', () => {
+  for (const root of [indoor, pair, plate]) {
+    assert.ok(!root.getObjectByName('JOINT_COVERS'))
+    assert.ok(!root.getObjectByName('WALL_FIXINGS'))
+  }
+  for (const { y, outer } of lines) {
+    const surface = ray(full, [-610, y, 140], [0, 0, -1])
+    assert.equal(surface.object.material.name, 'Jacket')
+    near(mm(surface.point.z), 70 + outer + 2.05)
+    assert.equal(ray(pair, [-610, y, 140], [0, 0, -1]).object.material.name, 'Brass')
+  }
+  for (const x of [-445, -225, 225, 445, -885, -715]) {
+    const y = x < -650 ? 201 : 105
+    assert.ok(ray(find('WALL_FIXINGS'), [x + 6, y, 14], [0, 0, -1]))
+  }
+  for (const a of [-1, 1]) {
+    const skin = find(a < 0 ? 'LEFT_CHEEK' : 'RIGHT_CHEEK')
+    for (let n = 0; n < 5; n++) {
+      const hit = ray(skin, [a * 590, 113 - n * 7, 172], [-a, 0, 0])
+      assert.equal(hit.object.material.name, 'Air guide')
+      near(Math.abs(mm(hit.point.x)), 561)
+    }
+  }
+})
+test('壁挂空调 · 两端盖与前盖侧边留缝，铰轴与固定耳同轴', () => {
+  const lid = find('LID'),
+    saved = lid.rotation.x
+  const left = ray(find('LEFT_CHEEK'), [-550, 50, 161], [-1, 0, 0]).point.x,
+    right = ray(find('RIGHT_CHEEK'), [550, 50, 161], [1, 0, 0]).point.x
+  for (let a = 0; a <= 80; a++) {
+    lid.rotation.x = -rad(a)
+    const b = box(lid)
+    // The baffles are behind the cover. Check the actual shell edge at X = ±561.
+    near(mm(b.min.x - left), 1)
+    near(mm(right - b.max.x), 1)
+    for (const x of [-420, 360]) {
+      miss(ray(lid, [x - 20, 149, 262], [1, 0, 0], 40))
+      assert.ok(ray(lid, [x - 20, 149, 266.5], [1, 0, 0], 40))
+    }
+  }
+  lid.rotation.x = saved
+  lid.updateMatrixWorld(true)
+})
+test('壁挂空调 · 园区弯头切点接直段，重叠颜色止于机壳右侧', () => {
+  const site = siteModel()
+  const bends = site.group.children.filter((n) => n.geometry.type === 'TorusGeometry')
+  const pipes = site.group.children.filter(
+    (n) => n.geometry.type === 'CylinderGeometry' && !n.material.transparent,
+  )
+  const contact = site.group.children.find((n) => n.material.clippingPlanes)
+  assert.equal(bends.length, 14)
+  for (const d of [0, 39, 77, 78, 128, 150]) {
+    site.set(d)
+    site.group.updateMatrixWorld(true)
+    assert.equal(contact.visible, d < 78)
+    near(contact.material.clippingPlanes[0].constant * 1000, edgeX)
+    const ends = pipes.flatMap((n) => [-0.5, 0.5].map((y) => n.localToWorld(new Vector3(0, y, 0))))
+    for (const bend of bends) {
+      const r = bend.geometry.parameters.radius
+      for (const v of [new Vector3(r, 0, 0), new Vector3(0, r, 0)]) {
+        const endpoint = bend.localToWorld(v)
+        assert.ok(ends.some((p) => endpoint.distanceTo(p) < 1e-7))
+      }
+    }
   }
 })

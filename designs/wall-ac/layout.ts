@@ -47,3 +47,29 @@ export function risers(level: number, move: number) {
     }
   })
 }
+
+// A sloping inlet tangent to a circular bend. Both the GLB and the overlay
+// follow this centreline, including the short straight socket at the tray.
+const radius = 44
+const turnX = 634
+const startX = 524
+const slope = 6.25 / (turnX - startX)
+const alpha = Math.atan(slope)
+const cy = -66 - slope * (turnX - startX) - radius * Math.hypot(1, slope)
+export const drainProfile = {
+  startX,
+  turnX,
+  radius,
+  cy,
+  alpha,
+  slope,
+  wallY: -66 - slope * (571 - startX),
+  tangentX: turnX + radius * Math.sin(alpha),
+}
+export function drainRoute() {
+  const arc = Array.from({ length: 33 }, (_, i) => {
+    const a = alpha + ((Math.PI / 2 - alpha) * i) / 32
+    return [turnX + radius * Math.sin(a), cy + radius * Math.cos(a), 196]
+  })
+  return [[-505, -57, 196], [489, -66, 196], [startX, -66, 196], ...arc, [678, -299, 196]]
+}

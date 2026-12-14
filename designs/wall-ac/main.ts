@@ -2,7 +2,8 @@ import {
   ACESFilmicToneMapping,
   Box3,
   Plane,
-  CatmullRomCurve3,
+  CurvePath,
+  LineCurve3,
   TubeGeometry,
   MeshBasicMaterial,
   SphereGeometry,
@@ -27,7 +28,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { siteModel } from './site.ts'
-import { pose, risers, edgeX, rad } from './layout.ts'
+import { pose, risers, edgeX, rad, drainRoute, floors } from './layout.ts'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const buttons = (key: string) => document.querySelectorAll<HTMLButtonElement>('button[data-' + key + ']')
@@ -39,7 +40,7 @@ const keys = [
   ['LID'],
   ['FILTER_L', 'FILTER_R'],
   ['EVAPORATOR', 'CROSS_FLOW', 'FAN_MOTOR'],
-  ['STUBS', 'LINE_SET'],
+  ['STUBS', 'LINE_SET', 'JOINT_COVERS'],
   ['DRAIN'],
   ['WALL_PLATE'],
 ]
@@ -68,7 +69,8 @@ async function start() {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), 2))
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.01
+  renderer.toneMappingExposure = 0.97
+  renderer.localClippingEnabled = true
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -100,8 +102,8 @@ async function start() {
     far: 10,
   })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.position.set(-2.1, 3, 2.6)
-  const fill = new DirectionalLight(0xecf5ff, 1.15)
+  sun.position.set(-2.3, 3.2, 2.1)
+  const fill = new DirectionalLight(0xecf5ff, 1.02)
   fill.position.set(1.6, -2.4, 1.1)
   fill.castShadow = true
   fill.shadow.camera.copy(sun.shadow.camera)
@@ -128,8 +130,11 @@ async function start() {
     anim = 0
   let last: HTMLElement | undefined
 
+  const installed = find('JOINT_COVERS')
+  const fixings = find('WALL_FIXINGS')
   const site = siteModel()
   scene.add(site.group)
+  let restoreCut = false
   let stop = 1,
     cut = false,
     side = 0
@@ -142,18 +147,9 @@ async function start() {
   const plane = new Plane(new Vector3(1, 0, 0), 0.03)
   const section = [plane, new Plane(new Vector3(-1, 0, 0), 0.075)]
   const trace = new Group()
-  const drainPath = new CatmullRomCurve3(
-    [
-      [-505, -57, 196],
-      [315, -65, 196],
-      [494, -66, 196],
-      [524, -66, 196],
-      [634, -72.25, 196],
-      [665, -85, 196],
-      [678, -116, 196],
-      [678, -299, 196],
-    ].map((p) => point(...p)),
-  )
+  const drainPath = new CurvePath<Vector3>()
+  const route = drainRoute().map((p) => point(...p))
+  for (let i = 1; i < route.length; i++) drainPath.add(new LineCurve3(route[i - 1], route[i]))
   const ink = new MeshBasicMaterial({
     color: 0x00818e,
     depthTest: false,
@@ -197,10 +193,10 @@ async function start() {
   function targets() {
     const show = progress[0] > 0.1 ? 0 : 1
     return [
-      local(lid, -420, -41, 11),
+      local(lid, -420, -41, 18),
       local(filters[show], 0, -47, 248),
       point(-166, 30, 191),
-      point(-614, 54, 70),
+      point(-614, 54, installed.visible ? 92 : 81),
       point(678, -174, 196),
       point(258, 91, 0),
     ]
@@ -229,6 +225,8 @@ async function start() {
       }
     }
     if (!hit) return
+    if (fixings.getObjectById(hit.object.id))
+      return { index: hit.point.x < -0.65 ? 3 : 5, side: 0, point: hit.point }
     const choice = identify(hit.object)
     if (choice) return { ...choice, point: hit.point }
   }
@@ -243,11 +241,13 @@ async function start() {
       if (stop !== 1 || camera.position.clone().sub(orbit.target).normalize().z < 0.99999) return
 
       const l = risers(0, offset.valueAsNumber)[1]
-      const a = project(point(edgeX, 7630, l.z)),
-        b = project(point(l.x - l.r, 7630, l.z))
+      const top = floors[1].y + floors[1].h / 2
+      const a = project(point(edgeX, top + 70, l.z)),
+        b = project(point(l.x - l.r, top + 70, l.z))
       const x = Math.min(a.x, b.x),
         w = Math.abs(a.x - b.x)
       if (x < 0 || x + w > width || a.y < 30 || a.y > height - 20) return
+      if (x + w > width - 160 && a.y > height - 60) return
       const line = el('measure'),
         tag = line.querySelector('span')!
       line.hidden = false
@@ -323,7 +323,7 @@ async function start() {
     bounds = new Box3()
   function frame() {
     let scale = Math.max(spanX / width, spanY / height)
-    if (part < 0 && !cut && (view !== 2 || stop === 3)) {
+    if ((part < 0 && !cut && (view !== 2 || stop === 3)) || part === 1 || part === 4 || part === 5) {
       // Fit each assembly in the current orientation, preserving manual pan and zoom.
       basis.makeRotationFromQuaternion(camera.quaternion.clone().invert())
       basis.multiply(transform.makeTranslation(-framingCenter.x, -framingCenter.y, -framingCenter.z))
@@ -392,6 +392,8 @@ async function start() {
     site.group.visible = !root.visible
     if (view === 2) site.set(d)
     const overview = part < 0
+    installed.visible = overview && view === 0
+    fixings.visible = overview
     lid.visible = part === 0 || (overview && view === 0)
     const visible = [
       ['BEZEL', 'INTAKE'],
@@ -441,7 +443,7 @@ async function start() {
     }
     el('contact').hidden = view !== 2
     el('contact').textContent = stop === 3 ? '返回二层　↗' : '全楼管路　↗'
-    el('reset').textContent = part >= 0 || cut ? '返回全景' : '↺ 归位'
+    el('reset').textContent = part >= 0 && restoreCut ? '返回剖面' : part >= 0 || cut ? '返回全景' : '↺ 归位'
     el('service').hidden = view !== 0
     el('inside').hidden = view !== 1
     el('position').hidden = el('routes').hidden = view !== 2
@@ -472,6 +474,7 @@ async function start() {
             : part === 0
               ? '前盖转轴 · 72°'
               : names[part]
+    if (part === 3) hint = innerWidth < 400 ? '接头 · 已移开保温套' : '冷媒接头 · 已移开保温套'
     if (cut) hint = '横剖 · 回风自上而下'
     if (innerWidth <= 420 && !el('back').hidden) {
       if (view === 2) hint = ['一层接管', '二层避让', '屋面引出', '全楼管路'][stop]
@@ -495,11 +498,11 @@ async function start() {
       if (stop === 3) shot([3750, 5750, -8510], [0.55, 0.25, 1], 5.3, 9.1)
       return
     }
-    if (cut) return shot([-30, 0, 163], [-1, 0.13, 0.24], 0.66, 0.49)
+    if (cut) return shot([-30, -35, 163], [-1, 0.13, 0.24], 0.66, 0.5)
     if (part === 0) return shot([-420, 149, 262], [-0.7, -0.72, 1], 0.18, 0.15)
     if (part === 1) return aim(local(filters[side], 0, 24, 235), [0.32, 0.32, 1], 0.59, 0.34)
-    if (part === 2) return shot([318, 4, 148], [0.58, -0.58, 1], 0.76, 0.47)
-    if (part === 3) return shot([-681, 75, 71], [-0.36, 0.3, 1], 0.595, 0.52)
+    if (part === 2) return shot([348, 4, 137], [0.68, -0.53, 1], 0.68, 0.41)
+    if (part === 3) return shot([-655, 55, 73], [-0.27, 0.24, 1], 0.48, 0.4)
     if (part === 4) return shot([78, -155, 196], [0.24, 1.7, 1], 1.36, 0.58)
     if (part === 5) return shot([0, 0, 0], [0.23, 0.44, 1], 1.13, 0.52)
     shot([-102, -9, 169], [-0.59, 0.16, 1], 1.71, 0.85)
@@ -510,12 +513,14 @@ async function start() {
     progress.forEach((_, j) => (progress[j] = +out[j]))
     angle = out.some(Boolean) ? Math.max(angle, 72) : angle
     side = s
+    if (part < 0) restoreCut = cut
     part = i
     cut = false
     home()
   }
   function select(v: number) {
     view = v
+    restoreCut = false
     part = -1
     stop = 1
     cut = false
@@ -565,19 +570,20 @@ async function start() {
   for (const b of buttons('view')) b.onclick = () => select(Number(b.dataset.view))
   function tilt(v: number) {
     vane.value = String(v)
-    if (part >= 0) select(1)
+    if (part >= 0) resetView()
     else update()
   }
   vane.oninput = () => tilt(vane.valueAsNumber)
   for (const b of buttons('tilt')) b.onclick = () => tilt(Number(b.dataset.tilt))
   el('cut').onclick = () => {
     cut = !cut
+    restoreCut = false
     part = -1
     home()
     locate(el('cut'))
   }
   el('drain').onclick = () => {
-    if (part === 4) select(1)
+    if (part === 4) resetView()
     else focusPart(4)
     locate(el('drain'))
   }
@@ -623,12 +629,14 @@ async function start() {
     camera.updateProjectionMatrix()
     draw()
   }
-  el('reset').onclick = () => {
+  function resetView() {
+    cut = part >= 0 && restoreCut
+    restoreCut = false
     part = -1
-    cut = false
     el('back').hidden = true
     home()
   }
+  el('reset').onclick = resetView
   el('minus').onclick = () => zoom(0.8)
   el('plus').onclick = () => zoom(1.25)
   canvas.onkeydown = (e) => {
@@ -644,9 +652,16 @@ async function start() {
     } else return
     e.preventDefault()
   }
-  canvas.addEventListener('pointerdown', (e) => down.set(e.clientX, e.clientY))
+  let dragged = false
+  canvas.addEventListener('pointerdown', (e) => {
+    dragged = !e.isPrimary
+    down.set(e.clientX, e.clientY)
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) dragged = true
+  })
   canvas.onclick = (e) => {
-    if (view === 2 || part >= 0) return
+    if (view === 2 || part >= 0 || dragged) return
     if (down.distanceTo(new Vector2(e.clientX, e.clientY)) > 5) return
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera(

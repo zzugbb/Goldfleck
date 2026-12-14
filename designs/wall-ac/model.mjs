@@ -1,5 +1,6 @@
 import {
   CatmullRomCurve3,
+  CubicBezierCurve3,
   TubeGeometry,
   Vector3,
   Mesh,
@@ -19,7 +20,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
 import { png } from '../../scripts/glb-surfaces.mjs'
-import { unit, lines, rad } from './layout.ts'
+import { unit, lines, rad, drainProfile } from './layout.ts'
 import { plate } from './plate.mjs'
 const pi = Math.PI
 const signs = [-1, 1]
@@ -187,7 +188,7 @@ const casework = mat('Moulding', 0xd5dad7, 0.39, 0.02)
 const liner = mat('Air guide', 0x354448, 0.64, 0.03)
 const mesh = mat('Nylon', 0x426064, 0.57, 0)
 const frame = mat('Filter frame', 0x94b4ae, 0.4, 0.05)
-const fin = mat('Hydrophilic fins', 0x50939d, 0.38, 0.61)
+const fin = mat('Hydrophilic fins', 0x699ca5, 0.32, 0.54)
 const cu = mat('Copper', 0xc47749, 0.305, 0.74)
 const brass = mat('Brass', 0xd4a15c, 0.32, 0.76)
 const glass = mat('Smoked lens', 0x1b3233, 0.14, 0.18)
@@ -195,9 +196,13 @@ const tape = mat('Jacket', 0xd2cdc1, 0.72, 0)
 const lit = mat('Indicator', 0x60ecb7, 0.2, 0.04)
 lit.emissive.setHex(0x2fa375)
 const screwHead = fastener()
+const enamel = mat('Motor enamel', 0x617578, 0.39, 0.25)
+const bushing = mat('Bearing bronze', 0xad8054, 0.36, 0.64)
+const felt = mat('Foam gasket', 0x46575b, 0.82, 0.02)
 function section(g, m, x, length, points, bevel = 0, holes = []) {
   // Local shape axes are -Z and Y. The extrusion runs along +X.
-  const shape = polygon(points.map(([y, z]) => [-z, y]))
+  const shape = points instanceof Shape ? points.clone() : polygon(points.map(([y, z]) => [-z, y]))
+  shape.userData = points.userData
   for (const [y, z, r] of holes) drill(shape, -z, y, r)
   const obj = extrude(g, m, shape, 0, 0, 0, length, bevel)
   obj.position.set(x + bevel, 0, 0)
@@ -214,16 +219,17 @@ function bend(g, m, x, y, z, r, t, start, span) {
   return part
 }
 function ring(g, m, x, y, z, r, outer, length, axis = 'x') {
+  const lip = Math.min(0.5, (outer - r) * 0.4, length * 0.32)
   const part = add(
     g,
     m,
     new LatheGeometry(
       [
         [r, 0],
-        [outer - 0.5, 0],
-        [outer, 0.5],
-        [outer, length - 0.5],
-        [outer - 0.5, length],
+        [outer - lip, 0],
+        [outer, lip],
+        [outer, length - lip],
+        [outer - lip, length],
         [r, length],
         [r, 0],
       ].map((p) => new Vector2(...p)),
@@ -287,7 +293,7 @@ function bracket() {
 }
 function chassis(parent) {
   const g = group('CHASSIS', parent)
-  box(g, casework, 0, 0, 18, 1130, 318, 6, 2)
+  box(g, casework, 0, -3, 18, 1122, 312, 6, 2)
   for (const a of signs) {
     for (const x of [198, 418]) {
       box(g, casework, x * a, 146, 10, 61, 4, 10, 1)
@@ -298,13 +304,13 @@ function chassis(parent) {
 
     box(g, liner, 528 * a, -151, 10, 63, 13, 10, 2)
   }
-  for (const y of [-149, 155]) box(g, casework, 0, y, 13, 1114, 3, 4, 1)
+  for (const y of [-149, 149]) box(g, casework, 0, y, 13, 1114, 3, 4, 1)
   // Scroll and lower return lip
   section(
     g,
     liner,
-    -533,
-    1006,
+    -502,
+    946,
     [
       [10, 28],
       [-49, 29],
@@ -319,7 +325,7 @@ function chassis(parent) {
     ],
     1,
   )
-  box(g, casework, 0, -160, 66, 1130, 8, 102, 3)
+  box(g, casework, 0, -160, 66, 1122, 8, 102, 3)
   for (const x of [-470, -26, 410]) {
     box(g, casework, x, -153, 91, 49, 8, 20, 2)
     for (const d of signs) box(g, casework, x + 19 * d, -151, 100, 3, 12, 21, 1)
@@ -337,63 +343,91 @@ function chassis(parent) {
   // Tie the scroll, pan, motor cradle and bearing to the moulded back.
   for (const x of [-476, 409]) box(g, liner, x, -33, 24, 18, 45, 7, 1)
   for (const x of [-514, 486]) {
-    box(g, casework, x, -72, 109, 6, 10, 178, 2)
-    box(g, casework, x, -54, 171, 6, 32, 7, 2)
+    const y = -65.72 - ((x + 519) * 10) / 1011
+    box(g, casework, x, -82, 108, 7, 7, 176, 1)
+    box(g, casework, x, (y - 82) / 2, 191, 7, y + 82, 10, 1).rotation.z = -Math.atan(10 / 1011)
+    box(g, casework, x, -74, 27, 7, 18, 12, 1)
   }
-  box(g, casework, 511, 92, 32, 30, 71, 24, 2)
+  box(g, casework, 511, 92, 31.5, 30, 71, 21, 2)
   for (const x of [-463, -32, 415]) {
     box(g, liner, x, -164, 39, 41, 1, 12, 0.5)
     box(g, casework, x, -164.35, 40, 33, 1.3, 8, 0.5)
   }
   const top = group('INTAKE', parent)
-  for (const z of [35, 231]) box(top, abs, 0, 158, z, 1132, 10, 35, 4)
+  for (const z of [35, 231]) box(top, abs, 0, 158, z, 1122, 10, 35, 4)
   for (let k = 0; k < 9; k++) box(top, casework, 0, 158, 55 + k * 20.5, 1042, 9, 3, 1.4)
-  for (let i = -10; i <= 10; i++) box(top, abs, 52 * i, 162, 137, 4, 6, 171, 1.6)
-  for (const s of signs) box(top, abs, s * 543, 158, 131, 46, 10, 172, 3)
+  const rib = group('INTAKE_RIB')
+  box(rib, abs, 0, 0, 0, 4, 6, 171, 1.6)
+  batch(rib)
+  for (let i = -10; i <= 10; i++) instance(top, rib, 52 * i, 162, 137)
+  for (const s of signs) box(top, abs, s * 540, 158, 131, 42, 10, 172, 3)
   const trim = group('BEZEL', parent)
   for (const a of signs) {
     const skin = group(a < 0 ? 'LEFT_CHEEK' : 'RIGHT_CHEEK', trim)
-    const holes = a < 0 ? lines.map((p) => [p.y, 70, p.outer + 1]) : [[-69, 196, 15]]
-    const side = [
-      [160, 20],
-      [162, 50],
-      [162, 241],
-      [158, 254],
-      [123, 257],
-      [-42, 254],
-      [-83, 244],
-      [-110, 223],
-      [-150, 151],
-      [-161, 112],
-      [-161, 31],
-      [-155, 20],
-    ]
-    section(skin, abs, a < 0 ? -580 : 564, 16, side, 2.5, holes)
-    section(skin, casework, a < 0 ? -564 : 561, 3, side, 1, holes)
-    for (const [y, z, r] of holes) {
-      ring(skin, liner, a < 0 ? -580 : 561, y, z, r - 1, r + 0.7, 19)
-      ring(skin, liner, a < 0 ? -581 : 579, y, z, r - 1, r + 3, 2)
+    // The bevel reduces a cutout. Allow for it before adding the through sleeve.
+    const ports = a < 0 ? lines.map((p) => [p.y, 70, p.outer + 0.35]) : [[drainProfile.wallY, 196, 14.5]]
+    const holes = ports.map(([y, z, r]) => [y, z, r + 3.5])
+    const side = new Shape()
+    side.moveTo(-21, 146)
+    side.quadraticCurveTo(-21, 162, -46, 162)
+    side.lineTo(-234, 162)
+    side.quadraticCurveTo(-255, 162, -255, 143)
+    side.bezierCurveTo(-256, 43, -254, -50, -242, -80)
+    side.bezierCurveTo(-230, -110, -162, -161, -111, -161)
+    side.lineTo(-39, -161)
+    side.quadraticCurveTo(-21, -161, -21, -142)
+    side.closePath()
+    side.userData = { segments: 6 }
+    // A recessed, slotted side intake with a dark inner baffle.
+    for (let i = 0; i < 5; i++) {
+      const y = 113 - i * 7
+      const slot = new Path()
+      slot.absarc(-202, y, 2.55, pi / 2, pi * 1.5, false)
+      slot.absarc(-156, y, 2.55, -pi / 2, pi / 2, false)
+      side.holes.push(slot.closePath())
+    }
+    section(skin, abs, a < 0 ? -580 : 564, 16, side, 1, holes)
+    section(skin, casework, a < 0 ? -564 : 561, 3, side, 0.65, holes)
+    box(skin, liner, 560 * a, 99, 179, 2, 42, 64, 1)
+    for (const [y, z, r] of ports) {
+      ring(skin, liner, a < 0 ? -580 : 561, y, z, r, r + 3.5, 19)
+      ring(skin, seal, a < 0 ? -581 : 579, y, z, r + 0.05, r + 5.4, 2)
     }
     for (const y of [129, -127]) screw(skin, a * 580, y, 53, 'x', a)
-    for (let i = 0; i < 5; i++) box(skin, liner, a * 580, 114 - i * 6, 185, 0.5, 2, 53, 0.22)
     batch(skin)
   }
   // Lower fascia, receiver, and frame jambs
-  box(trim, abs, 0, -82, 245, 1126, 26, 20, 6)
-  box(trim, casework, 0, -68, 243, 1126, 8, 15, 2)
-  for (const x of [-516, -30, 456]) screw(trim, x, -68, 250.5)
+  box(trim, abs, 0, -82, 245, 1122, 26, 20, 6)
+  box(trim, casework, 0, -68, 253, 1122, 9, 17, 3)
+  box(trim, liner, 0, -64, 257, 1117, 2, 7, 1)
+  box(trim, casework, 0, -68, 239, 1122, 8, 12, 2)
+  for (const x of [-516, -30, 456]) {
+    screw(trim, x, -68, 261.5)
+    ring(trim, casework, x, -68, 261.5, 5.2, 6, 3.3, 'z')
+  }
   box(trim, glass, 479, -82, 254, 123, 13, 4, 2)
   for (let i = 0; i < 3; i++) cylinder(trim, i ? mesh : lit, 512 - i * 15, -82, 256, 2.2, 1, 'z')
   box(trim, abs, -541, 43, 236, 42, 213, 27, 5)
-  box(trim, abs, 510, 43, 234, 102, 213, 31, 5)
+  box(trim, abs, 510, 43, 238, 102, 213, 23, 5)
   for (const x of [-541, 510]) for (const y of [-44, 125]) screw(trim, x, y, 249.5)
   inscription(trim, dataPlate, 510, 60, 249.7, 80, 40)
-  for (let i = 0; i < 8; i++) box(trim, casework, 509, -7 - 4 * i, 250, 64, 1.7, 1, 0.45)
+  const grille = group('GRILLE')
+  box(grille, casework, 0, 0, 0, 64, 1.7, 1, 0.45)
+  batch(grille)
+  for (let i = 0; i < 8; i++) instance(trim, grille, 509, -7 - 4 * i, 250)
   box(trim, casework, -30, 136, 237, 979, 28, 17, 3)
+  // End seals continue the reveal around the service opening.
+  for (const x of [-518, 457]) box(trim, liner, x, 30, 229, 3, 173, 4, 1)
   for (const x of [-511, -30, 451]) box(trim, casework, x, 29, 227, 11, 188, 9, 2)
+  // The two stationary ears straddle the moving barrel.
   for (const x of [-420, 360]) {
-    for (const d of signs) box(trim, casework, x + d * 18, 144, 252, 12, 15, 22, 3)
-    cylinder(trim, edge, x, 149, 262, 3, 50, 'x')
+    for (const d of signs) {
+      const cx = x + d * 18
+      box(trim, casework, cx, 143, 250, 11, 14, 18, 2)
+      ring(trim, casework, cx - 5.5, 149, 262, 3, 5.6, 11)
+      cylinder(trim, nut, x + d * 24.5, 149, 262, 4.1, 2, 'x', 32)
+    }
+    cylinder(trim, edge, x, 149, 262, 3, 48, 'x', 36)
   }
   // End lands and sockets for the discharge flap
   for (const x of [-547, 517]) {
@@ -404,20 +438,24 @@ function chassis(parent) {
       x - w / 2,
       w,
       [
-        [-96, 106],
-        [-96, 233],
-        [-147, 151],
-        [-161, 109],
+        [-96, 118],
+        [-96, 231],
+        [-140, 158],
+        [-150, 141],
+        [-161.8, 135],
+        [-161.8, 118],
       ],
-      1,
+      0.7,
+      [[-158, 126, 3.55]],
     )
-    box(trim, casework, x, -152, 121, w, 19, 20, 3)
+    // End bosses keep the flap spindle seated when the housing is closed.
+    ring(trim, liner, x < 0 ? -542 : 473, -158, 126, 2.6, 3.3, 9)
   }
-  for (let i = 0; i < 21; i++) {
-    const x = -510 + i * 48
-    box(trim, liner, x, -107, 157, 2, 25, 39, 0.9).rotation.y = 0.17
-    cylinder(trim, liner, x, -95, 173, 2.1, 16)
-  }
+  const guide = group('GUIDE')
+  box(guide, liner, -2.7, -12, -16, 2, 25, 39, 0.9).rotation.y = 0.17
+  cylinder(guide, liner, 0, 0, 0, 2.1, 16)
+  batch(guide)
+  for (let i = 0; i < 21; i++) instance(trim, guide, -510 + i * 48, -95, 173)
   box(trim, liner, -30, -94, 172, 1007, 5, 13, 1)
   section(
     trim,
@@ -433,9 +471,16 @@ function chassis(parent) {
     1,
   )
   for (const x of [-510, -30, 450]) {
-    box(trim, casework, x, -60.5, 230, 17, 6, 16, 1)
+    box(trim, casework, x, -60.5, 236, 17, 7, 12, 1)
   }
   for (const x of [-420, 360]) box(trim, casework, x, 140, 241, 64, 10, 14, 2)
+  // Filter feet and top stops share the same clear opening as the screen tabs.
+  for (const cx of [-275, 215]) {
+    for (const dx of [-180, 180]) {
+      box(trim, casework, cx + dx, -60.5, 235, 24, 7, 12, 1)
+      box(trim, casework, cx + dx, 125, 235, 26, 6, 17, 1)
+    }
+  }
   batch(top)
   batch(g)
   batch(trim)
@@ -445,25 +490,32 @@ function panel(parent) {
   g.position.set(...unit.panel)
   const curve = Array.from({ length: 33 }, (_, i) => {
     const t = i / 32
-    return [11 - 220 * t, 9 + 12 * Math.sin(pi * t)]
+    return [11 - 220 * t, 14 + 7 * Math.sin(pi * t)]
   })
-  section(g, abs, -566, 1132, [...curve, ...curve.map(([y, z]) => [y, z - 6]).reverse()], 2)
+  section(g, abs, -560, 1120, [...curve, ...curve.map(([y, z]) => [y, z - 6]).reverse()], 2)
   for (const s of signs) {
     section(
       g,
       abs,
-      s < 0 ? -565 : 561,
+      s < 0 ? -560 : 556,
       4,
-      [...curve.map(([y, z]) => [y, z - 8]), [-209, -6], [-35, -3], [11, -4]],
+      [...curve.map(([y, z]) => [y, z - 6]), [-209, -6], [-35, -5], [0, 0], [11, 3]],
       0.65,
     )
-    box(g, casework, s * 475, -202, -1, 28, 10, 9, 2)
+    box(g, casework, s * 475, -202, 3, 28, 10, 17, 2)
     box(g, liner, s * 475, -204, -6, 21, 3, 2, 0.9)
   }
   for (const x of [-420, 360]) {
-    cylinder(g, casework, x, 0, 0, 6, 23, 'x')
-    box(g, casework, x, 1, 4, 22, 10, 7, 2)
+    ring(g, casework, x - 11.4, 0, 0, 3.25, 6, 22.8)
+    box(g, casework, x, 0, 7, 22, 8, 5, 1)
+    for (const d of signs) box(g, casework, x + 8 * d, -6, 7, 3, 13, 6, 1)
   }
+  // Reinforcement ribs along the underside, tied into the two side returns.
+  for (const [y, z] of [
+    [-26, 8],
+    [-183, 7.7],
+  ])
+    box(g, casework, 0, y, z, 1114, 2.2, 4, 0.85)
   for (let i = -2; i <= 2; i++)
     box(g, edge, i * 7, -99, 22.4, 4, 14 - Math.abs(i) * 3, 1.2, 0.55).rotation.z = -0.26
   return batch(g)
@@ -506,6 +558,7 @@ function flap(parent) {
     1,
   )
   for (const x of [-496, 496]) box(g, casework, x, 2, 21, 4, 8, 38, 2)
+  for (const x of [-260, 0, 260]) box(g, casework, x, 2, 22, 3, 5, 40, 1)
   cylinder(g, casework, 0, 0, 0, 4, 1004, 'x')
   cylinder(g, nut, 0, 0, 0, 2.5, 1022, 'x')
   batch(g)
@@ -527,7 +580,12 @@ function core(parent) {
   for (let i = 0; i < 24; i++) section(fins, fin, i * 2, 0.48, contour)
   batch(fins)
   for (let i = 0; i < 20; i++) instance(g, fins, -509 + i * 48)
-  for (const x of [-512, 451]) section(g, edge, x, 2, contour, 0.45)
+  for (const x of [-512, 451]) {
+    section(g, edge, x, 2, contour, 0.45)
+    // Fixing tabs on the rear return of the fin pack.
+    box(g, edge, x + 1, 108, 32, 13, 17, 22, 1)
+    screw(g, x + 1, 112, 43)
+  }
   const rows = [
     [-31, 193],
     [-8, 188],
@@ -560,13 +618,24 @@ function core(parent) {
   for (const { name, y, r, outer } of lines) {
     const start = name === 'GAS' ? rows.at(-1) : rows[0]
     const p = group(name + '_TAIL', conn)
-    tube(p, cu, 4.5, [
-      [-517, ...start],
-      [-532, ...start],
-      [-546, y + 22, 79],
-      [-550, y, 70],
-      [-564, y, 70],
-    ])
+    const pass = new CubicBezierCurve3(
+      new Vector3(-517, ...start),
+      new Vector3(-549, ...start),
+      new Vector3(-526, y, 70),
+      new Vector3(-555, y, 70),
+    )
+    add(p, cu, new TubeGeometry(pass, 48, 4.5, 20), 0, 0, 0)
+    // Brazed transition between the coil pass and the two different line sizes.
+    const neck = new LatheGeometry(
+      [
+        [r, 0],
+        [r, 2],
+        [4.5, 7],
+        [4.5, 9],
+      ].map((v) => new Vector2(...v)),
+      40,
+    )
+    add(p, cu, neck, -564, y, 70).rotation.z = -pi / 2
     ring(p, cu, -588, y, 70, r - 0.85, r, 24)
     ring(p, seal, -587, y, 70, r, outer, 28)
     ring(p, brass, -589, y, 70, r - 0.8, r + 2, 2.2)
@@ -592,25 +661,49 @@ function core(parent) {
   batch(bank)
   for (let j = 0; j < 10; j++) instance(rotor, bank, -470 + j * 94, 0, 0).rotation.x = j * 0.035
   cylinder(rotor, liner, 470, 0, 0, 53, 2, 'x', 64)
-  cylinder(rotor, edge, 0, 0, 0, 6, 1014, 'x')
-  for (const x of [-471, 471]) cylinder(rotor, seal, x, 0, 0, 15, 17, 'x')
+  cylinder(rotor, edge, 5, 0, 0, 6, 998, 'x', 32)
+  for (const x of [-471, 471]) cylinder(rotor, seal, x, 0, 0, 15, 12, 'x')
   batch(rotor)
   const motor = group('FAN_MOTOR', parent)
-  for (const x of [-514, 463]) {
-    box(motor, casework, x, -24, 59, 17, 65, 77, 6)
-    cylinder(motor, seal, x, -23, 106, 23, 16, 'x', 40)
+  // Split bearing seats around the shaft, with rubber isolators and bronze sleeves.
+  for (const x of [-516, 461]) {
+    box(motor, casework, x, -24, 60, 14, 65, 54, 5)
+    box(motor, casework, x, -24, 27, 14, 44, 12, 2)
+    ring(motor, seal, x - 7, -23, 106, 11, 23, 14)
+    ring(motor, bushing, x - 7, -23, 106, 6.2, 11, 14)
   }
-  cylinder(motor, edge, 509, -23, 106, 43, 73, 'x', 64)
-  for (const x of [481, 539]) cylinder(motor, casework, x, -23, 106, 45, 9, 'x', 64)
+  const drive = group('MOTOR_CAN', motor)
+  cylinder(drive, enamel, 510, -23, 106, 43, 72, 'x', 64)
+  ring(drive, bushing, 468, -23, 106, 6.1, 9, 6)
+  for (const x of [480, 539]) ring(drive, casework, x - 4, -23, 106, 42.6, 45, 8)
+  // Steel mounting strap and two fastened feet on the motor bed.
+  ring(drive, edge, 497, -23, 106, 43, 45.2, 12)
+  for (const y of [-61, 15]) {
+    box(drive, casework, 503, y, 48, 28, 13, 54, 3)
+    box(drive, edge, 503, y, 76, 14, 16, 4, 1)
+    screw(drive, 503, y, 78)
+  }
+  ring(drive, edge, 546, -23, 106, 15, 40, 1.8)
+  cylinder(drive, liner, 548, -23, 106, 15, 4, 'x', 40)
+  cylinder(drive, nut, 550, -23, 106, 8, 2, 'x', 36)
+  for (let i = 0; i < 3; i++) {
+    const a = (i * 2 * pi) / 3
+    screw(drive, 547.8, -23 + 30 * Math.sin(a), 106 + 30 * Math.cos(a), 'x')
+  }
+  ring(drive, liner, 515, -11, 146, 3.3, 6, 6, 'z')
+  batch(drive)
   box(motor, casework, 518, 83, 128, 77, 117, 172, 8)
   box(motor, edge, 518, 84, 216, 72, 111, 4, 1)
   for (const y of [42, 126]) screw(motor, 518, y, 218)
   tube(motor, seal, 3.2, [
     [515, -11, 146],
+    [515, -11, 154],
     [515, 1, 163],
     [515, 12, 166],
     [516, 30, 168],
   ])
+  box(motor, liner, 516, 25, 168, 17, 6, 14, 2)
+  for (let i = 0; i < 6; i++) box(motor, liner, 518, 64 + i * 6, 218.1, 40, 2, 1, 0.5)
   batch(motor)
 }
 function drain(parent) {
@@ -653,16 +746,15 @@ function drain(parent) {
   batch(tray)
   const hose = group('HOSE', g)
   // Straight fall, quarter bend, open drain tail
-  const start = 524
-  const slope = 6.25 / (634 - start)
-  ring(hose, tape, start, -66, 196, 8, 12, Math.hypot(634 - start, 6.25)).rotation.z =
+  const { startX: start, turnX, radius, cy, alpha, slope, tangentX } = drainProfile
+  ring(hose, tape, start, -66, 196, 8, 12, (tangentX - start) / Math.cos(alpha)).rotation.z =
     -pi / 2 - Math.atan(slope)
-  bend(hose, tape, 634, -116.25, 196, 44, 12, 0, pi / 2)
-  const bore = bend(hose, liner, 634, -116.25, 196, 44, 8, 0, pi / 2)
+  bend(hose, tape, turnX, cy, 196, radius, 12, 0, pi / 2 - alpha)
+  const bore = bend(hose, liner, turnX, cy, 196, radius, 8, 0, pi / 2 - alpha)
   const indices = bore.geometry.index.array
   for (let i = 0; i < indices.length; i += 3) [indices[i], indices[i + 1]] = [indices[i + 1], indices[i]]
   bore.geometry.attributes.normal.array.forEach((v, i, a) => (a[i] = -v))
-  ring(hose, tape, 678, -285, 196, 8, 12, 168.75, 'y')
+  ring(hose, tape, 678, -285, 196, 8, 12, 285 + cy, 'y')
   const corrugation = group('RIB')
   ring(corrugation, casework, 0, 0, 0, 11.7, 13.3, 2.2)
   batch(corrugation)
@@ -671,6 +763,11 @@ function drain(parent) {
       -Math.atan(slope)
   for (let i = 0; i < 28; i++) instance(hose, corrugation, 678, -120 - i * 5.7, 196).rotation.z = -pi / 2
   ring(hose, casework, 678, -301, 196, 8, 13.5, 16, 'y')
+  // The flexible ribs follow the bend as well as both straight lengths.
+  for (let j = 1; j <= 11; j++) {
+    const a = alpha + (j * (pi / 2 - alpha)) / 12
+    instance(hose, corrugation, turnX + radius * Math.sin(a), cy + radius * Math.cos(a), 196).rotation.z = -a
+  }
   batch(hose)
 }
 function pipes() {
@@ -704,7 +801,8 @@ function pipes() {
   for (const x of [-85, 85]) drill(s, x, 0, 4)
   extrude(support, zinc, s, -800, 201, 0, 3, 0.55)
   for (const { x, outer } of lines) {
-    box(support, zinc, x, 201, (3 + 70 - outer) / 2, 21, 21, 70 - outer - 1, 2)
+    const end = 70 - outer - 3.1
+    box(support, zinc, x, 201, (3 + end) / 2, 21, 21, end - 3, 2)
     ring(support, edge, x, 190, 70, outer + 0.86, outer + 3.5, 22, 'y')
     for (const a of signs) {
       box(support, zinc, x + a * (outer + 8), 201, 70, 12, 21, 4, 1)
@@ -727,6 +825,27 @@ const platePart = bracket(),
   lineSet = pipes()
 const full = group('WALL_AC')
 full.add(indoor.clone(), platePart.clone(), lineSet.clone())
+// Only the assembled asset carries the exposed mounting hardware.
+const anchors = group('WALL_FIXINGS', full)
+for (const x of [-445, -225, 225, 445]) {
+  washer(anchors, zinc, x, 105, 2, 2.5, 9, 1.4)
+  screw(anchors, x, 105, 3.4)
+}
+for (const x of [-885, -715]) {
+  washer(anchors, zinc, x, 201, 3, 2.5, 7, 1.4)
+  screw(anchors, x, 201, 4.4)
+}
+batch(anchors)
+// The service unions are insulated in the installed state. Keep the jacket
+// removable and leave both standalone mating faces exposed for assembly.
+const covers = group('JOINT_COVERS', full)
+for (const { y, outer } of lines) {
+  ring(covers, felt, -641, y, 70, 14.4, outer, 54)
+  ring(covers, tape, -641, y, 70, outer, outer + 1.4, 54)
+  for (const x of [-641, -591]) ring(covers, liner, x, y, 70, outer + 1.35, outer + 2.2, 4)
+  box(covers, tape, -614, y, 70 + outer + 1.3, 42, 4, 1.5, 0.65)
+}
+batch(covers)
 let seed = 31
 const grain = png(128, 128, 1, () => [247 + ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 29)])
 const converted = new Set()
