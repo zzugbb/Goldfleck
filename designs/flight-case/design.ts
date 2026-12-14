@@ -1,0 +1,31 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '设备运输箱',
+  englishTitle: 'Flight Case',
+  category: 'topology-digital-twins',
+  topologyScene: 'campus',
+  kind: 'page',
+  scene: '在运维支持区开箱、装入服务器，并核对推车上盘的净口',
+  caption: '转开蝴蝶锁，把机箱放进泡棉槽，再试试整箱和内托能否落入推车。',
+  styleFamilies: ['industrial', 'object'],
+  interactionPatterns: ['part-locate', 'clearance', 'compare', 'live-preview'],
+  styles: ['铝合金包边', '球形护角', '分层泡棉'],
+  keywords: [
+    '航空箱',
+    '设备运输箱',
+    '周转台',
+    '运维支持区',
+    '装箱',
+    '缓冲内衬',
+    '蝴蝶锁',
+    '检修推车',
+    '服务器机箱',
+    'Mirage',
+    'GLB',
+  ],
+  modelAsset: { anchor: '#model-download', contents: '周转工位、周转台、大箱、小箱、缓冲内托和嵌入式提手' },
+  related: [
+    { id: 'workbench', reason: '查看装入内托的同一台机箱，核对检修时的开盖余量' },
+    { id: 'service-cart', reason: '近看上盘卷边、推把与脚轮，比较两种停放位置' },
+  ],
+} satisfies DesignMeta

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>设备运输箱 · 碎金</title>
+    <meta
+      name="description"
+      content="在周转台上打开运输箱，核对机箱装入余量，再比较整箱和内托与推车的配合。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span>返回目录</a
+        ><a href="#model-download">下载模型　↓</a>
+      </nav>
+      <header>
+        <h1>
+          <svg
+            viewBox="0 0 52 44"
+            fill="none"
+            aria-hidden="true"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M3 9H49V39H3ZM3 19H49M10 15H16V24H10ZM36 15H42V24H36ZM18 9V4H34V9M20 28H32V33H20ZM7 39V42M45 39V42"
+            /></svg
+          >设备运输箱
+        </h1>
+        <i>Flight Case</i>
+      </header>
+      <div class="bench">
+        <figure>
+          <div id="stage">
+            <div class="views">
+              <button data-view="0" aria-pressed="true">开箱检查</button
+              ><button data-view="1">机箱装入</button><button data-view="2">推车转运</button>
+            </div>
+            <div id="scene">
+              <div id="pins"></div>
+            </div>
+            <div id="status" role="status">正在装配设备运输箱…</div>
+          </div>
+          <figcaption>
+            <span id="hint">拖动旋转 · 滚轮缩放</span><button id="back" hidden>返回选项</button
+            ><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset">↺ 归位</button>
+          </figcaption>
+        </figure>
+
+        <aside>
+          <section id="cases">
+            <h2>周转台 <small id="dims"></small></h2>
+            <div class="pair">
+              <button data-case="0">01　大箱</button><button data-case="1">02　小箱</button>
+            </div>
+            <div class="read"><strong id="angle"></strong><small id="step"></small></div>
+            <input id="motion" type="range" min="0" max="100" aria-label="锁扣和箱盖行程" />
+            <div class="pair"><button id="close">合盖上锁</button><button id="open">解锁开盖</button></div>
+          </section>
+          <section id="inspect">
+            <h2>构件近看</h2>
+            <div id="parts"></div>
+          </section>
+          <section id="pack" hidden>
+            <h2>大箱内托 <small id="slot"></small></h2>
+            <div class="read"><strong id="offset"></strong><small>机箱横向偏移</small></div>
+            <input id="shift" type="range" min="-32" max="32" value="0" aria-label="机箱横向偏移" />
+            <div class="pair">
+              <button data-shift="-16">偏左</button><button data-shift="0">居中</button
+              ><button data-shift="16">偏右</button>
+            </div>
+            <h2>装入余量 <small>按机箱外廓</small></h2>
+            <dl>
+              <dt>左侧</dt>
+              <dd id="left"></dd>
+              <dt>右侧</dt>
+              <dd id="right"></dd>
+              <dt>前后各</dt>
+              <dd id="front"></dd>
+              <dt>距槽底</dt>
+              <dd id="lift"></dd>
+            </dl>
+            <p id="packing" role="status"></p>
+            <div class="pair">
+              <button id="liftOut">取出</button><button id="insert" class="primary">试装</button>
+            </div>
+            <button class="detail" id="overhead">俯视定位槽　↗</button>
+          </section>
+          <section id="cart" hidden>
+            <h2>上盘净口 <small id="mouth"></small></h2>
+            <div class="pair">
+              <button data-load="0">大箱</button><button data-load="1">小箱</button
+              ><button data-load="2">内托</button>
+            </div>
+            <div class="read"><strong id="excess"></strong><small id="metric"></small></div>
+            <div class="pair"><button data-turn="0">原方向</button><button data-turn="1">转 90°</button></div>
+            <h2>居中试放 <small>水平投影</small></h2>
+            <dl>
+              <dt>货件宽 × 深</dt>
+              <dd id="size"></dd>
+              <dt>左右各</dt>
+              <dd id="side"></dd>
+              <dt>前后各</dt>
+              <dd id="ends"></dd>
+              <dt>距盘面</dt>
+              <dd id="above"></dd>
+            </dl>
+            <p id="result" role="status"></p>
+            <div class="pair">
+              <button id="raise">提起</button><button id="lower" class="primary">试放</button>
+            </div>
+            <button class="detail" id="rim">近看上盘卷边　↗</button>
+          </section>
+        </aside>
+      </div>
+      <section id="model-download" aria-label="下载模型">
+        <a href="./station.glb" download="station.glb">完整工位　↓</a>
+        <a href="./large.glb" download="large.glb">大箱　↓</a>
+        <a href="./small.glb" download="small.glb">小箱　↓</a>
+        <a href="./table.glb" download="table.glb">周转台　↓</a>
+        <a href="./carrier.glb" download="carrier.glb">内托　↓</a>
+        <a href="./handle.glb" download="handle.glb">提手　↓</a>
+      </section>
+      <p class="note">
+        米制 GLB · 周转台 3800 × 1100 × 780 mm。机箱与推车另见相关作品。试放仅检查外廓，不计算承重与泡棉形变。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

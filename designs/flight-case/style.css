@@ -1,0 +1,180 @@
+@import '../workbench/style.css';
+:root {
+  --green: #114c56;
+}
+#stage {
+  background: radial-gradient(ellipse at 44% 48%, #f6f5ee, #bfced0);
+}
+.views button[aria-pressed='true'],
+.pair button[aria-pressed='true'],
+.pair .primary,
+#open,
+.detail {
+  background: var(--green);
+  color: #fff;
+  border-color: transparent;
+}
+.views button[aria-pressed='true']:hover,
+.pair button[aria-pressed='true']:hover,
+.detail:hover,
+.pair .primary:hover,
+#open:hover {
+  background: #216571;
+  color: #fff;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+#inspect {
+  flex: 1;
+}
+
+#parts button {
+  min-height: 43px;
+}
+#scene {
+  isolation: isolate;
+}
+#status.retry {
+  inset: auto 0 0;
+  background: #fff1e1;
+  color: #993b17;
+  padding: 6px;
+}
+@media (max-width: 380px) {
+  .pair {
+    gap: 5px;
+  }
+  .pair button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 760px) and (min-width: 961px),
+  (min-width: 861px) and (min-height: 561px) and (max-height: 760px) {
+  #stage {
+    min-height: 482px;
+  }
+  aside {
+    gap: 15px;
+    padding: 14px 18px;
+  }
+  #parts button {
+    min-height: 40px;
+  }
+  .read strong {
+    font-size: 36px;
+  }
+  aside .pair + h2 {
+    margin-top: 14px;
+  }
+  dl {
+    margin-block: 8px;
+  }
+}
+/* Keep the canvas independent of the active control panel on short desktops. */
+@media (min-width: 961px) and (max-height: 700px),
+  (min-width: 861px) and (min-height: 561px) and (max-height: 700px) {
+  header {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 49px;
+    transform: translateX(-50%);
+    gap: 12px;
+  }
+  h1 {
+    font-size: 22px;
+    gap: 8px;
+  }
+  header i {
+    font-size: 17px;
+    padding-left: 12px;
+  }
+  figure {
+    align-self: start;
+    position: sticky;
+    top: 0;
+  }
+  #stage {
+    min-height: max(315px, calc(100svh - 105px));
+  }
+  .views {
+    margin-top: 10px;
+  }
+  aside {
+    padding-block: 10px;
+    gap: 10px;
+  }
+  aside h2 {
+    padding-bottom: 5px;
+  }
+  aside h2 + .pair,
+  aside .read,
+  aside .detail,
+  aside .pair + h2 {
+    margin-top: 8px;
+  }
+  .pair button {
+    height: 36px;
+  }
+  input[type='range'] {
+    margin-block: 2px 5px;
+  }
+  dl {
+    line-height: 2;
+  }
+}
+
+.read + .pair {
+  margin-top: 10px;
+}
+aside .pair + h2 {
+  margin-top: 19px;
+}
+#pack .read strong,
+#cart .read strong {
+  font-size: clamp(30px, 2.7vw, 41px);
+}
+#result,
+#packing {
+  margin-bottom: 14px;
+}
+dl {
+  line-height: 2.1;
+}
+#status.retry {
+  pointer-events: none;
+}
+#step {
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  #pack .read strong,
+  #cart .read strong {
+    font-size: 28px;
+  }
+  aside {
+    padding: 14px;
+  }
+}
+@media (min-width: 861px) and (max-height: 760px) {
+  #pack .read strong,
+  #cart .read strong {
+    font-size: 30px;
+  }
+  dl {
+    line-height: 1.8;
+  }
+  aside .pair + h2 {
+    margin-top: 10px;
+  }
+  #result,
+  #packing {
+    margin-bottom: 8px;
+  }
+  .detail {
+    margin-top: 8px;
+    padding-block: 8px;
+  }
+}
