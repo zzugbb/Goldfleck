@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import {
   group,
   instance,
@@ -84,16 +85,34 @@ const files = [
   [kit, 'toolbox'],
   [bins[0], 'bin'],
 ]
-const scaled = new Set()
+// Batching produces triangle soup. Fully rounded edges and lathe poles can
+// collapse two corners onto the same point. Preserve every nonzero face.
+function removeCollapsedFaces(geometry) {
+  const p = geometry.attributes.position
+  const origin = new Vector3(),
+    u = new Vector3(),
+    v = new Vector3()
+  const keep = []
+  for (let i = 0; i < p.count; i += 3) {
+    origin.fromBufferAttribute(p, i)
+    u.fromBufferAttribute(p, i + 1).sub(origin)
+    v.fromBufferAttribute(p, i + 2).sub(origin)
+    if (u.cross(v).lengthSq() !== 0) keep.push(i, i + 1, i + 2)
+  }
+  if (keep.length === p.count) return geometry
+  geometry.setIndex(keep)
+  return geometry.toNonIndexed()
+}
+const prepared = new Map()
 for (const [object, id] of files) {
   const root = object.clone()
   root.position.set(0, 0, 0)
   root.traverse((o) => {
     o.position.multiplyScalar(mm(1))
-    if (o.isMesh && !scaled.has(o.geometry)) {
-      o.geometry.scale(0.001, 0.001, 0.001)
-      scaled.add(o.geometry)
-    }
+    if (!o.isMesh) return
+    const source = o.geometry
+    if (!prepared.has(source)) prepared.set(source, removeCollapsedFaces(source.scale(0.001, 0.001, 0.001)))
+    o.geometry = prepared.get(source)
   })
   await saveMetalwork(root, id, import.meta.url, maps)
 }

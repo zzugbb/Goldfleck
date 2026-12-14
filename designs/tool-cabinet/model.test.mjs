@@ -289,3 +289,24 @@ test('工具柜 · 四扇实门的百叶均有穿孔、遮檐及下方出风间�
         }
     }
 })
+
+test('工具柜 · 共享网格在米制导出后不含零面积面或无效顶点', () => {
+  const seen = new Set()
+  const origin = new Vector3(),
+    u = new Vector3(),
+    v = new Vector3()
+  full.traverse((node) => {
+    if (!node.isMesh || seen.has(node.geometry)) return
+    const geometry = node.geometry
+    seen.add(geometry)
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry
+    const p = flat.attributes.position
+    for (let i = 0; i < p.count; i += 3) {
+      origin.fromBufferAttribute(p, i)
+      u.fromBufferAttribute(p, i + 1).sub(origin)
+      v.fromBufferAttribute(p, i + 2).sub(origin)
+      const area = u.cross(v).lengthSq()
+      if (!Number.isFinite(area) || area === 0) assert.fail(node.parent.name + ' 三角面 ' + i / 3)
+    }
+  })
+})
