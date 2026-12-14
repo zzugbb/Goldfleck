@@ -72,9 +72,9 @@ function wrench(scale) {
   const l = 180 * scale,
     r = 16 * scale
   ring(p, steel, 0, 0, 0, r * 0.56, r, 9, 'z', 24)
-  ring(p, nut, 0, 0, 0, r * 0.57, r * 0.81, 10, 'z', 12)
-  box(p, steel, 0, -l / 2, 0, 16 * scale, l - 17 * scale, 6, 2)
-  box(p, alu, 0, -l / 2, 3, 9 * scale, l - 60 * scale, 0.45, 0.2)
+  ring(p, nut, 0, 0, 0, r * 0.585, r * 0.81, 10, 'z', 12)
+  box(p, steel, 0, -l / 2, 0, 16 * scale, l - 20 * scale, 6, 2)
+  for (const side of signs) box(p, alu, 0, -l / 2, 3 * side, 9 * scale, l - 60 * scale, 0.45, 0.2)
   plate(
     p,
     steel,
@@ -179,9 +179,9 @@ export function makeBoard(parent) {
   for (const x of [-65, 0, 65]) hole(support, x, 0, 7)
   plate(board, steel, 57, 1352, -426, support, 4, 'y', 0.7)
   box(board, steel, 57, 1367, -456, 210, 35, 6, 1)
-  for (const x of [-19, 133]) {
-    cleat(x + 19, 1378)
-    bolt(board, x + 19, 1378, -453, 'z', 1, 3)
+  for (const x of [0, 152]) {
+    cleat(x, 1378)
+    bolt(board, x, 1378, -453, 'z', 1, 3)
   }
   for (const x of [-8, 57, 122]) instance(board, handle, x, 1354, -426)
   for (const [i, x] of [266, 342, 418, 494].entries()) {
@@ -201,6 +201,7 @@ export function makeBoard(parent) {
       ],
       14,
     )
+    cyl(board, nut, x, y + 13, -420, 4.05, 1.5, 'y', 16)
     const scale = 0.88 + i * 0.16
     instance(board, wrench(scale), x, y - 16 * scale * 0.56 + 4, -439)
   }

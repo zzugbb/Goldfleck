@@ -80,9 +80,9 @@ function frame() {
       }
     }
     box(g, coat, 660 * s, 817, 0, 52, 80, 728, 3)
-    box(g, coat, 660 * s, 249, 0, 48, 57, 728, 2.5)
+    box(g, coat, 660 * s, 249, 0, 48, 57, 700, 2.5)
     for (const a of signs) {
-      box(g, coat, 660 * s, 249, a * 357, 56, 87, 14, 2)
+      box(g, coat, 660 * s, 249, a * 357, 56, 57, 14, 2)
       bolt(g, 692 * s, 249, 396 * a, 'x', s)
     }
     if (s < 0) box(g, coat, 0, 817, -396, 1256, 80, 54, 3)
@@ -101,10 +101,11 @@ function frame() {
   box(g, coat, 0, 248, -396, 1256, 65, 38, 2)
   box(g, coat, 0, 280, -110, 1304, 5, 481, 2)
   for (const a of signs) {
-    box(g, coat, 0, 265, -110 + a * 239, 1304, 28, 3, 1)
-    box(g, coat, 0, 252, -110 + a * 232, 1304, 3, 14, 1)
+    box(g, coat, 0, 265, -110 + a * 239, 1272, 28, 3, 1)
+    box(g, coat, 0, 252, -110 + a * 232, 1272, 3, 14, 1)
     box(g, coat, 400 * a, 264, -110, 34, 27, 474, 2)
   }
+  for (const x of [-644, 644]) for (const z of [-274, 54]) bolt(g, x, 282.5, z, 'y', 1, 4)
   batch(g)
   const desk = group('WORKTOP', base)
   box(desk, edge, 0, h - t / 2 - 1, 0, w, t - 2, d, 3)
@@ -148,7 +149,15 @@ function pedestal() {
       box(g, steel, s * 221.5, cy, 185, 9, 46, 500, 1.6)
       for (const a of signs) box(g, nut, s * 216, cy + a * 20, 185, 4, 6, 500, 1)
     }
-    box(slide, alu, s * 215, 0, 185, 3, 32, 500, 1)
+    // ExtrudeGeometry adds one bevel to each end of the outline.
+    const bevel = 0.55
+    const channel = rect(500 - 2 * bevel, 32 - 2 * bevel)
+    for (const z of [-204, -76, 76, 204]) channel.holes.push(rect(29, 9, z, 0, true))
+    plate(slide, alu, s * 215, 0, 185, channel, 3, 'x', bevel)
+    for (const z of [-56, 426]) {
+      cyl(slide, steel, s * 216.5, 0, z, 5, 0.5, 'x')
+      cyl(slide, black, s * 216.75, 0, z, 2, 0.2, 'x', 6)
+    }
     for (const a of signs) box(slide, nut, s * 212, a * 14, 185, 4, 4, 500, 1)
     box(drawer, steel, s * 210, 0, 185, 6, 22, 500, 1.4)
     box(drawer, blue, s * 205, 0, 188, 4, 128, 502, 1.4)
@@ -168,8 +177,13 @@ function pedestal() {
   box(drawer, dark, 0, 27, 475, 420, 50, 2, 1)
   box(drawer, alu, 0, 48, 484, 422, 6, 22, 2)
   box(drawer, alu, 0, 36, 493, 422, 25, 6, 2)
+  for (const dy of [28, 31, 34]) box(drawer, steel, 0, dy, 490, 400, 0.9, 1.2, 0.4)
 
-  for (const s of signs) box(drawer, black, s * 212, 36, 484, 4, 29, 24, 1.8)
+  for (const s of signs) {
+    box(drawer, black, s * 212, 36, 484, 4, 29, 24, 1.8)
+    cyl(drawer, steel, s * 214, 36, 484, 3.6, 1, 'x', 16)
+    cyl(drawer, black, s * 214.5, 36, 484, 1.6, 0.25, 'x', 6)
+  }
   box(drawer, steel, -140, -30, 475, 111, 30, 2, 1)
   box(drawer, white, -140, -30, 476.4, 104, 23, 1)
   for (let i = 0; i < 11; i++) box(drawer, black, -183 + i * 2.6, -30, 477, 1 + (i % 2), 13, 0.2)
@@ -215,7 +229,7 @@ function services() {
   const g = group('POWER', base)
   for (const s of signs) {
     const x = s * 666
-    box(g, coat, x, 1296.5, -465, 46, 753, 52, 3)
+    box(g, coat, x, 1301.5, -465, 46, 743, 52, 3)
     box(g, black, x, 1675, -465, 45, 4, 51, 2)
     box(g, alu, x, 925, -457, 90, 10, 82, 3)
     for (const a of signs) {
@@ -248,9 +262,12 @@ function services() {
   batch(port)
   for (const x of [33, 200, 367]) instance(g, port, x, 1012, -416)
   box(g, black, 544, 1012, -414, 63, 76, 12, 4)
-  box(g, red, 544, 1012, -405, 45, 55, 10, 3).rotation.x = -0.14
-  box(g, white, 544, 1027, -397.6, 3, 10, 1).rotation.x = -0.14
-  ring(g, white, 544, 999, -401.45, 5, 6, 1, 'z').rotation.x = -0.14
+  const rocker = group('ROCKER', g, 544, 1012, -405)
+  box(rocker, red, 0, 0, 0, 45, 55, 10, 3)
+  box(rocker, white, 0, 15, 5.12, 3, 10, 0.25)
+  ring(rocker, white, 0, -13, 5.12, 4.5, 6, 0.25, 'z')
+  rocker.rotation.x = -0.14
+  batch(rocker)
   for (const x of [-611, -45, 609]) bolt(g, x, 1012, -419, 'z', 1, 4)
   // Rear cable trough with open top, retainer loops and a recessed supply inlet.
   box(g, coat, 0, 975, -529, 1176, 4, 70, 1)
@@ -274,14 +291,22 @@ function services() {
   cyl(earth, steel, -633, 925, -267, 11, 4)
   cyl(earth, black, -633, 930, -267, 9, 7)
   cyl(earth, yellow, -633, 935, -267, 6, 4)
-  wire(earth, green, 3.6, [
-    [-555, 1012, -392],
-    [-555, 1009, -372],
-    [-580, 964, -339],
-    [-617, 947, -331],
-    [-633, 947, -292],
-    [-633, 936, -267],
-  ])
+  wire(
+    earth,
+    green,
+    3.6,
+    [
+      [-555, 1012, -390],
+      [-555, 1012, -378],
+      [-560, 1006, -364],
+      [-587, 959, -353],
+      [-628, 949, -326],
+      [-633, 948, -283],
+      [-633, 943, -270],
+      [-633, 935, -267],
+    ],
+    56,
+  )
   batch(earth)
   batch(g)
 }
@@ -290,7 +315,7 @@ function light() {
   const pivot = group('BEAM', g, 0, lamp.y, lamp.z)
   for (const s of signs) {
     box(g, alu, 666 * s, 1693, -245, 43, 32, 484, 3)
-    box(g, steel, 666 * s, 1675, -432, 52, 4, 16, 1)
+    box(g, steel, 666 * s, 1675, -431, 52, 4, 16, 1)
     box(g, alu, 631.75 * s, 1693, -41, 25.5, 32, 65, 2)
     const cheek = hole(rect(72, 68), 0, 0, 9)
     plate(g, steel, 615 * s, lamp.y, lamp.z, cheek, 8, 'x', 1)
@@ -303,28 +328,43 @@ function light() {
     for (const z of [-47, 47]) bolt(pivot, s * 590, 3, z, 'x', s, 4)
   }
   // The supply enters the stationary right arm, with wiring inside the swivel.
+  // The straight run goes through three bored saddles. Keep the two bends
+  // outside the saddles and enter both glands along their local Z axis.
+  const lead = group('LAMP_LEAD', g)
   wire(
-    g,
+    lead,
     black,
     4,
     [
-      [564, 1030, -500],
-      [585, 1031, -530],
-      [640, 1054, -532],
-      [665, 1120, -513],
-      [666, 1300, -507],
-      [666, 1520, -507],
-      [666, 1650, -510],
+      [564, 1030, -495],
+      [564, 1030, -510],
+      [568, 1032, -523],
+      [585, 1035, -535],
+      [624, 1045, -538],
+      [654, 1063, -525],
+      [666, 1085, -507],
+      [666, 1104, -507],
+      [666, 1136, -507],
+      [666, 1340, -507],
+      [666, 1550, -507],
+      [666, 1635, -507],
+      [666, 1668, -507],
+      [666, 1685, -504],
+      [666, 1693, -496],
       [666, 1693, -487],
     ],
-    56,
+    120,
   )
-  ring(g, black, 564, 1030, -500, 4, 10, 12, 'z')
-  ring(g, black, 666, 1693, -490, 4, 9, 7, 'z')
-  for (const y of [1120, 1340, 1550]) {
-    box(g, alu, 666, y, -501, 30, 12, 21, 2)
-    box(g, steel, 666, y, -515, 25, 10, 9, 2)
-  }
+  ring(lead, black, 564, 1030, -500, 4.1, 10, 12, 'z')
+  ring(lead, black, 666, 1693, -490, 4.1, 9, 7, 'z')
+  batch(lead)
+  const clip = group('CABLE_SADDLE')
+  box(clip, alu, 0, 0, 13, 38, 14, 6, 1)
+  ring(clip, steel, 0, 0, 0, 4.6, 7.5, 12)
+  box(clip, steel, 0, 0, 8, 10, 12, 5, 0.8)
+  for (const a of signs) bolt(clip, 13 * a, 0, 10, 'z', -1, 3)
+  batch(clip)
+  for (const y of [1120, 1340, 1550]) instance(g, clip, 666, y, -507)
   box(pivot, alu, 0, 5, 0, 1164, 40, 120, 4)
   for (const s of signs) box(pivot, steel, 0, -17, 55 * s, 1164, 15, 9, 2)
   const lens = material('Opal diffuser', 0xfff9df, 0.46, 0)
@@ -337,58 +377,118 @@ function light() {
   batch(g)
 }
 
+function rearPanel(g) {
+  // Two power bays flank the expansion brackets and the network ports.
+  const rear = group('REAR_IO', g, 0, 43, -316.5)
+  box(rear, black, 0, 0, 9.25, 432, 78, 18.5, 1)
+  const supply = group('POWER_BAY')
+  const mask = rect(82, 68)
+  for (let i = -3; i <= 3; i++) mask.holes.push(rect(67, 2.7, 0, 12 + 4.6 * i, true))
+  mask.holes.push(rect(30, 20, 0, -18, true))
+  plate(supply, steel, 0, 0, -1, mask, 2, 'z', 0.32)
+  for (const x of [-9, 0, 9]) box(supply, nut, x, x === 0 ? -14 : -21, -0.65, 2.5, 5, 1.4, 0.2)
+  box(supply, cyan, -25, -18, -1.4, 12, 17, 2, 0.8)
+  cyl(supply, green, 25, -18, -1.7, 2.5, 1.6, 'z')
+  batch(supply)
+  for (const a of signs) instance(rear, supply, a * 169, 0, 0)
+  for (const x of [-62, 62])
+    for (const y of [4, 23]) {
+      const slot = rect(117, 16)
+      for (let i = -5; i <= 5; i++) slot.holes.push(rect(4, 9, 7 * i, 0, true))
+      plate(rear, alu, x, y, -1, slot, 2, 'z', 0.35)
+      for (const s of signs) cyl(rear, nut, x + 51 * s, y, -2.15, 2, 0.55, 'z', 6)
+    }
+  const port = group('NETWORK_PORT')
+  const jack = rect(23, 18)
+  jack.holes.push(rect(16, 10, 0, 0, true))
+  plate(port, steel, 0, 0, -1.4, jack, 2.8, 'z', 0.25)
+  for (const s of signs) box(port, s === 1 ? green : amber, s * 8, 6.9, -2.8, 3, 1.5, 0.6)
+  for (let i = 0; i < 8; i++) box(port, brass, i * 1.7 - 5.95, 3.4, -0.5, 0.7, 3, 1)
+  batch(port)
+  for (const x of [-98, -70, -42, -14, 14, 42, 70, 98]) instance(rear, port, x, -19, 0)
+  batch(rear)
+}
 function server() {
   const g = group('CASE')
   const { width: w, height: h, depth: d } = chassis
   box(g, steel, 0, 2, 0, w, 4, d, 1)
   for (const a of signs) {
     box(g, steel, a * (w / 2 - 2), 43, 0, 4, 80, d, 1)
+    box(g, steel, a * 216, 83.5, 0, 8, 1, d - 2, 0.22)
     for (const z of [-269, 0, 266]) bolt(g, (a * w) / 2, 32, z, 'x', a, 4)
   }
-  box(g, black, 0, 42, 286, 432, 78, 54, 1)
+  box(g, black, 0, 42.5, 285, 432, 77, 52, 1)
   const disk = group('DRIVE')
   box(disk, dark, 0, 0, 0, 101, 34, 5, 1)
-  box(disk, alu, -5, 0, 3, 82, 27, 4, 2)
-  for (let i = -6; i <= 6; i++) box(disk, black, -6 + i * 5, 0, 5, 3, 18, 1)
+  const driveFront = rect(82, 27)
+  for (let i = -6; i <= 6; i++) driveFront.holes.push(rect(3, 18, i * 5, 0, true))
+  plate(disk, alu, -5, 0, 3.75, driveFront, 2.5, 'z', 0.4)
   box(disk, amber, 42, 0, 4, 8, 21, 3, 1)
+  for (const y of [-5, 0, 5]) box(disk, dark, 42, y, 5.48, 5, 0.9, 0.4, 0.2)
+  for (const y of [-6, 6]) cyl(disk, y < 0 ? green : cyan, 33, y, 3.75, 1.9, 2.8, 'z', 14)
   batch(disk)
   for (const x of [-159, -53, 53, 159]) for (const y of [23, 61]) instance(g, disk, x, y, 313.5)
   const board = material('PCB', 0x205c51)
   for (const x of [-186, 186]) for (const z of [-246, 125]) cyl(g, brass, x, 7.5, z, 5, 7, 'y', 6)
-  box(g, board, 0, 13, -65, 420, 4, 465, 1)
-  for (const x of [-98, 98]) {
-    box(g, alu, x, 26, -61, 92, 22, 110, 1)
-    for (let i = -11; i <= 11; i++) box(g, nut, x + i * 4, 55, -61, 1.3, 40, 110)
-    for (const s of signs)
-      for (let i = 0; i < 5; i++) {
-        box(g, black, x + s * (56 + i * 8), 19, -61, 6, 9, 137)
-        box(g, board, x + s * (56 + i * 8), 43, -61, 2, 40, 128)
-      }
-  }
-  for (const side of signs) {
-    box(g, alu, side * 107, 47.5, -230, 211, 65, 99, 2)
-    for (const y of [22, 73]) for (const x of [20, 194]) bolt(g, x * side, y, -279.5, 'z', -1, 3)
-    for (const x of [19, 185]) box(g, black, x * side, 25, -148, 26, 20, 12, 1)
-    for (let i = 0; i < 7; i++) {
-      const x = side * (18 + i * 28)
-      cyl(g, steel, x, 23, 74, 7, 16)
-      cyl(g, black, x, 31, 74, 6, 1)
+  box(g, board, 0, 13, -68.5, 420, 4, 458, 1)
+  const cpu = group('CPU_BANK')
+  box(cpu, alu, 0, 26, -61, 92, 22, 110, 1)
+  for (const a of signs)
+    for (const z of [-124, 2]) {
+      box(cpu, steel, a * 36, 24, z, 16, 18, 16, 1)
+      bolt(cpu, a * 36, 33, z, 'y', 1, 4)
     }
-    for (const x of [65, 154]) box(g, dark, x * side, 21, 117, 64, 12, 44, 2)
-    for (let i = 0; i < 7; i++) box(g, black, (24 + 28 * i) * side, 17, 155, 17, 4, 14, 1)
+  for (let i = -11; i <= 11; i++) box(cpu, nut, i * 4, 55, -61, 1.3, 40, 110)
+  for (const s of signs)
+    for (let i = 0; i < 5; i++) {
+      box(cpu, black, s * (56 + i * 8), 19, -61, 6, 9, 137)
+      box(cpu, board, s * (56 + i * 8), 43, -61, 2, 40, 128)
+    }
+
+  batch(cpu)
+  for (const x of [-98, 98]) instance(g, cpu, x, 0, 0)
+  const bank = group('REAR_BANK')
+  box(bank, alu, 107, 47.5, -230, 205, 65, 99, 2)
+  for (const y of [22, 73]) for (const x of [20, 194]) bolt(bank, x, y, -279.5, 'z', -1, 3)
+  for (const x of [19, 185]) box(bank, black, x, 25, -148, 26, 20, 12, 1)
+  for (let i = 0; i < 7; i++) {
+    const x = 18 + i * 28
+    cyl(bank, steel, x, 23, 74, 7, 16)
+    cyl(bank, black, x, 31, 74, 6, 1)
   }
+  for (const x of [65, 154]) box(bank, dark, x, 21, 117, 64, 12, 44, 2)
+  for (let i = 0; i < 7; i++) box(bank, black, 24 + 28 * i, 17, 152, 17, 4, 14, 1)
+  batch(bank)
+  instance(g, bank, 0, 0, 0)
+  instance(g, bank, 0, 0, 0).scale.x = -1
   for (const x of [-192, -29, 29, 192]) for (const z of [-121, 2]) bolt(g, x, 15, z, 'y', 1, 3)
 
-  box(g, black, 0, 43, -308, 432, 78, 20, 1)
-  for (const x of [-158, -53, 53, 158]) {
-    box(g, steel, x, 45, -318, 95, 47, 4, 1)
-    for (let i = 0; i < 7; i++) box(g, black, x, 28 + i * 5.5, -320.2, 86, 3, 0.6)
-  }
+  rearPanel(g)
   const fan = group('FAN')
-  box(fan, black, 0, 0, 0, 64, 70, 65, 3)
-  for (const a of signs) ring(fan, alu, 0, 0, a * 33, 27, 31, 1, 'z')
+  // Keep the bore open, with a rotor, hub and guards on the two faces.
+  const frame = hole(rect(64, 70), 0, 0, 27.6)
+  plate(fan, black, 0, 0, 0, frame, 65, 'z', 0.6)
+  cyl(fan, dark, 0, 0, 0, 11, 66.8, 'z')
+  for (let i = 0; i < 7; i++) {
+    const blade = polygon([
+      [8, -4],
+      [18, -6],
+      [24, -9],
+      [26, -4],
+      [25, 3],
+      [20, 5],
+      [14, 6],
+      [8, 4],
+    ])
+    plate(fan, black, 0, 0, 0, blade, 7, 'z', 0.3).rotation.z = (i * 2 * Math.PI) / 7
+  }
   for (const s of signs) {
-    for (let i = 0; i < 4; i++) box(fan, steel, 0, 0, 33.7 * s, 56, 2, 1).rotation.z = (i * Math.PI) / 4
+    ring(fan, alu, 0, 0, s * 33, 27, 31, 1, 'z')
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4
+      for (const d of signs)
+        box(fan, steel, d * 18 * Math.cos(a), d * 18 * Math.sin(a), 33.7 * s, 20, 2, 1).rotation.z = a
+    }
     cyl(fan, dark, 0, 0, 34 * s, 9, 1.6, 'z')
   }
   box(fan, cyan, 0, 35, 0, 38, 5, 20, 1)
@@ -396,11 +496,27 @@ function server() {
   box(g, steel, 0, 6.5, 201, 420, 5, 68, 1)
   for (let i = 0; i < 6; i++) instance(g, fan, -175 + 70 * i, 44, 201)
   const lid = group('COVER', g)
-  box(lid, alu, 0, h - 2, 0, w, 4, d)
-  box(lid, black, 0, h + 0.5, 160, 110, 1, 48, 0.5)
-  box(lid, steel, 0, h + 1, 160, 98, 1, 36, 0.5)
-  box(lid, dark, 0, h + 1.6, 173, 78, 0.4, 8)
-  for (const x of [-198, 198]) for (const z of [-220, 226]) box(lid, steel, x, h, z, 14, 0.4, 68, 0.2)
+  // A hinged release seated in a real cut-out. No fittings under the
+  // travelling lid in the fan and heat sink envelopes.
+  const cover = rect(w, d)
+  cover.holes.push(rect(109, 47, 0, -160, true))
+  plate(lid, alu, 0, h - 2, 0, cover, 4, 'y')
+  box(lid, black, 0, h - 2, 160, 109, 4, 47, 0.6)
+  box(lid, dark, 0, h + 0.25, 160, 114, 0.5, 52, 0.25)
+  box(lid, black, 0, h + 0.55, 160, 101, 0.3, 41, 0.12)
+  const handle = group('LATCH', lid, 0, h + 1.7, 144)
+  box(handle, steel, 0, 0, 12.5, 94, 2, 25, 0.8)
+  box(handle, alu, 0, 0.15, 24, 94, 2.3, 4, 1)
+  for (const a of signs) {
+    box(lid, alu, 49 * a, h + 1.45, 144, 4, 2.6, 6, 0.6)
+    cyl(lid, nut, a * 48, h + 1.7, 144, 1.35, 6.4, 'x')
+    box(handle, black, a * 41, 1, 12, 3, 0.45, 15, 0.2)
+    for (const z of [-220, 226]) {
+      box(lid, steel, a * 198, h, z, 14, 0.4, 68, 0.2)
+      for (const dz of [-25, 25]) cyl(lid, nut, a * 198, h + 0.25, z + dz, 3, 0.6, 'y', 16)
+    }
+  }
+  batch(handle)
   batch(lid)
   return batch(g)
 }

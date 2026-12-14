@@ -135,6 +135,12 @@ async function start() {
   const underCart = shadeFloor(mm(cartX), 0, 1.72, 1.02, 0.55)
   const beam = find('BEAM'),
     spot = new SpotLight(0xfff4d9, 0, 1.6, 1.03, 0.65)
+  // Aim in beam coordinates so tilting the housing also moves its shadow.
+  spot.castShadow = true
+  spot.shadow.mapSize.set(1024, 1024)
+  spot.shadow.camera.near = 0.04
+  spot.shadow.normalBias = 0.0008
+  spot.shadow.bias = -0.0001
   spot.position.y = -0.026
   spot.target.position.y = -1
   beam.add(spot, spot.target)
@@ -412,7 +418,9 @@ async function start() {
     if (view === 1 && server) {
       const m = motion()
       server.position.copy(point(chassis.x, chassis.base, chassis.z + shift))
-      server.getObjectByName('COVER')!.position.set(0, mm(m.lift), -mm(m.slide))
+      const lid = server.getObjectByName('COVER')!
+      lid.position.set(0, mm(m.lift), -mm(m.slide))
+      lid.getObjectByName('LATCH')!.rotation.x = m.latch
       pressed('shift', shift)
       value('shift', shift)
       el('shiftVal').textContent = shift + ' mm'
@@ -426,7 +434,11 @@ async function start() {
         ? '盖板碰到下排料盒。将前移量调至 ' + (shift - m.gap + 1) + ' mm 或以上，再试拆盖。'
         : m.lift === chassis.lift
           ? '上盖已避开料盒，抬起到位。'
-          : '调整机箱位置会先合盖。点击拆盖，观察盖板后缘。'
+          : progress > 0
+            ? goal === 0
+              ? '上盖回落，向前推回后扣手闭合。'
+              : '扣手翻起，上盖沿侧边支承后移，再向上抬起。'
+            : '调整机箱位置会先合盖。点击拆盖，观察盖板后缘。'
     }
     if (view === 2 && cart) {
       const m = park()
@@ -443,6 +455,7 @@ async function start() {
           ? '立柱限制了抽屉行程。退开推车，抽屉会继续伸出。'
           : '沿垂直于台沿的方向移动推车，查看拉手和立柱间的余量。'
     }
+    spot.visible = on
     renderer.shadowMap.needsUpdate = true
     draw()
   }

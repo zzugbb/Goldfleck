@@ -28,6 +28,7 @@ export function coverMotion(shift: number, requested: number) {
   return {
     slide,
     lift,
+    latch: -rad(62) * Math.min(1, slide / 12),
     gap,
     limit,
     blocked: gap <= 0 && lift === limit,

@@ -152,3 +152,81 @@ test('检修工作台 · 灯轴落在端座中心，俯仰 71 档均高于挂板
   beam.rotation.x = 0
   beam.updateMatrixWorld(true)
 })
+
+test('检修工作台 · 电源标记与翘板同面，灯线从三道线夹的通孔穿过', () => {
+  const rocker = find('ROCKER')
+  const ink = rocker.children.find((n) => n.material.name === 'Ivory')
+  const local = ink.geometry.attributes.position
+  for (let i = 0; i < local.count; i++) near(mm(local.getZ(i)), 5.12, 0.14)
+  const cable = find('LAMP_LEAD')
+  for (const clip of find('LIGHT').children.filter((n) => n.name.startsWith('CABLE_SADDLE'))) {
+    const y = mm(clip.position.y)
+    for (const dy of [-5, 0, 5]) {
+      const start = [666, y + dy, -530]
+      const outside = ray(clip, start, [0, 0, 1])
+      near(mm(outside.point.z), -514.5, 0.04)
+      const cableEdge = ray(cable, start, [0, 0, 1])
+      near(mm(cableEdge.point.z), -511, 0.22)
+      // Check the bore from the cable axis outwards.
+      const inner = ray(clip, [666, y + dy, -507], [0, 0, -1])
+      near(mm(inner.point.z), -511.6, 0.04)
+    }
+  }
+  assert.equal(find('LIGHT').children.filter((n) => n.name.startsWith('CABLE_SADDLE')).length, 3)
+})
+test('检修工作台 · 中轨两侧长孔贯穿，端部铆头避开内轨螺钉', () => {
+  for (const [i, y] of cabinet.centres.entries()) {
+    const runner = find('RUNNER_' + i)
+    for (const dir of [-1, 1]) {
+      const x = cabinet.x + dir * 213.45
+      for (const z of [-19, 109, 261, 389]) {
+        assert.equal(ray(runner, [x, y, z], [dir, 0, 0], 4), undefined)
+        assert.ok(ray(runner, [x, y + 7, z], [dir, 0, 0], 4))
+      }
+      for (const z of [-56, 426])
+        near(Math.abs(mm(ray(runner, [x, y, z], [dir, 0, 0], 4).point.x) - cabinet.x), 213.5)
+    }
+  }
+})
+test('检修工作台 · 上盖沿两侧支承后移，扣手绕本地轴抬起且随合盖归位', () => {
+  const lid = server.getObjectByName('COVER')
+  const latch = lid.getObjectByName('LATCH')
+  const steelBody = server.getObjectByName('CASE').children.find((n) => n.material?.name === 'Stainless')
+  for (const x of [-215, 215])
+    for (const z of [-293, 0, 288]) {
+      const seat = mm(ray(steelBody, [x, 110, z], [0, -1, 0]).point.y)
+      near(seat, mm(box(lid).min.y))
+    }
+  for (const k of [0, 1, 5, 11, 12, 22, 171, 282, 22, 12, 6, 0]) {
+    const m = coverMotion(60, k)
+    lid.position.set(0, m.lift / 1000, -m.slide / 1000)
+    latch.rotation.x = m.latch
+    server.updateMatrixWorld(true)
+    near(mm(latch.getWorldPosition(new Vector3()).z), 144 - m.slide)
+    near(m.latch, -rad(62) * Math.min(1, k / 12))
+    const extents = box(latch)
+    assert.ok(mm(extents.min.y) >= 88.69 + m.lift)
+    if (k >= 12) assert.ok(mm(extents.max.y) > 110 + m.lift)
+  }
+})
+test('检修工作台 · 风扇护圈与主板分离，硬盘托架开槽和背板接口可辨', () => {
+  const body = server.getObjectByName('CASE')
+  const board = body.children.find((n) => n.material?.name === 'PCB')
+  const fans = body.children.filter((n) => n.name.startsWith('FAN'))
+  assert.equal(fans.length, 6)
+  for (const fan of fans) assert.ok(mm(box(fan).min.z - box(board).max.z) > 5)
+  const drives = body.children.filter((n) => n.name.startsWith('DRIVE'))
+  assert.equal(drives.length, 8)
+  for (const drive of drives) {
+    const x = mm(drive.position.x) - 5,
+      y = mm(drive.position.y)
+    for (let i = -6; i <= 6; i++) {
+      const hit = ray(drive, [x + 5 * i, y, 340], [0, 0, -1])
+      near(mm(hit.point.z), 316)
+    }
+    near(mm(ray(drive, [x + 2.5, y, 340], [0, 0, -1]).point.z), 318.5)
+  }
+  const rear = server.getObjectByName('REAR_IO')
+  assert.equal(rear.children.filter((n) => n.name.startsWith('POWER_BAY')).length, 2)
+  assert.equal(rear.children.filter((n) => n.name.startsWith('NETWORK_PORT')).length, 8)
+})
