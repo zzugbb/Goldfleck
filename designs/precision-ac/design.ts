@@ -1,0 +1,37 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '机房精密空调',
+  englishTitle: 'Precision Air Handler',
+  category: 'topology-digital-twins',
+  topologyScene: 'room-cooling',
+  scene: '机房冷冻水空调的风路与前维护空间核对',
+  caption: '打开回风门，沿导轨抽出 V 形滤芯。切开机身看盘管与送风路径，俯视核对门前通道余量。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['百叶回风门', '冷冻水盘管', '检修剖面'],
+  interactionPatterns: ['part-locate', 'section-view', 'clearance'],
+  keywords: [
+    '精密空调',
+    'CRAH',
+    '风冷机房',
+    '冷冻水',
+    '上送风',
+    '下回风',
+    '冷凝水',
+    '过滤器',
+    '滤网',
+    '盘管',
+    'EC 风机',
+    'QF-25',
+    'GLB',
+    'Mirage',
+  ],
+  modelAsset: {
+    anchor: '#assets',
+    contents: '整机与抽拉动画、过滤组件、冷冻水盘管、离心风机、接水盘、水路组件和送风软接',
+  },
+  related: [
+    { id: 'hybrid-room', reason: '查看风液机房的空调机位与风管走向' },
+    { id: 'water-seal', reason: '沿冷凝水出口查看存水弯与排水路径' },
+  ],
+} satisfies DesignMeta

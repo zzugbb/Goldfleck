@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>机房精密空调 · 碎金</title>
+    <meta
+      name="description"
+      content="查看机房精密空调的送回风路径，抽拉滤芯核对门前余量，下载整机及独立部件。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        >
+        <h1>机房精密空调</h1>
+        <span lang="en">Precision Air Handler</span>
+        <a href="#assets">下载模型 <b>↓</b></a>
+      </header>
+      <div class="work">
+        <section id="scene" aria-label="空调三维预览">
+          <nav aria-label="取景">
+            <button data-view>整机</button><button data-view>风路</button><button data-view>净空</button>
+          </nav>
+          <button id="cut" aria-pressed="false">侧剖</button>
+
+          <div id="caption" hidden></div>
+          <button id="reverse" hidden>翻面</button>
+          <div class="tools">
+            <button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset" aria-label="整体归位">↺</button>
+          </div>
+          <button id="back" hidden>← 返回整机</button>
+          <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
+          <div id="status" role="status">
+            <span>正在载入空调…</span><button id="retry" hidden>重试</button>
+          </div>
+        </section>
+        <aside aria-busy="true">
+          <div class="wait">正在准备检修视图。<a href="#assets">直接下载模型 ↓</a></div>
+          <div id="unit">
+            <section id="service">
+              <div class="head">滤芯行程<small id="state"></small></div>
+              <div class="meter">
+                <output id="reading" for="motion">230</output> mm <small id="turn"></small>
+              </div>
+              <input type="range" id="motion" min="0" max="320" value="320" aria-label="开门与滤芯行程" />
+              <div class="stops">
+                <button data-stop="0">合门</button><button data-stop="90">开门</button
+                ><button data-stop="320">抽出</button>
+              </div>
+            </section>
+            <section id="circuit" hidden>
+              <div class="head">上送风<small>冷冻水型</small></div>
+              <ol>
+                <li>前下部回风</li>
+                <li>过滤与换热</li>
+                <li>后腔上行</li>
+                <li>离心送风</li>
+              </ol>
+            </section>
+            <section id="space" hidden>
+              <div class="head">门前通道<small id="gap"></small></div>
+              <input
+                type="range"
+                id="aisle"
+                min="500"
+                max="1500"
+                step="10"
+                value="1000"
+                aria-label="门前通道宽度"
+              />
+              <div class="numbers"><span id="reach"></span><strong id="free"></strong></div>
+            </section>
+            <button id="spin" aria-pressed="false" hidden>慢转叶轮</button>
+            <div class="head">构件特写<small>可独立翻看</small></div>
+            <div class="parts">
+              <button data-part><b>01</b>过滤组件</button><button data-part><b>02</b>冷冻水盘管</button
+              ><button data-part><b>03</b>离心风机</button><button data-part><b>04</b>接水盘</button
+              ><button data-part><b>05</b>水路组件</button><button data-part><b>06</b>送风软接</button>
+            </div>
+            <p id="guide"></p>
+          </div>
+        </aside>
+      </div>
+      <section id="assets">
+        <h2>GLB 模型</h2>
+        <a href="./precision-ac.glb" download="precision-ac.glb">整机与动画</a
+        ><a href="./filter.glb" download="filter.glb">过滤组件</a
+        ><a href="./coil.glb" download="coil.glb">冷冻水盘管</a
+        ><a href="./ec-fan.glb" download="ec-fan.glb">离心风机</a
+        ><a href="./drain-pan.glb" download="drain-pan.glb">接水盘</a
+        ><a href="./water-set.glb" download="water-set.glb">水路组件</a
+        ><a href="./duct-cuff.glb" download="duct-cuff.glb">送风软接</a>
+      </section>
+      <p class="note">
+        机身 1080 × 850 × 1840 mm（宽 × 深 × 高），另含 160 mm
+        软接。仪表、气流和通道为示意，净空仅计模型占用。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
