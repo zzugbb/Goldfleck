@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | [precision-ac.glb](precision-ac.glb) | 1080 × 850 × 2000 | 0, 0, 0 | PrecisionAC，初始闭合。Door、Hinges、Control、Shell、RightCover、Chassis、Partitions、Fascia 可单独定位 |
 | [filter.glb](filter.glb) | 740 × 300 × 600 | −95, 450, 64 | Filter，FilterLid 为可隐藏顶盖，四道 V 形折叠滤材、框架、密封条、拉手、底部滑条 |
-| [coil.glb](coil.glb) | 790.2 × 157.6 × 606 | 0, 0, 0 | Coil，双排铜管及端部回弯，FinPack 包含 98 片穿孔翅片 |
+| [coil.glb](coil.glb) | 790.2 × 157.7 × 606 | 0, 0, 0 | Coil，双排铜管及端部回弯，FinPack 包含 98 片穿孔翅片 |
 | [ec-fan.glb](ec-fan.glb) | 604 × 604 × 383.5 | −75, 1290, −62 | Fan，基准在底板中心。Impeller 为九叶叶轮，Spider 为固定支架与驱动 |
 | [drain-pan.glb](drain-pan.glb) | 860 × 339 × 66 | 0, 0, 0 | Tray，承托、折边、向右降低 12 mm 的盘底和出水短管，低端与出水孔下沿齐平 |
 | [water-set.glb](water-set.glb) | 212 × 267 × 714 | 0, 0, 0 | Water，Supply、Return、阀柄、活接、管夹和独立排水接管 |

@@ -109,6 +109,19 @@ test('独立文件保留整机对应网格、变换、实例和材质', async ()
     }
   }
 })
+test('下载表的宽深高和装配点与整机及六件拆件一致', () => {
+  const lines = readFileSync(new URL('./README.md', import.meta.url), 'utf8').split('\n')
+  for (const [node, file] of [[root.name, 'precision-ac'], ...parts]) {
+    const row = lines.find((line) => line.includes('](' + file + '.glb)'))
+    assert.ok(row, file)
+    const [, , dimensions, origin] = row.split('|')
+    const part = get(node)
+    // Round the full span once. Rounding each extreme first can lose a tenth of a millimetre.
+    const { x, y, z } = box(part).getSize(new Vector3())
+    assert.deepEqual(dimensions.split('×').map(Number), [x, z, y].map(mm), file)
+    assert.deepEqual(origin.replaceAll('−', '-').split(',').map(Number), part.position.toArray().map(mm), file)
+  }
+})
 test('机身与送风软接同轴，底座四角接地且螺栓不低于脚垫', () => {
   assert.deepEqual(
     bounds(root).map((n) => n || 0),
