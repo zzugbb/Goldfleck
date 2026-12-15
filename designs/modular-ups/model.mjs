@@ -194,23 +194,43 @@ function finish(p) {
   return p
 }
 
-function bored(p, m, x, y, z, w, h, d, holes) {
+// Panel bores and rectangular openings use local XY offsets. Z starts at the rear skin.
+function bored(p, m, x, y, z, w, h, d, holes, corner = 0) {
   const shape = new Shape()
-  shape
-    .moveTo(-w / 2, -h / 2)
-    .lineTo(w / 2, -h / 2)
-    .lineTo(w / 2, h / 2)
-    .lineTo(-w / 2, h / 2)
-    .closePath()
-  for (const [u, v, r] of holes) {
+  const a = w / 2,
+    b = h / 2
+  if (corner) {
+    const r = corner
+    shape
+      .moveTo(-a + r, -b)
+      .lineTo(a - r, -b)
+      .quadraticCurveTo(a, -b, a, -b + r)
+      .lineTo(a, b - r)
+      .quadraticCurveTo(a, b, a - r, b)
+      .lineTo(-a + r, b)
+      .quadraticCurveTo(-a, b, -a, b - r)
+      .lineTo(-a, -b + r)
+      .quadraticCurveTo(-a, -b, -a + r, -b)
+  } else shape.moveTo(-a, -b).lineTo(a, -b).lineTo(a, b).lineTo(-a, b)
+  shape.closePath()
+  for (const [u, v, r, height] of holes) {
     const hole = new Path()
-    for (let i = 0; i < 20; i++) {
-      const a = (i * Math.PI) / 10
-      hole[i ? 'lineTo' : 'moveTo'](u + r * Math.cos(a), v + r * Math.sin(a))
+    if (height) {
+      const left = u - r / 2,
+        right = u + r / 2,
+        bottom = v - height / 2,
+        top = v + height / 2
+      hole.moveTo(left, bottom).lineTo(left, top).lineTo(right, top).lineTo(right, bottom)
+    } else {
+      const count = r > 35 ? 64 : 20
+      for (let i = 0; i < count; i++) {
+        const a = (i * 2 * Math.PI) / count
+        hole[i ? 'lineTo' : 'moveTo'](u + r * Math.cos(a), v + r * Math.sin(a))
+      }
     }
     shape.holes.push(hole.closePath())
   }
-  mesh(p, m, new ExtrudeGeometry(shape, { depth: d, bevelEnabled: false }), x, y, z)
+  return mesh(p, m, new ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 5 }), x, y, z)
 }
 const graphite = material('Graphite', 0x27333d, 0.37, 0.42, 18)
 const teal = material('Anodized', 0x217479, 0.34, 0.53)
@@ -254,7 +274,8 @@ function grille(p, m, x, y, z, cols, rows, dx, dy, r, d) {
 // Fan flange at Z=408. The rotor is behind the wire cage and clear of the motor stays.
 function buildFan() {
   const f = group(null, 'Fan')
-  bored(f, black, 0, 0, 0, 104, 104, 32, [[0, 0, 47]])
+  bored(f, black, 0, 0, 3, 101, 101, 26, [[0, 0, 47]], 6)
+  for (const z of [0, 29]) bored(f, graphite, 0, 0, z, 104, 104, 3, [[0, 0, 47]], 6)
   for (let j = 0; j < 4; j++) {
     const a = Math.PI / 4 + (j * Math.PI) / 2
     box(f, graphite, 32 * Math.cos(a), 32 * Math.sin(a), 3, 36, 7, 5, 1).rotation.z = a
@@ -262,11 +283,11 @@ function buildFan() {
       v = Math.sign(Math.sin(a)) * 44
     pin(f, rim, u, v, 35, 5, 6)
     screw(f, u, v, 38)
-    box(f, blade, 32 * Math.cos(a), 32 * Math.sin(a), 36, 58, 2.6, 2, 0.8).rotation.z = a
+    box(f, blade, 35.5 * Math.cos(a), 35.5 * Math.sin(a), 36, 52, 2.6, 2.4, 0.8).rotation.z = a
   }
   pin(f, rim, 0, 0, 16, 18, 31, 'z', 40)
   pin(f, graphite, 0, 0, 0, 15, 1, 'z', 32)
-  tag(f, 'DC', 0, 0, -0.65, 22, 'paper').rotation.y = Math.PI
+  tag(f, 'DC FAN', 0, 0, -0.65, 24, 'paper').rotation.y = Math.PI
   pin(f, black, 0, 0, 31.5, 16, 2, 'z', 32)
   ring(f, blade, 0, 0, 32.6, 13, 0.75)
   pin(f, skin, 0, 0, 33, 8, 1.4)
@@ -298,7 +319,15 @@ const cell = group(null, 'Power')
 // The cassette sits on two rails. The front flange projects beyond the runners.
 box(cell, steel, 0, 3, 36, 442, 6, 732, 1.5)
 box(cell, steel, 0, 124, 36, 442, 4, 732, 1.5)
-box(cell, graphite, 0, 64, 30, 428, 116, 700, 2)
+// Three straight channels pass over the electronics enclosure, between heat sink fins.
+const ventY = 102
+const vents = fans.map((x) => [x, ventY - 64, 96, 26])
+bored(cell, graphite, 0, 64, -320, 428, 116, 700, vents)
+for (const x of fans) {
+  for (let j = -5; j <= 5; j++) {
+    box(cell, blade, x + j * 8, 99, 30, 1.5, 20, 700).name = 'BatchFin'
+  }
+}
 for (const s of both) {
   box(cell, steel, s * 218, 64, 36, 6, 116, 732, 1)
   for (const y of [33, 97]) box(cell, skin, s * 221.6, y, 37, 1.2, 7, 532, 0.5)
@@ -355,8 +384,8 @@ for (const [j, m] of [led, black, red].entries()) {
 tag(cell, 'PM / 3U', -224, 64, 408.3, 72, 'paper').rotation.z = Math.PI / 2
 tag(cell, 'POWER UNIT', 0.5, 126.15, 320, 111, 'paper').rotation.x = -Math.PI / 2
 // A recessed exhaust and separate power and signal banks on the blind side.
-box(cell, skin, 0, 64, -325, 430, 116, 10, 1)
-grille(cell, rim, 0, 102, -332, 38, 3, 10, 9, 4.1, 2)
+bored(cell, skin, 0, 64, -330, 430, 116, 10, vents, 2)
+for (const x of fans) grille(cell, rim, x, ventY, -332, 10, 3, 10, 9, 4.1, 2)
 for (const s of both) {
   for (const y of [16, 111]) screw(cell, 206 * s, y, -330, 'z', -1)
   pin(cell, rim, s * 200, 56, -334, 12, 8)
@@ -386,7 +415,21 @@ for (const s of both) {
   // Folded rails fasten to the front and rear uprights, with a low-friction bearing strip.
   box(tray, steel, s * 216, -5, 36, 40, 6, 732, 1)
   box(tray, rim, s * 208, -1, 33, 20, 2, 722, 0.5)
-  box(tray, steel, s * 232, 27, 36, 8, 58, 732, 1)
+  box(tray, steel, s * 232, 27, 31, 8, 58, 722, 1)
+  // Both captive screws seat in the return flange on the fixed runner.
+  bored(
+    tray,
+    steel,
+    234 * s,
+    56,
+    392,
+    20,
+    116,
+    10,
+    [22, 106].map((y) => [-3 * s, y - 56, 3.8]),
+    1.5,
+  )
+  for (const y of [22, 106]) sleeve(tray, rim, 231 * s, y, 397, 10, 3.7, 2.6, 'z')
   for (const z of [-295, 367]) {
     box(tray, steel, s * 240, 27, z, 8, 58, 50, 1)
     for (const y of [12, 42]) screw(tray, s * 228, y, z, 'x', -s)
@@ -396,12 +439,31 @@ for (const s of both) {
   box(tray, skin, s * 226, 49, -402, 20, 114, 12, 2)
   sleeve(tray, skin, s * 200, 56, -402, 12, 13, 7, 'z')
 }
-box(tray, rim, 0, 53, -416, 488, 122, 16, 2)
+// Rear plenum, separate from the closed electrical couplers below it.
+bored(
+  tray,
+  rim,
+  0,
+  53,
+  -424,
+  488,
+  122,
+  16,
+  fans.map((x) => [x, 47, 96, 22]),
+  2,
+)
 for (const s of both) {
+  for (const y of [4, 93]) bolt(tray, s * 170, y, -424, 'z', -1)
   sleeve(tray, black, s * 200, 56, -377, 38, 12, 7, 'z')
   sleeve(tray, silver, s * 200, 56, -378, 36, 7, 6.4, 'z')
 }
 for (const [j, x] of plugs.entries()) {
+  box(tray, skin, x, 49, -429, 78, 64, 10, 2).name = 'BatchReceptacle'
+  box(tray, j === 3 ? teal : black, x, 49, -441, 62, 46, 14, 2).name = 'BatchPlug'
+  box(tray, rim, x, 49, -449, 58, 42, 2, 0.8).name = 'BatchCouplingFace'
+  for (const t of both) screw(tray, x + 34 * t, 77, -434, 'z', -1)
+  // Polarizing key on the covered connection to the fixed rear bus.
+  box(tray, rim, x, 75, -441, 18, 6, 14, 1).name = 'BatchKey'
   box(tray, skin, x, 49, -394, 84, 76, 28, 2)
   if (j === 3) {
     bored(
@@ -431,7 +493,7 @@ for (const [j, x] of plugs.entries()) {
     for (const dx of pins) sleeve(tray, copper, x + dx, 49, -367, 26, 8.3, 5.9, 'z')
   }
   for (const s of both) bolt(tray, x + 30 * s, 80, -380)
-  tag(tray, ['AC IN', 'AC OUT', 'BAT', 'CTRL'][j], x, 107, -407.8, 63, 'paper')
+  tag(tray, ['AC IN', 'AC OUT', 'BAT', 'CTRL'][j], x, 1, -407.8, 44, 'paper')
 }
 finish(tray)
 for (let i = 0; i < levels; i++) {
@@ -463,7 +525,19 @@ for (const s of both) {
     pin(frame, silver, x, 23, z, 19, 6, 'y', 6)
     bolt(frame, x, 43, z - t * 58, 'y', -1)
   }
-  box(sides, graphite, s * 391, 1107, -20, 16, 1932, 1068, 2)
+  const grips = [340, 1820]
+  bored(
+    sides,
+    graphite,
+    s * 383,
+    1107,
+    -20,
+    1068,
+    1932,
+    16,
+    grips.map((y) => [-s * 2, y - 1107, 174, 26]),
+    2,
+  ).rotation.y = (s * Math.PI) / 2
   for (const z of [-521, 475]) box(frame, rim, s * 359, 1107, z, 48, 1932, 76, 2)
   for (const z of [-438, 365]) {
     const end = z < 0 ? -483 : 437
@@ -473,7 +547,7 @@ for (const s of both) {
     if (z < 0) box(frame, skin, s * 259, 1107, -339, 30, 1932, 124, 2)
     for (const y of [175, 850, 1500, 2021]) {
       box(frame, steel, s * 328.5, y, z, 109, 46, 44, 2)
-      for (const u of [295, 329]) bolt(frame, u * s, y, z + 22)
+      for (const u of [295, 325]) bolt(frame, u * s, y, z + 22)
     }
   }
   box(frame, graphite, s * 304.5, 1107, 459, 61, 1932, 88, 3)
@@ -492,20 +566,23 @@ for (const s of both) {
     box(sides, skin, s * 399.5, 1094, z, 1, 1770, 18, 0.3)
     for (const y of [185, 591, 1057, 1606, 2024]) box(sides, black, s * 399.5, y, z + 30, 1, 12, 12, 0.45)
   }
-  for (const y of [340, 1820]) {
-    box(sides, rim, s * 399.4, y, -18, 0.8, 36, 193, 0.4)
-    box(sides, blade, s * 399.9, y + 10, -18, 0.2, 3, 167)
+  for (const y of grips) {
+    box(sides, black, s * 382, y, -18, 2, 36, 193, 1)
+    bored(sides, rim, s * 399, y, -18, 193, 36, 1, [[0, 0, 174, 26]], 3).rotation.y = (s * Math.PI) / 2
+    box(sides, blade, s * 397, y + 9, -18, 6, 8, 174, 1)
   }
   box(frame, skin, 0, 84, s * 539 - 19, 780, 72, 8, 2)
   for (const x of [-355, 355]) bolt(frame, x, 84, s * 543 - 19, 'z', s)
   for (const x of [-227, 227]) box(frame, black, x, 84, s * 545 - 19, 107, 43, 4, 2)
 }
 box(frame, rim, 0, 186, 36, 488, 90, 732, 2)
-box(frame, graphite, 0, 187, 410, 481, 88, 16, 2)
+bored(frame, graphite, 0, 187, 402, 481, 88, 16, [[0, 0, 378, 51]], 2)
 for (const s of both) bolt(frame, s * 222, 187, 418)
+for (const y of [175, 187, 199]) box(frame, rim, 0, y, 410, 378, 2, 13).rotation.x = -0.29
 grille(frame, skin, 0, 187, 418, 32, 5, 12, 11, 5, 2)
 box(frame, graphite, 0, 1457, 0, 488, 146, 804, 2)
-box(frame, rim, 0, 1457, 430, 480, 140, 56, 2)
+bored(frame, rim, 0, 1457, 402, 480, 140, 56, [[0, 0, 404, 104]], 2)
+for (let i = -3; i <= 3; i++) box(frame, skin, 0, 1457 + i * 12, 428, 404, 2, 36).rotation.x = -0.22
 grille(frame, blade, 0, 1457, 458, 34, 9, 12, 12, 5, 2)
 for (const x of [-224, 224]) for (const y of [1409, 1505]) bolt(frame, x, y, 458)
 for (const s of both) {
@@ -523,7 +600,18 @@ for (const y of [624, 1590]) {
   for (const s of both) for (const t of both) bolt(rear, s * 220, y + t * 460, -570.5, 'z', -1)
   tag(rear, 'EXHAUST', 0, y + 460, -570.7, 114, 'paper').rotation.y = Math.PI
 }
-box(rear, black, 0, 1107, -500, 605, 1932, 16, 1)
+// Duct exits line up with the module openings, not the four transverse door braces.
+const outlets = []
+for (let i = 0; i < levels; i++) {
+  const y = base(i)
+  for (const x of fans) outlets.push([x, y + 100 - 1107, 96, 22])
+  for (const x of plugs) {
+    // The front half stays on the guide. The receiving half belongs to the rear assembly.
+    box(rear, black, x, y + 49, -464, 72, 60, 28, 2).name = 'BatchCoupler'
+    box(rear, skin, x, y + 49, -485, 80, 70, 14, 1).name = 'BatchBoot'
+  }
+}
+bored(rear, black, 0, 1107, -508, 605, 1932, 16, outlets, 1)
 for (const y of [195, 993, 1751, 2020]) {
   box(rear, skin, 0, y, -530, 600, 36, 44, 1)
 }
@@ -571,10 +659,21 @@ for (let i = 0; i < 2; i++) {
 }
 box(control, teal, 151, 62, 310, 126, 105, 8, 2)
 for (const x of [113, 151, 189]) {
-  box(control, silver, x, 73, 319, 26, 21, 10, 1)
-  box(control, black, x, 73, 325, 21, 16, 2, 1)
-  for (let j = 0; j < 8; j++) box(control, copper, x - 7 + j * 2, 69, 326.3, 1, 5, 0.6)
+  // Recessed jack, latch notch, spring contacts and two indicator windows.
+  bored(control, silver, x, 73, 314, 26, 22, 13, [[0, 0, 23, 19]], 1.5)
+  box(control, black, x, 73, 314.5, 23, 19, 1)
+  box(control, black, x, 66.5, 321, 23, 6, 12)
+  for (const s of both) {
+    box(control, black, x + s * 10, 74, 321, 3, 9, 12)
+    box(control, black, x + s * 7.5, 80.5, 321, 8, 4, 12)
+    box(control, s < 0 && x === 113 ? led : rim, x + s * 8, 80.5, 327.25, 4.5, 2, 0.5, 0.2)
+  }
+  for (let j = 0; j < 8; j++)
+    box(control, copper, x - 7 + j * 2, 70.5, 320, 0.84, 0.55, 10.4).rotation.x = 0.25
 }
+for (const [j, label] of ['NET', 'COM1', 'COM2'].entries())
+  tag(control, label, 113 + j * 38, 96, 314.2, 32, 'paper')
+for (const s of both) for (const y of [19, 105]) screw(control, 151 + s * 54, y, 314)
 tag(control, 'NET / COM', 151, 40, 314.2, 94)
 for (let j = 0; j < 4; j++) {
   const x = -168 + j * 112

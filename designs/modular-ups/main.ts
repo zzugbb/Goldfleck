@@ -299,7 +299,9 @@ async function init(context: WebGL2RenderingContext) {
   }
   function reveal() {
     const rect = stage.getBoundingClientRect()
-    if (rect.top < 0 || rect.bottom > innerHeight) stage.scrollIntoView({ block: 'start' })
+    if (rect.top < -1 || rect.bottom > innerHeight + 1) {
+      stage.scrollIntoView({ block: 'start' })
+    }
   }
   function sync() {
     renderer.shadowMap.needsUpdate = true
@@ -520,6 +522,23 @@ async function init(context: WebGL2RenderingContext) {
         if (Math.abs(crossing.x - 0.365) < 0.272 && crossing.y > 0.201 && crossing.y < 1.597) {
           move(motion.goal > 0 ? 0 : 90)
           return
+        }
+      }
+    }
+    // Pick the whole intake through the spaces between the guard wires and blades.
+    // Stop at the nearest visible surface so a door, handle or rear panel still wins.
+    const selected = cells[motion.wanted]
+    if (part === 0 || (motion.current === motion.wanted && motion.value === max)) {
+      local.copy(ray.ray).applyMatrix4(selected.matrixWorld.clone().invert())
+      if (local.direction.z < 0) {
+        const distance = (0.441 - local.origin.z) / local.direction.z
+        if (distance > 0 && (!hit || distance < hit.distance)) {
+          local.at(distance, crossing)
+          const index = fans.findIndex((x) => Math.hypot(crossing.x * 1000 - x, crossing.y * 1000 - 64) <= 47)
+          if (index >= 0) {
+            fan = index
+            return focus(0, 1)
+          }
         }
       }
     }

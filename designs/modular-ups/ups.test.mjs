@@ -267,3 +267,66 @@ test('右立柱的八块层号牌露在外侧，紧固件避开标签', () => {
     }
   }
 })
+
+test('八层三路风道从风扇安装面穿过翅片、尾网、托架与后隔板', () => {
+  // Start behind the rotor. Stop before the independently pitched outer door mesh.
+  for (let i = 0; i < levels; i++) {
+    const power = get('Power' + num(i))
+    const path = [power, get('Guide' + num(i)), get('Rear')]
+    for (const x of fans) {
+      for (const offset of [-15, 5, 15]) {
+        const ray = new Raycaster(
+          new Vector3(x + offset, base(i) + 102, 408.5).multiplyScalar(0.001),
+          new Vector3(0, 0, -1),
+          0,
+          0.96,
+        )
+        assert.equal(ray.intersectObjects(path).length, 0)
+      }
+      const fin = probe(power, x, base(i) + 102, 400)
+      assert.equal(mm(fin.point.z), 380)
+      assert.equal(fin.object.material.name, 'Impeller')
+      assert.equal(mm(probe(power, x, base(i) + 102, -340, 0, 0, 1).point.z), -332)
+    }
+  }
+})
+test('八层面板与导轨四个固定孔对中，背部接合面与柜内配对件贴合', () => {
+  for (let i = 0; i < levels; i++) {
+    const power = get('Power' + num(i))
+    const guide = get('Guide' + num(i))
+    const y = base(i)
+    assert.deepEqual(bounds(guide), [-244, y - 8, -450, 244, y + 114, 402])
+    for (const x of [-231, 231]) {
+      for (const h of [22, 106]) {
+        assert.equal(mm(probe(power, x + 3, y + h, 420).point.z), 412.5)
+        assert.equal(mm(probe(guide, x + 3, y + h, 420).point.z), 402)
+        const bore = probe(guide, x, y + h, 397, 1, 0, 0)
+        assert.equal(mm(bore.point.x), x + 2.6)
+      }
+    }
+    for (const x of plugs) {
+      const a = probe(guide, x, y + 49, -460, 0, 0, 1)
+      const b = probe(get('Rear'), x, y + 49, -440)
+      assert.equal(mm(a.point.z), -450)
+      assert.equal(mm(b.point.z), mm(a.point.z))
+    }
+  }
+})
+test('控制单元三个通信口凹入金属外框，八个触片在口内，侧板拉手有抓取空间', () => {
+  const control = get('Control')
+  for (const x of [113, 151, 189]) {
+    assert.equal(mm(probe(control, x, 1613, 430).point.z), 411)
+    assert.equal(mm(probe(control, x + 12, 1613, 430).point.z), 423)
+    for (let k = 0; k < 8; k++) {
+      const contact = probe(control, x - 7 + 2 * k, 1610.5, 430)
+      assert.equal(contact.object.material.name, 'Contacts')
+      assert.ok(contact.point.z > 0.411 && contact.point.z < 0.423)
+    }
+  }
+  for (const s of [-1, 1])
+    for (const y of [340, 1820]) {
+      const depth = (dy) => mm(probe(get('Covers'), s * 410, y + dy, -18, -s, 0, 0).point.x) * s
+      assert.equal(depth(0), 383)
+      assert.equal(depth(9), 400)
+    }
+})
