@@ -4,6 +4,7 @@ import {
   ExtrudeGeometry,
   Shape,
   Path,
+  PlaneGeometry,
   TubeGeometry,
   CatmullRomCurve3,
   Vector3,
@@ -18,6 +19,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { saveMetalwork } from '../../scripts/metalwork-glb.mjs'
+import { badge } from '../roof-ac/plates.mjs'
 import { png } from '../../scripts/glb-surfaces.mjs'
 import { group, rng } from '../greenbelt/geometry.mjs'
 import { height, width, count, initial, pose, track, shaft, speed } from './motion.ts'
@@ -90,15 +92,32 @@ function span(p, m, x, y, z, len, yz) {
   const g = extrude(face(yz.map(([v, w]) => [-w, v])), len).rotateY(Math.PI / 2)
   return mesh(p, m, g, x - len / 2, y, z)
 }
-function ring(p, m, x, y, z, outer, inner, length, axis = 'x') {
-  const g = cached(['r', outer, inner, length, axis].join(), () => {
+function tag(parent, text, x, y, z, w) {
+  const label = mat(text, 0xffffff, 0.51, 0.06)
+  maps[text] = badge(text)
+  const face = new PlaneGeometry(w, (w * 30) / 112)
+  const uv = face.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
+  mesh(parent, label, face, x, y, z)
+}
+function polygon(path, r, n) {
+  for (let j = 0; j < n; j++) {
+    const a = (j * tau) / n
+    if (j) path.lineTo(r * Math.cos(a), r * Math.sin(a))
+    else path.moveTo(r, 0)
+  }
+  return path.closePath()
+}
+function ring(p, m, x, y, z, outer, inner, length, axis = 'x', facets = 0) {
+  const g = cached(['r', outer, inner, length, axis, facets].join(), () => {
     const s = new Shape(),
       hole = new Path()
-    s.absarc(0, 0, outer, 0, tau, false)
+    if (facets) polygon(s, outer, facets)
+    else s.absarc(0, 0, outer, 0, tau, false)
     hole.absarc(0, 0, inner, 0, tau, true)
     s.holes.push(hole)
     const g = extrude(s, length).translate(0, 0, -length / 2)
-    return axis === 'x' ? g.rotateY(Math.PI / 2) : g.rotateX(-Math.PI / 2)
+    return axis === 'x' ? g.rotateY(Math.PI / 2) : axis === 'y' ? g.rotateX(-Math.PI / 2) : g
   })
   return mesh(p, m, g, x, y, z)
 }
@@ -116,8 +135,21 @@ function bolt(p, x, y, z, r = 0.007, axis = 'z', sign = 1) {
       n,
     )
   fasten(silver, r * 0.13, r * 0.26, r * 1.32, 18)
-  fasten(steel, r * 0.63, r * 0.74, r, 6)
-  fasten(seam, r * 1.01, r * 0.04, r * 0.42, 6)
+  const geometry = cached('socket' + r, () => {
+    const head = polygon(new Shape(), r, 6)
+    head.holes.push(polygon(new Path(), r * 0.41, 6))
+    return new ExtrudeGeometry(head, {
+      depth: r * 0.62,
+      bevelSize: r * 0.055,
+      bevelThickness: r * 0.06,
+      bevelSegments: 1,
+    }).translate(0, 0, r * 0.32)
+  })
+  const head = mesh(p, steel, geometry, x, y, z)
+  if (axis === 'x') head.rotation.y = (sign * Math.PI) / 2
+  else if (axis === 'y') head.rotation.x = (-sign * Math.PI) / 2
+  else if (sign < 0) head.rotation.y = Math.PI
+  fasten(seam, r * 0.36, r * 0.2, r * 0.55, 12)
 }
 function wire(p, m, r, points) {
   return mesh(
@@ -144,7 +176,7 @@ function batch(p) {
   for (const [m, types] of byMat) {
     const pieces = []
     for (const [g, list] of types) {
-      if (list.length >= 5) {
+      if (list.length >= 4) {
         const inst = new InstancedMesh(g, m, list.length)
         list.forEach((o, j) => inst.setMatrixAt(j, o.matrix))
         inst.name = p.name + '_Series' + index++
@@ -184,11 +216,12 @@ for (const sign of sides) {
   const x = (u) => sign * u
   // Open channels with a fixing leg, twin pile strips and a splayed mouth.
   box(rail, dark, x(0.076), 1.45, 0.006, 0.148, 2.9, 0.012, 0.002)
-  box(rail, steel, x(0.081), 1.44, 0.041, 0.01, 2.88, 0.062, 0.0015)
+  box(rail, steel, x(0.081), 1.44, 0.025, 0.01, 2.88, 0.026, 0.001)
+  box(rail, steel, x(0.081), 1.44, track, 0.01, 2.88, 0.044, 0.001)
   for (const side of sides) {
     const z = track + side * 0.026
-    box(rail, steel, x(0.043), 1.44, z, 0.086, 2.88, 0.008, 0.001)
-    box(rail, dark, x(0.007), 1.44, z, 0.014, 2.88, 0.009, 0.001)
+    box(rail, steel, x(0.05), 1.44, z, 0.072, 2.88, 0.008, 0.001)
+    box(rail, dark, x(0.007), 1.44, z, 0.014, 2.88, 0.008, 0.001)
     box(rail, rubber, x(0.008), 1.44, track + side * 0.017, 0.013, 2.88, 0.01, 0.001)
     const bell = span(rail, steel, x(0.043), 2.88, z, 0.086, [
       [0, -0.004],
@@ -198,8 +231,7 @@ for (const sign of sides) {
     ])
     bell.name = 'Bell' + (sign + 2) + '_' + (side + 2)
   }
-  box(rail, dark, x(0.082), 1.44, 0.081, 0.008, 2.88, 0.025, 0.001)
-  box(rail, dark, x(0.044), 1.411, 0.102, 0.085, 2.822, 0.008, 0.0015)
+  box(rail, dark, x(0.044), 1.411, 0.102, 0.083, 2.822, 0.008, 0.0015)
   box(rail, steel, x(0.072), 1.41, 0.107, 0.009, 2.82, 0.002)
   for (let j = 0; j < 9; j++) {
     const y = 0.105 + j * 0.33
@@ -207,7 +239,7 @@ for (const sign of sides) {
     bolt(rail, x(0.045), y, 0.106, 0.006)
   }
   for (const y of [0.17, 0.4, 2.63]) box(rail, orange, x(0.028), y, 0.107, 0.026, 0.112, 0.002, 0.0009)
-  box(rail, steel, x(0.121), 0.005, 0.062, 0.072, 0.01, 0.1, 0.002)
+  box(rail, steel, x(0.122), 0.005, 0.062, 0.072, 0.01, 0.1, 0.002)
   bolt(rail, x(0.123), 0.01, 0.072, 0.01, 'y')
   batch(rail)
 }
@@ -217,20 +249,24 @@ for (const sign of sides) {
   const x = sign * 1.512
   // The side plate and its bearing surround a continuous 40 mm shaft.
   const outline = face([
-    [0, -0.27],
+    [0.016, -0.27],
     [0.401, -0.27],
     [0.492, -0.179],
     [0.492, 0.18],
     [0.402, 0.27],
-    [0, 0.27],
+    [0.016, 0.27],
   ])
   const bore = new Path()
   bore.absarc(cz, 0, 0.037, 0, tau, true)
   outline.holes.push(bore)
   mesh(support, dark, extrude(outline, 0.012).rotateY(-Math.PI / 2), x + 0.006, cy, 0)
-  box(support, steel, sign * 1.535, 3.206, 0.008, 0.082, 0.596, 0.016, 0.002)
-  box(support, steel, sign * 1.5, 2.934, 0.009, 0.106, 0.068, 0.018, 0.002)
-  for (const y of [2.97, 3.14, 3.32, 3.45]) bolt(support, sign * 1.555, y, 0.016, 0.011)
+  box(support, steel, sign * 1.535, 3.236, 0.008, 0.082, 0.536, 0.016, 0.002)
+  box(support, steel, sign * 1.508, 2.934, 0.009, 0.126, 0.068, 0.018, 0.002)
+  // Strap the bearing plate to the exposed flange of the jamb, clear of the mouth.
+  box(support, steel, sign * 1.518, 2.891, 0.022, 0.048, 0.114, 0.008, 0.001)
+  box(support, dark, sign * 1.518, 2.867, 0.015, 0.046, 0.066, 0.006)
+  for (const y of [2.851, 2.925]) bolt(support, sign * 1.518, y, 0.026, 0.008)
+  for (const y of [2.99, 3.14, 3.32, 3.45]) bolt(support, sign * 1.555, y, 0.016, 0.011)
   ring(support, steel, x + sign * 0.016, cy, cz, 0.078, 0.021, 0.02)
   ring(support, black, x + sign * 0.032, cy, cz, 0.047, 0.0205, 0.012)
   for (let j = 0; j < 6; j++) {
@@ -245,19 +281,47 @@ const hood = group(root, 'Hood')
 span(hood, dark, 0, cy, 0, 3.012, [
   [0.27, 0.005],
   [0.27, 0.403],
-  [0.18, 0.493],
-  [-0.18, 0.493],
+  [0.175, 0.493],
+  [0.175, 0.48],
+  [0.257, 0.398],
+  [0.257, 0.005],
+])
+span(hood, dark, 0, cy, 0, 3.012, [
+  [-0.175, 0.493],
   [-0.27, 0.403],
   [-0.27, 0.15],
   [-0.257, 0.15],
   [-0.257, 0.398],
   [-0.175, 0.48],
-  [0.175, 0.48],
-  [0.257, 0.398],
-  [0.257, 0.005],
 ])
+// Cut through the fascia. Each returned fin shades the opening behind it.
+const grille = face([
+  [-1.506, -0.175],
+  [1.506, -0.175],
+  [1.506, 0.175],
+  [-1.506, 0.175],
+])
+for (let i = 0; i < 21; i++) {
+  const x = 0.978 + i * 0.016
+  const slot = new Path()
+  slot.moveTo(x - 0.004, -0.042)
+  slot.lineTo(x - 0.004, 0.042)
+  slot.absarc(x, 0.042, 0.004, Math.PI, 0, true)
+  slot.lineTo(x + 0.004, -0.042)
+  slot.absarc(x, -0.042, 0.004, 0, -Math.PI, true)
+  grille.holes.push(slot)
+  box(hood, dark, x + 0.002, cy, 0.496, 0.011, 0.083, 0.002, 0.0007).rotation.y = 0.75
+}
+mesh(
+  hood,
+  dark,
+  new ExtrudeGeometry(grille, { depth: 0.013, bevelEnabled: false, curveSegments: 4 }),
+  0,
+  cy,
+  0.48,
+)
 for (const x of [-1.471, -0.51, 0.51, 1.471]) {
-  box(hood, black, x, cy, 0.494, 0.004, 0.355, 0.002)
+  box(hood, black, x, cy + 0.0065, 0.4934, 0.004, 0.321, 0.0008)
   for (const y of [cy - 0.139, cy + 0.139]) for (const s of sides) bolt(hood, x + s * 0.015, y, 0.493, 0.0055)
 }
 box(hood, steel, 0, cy + 0.17, 0.494, 2.995, 0.006, 0.002)
@@ -268,7 +332,7 @@ for (let j = 0; j < 3; j++)
     orange,
     -1.34 + j * 0.057,
     cy,
-    0.494,
+    0.493,
     [
       [-0.04, -0.061],
       [0, -0.061],
@@ -277,12 +341,8 @@ for (let j = 0; j < 3; j++)
     ],
     0.002,
   )
-for (let j = 0; j < 3; j++)
-  box(hood, steel, -1.02, cy + 0.032 - j * 0.025, 0.495, 0.224 - j * 0.043, 0.009, 0.004)
-for (let j = 0; j < 21; j++) {
-  box(hood, black, 0.978 + j * 0.016, cy, 0.494, 0.008, 0.092, 0.003, 0.001)
-  box(hood, steel, 0.982 + j * 0.016, cy, 0.496, 0.002, 0.087, 0.002)
-}
+box(hood, silver, -1.018, cy, 0.494, 0.29, 0.086, 0.002, 0.0007)
+tag(hood, 'GF / 01', -1.018, cy, 0.4952, 0.282)
 batch(hood)
 
 const drum = group(root, 'Drum', 0, cy, cz)
@@ -314,8 +374,8 @@ for (let j = 0; j < 8; j++) {
 }
 box(drive, blue, 0.092, -0.068, 0.075, 0.159, 0.151, 0.105, 0.016)
 box(drive, dark, 0.024, -0.101, 0.112, 0.02, 0.216, 0.034, 0.004)
-box(drive, steel, -0.014, -0.165, 0.112, 0.06, 0.07, 0.028, 0.004)
-bolt(drive, 0.035, -0.165, 0.112, 0.011, 'x')
+box(drive, steel, -0.014, -0.165, 0.112, 0.056, 0.07, 0.028, 0.002)
+bolt(drive, 0.034, -0.165, 0.112, 0.011, 'x')
 const mx = 0.1,
   mz = 0.062
 for (const [y, r, len, m] of [
@@ -323,8 +383,6 @@ for (const [y, r, len, m] of [
   [-0.179, 0.084, 0.024, blue],
   [-0.293, 0.069, 0.204, blue],
   [-0.402, 0.08, 0.016, steel],
-  [-0.451, 0.08, 0.084, dark],
-  [-0.497, 0.074, 0.01, black],
 ]) {
   pin(drive, m, mx, y, mz, r, len, 'y', 40)
 }
@@ -343,37 +401,61 @@ for (let j = 0; j < 26; j++) {
   ).rotation.y = a
   box(
     drive,
-    black,
-    mx + 0.08 * Math.sin(a),
-    -0.452,
-    mz + 0.08 * Math.cos(a),
+    dark,
+    mx + 0.078 * Math.sin(a),
+    -0.463,
+    mz + 0.078 * Math.cos(a),
     0.009,
-    0.055,
-    0.002,
-    0.0008,
+    0.06,
+    0.004,
+    0.001,
   ).rotation.y = a
 }
-for (const s of sides)
-  box(drive, dark, mx, -0.5045, mz, 0.136, 0.004, 0.004, 0.001).rotation.y = (s * Math.PI) / 4
-for (let j = 1; j < 5; j++) ring(drive, steel, mx, -0.503, mz, 0.015 * j + 0.002, 0.015 * j, 0.003, 'y')
+// Open fan cowl with an impeller recessed behind the guard.
+ring(drive, dark, mx, -0.41875, mz, 0.072, 0.068, 0.0175, 'y')
+ring(drive, dark, mx, -0.431, mz, 0.08, 0.068, 0.007, 'y')
+ring(drive, dark, mx, -0.4975, mz, 0.08, 0.064, 0.009, 'y')
+pin(drive, black, mx, -0.449, mz, 0.017, 0.078, 'y', 32)
+for (let j = 0; j < 9; j++) {
+  const a = (j * tau) / 9
+  const blade = box(
+    drive,
+    blue,
+    mx + 0.041 * Math.sin(a),
+    -0.46,
+    mz + 0.041 * Math.cos(a),
+    0.016,
+    0.004,
+    0.054,
+    0.0015,
+  )
+  blade.rotation.order = 'YXZ'
+  blade.rotation.set(0.12, a, 0.56)
+}
+for (let j = 0; j < 3; j++)
+  box(drive, dark, mx, -0.5, mz, 0.134, 0.004, 0.004, 0.001).rotation.y = (j * Math.PI) / 3
+for (let j = 1; j < 5; j++) ring(drive, steel, mx, -0.5035, mz, 0.015 * j + 0.002, 0.015 * j, 0.003, 'y')
+pin(drive, dark, mx, -0.5035, mz, 0.011, 0.003, 'y', 24)
 for (const s of sides)
   for (const t of sides) {
-    pin(drive, silver, mx + s * 0.055, -0.286, mz + t * 0.055, 0.003, 0.232, 'y', 12)
-    bolt(drive, mx + s * 0.055, -0.41, mz + t * 0.055, 0.005, 'y', -1)
+    pin(drive, silver, mx + s * 0.056, -0.2925, mz + t * 0.056, 0.003, 0.217, 'y', 12)
+    pin(drive, blue, mx + s * 0.056, -0.402, mz + t * 0.056, 0.008, 0.016, 'y')
+    bolt(drive, mx + s * 0.056, -0.41, mz + t * 0.056, 0.005, 'y', -1)
   }
-box(drive, blue, 0.192, -0.265, 0.062, 0.094, 0.127, 0.112, 0.009)
+box(drive, blue, 0.165, -0.265, 0.062, 0.01, 0.092, 0.072, 0.002)
+box(drive, blue, 0.202, -0.265, 0.062, 0.074, 0.127, 0.112, 0.009)
 box(drive, dark, 0.239, -0.265, 0.062, 0.008, 0.128, 0.109, 0.003)
 box(drive, steel, 0.245, -0.265, 0.062, 0.004, 0.119, 0.102, 0.0015)
 for (const y of [-0.309, -0.221]) for (const z of [0.028, 0.096]) bolt(drive, 0.247, y, z, 0.004, 'x')
-box(drive, silver, 0.1, -0.283, 0.145, 0.094, 0.064, 0.006, 0.002)
-box(drive, black, 0.1, -0.283, 0.149, 0.087, 0.058, 0.002)
-for (let i = 0; i < 5; i++)
-  box(drive, silver, 0.09, -0.265 - 0.009 * i, 0.1505, i === 0 ? 0.06 : 0.044, 0.002, 0.001)
-for (const [y, r, l, m] of [
-  [-0.338, 0.016, 0.019, steel],
-  [-0.355, 0.012, 0.018, rubber],
-])
-  pin(drive, m, 0.208, y, 0.053, r, l, 'y', 8)
+// Nameplate and retaining pins on the tops of the cooling ribs.
+box(drive, silver, 0.1, -0.283, 0.144, 0.092, 0.055, 0.005, 0.0015)
+box(drive, black, 0.1, -0.283, 0.147, 0.087, 0.05, 0.001)
+tag(drive, 'GF / M1', 0.1, -0.274, 0.1477, 0.077)
+tag(drive, 'A1 / 01', 0.1, -0.295, 0.1477, 0.062)
+for (const s of sides)
+  for (const t of sides) pin(drive, silver, 0.1 + s * 0.039, -0.283 + t * 0.021, 0.148, 0.0016, 0.001)
+ring(drive, steel, 0.208, -0.338, 0.053, 0.016, 0.0082, 0.019, 'y', 8)
+ring(drive, rubber, 0.208, -0.35575, 0.053, 0.012, 0.00765, 0.0165, 'y')
 batch(drive)
 const control = group(root, 'Control', 1.731, 1.31, 0)
 for (const y of [-0.16, 0.16]) {
@@ -402,7 +484,7 @@ for (const s of sides) {
     pale,
     0,
     y,
-    0.151,
+    0.1505,
     [
       [-0.012, -s * 0.005],
       [0.012, -s * 0.005],
@@ -417,19 +499,22 @@ pin(control, red, 0, -0.042, 0.158, 0.029, 0.018, 'z', 40)
 pin(control, red, 0, -0.042, 0.169, 0.024, 0.005, 'z', 40)
 box(control, pale, 0, -0.042, 0.172, 0.015, 0.015, 0.001)
 for (const s of sides) {
-  pin(control, steel, s * 0.043, 0.165, 0.055, 0.014, 0.021, 'y', 8)
-  pin(control, black, s * 0.043, 0.18, 0.055, 0.01, 0.012, 'y', 16)
+  ring(control, steel, s * 0.043, 0.166, 0.055, 0.014, 0.0084, 0.019, 'y', 8)
+  ring(control, black, s * 0.043, 0.18075, 0.055, 0.011, 0.0081, 0.0105, 'y')
 }
 batch(control)
 const harness = group(root, 'Conduit')
 for (const s of sides) {
   const x = 1.731 + s * 0.043
   const end = s > 0 ? 2.68 : 2.49
-  pin(harness, dark, x, (end + 1.496) / 2, 0.055, 0.008, end - 1.496, 'y')
+  pin(harness, dark, x, (end + 1.4665) / 2, 0.055, 0.008, end - 1.4665, 'y')
   for (const y of [1.565, 1.996, 2.409]) {
-    box(harness, steel, x, y, 0.027, 0.022, 0.023, 0.054, 0.003)
-    box(harness, silver, x, y, 0.06, 0.028, 0.018, 0.012, 0.003)
-    bolt(harness, x, y, 0.066, 0.004)
+    box(harness, steel, x, y, 0.023, 0.034, 0.018, 0.046, 0.002)
+    ring(harness, silver, x, y, 0.055, 0.012, 0.0082, 0.014, 'y')
+    for (const side of sides) {
+      box(harness, silver, x + side * 0.013, y, 0.048, 0.008, 0.014, 0.004, 0.001)
+      bolt(harness, x + side * 0.013, y, 0.05, 0.0026)
+    }
   }
   pin(harness, steel, x, end, 0.055, 0.012, 0.033, 'y', 12)
 }
@@ -439,7 +524,8 @@ wire(harness, rubber, 0.0075, [
   [1.774, 2.755, 0.082],
   [1.768, 2.768, 0.243],
   [1.768, 2.802, 0.306],
-  [1.768, 2.876, 0.306],
+  [1.768, 2.865, 0.306],
+  [1.768, 2.9065, 0.306],
 ])
 wire(harness, rubber, 0.0075, [
   [1.688, 2.49, 0.055],
@@ -452,12 +538,43 @@ batch(harness)
 
 const curtain = group(root, 'Curtain')
 const bottom = group(curtain, 'Bottom')
-box(bottom, dark, 0, 0.056, track, 2.89, 0.077, 0.031, 0.003)
-box(bottom, rubber, 0, 0.011, track, 2.88, 0.022, 0.028, 0.008)
+// The broad face stops inside the opening. Narrow end shoes run between the liners.
+box(bottom, dark, 0, 0.056, track, 2.796, 0.076, 0.031, 0.002)
+for (const s of sides) {
+  box(bottom, black, s * 1.422, 0.055, track, 0.048, 0.075, 0.019, 0.002)
+  for (const y of [0.032, 0.078]) pin(bottom, silver, s * 1.446, y, track, 0.004, 0.002, 'x', 12)
+}
+// Closed hollow seal with a flat contact patch and two retaining shoulders.
+const bulb = face([
+  [0, -0.006],
+  [0.003, -0.011],
+  [0.009, -0.014],
+  [0.014, -0.013],
+  [0.018, -0.009],
+  [0.018, 0.009],
+  [0.014, 0.013],
+  [0.009, 0.014],
+  [0.003, 0.011],
+  [0, 0.006],
+])
+const voidPath = new Path()
+voidPath.absellipse(0.009, 0, 0.0065, 0.0095, 0, tau, true)
+bulb.holes.push(voidPath)
+mesh(
+  bottom,
+  rubber,
+  extrude(bulb, 2.796)
+    .rotateZ(Math.PI / 2)
+    .rotateY(Math.PI / 2),
+  -1.398,
+  0,
+  track,
+)
+
 for (const side of sides) {
   box(bottom, steel, 0, 0.024, track + side * 0.016, 2.788, 0.012, 0.006, 0.001)
   box(bottom, orange, 0, 0.061, track + side * 0.017, 2.789, 0.054, 0.003, 0.001)
-  const marking = group(bottom, 'Stripes' + (side + 2), 0, 0.061, track + side * 0.0186)
+  const marking = group(bottom, 'Stripes' + (side + 2), 0, 0.061, track + side * 0.0185)
   if (side < 0) marking.rotation.y = Math.PI
   chevrons(marking, 0, 0, 0, 2.61, 0.048)
   batch(marking)
@@ -491,10 +608,11 @@ for (let n = 0; n < 2; n++) {
       .map(([y, z]) => [y, z - 0.0018]),
   ])
   pin(p, steel, 0, 0, 0, 0.005, 2.893, 'x', 14)
-  for (const s of sides) {
-    box(p, dark, s * 1.447, 0.037, 0, 0.005, 0.064, 0.014, 0.001)
-    if (!n) for (const y of [0.017, 0.057]) pin(p, silver, s * 1.45, y, 0, 0.005, 0.003, 'x', 12)
-  }
+  if (!n)
+    for (const s of sides) {
+      box(p, dark, s * 1.447, 0.0375, 0, 0.005, 0.064, 0.014, 0.001)
+      for (const y of [0.017, 0.057]) pin(p, silver, s * 1.45, y, 0, 0.005, 0.003, 'x', 12)
+    }
   batch(p)
   templates.push(p)
 }
@@ -537,13 +655,19 @@ const tracks = [
   new QuaternionKeyframeTrack('Drum.quaternion', times, spin(states.map((s) => s.turn))),
 ]
 for (const [i, slat] of slats.entries()) {
+  // Keep the boundary samples on either side of constant straight travel.
+  const rotations = states.map((s) => s.slats[i].angle)
+  const keys = times
+    .map((_, k) => k)
+    .filter((k) => rotations[k] !== rotations[k - 1] || rotations[k] !== rotations[k + 1])
+  const keyTimes = keys.map((k) => times[k])
   tracks.push(
     new VectorKeyframeTrack(
       slat.name + '.position',
       times,
       states.flatMap((s) => [0, s.slats[i].y, s.slats[i].z]),
     ),
-    new QuaternionKeyframeTrack(slat.name + '.quaternion', times, spin(states.map((s) => s.slats[i].angle))),
+    new QuaternionKeyframeTrack(slat.name + '.quaternion', keyTimes, spin(keys.map((k) => rotations[k]))),
   )
 }
 const clip = new AnimationClip('Open', height / speed, tracks)

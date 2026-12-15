@@ -110,7 +110,9 @@ async function init(context: WebGL2RenderingContext) {
     shoe = get('Bottom'),
     drum = get('Drum'),
     shroud = get('Hood')
-  const left = get('LeftGuide')
+  const left = get('LeftGuide'),
+    conduit = get('Conduit')
+  input.parentElement!.style.setProperty('--initial', (100 * initial) / height + '%')
   let side = 1
   const mixer = new AnimationMixer(root),
     action = mixer.clipAction(gltf.animations[0])
@@ -166,9 +168,11 @@ async function init(context: WebGL2RenderingContext) {
       action.reset().play()
       mixer.setTime(h / speed)
     }
-    input.value = String(Math.round(h * 100))
-    input.setAttribute('aria-valuetext', h.toFixed(2) + ' 米')
-    el('reading').textContent = h.toFixed(2)
+    const cm = Math.round(h * 100)
+    const display = (cm / 100).toFixed(2)
+    input.value = String(cm)
+    input.setAttribute('aria-valuetext', display + ' 米')
+    el('reading').textContent = display
     const still = target === h
     const key = stops.findIndex((s) => Math.abs(Number(s.dataset.stop) / 100 - h) < 0.0001)
     press(stops, still ? key : -1)
@@ -179,7 +183,7 @@ async function init(context: WebGL2RenderingContext) {
       : key < 0
         ? '已停'
         : stops[key].textContent
-    const gap = margin(Math.round(h * 100) / 100)
+    const gap = margin(cm / 100)
     el('gap').textContent =
       gap === 0 ? '恰好齐平' : (gap < 0 ? '差 ' : '余 ') + (Math.abs(gap) / 1000).toFixed(2) + ' m'
     el('gap').classList.toggle('ok', gap > 0)
@@ -227,7 +231,7 @@ async function init(context: WebGL2RenderingContext) {
     meter.style.left = x + 'px'
     meter.style.top = top + 'px'
     meter.style.height = length + 'px'
-    meter.querySelector('span')!.textContent = h.toFixed(2) + ' m'
+    meter.querySelector('span')!.textContent = el('reading').textContent + ' m'
   }
   function render(now: number) {
     frame = 0
@@ -261,6 +265,7 @@ async function init(context: WebGL2RenderingContext) {
       [-side * 0.86, 0.46, 1],
       [-side * 0.7, 0.44, 1],
       [0.41, 0.28, 1],
+      [0.63, 0.09, 1],
     ]
     return new Vector3(...(i === 0 && part >= 0 ? special[part] : dirs[i])).normalize()
   }
@@ -270,9 +275,14 @@ async function init(context: WebGL2RenderingContext) {
     const center = new Vector3(0, 1.82, 0)
     const bounds = new Box3(new Vector3(-2.45, -0.15, -1.73), new Vector3(2.45, 3.91, 1.73))
     if (part >= 0) {
-      bounds.setFromObject([drum, motor, side === 1 ? guide : left, shoe, box][part], true)
+      bounds.setFromObject([drum, motor, side === 1 ? guide : left, shoe, box, conduit][part], true)
+      if (part === 5) {
+        bounds.expandByObject(box, true)
+        bounds.expandByObject(motor, true)
+      }
       bounds.getCenter(center)
       if (part === 0) center.set(0, shaft.y - (view === 2 ? 0.065 : 0.15), shaft.z)
+      if (part === 0 && view === 2 && w < 420) center.z -= 0.072
       if (part === 2) center.set(side * 1.455, 2.69, 0.061)
       if (part === 3) center.set(side * 1.125, h + 0.065, track)
     }
@@ -291,11 +301,12 @@ async function init(context: WebGL2RenderingContext) {
       size.y = view === 2 ? 0.64 : Math.max(size.y, 0.94)
     }
     if (part === 2) {
-      size.set(0.68, 0.69, 0)
+      size.set(0.54, 0.62, 0)
     }
     if (part === 3) {
       size.set(view === 2 ? 0.31 : 0.96, view === 2 ? 0.27 : 0.45, 0)
     }
+
     const inset = w > t * 1.85 ? Math.min(40, t * 0.13) : Math.min(72, t * 0.19)
     const span = Math.max(((size.x * t) / w) * 1.09, (size.y * t) / (t - 2 * inset))
     camera.zoom = 1
@@ -343,6 +354,7 @@ async function init(context: WebGL2RenderingContext) {
     }
     if (part === 3) get('Curtain').visible = true
     if (part === 4) box.visible = true
+    if (part === 5) motor.visible = box.visible = conduit.visible = true
     left.visible = all || side === -1
     guide.visible = all || side === 1
     for (const child of get('Curtain').children) child.visible = part !== 3 || child === shoe
@@ -426,7 +438,7 @@ async function init(context: WebGL2RenderingContext) {
     show()
   }
   pass.onclick = () => {
-    if (Math.abs(camera.position.z - controls.target.z) > 11.95) focus(-1)
+    if (travel === destination && Math.abs(camera.position.z - controls.target.z) > 11.95) focus(-1)
     if (travel !== destination) pause()
     else {
       if (travel === 1 || travel === 0) forward = travel === 0
@@ -479,21 +491,35 @@ async function init(context: WebGL2RenderingContext) {
   onTap(canvas, (e) => {
     if (part !== -1) return
     const r = canvas.getBoundingClientRect()
-    ray.setFromCamera(
-      new Vector2((2 * (e.clientX - r.left)) / r.width - 1, 1 - (2 * (e.clientY - r.top)) / r.height),
-      camera,
-    )
-    const hit = ray.intersectObjects([root, site, rack, floor]).find(({ object }) => {
-      for (let o: Object3D | null = object; o; o = o.parent) if (!o.visible) return false
-      return true
-    })
-    let o: Object3D | null = hit?.object ?? null
+    const at = (dx = 0) => {
+      ray.setFromCamera(
+        new Vector2((2 * (e.clientX + dx - r.left)) / r.width - 1, 1 - (2 * (e.clientY - r.top)) / r.height),
+        camera,
+      )
+      return ray.intersectObjects([root, site, rack, floor]).find(({ object }) => {
+        for (let o: Object3D | null = object; o; o = o.parent) if (!o.visible) return false
+        return true
+      })
+    }
+    const hit = at()
+    if (!hit) return
+    // At overview scale each conduit may be thinner than one pixel. Only
+    // widen a miss on the wall, and still test the nearest visible surface.
+    if (hit.object.parent === site) {
+      const radius = e.pointerType === 'touch' ? 6 : 3
+      for (let px = 1; px <= radius; px++) {
+        if (at(px)?.object.parent === conduit || at(-px)?.object.parent === conduit) return focus(5)
+      }
+      return
+    }
+    let o: Object3D | null = hit.object
     while (o) {
       if (o === shoe || o === get('Guides')) {
-        side = hit!.point.x < 0 ? -1 : 1
+        side = hit.point.x < 0 ? -1 : 1
         return focus(o === shoe ? 3 : 2)
       }
-      if (o === motor || o === get('Conduit')) return focus(1)
+      if (o === conduit) return focus(5)
+      if (o === motor) return focus(1)
       if (o === box) return focus(4)
       if (o === drum || o === get('Curtain') || o === shroud || o === get('Brackets')) return focus(0)
       o = o.parent

@@ -105,8 +105,11 @@ export function surroundings() {
       site.add(o)
     }
     for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        box(site, cap, s * 2.12 + a * 0.079, 0.019, 0.45 + b * 0.079, 0.018, 0.014, 0.018, 0.002)
+      for (const b of [-1, 1]) {
+        const nut = new Mesh(new CylinderGeometry(0.011, 0.011, 0.014, 6), cap)
+        nut.position.set(s * 2.12 + a * 0.079, 0.019, 0.45 + b * 0.079)
+        site.add(nut)
+      }
   }
   box(site, shell, 0, (3.88 + height) / 2, -0.157, width, 3.88 - height, 0.27)
   for (let j = -1; j <= 1; j++)
@@ -121,7 +124,17 @@ export function surroundings() {
   box(site, print(0.574, 0.43, '', '#384b52', ['A1']), -1.973, 2.23, 0.002, 0.574, 0.43, 0.003)
   box(site, amber, -1.969, 1.989, 0.003, 0.46, 0.026, 0.005)
   box(site, print(0.47, 0.096, '', '#314148', ['设 备 入 口']), -1.97, 1.897, 0.002, 0.47, 0.096, 0.003)
-  box(site, print(0.4, 0.13, '#30434a', '#f5f2df', ['净高  2.80 m']), 0, 3.683, 0.003, 0.4, 0.13, 0.005)
+  box(site, cap, 0, 3.69, 0.004, 0.74, 0.154, 0.008, 0.003)
+  box(
+    site,
+    print(0.724, 0.136, '#30434a', '#f5f2df', ['全开净高  ' + height.toFixed(2) + ' m']),
+    0,
+    3.69,
+    0.0085,
+    0.724,
+    0.136,
+    0.001,
+  )
   const floor = new Group()
   floor.name = 'Floor'
   site.add(floor)
@@ -178,6 +191,15 @@ export function shipment() {
     0.222,
     0.003,
   )
-  box(g, print(0.255, 0.11, '#f3f1e5', '#202728', ['2 320 mm']), 0, 1.497, d / 2 - 0.0025, 0.255, 0.11, 0.003)
+  box(
+    g,
+    print(0.255, 0.11, '#f3f1e5', '#202728', [load.height * 1000 + ' mm']),
+    0,
+    1.497,
+    d / 2 - 0.0025,
+    0.255,
+    0.11,
+    0.003,
+  )
   return g
 }

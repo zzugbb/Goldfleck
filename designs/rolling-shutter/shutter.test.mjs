@@ -83,7 +83,7 @@ test('下载拆件复装后与整门一致，导轨内沿和门下净高以实�
   near(bounds(find('Guides')).min.y, 0)
   near(bounds(find('RightGuide')).min.x, width / 2)
   near(bounds(find('LeftGuide')).max.x, -width / 2)
-  near(bounds(find('Brackets')).min.y, 2.9)
+  near(bounds(find('Brackets')).min.y, 2.834)
   near(bounds(find('Hood')).min.y, 2.965)
 })
 test('沿轴线检查轴套与减速机的贯通口、端盖和导轨内槽', () => {
@@ -168,4 +168,55 @@ test('包装机柜齐平时不演示搬运，净高有余量才放行', () => {
   assert.equal(canPass(2.31), false)
   assert.equal(canPass(load.height), false)
   assert.equal(canPass(2.33), true)
+})
+
+function probe(object, origin, direction) {
+  return new Raycaster(new Vector3(...origin), new Vector3(...direction)).intersectObject(object)[0]?.point
+}
+
+test('两端滑块与衬条各留 2.5 mm，底部胶条贯通且贴合底梁', () => {
+  const bottom = find('Bottom')
+  for (const s of [-1, 1]) {
+    const rail = find(s === 1 ? 'RightGuide' : 'LeftGuide')
+    for (const d of [-1, 1]) {
+      const x = s * 1.408
+      const liner = probe(rail, [x, initial + 0.051, track], [0, 0, d])
+      const end = probe(bottom, [x, initial + 0.051, track + d * 0.025], [0, 0, -d])
+      near((liner.z - end.z) * d, 0.0025)
+    }
+    assert.equal(probe(bottom, [s * 1.5, initial + 0.009, track], [-s, 0, 0]), undefined)
+    near(probe(bottom, [s * 1.5, initial + 0.001, track], [-s, 0, 0]).x, s * 1.398)
+  }
+  near(probe(bottom, [0, initial + 0.009, track], [0, 1, 0]).y, initial + 0.0155)
+  const seal = bottom.children.find((o) => o.material?.name === 'EPDM')
+  const beam = bottom.children.find((o) => o.material?.name === 'Graphite')
+  near(bounds(seal).max.y, bounds(beam).min.y)
+  near(probe(bottom, [0, initial - 0.01, track], [0, 1, 0]).y, initial)
+})
+test('控制盒和驱动拆件的接头留出线孔，整门的两路管线伸入接头', () => {
+  const [motor, , control] = components
+  for (const s of [-1, 1]) {
+    const x = s * 0.043
+    near(probe(control, [x, 0.214, 0.055], [0, -1, 0]).y, 0.1565)
+    near(probe(control, [x + 0.009, 0.214, 0.055], [0, -1, 0]).y, 0.186)
+    near(probe(find('Conduit'), [1.731 + x, 1.4, 0.055], [0, 1, 0]).y, 1.4665)
+  }
+  near(probe(motor, [0.208, -0.4, 0.053], [0, 1, 0]).y, -0.3285)
+  near(probe(motor, [0.217, -0.4, 0.053], [0, 1, 0]).y, -0.364)
+  near(probe(find('Conduit'), [1.79, 2.89, 0.306], [-1, 0, 0]).x, 1.7755, 0.0005)
+})
+test('罩壳 21 道通槽、护网后叶片与两侧地脚螺钉的凹槽', () => {
+  const hood = find('Hood')
+  for (let i = 0; i < 21; i++) {
+    const x = 0.978 + i * 0.016
+    assert.equal(probe(hood, [x - 0.003, shaft.y, 0.46], [0, 0, 1]), undefined)
+    near(probe(hood, [x - 0.006, shaft.y, 0.46], [0, 0, 1]).z, 0.48)
+  }
+  const [motor, guides] = components
+  const blade = probe(motor, [0.1, -0.54, 0.101], [0, 1, 0])
+  assert.ok(blade.y > -0.47 && blade.y < -0.45)
+  for (const s of [-1, 1]) {
+    const at = (dx) => probe(guides, [s * 1.523 + dx, 0.06, 0.072], [0, -1, 0]).y
+    near(at(0.007) - at(0), 0.0054)
+  }
 })
