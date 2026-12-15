@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>模块化 UPS 主机柜 · 碎金</title>
+    <meta
+      name="description"
+      content="查看模块化 UPS 主机柜的功率模块、风扇与盲插接口，定位五柜列的进出线，下载整柜及独立部件。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        >
+        <h1>模块化 UPS 主机柜</h1>
+        <span lang="en">Modular UPS Cabinet</span>
+        <a href="#assets">下载模型 <b>↓</b></a>
+      </header>
+      <div class="work">
+        <section id="scene" aria-label="主机柜三维预览">
+          <nav aria-label="取景">
+            <button data-view>整柜</button><button data-view>正面</button><button data-view>五柜列</button>
+          </nav>
+          <button id="cut" aria-pressed="false">侧剖</button>
+
+          <div id="caption" hidden></div>
+          <button id="reverse" hidden>看插座</button>
+          <div class="tools">
+            <button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset" aria-label="整体归位">↺</button>
+          </div>
+          <button id="back" hidden>← 返回整柜</button>
+          <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
+          <div id="status" role="status">
+            <span>正在载入主机柜…</span><button id="retry" hidden>重试</button>
+          </div>
+        </section>
+        <aside aria-busy="true">
+          <div class="head"><span id="heading">功率模块</span><small id="detail">8 层 · 前维护</small></div>
+          <div class="wait">载入后可选择层位。<a href="#assets">直接下载模型 ↓</a></div>
+          <div id="unit">
+            <div id="levels" role="group" aria-label="功率模块层位"></div>
+            <div class="meter">
+              <output id="reading" for="motion">320</output> mm <span id="state">已抽出</span>
+            </div>
+            <input type="range" id="motion" min="0" max="410" value="410" aria-label="开门与模块行程" />
+            <div class="stops">
+              <button data-stop="0">合柜</button><button data-stop="90">开门</button
+              ><button data-stop="410">抽出</button>
+            </div>
+            <div class="head">构件特写</div>
+            <div class="parts">
+              <button data-part><b>01</b>功率模块</button><button data-part><b>02</b>散热风扇</button>
+              <button data-part><b>03</b>托架插座</button><button data-part><b>04</b>控制单元</button>
+              <button data-part><b>05</b>监控面板</button><button data-part><b>06</b>进出线板</button>
+            </div>
+          </div>
+          <div id="bank" hidden>
+            <div id="ports"></div>
+            <div class="stops"><button id="all">查看整列</button><button id="top">俯视柜顶</button></div>
+            <p>柜顶板按场地预留位置布置。选择回路可查看对应封盖与机柜编号。</p>
+          </div>
+        </aside>
+      </div>
+      <section id="assets">
+        <h2>GLB 模型</h2>
+        <a href="./ups-cabinet.glb" download="ups-cabinet.glb">单柜与动画</a>
+        <a href="./ups-bank.glb" download="ups-bank.glb">五柜列</a>
+        <a href="./power-module.glb" download="power-module.glb">功率模块</a>
+        <a href="./cooling-fan.glb" download="cooling-fan.glb">散热风扇</a>
+        <a href="./module-guide.glb" download="module-guide.glb">托架插座</a>
+        <a href="./controller.glb" download="controller.glb">控制单元</a>
+      </section>
+      <p class="note">
+        单柜 800 × 1,150 × 2,100 mm（宽 × 深 × 高） ·
+        仪表与回路为静态样例。抽拉展示装配关系，不代表实际操作流程。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

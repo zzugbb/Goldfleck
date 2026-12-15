@@ -1,0 +1,31 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '模块化 UPS 主机柜',
+  englishTitle: 'Modular UPS Cabinet',
+  category: 'topology-digital-twins',
+  topologyScene: 'power',
+  scene: '供配电辅助区的 UPS 模块定位与柜顶落位核对',
+  caption: '从八层功率模块中抽出一层，翻看风扇与盲插接口，再切到五柜列定位来线、电池和四路 IT 出线。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['蜂窝网门', '模块阵列', '柜顶落位'],
+  interactionPatterns: ['part-locate', 'live-preview'],
+  keywords: [
+    'UPS',
+    '模块化UPS',
+    'UPS 主机',
+    '不间断电源',
+    '功率模块',
+    '控制模块',
+    '散热风扇',
+    '盲插',
+    'QF-23',
+    'GLB',
+    'Mirage',
+  ],
+  modelAsset: { anchor: '#assets', contents: '单柜与动画、五柜列、功率模块、托架插座、风扇和控制单元' },
+  related: [
+    { id: 'lv-switchgear', reason: '对照上游低压柜的 UPS 馈线' },
+    { id: 'ups-battery', reason: '查看电池模块与后备电源柜列' },
+  ],
+} satisfies DesignMeta
