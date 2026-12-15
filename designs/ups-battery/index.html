@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>UPS 电池柜 · 碎金</title>
+    <meta
+      name="description"
+      content="查看模块化 UPS 锂电池柜的开门与抽拉，核对柜前空间，下载整柜、八柜列和独立部件。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        >
+        <h1>UPS 电池柜</h1>
+        <span lang="en">UPS Battery Cabinet</span>
+        <a href="#assets">下载模型 <b>↓</b></a>
+      </header>
+      <div class="work">
+        <section id="scene" aria-label="电池柜三维预览">
+          <nav aria-label="取景">
+            <button data-view>整柜</button><button data-view>正面</button><button data-view>柜前净空</button>
+          </nav>
+          <button id="cut" aria-pressed="false">侧剖</button>
+          <div id="line" hidden><span></span></div>
+          <div id="caption" hidden></div>
+          <div class="tools">
+            <button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset" aria-label="整体归位">↺</button>
+          </div>
+          <button id="back" hidden>← 返回整柜</button>
+          <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
+          <div id="status" role="status">
+            <span>正载入电池柜…</span><button id="retry" hidden>重试</button>
+          </div>
+        </section>
+        <aside>
+          <div class="head"><span>模块检修</span><small>10 层 · 前维护</small></div>
+          <div class="level">
+            <label for="level">电池模块</label
+            ><select id="level" aria-label="电池模块层位"></select>
+          </div>
+          <div class="meter">
+            <output id="reading" for="motion">240</output> mm <span id="state">抽出</span>
+          </div>
+          <input type="range" id="motion" min="0" max="330" value="330" aria-label="开门与抽拉行程" />
+          <div class="stops">
+            <button data-stop="0">合柜</button><button data-stop="90">开门</button
+            ><button data-stop="330">抽出</button>
+          </div>
+          <button id="space">
+            <span>柜前余量 <small> / 1,480 mm</small></span
+            ><strong id="gap"></strong>
+          </button>
+          <div class="head">构件特写</div>
+          <div class="parts">
+            <button data-part><b>01</b>监控与线束</button><button data-part><b>02</b>模块与拉手</button
+            ><button data-part><b>03</b>承重托架</button><button data-part><b>04</b>后部盲插</button
+            ><button data-part><b>05</b>柜门铰链</button><button data-part><b>06</b>调平支脚</button>
+          </div>
+        </aside>
+      </div>
+      <section id="assets">
+        <h2>GLB 模型</h2>
+        <a href="./battery-cabinet.glb" download="battery-cabinet.glb">整柜与动画</a
+        ><a href="./battery-bank.glb" download="battery-bank.glb">八柜列</a
+        ><a href="./battery-module.glb" download="battery-module.glb">电池模块</a
+        ><a href="./carrier.glb" download="carrier.glb">托架与插座</a
+        ><a href="./management.glb" download="management.glb">监控总成</a>
+      </section>
+      <p class="note">
+        600 × 850 × 2,050 mm（宽 × 深 × 高） ·
+        独立结构样板。余量从最前端量至预留区边界，仅作空间对照。抽拉仅展示装配关系，不代表带电操作或现场检修流程。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

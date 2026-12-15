@@ -1,0 +1,31 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: 'UPS 电池柜',
+  englishTitle: 'UPS Battery Cabinet',
+  category: 'topology-digital-twins',
+  topologyScene: 'power',
+  scene: '后备电源模块定位与柜前空间核对',
+  caption: '选层抽出锂电池模块，查看托架和盲插接口，俯视核对开门后的通道余量。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['折边钢板', '模块剖视', '通道量线'],
+  interactionPatterns: ['part-locate', 'live-preview', 'clearance', 'section-view'],
+  keywords: [
+    '蓄电池',
+    '锂电池柜',
+    '电池组',
+    '后备电源',
+    '电池管理系统',
+    'BMS',
+    '抽拉',
+    '模块化',
+    '供配电辅助区',
+    'GLB',
+    'Mirage',
+  ],
+  modelAsset: { anchor: '#assets', contents: '带动画整柜、八柜列、电池模块、托架与监控总成' },
+  related: [
+    { id: 'ups-bypass', reason: '沿直流接入点核对哪些负载保有电池后备' },
+    { id: 'dual-feed', reason: '再从机柜侧核对两路供电的失电范围' },
+  ],
+} satisfies DesignMeta
