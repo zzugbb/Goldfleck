@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Vector3, Texture, Raycaster, AnimationMixer, LoopOnce } from 'three'
+import { Box3, Vector3, Texture, Raycaster, AnimationMixer, LoopOnce, Group, MeshStandardMaterial } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { addOpening } from './site.ts'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
 import { readGlb } from '../../scripts/pack-glb.mjs'
 import {
@@ -40,6 +41,28 @@ const [root, ...components] = await Promise.all(ids.map((id) => parse(bytes(id))
 const find = (id) => root.getObjectByName(id)
 const bounds = (o) => new Box3().setFromObject(o, true)
 const near = (a, b, tol = 1e-5) => assert.ok(Math.abs(a - b) < tol, a + ' ≠ ' + b)
+
+test('门洞两侧和顶部仅露出金属包边，墙体与饰面不侵入包边厚度', () => {
+  const site = new Group(),
+    cap = new MeshStandardMaterial()
+  addOpening(site, new MeshStandardMaterial(), new MeshStandardMaterial(), cap)
+  site.updateMatrixWorld(true)
+  const check = (origin, direction, clear, thickness) => {
+    const hits = new Raycaster(origin, direction).intersectObject(site)
+    near(hits[0].distance, clear)
+    assert.equal(hits[0].object.material, cap)
+    const backing = hits.find((hit) => hit.object !== hits[0].object)
+    assert.ok(backing, '包边外应有墙体或饰面')
+    assert.ok(backing.distance >= clear + thickness - 1e-5)
+  }
+  for (const z of [-0.29, -0.151, -0.011]) {
+    for (const s of [-1, 1]) {
+      for (const y of [0.22, 1.53, height - 0.04])
+        check(new Vector3(0, y, z), new Vector3(s, 0, 0), width / 2, 0.01)
+      check(new Vector3(s * 1.12, 0, z), new Vector3(0, 1, 0), height, 0.026)
+    }
+  }
+})
 
 test('四份文件无退化面或反向面', () => {
   for (const root of [find('RollingDoor'), ...components]) {

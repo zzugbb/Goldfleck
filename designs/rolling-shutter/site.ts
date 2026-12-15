@@ -9,7 +9,7 @@ import {
   CylinderGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { height, width, load, track } from './motion'
+import { height, width, load, track } from './motion.ts'
 
 function paint(color: number, grain = 0, metalness = 0.08) {
   const m = new MeshStandardMaterial({ color, metalness, roughness: 0.66 })
@@ -72,6 +72,40 @@ function box(
   return o
 }
 
+export function addOpening(
+  site: Group,
+  shell: MeshStandardMaterial,
+  face: MeshStandardMaterial,
+  cap: MeshStandardMaterial,
+) {
+  // The clear dimensions are measured between the finished metal reveals.
+  const jamb = 0.01,
+    lintel = 0.026,
+    depth = 0.293
+  const roughWidth = width + 2 * jamb,
+    roughHeight = height + lintel,
+    pier = 2.372 - roughWidth / 2
+  for (const s of [-1, 1]) {
+    const x = (s * (roughWidth + pier)) / 2
+    box(site, shell, x, 1.94, -0.157, pier, 3.88, 0.27)
+    box(site, cap, x, 0.255, -0.011, pier - 0.001, 0.51, 0.022)
+    for (let j = 0; j < 6; j++)
+      box(site, face, x, 0.51 + (j + 0.5) * 0.56, -0.011, pier - 0.006, 0.555, 0.022, 0.003)
+    box(site, cap, s * 2.371, 1.937, -0.145, 0.018, 3.874, 0.308, 0.003)
+    box(site, cap, (s * (width + jamb)) / 2, height / 2, -depth / 2, jamb, height, depth, 0.002)
+  }
+  box(site, shell, 0, (3.88 + roughHeight) / 2, -0.157, roughWidth, 3.88 - roughHeight, 0.27)
+  for (let j = -1; j <= 1; j++)
+    for (const [y, h] of [
+      [(roughHeight + 3.032) / 2, 3.032 - roughHeight],
+      [3.31, 0.55],
+      [3.73, 0.28],
+    ])
+      box(site, face, (j * roughWidth) / 3, y, -0.011, roughWidth / 3 - 0.006, h, 0.022, 0.002)
+  box(site, cap, 0, 3.881, -0.143, 4.79, 0.042, 0.329, 0.004)
+  box(site, cap, 0, height + lintel / 2, -depth / 2, roughWidth, lintel, depth)
+}
+
 export function surroundings() {
   const site = new Group()
   const shell = paint(0xadb5b6, 30),
@@ -81,15 +115,8 @@ export function surroundings() {
     joint = paint(0x505858, 20),
     concrete = paint(0xb5b5ad, 49),
     amber = paint(0xe7a435, 28)
-  const edge = width / 2
+  addOpening(site, shell, face, cap)
   for (const s of [-1, 1]) {
-    const x = s * (edge + 0.486)
-    box(site, shell, x, 1.94, -0.157, 0.972, 3.88, 0.27)
-    box(site, cap, x, 0.255, -0.011, 0.971, 0.51, 0.022)
-    for (let j = 0; j < 6; j++)
-      box(site, face, x, 0.51 + (j + 0.5) * 0.56, -0.011, 0.966, 0.555, 0.022, 0.003)
-    box(site, cap, s * 2.371, 1.937, -0.145, 0.018, 3.874, 0.308, 0.003)
-    box(site, cap, s * 1.405, height / 2, -0.146, 0.01, height, 0.294, 0.002)
     box(site, joint, s * 2.12, 0.006, 0.45, 0.202, 0.012, 0.202, 0.004)
     // Short protective posts leave the entire clear opening unobstructed.
     for (const [y, l, r, m] of [
@@ -111,16 +138,6 @@ export function surroundings() {
         site.add(nut)
       }
   }
-  box(site, shell, 0, (3.88 + height) / 2, -0.157, width, 3.88 - height, 0.27)
-  for (let j = -1; j <= 1; j++)
-    for (const [y, h] of [
-      [2.916, 0.232],
-      [3.31, 0.55],
-      [3.73, 0.28],
-    ])
-      box(site, face, (j * width) / 3, y, -0.011, width / 3 - 0.006, h, 0.022, 0.002)
-  box(site, cap, 0, 3.881, -0.143, 4.79, 0.042, 0.329, 0.004)
-  box(site, cap, 0, height + 0.013, -0.146, width, 0.026, 0.294)
   box(site, print(0.574, 0.43, '', '#384b52', ['A1']), -1.973, 2.23, 0.002, 0.574, 0.43, 0.003)
   box(site, amber, -1.969, 1.989, 0.003, 0.46, 0.026, 0.005)
   box(site, print(0.47, 0.096, '', '#314148', ['设 备 入 口']), -1.97, 1.897, 0.002, 0.47, 0.096, 0.003)
