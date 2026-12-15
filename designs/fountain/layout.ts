@@ -30,9 +30,9 @@ export type Port = (typeof ports)[number]
 export function lift(i: number, h: number) {
   return h * [1, 0.66, 0.42][Math.abs(i)]
 }
-export function path(i: number, port: Port, h: number) {
+export function path(i: number, port: Port, h: number, flow = 1) {
   const rise = lift(i, h) * port.scale + water - outlet
-  const speed = Math.sqrt(2 * 9.81 * rise)
+  const speed = Math.sqrt(2 * 9.81 * rise) * flow
   const duration = (speed + Math.sqrt(speed * speed + 2 * 9.81 * (outlet - water))) / 9.81
   return { speed, duration }
 }
@@ -44,4 +44,36 @@ export function point(i: number, port: Port, h: number, f: number) {
     outlet + t * (speed - 4.905 * t),
     port.z + port.dz * speed * t + (port.scale === 1 ? 0.105 * f * f : 0),
   ] as const
+}
+
+export function landingRadius(i: number, port: Port, h: number, flow = 1) {
+  const { speed, duration } = path(i, port, h, flow)
+  return Math.hypot(port.x + port.dx * speed * duration, port.z + port.dz * speed * duration)
+}
+
+// Store launch conditions at fixed intervals, independent of the display frame rate.
+// Include the longest flight plus the secondary spray (0.34 s).
+export const samples = 108
+export const frequency = 60
+export function launchHistory() {
+  const values = new Float32Array(samples * 2)
+  let remainder = 0
+  function reset(height: number, flow: number) {
+    for (let k = 0; k < values.length; k += 2) {
+      values[k] = height
+      values[k + 1] = flow
+    }
+    remainder = 0
+  }
+  reset(normalHeight, 1)
+  function advance(dt: number, height: number, flow: number) {
+    remainder += dt * frequency
+    while (remainder >= 1) {
+      values.copyWithin(2, 0)
+      values[0] = height
+      values[1] = flow
+      remainder--
+    }
+  }
+  return { values, reset, advance }
 }

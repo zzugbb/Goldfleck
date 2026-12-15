@@ -110,7 +110,7 @@ async function init(context: WebGL2RenderingContext) {
     stations = get('Stations'),
     jet = get('Jet2')
   const [head, lamp, mounts] = jet.children
-  const objects = [basin, head, lamp, get('Overflow'), get('Collector')]
+  const objects = [basin, head, lamp, get('Overflow'), get('Collector'), jet]
   get('StillWater').removeFromParent()
   const waterFX = createWater(),
     u = waterFX.uniforms
@@ -130,14 +130,11 @@ async function init(context: WebGL2RenderingContext) {
   key.position.set(-13, 12, 9)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
-  Object.assign(key.shadow.camera, { left: -5.3, right: 5.3, top: 4.5, bottom: -4.5, near: 0.1, far: 45 })
-  key.shadow.camera.updateProjectionMatrix()
-  key.shadow.normalBias = 0.001
-  key.shadow.bias = -0.00013
+
   const shadow = new Mesh(new PlaneGeometry(96, 96), new ShadowMaterial({ opacity: 0.28 }))
   shadow.rotation.x = -Math.PI / 2
   shadow.receiveShadow = true
-  scene.add(root, key, sky, shadow)
+  scene.add(root, key, key.target, sky, shadow)
   const env = new RoomEnvironment(),
     pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(env, 0.04).texture
@@ -165,20 +162,22 @@ async function init(context: WebGL2RenderingContext) {
   }
   function render(now: number) {
     frame = 0
-    const running = part === -1 && !reduced.matches && (pump || u.flow.value > 0)
-    const dt = last ? Math.min(0.07, (now - last) / 1000) : 0
+    const running = part === -1 && !reduced.matches && (pump || u.wake.value > 0)
+    const dt = last ? Math.min(0.12, (now - last) / 1000) : 0
     last = running ? now : 0
     if (running) u.tick.value += dt
     const target = pump ? 1 : 0
     const move = (value: number, target: number, rate: number) =>
       running ? value + Math.sign(target - value) * Math.min(Math.abs(value - target), dt * rate) : target
-    u.flow.value = move(u.flow.value, target, 1.7)
+    u.flow.value = move(u.flow.value, target, 3.8)
+    u.wake.value = move(u.wake.value, target, pump ? 1.8 : 0.6)
     u.level.value = move(u.level.value, Number(input.value), 2.6)
-    waterFX.spray.visible = u.flow.value > 0
+    waterFX.update(running ? dt : null)
+    waterFX.spray.visible = u.flow.value > 0 || u.wake.value > 0
     if (dirty) renderer.shadowMap.needsUpdate = true
     dirty = false
     renderer.render(scene, camera)
-    if (running && (pump || u.flow.value > 0)) draw()
+    if (running && (pump || u.wake.value > 0)) draw()
     else last = 0
   }
   document.addEventListener('visibilitychange', () => {
@@ -218,6 +217,7 @@ async function init(context: WebGL2RenderingContext) {
     [0, 1, 0.00001],
   ]
   function axis(i: number) {
+    if (i === 0 && part === 5) return new Vector3(-0.55, 0.43, -1).normalize()
     return new Vector3(...(i === 0 && part > 0 ? [0.4, part === 1 ? 0.84 : 1.13, 1] : dirs[i])).normalize()
   }
   function frameView() {
@@ -271,15 +271,31 @@ async function init(context: WebGL2RenderingContext) {
     press(parts, index)
     back.hidden = index < 0
     stage.classList.toggle('inspecting', index >= 0)
-    basin.visible = index <= 0 || index >= 3
+    basin.visible = index <= 0 || index === 3 || index === 4
     for (const child of basin.children) child.visible = index <= 0 || child === objects[index]
-    stations.visible = index < 0 || index === 1 || index === 2
+    const assembled = index < 0 || index === 5
+    stations.visible = assembled || index === 1 || index === 2
     for (const child of stations.children) child.visible = index < 0 || child === jet
-    head.visible = index < 0 || index === 1
-    lamp.visible = index < 0 || index === 2
-    mounts.visible = index < 0
+    head.visible = assembled || index === 1
+    lamp.visible = assembled || index === 2
+    mounts.visible = assembled
     waterFX.root.visible = index < 0
-    shadow.position.y = index <= 0 ? -0.002 : new Box3().setFromObject(objects[index], true).min.y - 0.0004
+    const bounds = new Box3().setFromObject(objects[Math.max(0, index)], true)
+    shadow.position.y = index <= 0 ? -0.002 : bounds.min.y - 0.0004
+    const extent = index <= 0 ? 5.3 : bounds.getSize(new Vector3()).length() * 0.7
+    bounds.getCenter(key.target.position)
+    key.position.set(-13, 12, 9).add(key.target.position)
+    Object.assign(key.shadow.camera, {
+      left: -extent,
+      right: extent,
+      top: extent,
+      bottom: -extent,
+      near: 0.1,
+      far: 45,
+    })
+    key.shadow.camera.updateProjectionMatrix()
+    key.shadow.normalBias = index <= 0 ? 0.001 : 0.00015
+    key.shadow.bias = index <= 0 ? -0.00013 : -0.000008
     dirty = true
     lighting()
     frameView()
@@ -370,12 +386,13 @@ async function init(context: WebGL2RenderingContext) {
       if (o === objects[3]) return choose(3)
       if (o === objects[4]) return choose(4)
       if (o === basin) return choose(0)
-      if (o.parent?.parent === stations) return choose(o === o.parent.children[1] ? 2 : 1)
+      if (o.parent?.parent === stations)
+        return choose(o === o.parent.children[2] ? 5 : o === o.parent.children[1] ? 2 : 1)
       o = o.parent
     }
   })
   function preview(allowLamp = false) {
-    if (part >= 0 && !(allowLamp && part === 2)) choose(-1)
+    if (part >= 0 && !(allowLamp && (part === 2 || part === 5))) choose(-1)
     lighting()
     show()
   }

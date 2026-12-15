@@ -1,6 +1,8 @@
 import {
   BoxGeometry,
   CylinderGeometry,
+  SphereGeometry,
+  TorusGeometry,
   Mesh,
   MeshStandardMaterial,
   InstancedMesh,
@@ -82,7 +84,7 @@ function batch(node) {
   for (const [m, types] of groups) {
     const pieces = []
     for (const [geo, objs] of types) {
-      if (objs.length >= 6) {
+      if (objs.length >= 5) {
         const instances = new InstancedMesh(geo, m, objs.length)
         instances.name = node.name + '_' + m.name + '_' + i++
         objs.forEach((o, k) => instances.setMatrixAt(k, o.matrix))
@@ -130,8 +132,49 @@ const assembly = group(null, 'Fountain'),
   trim = group(basin, 'Rim'),
   overflow = group(basin, 'Overflow')
 // A solid plinth beneath a tiled, recessed pan. Rear wall is split around the overflow.
-box(basin, granite, 0, 0.0425, 0, 8.64, 0.085, 3.64, 0.012)
-box(basin, joint, 0, 0.107, 0, 8.598, 0.044, 3.598, 0.004)
+// Cut both drains through every layer, with pipe ends flush to the mounting plane.
+const backDrain = [0, -1.626],
+  bottomDrain = [3, 1.25]
+const drainRadius = 0.047
+const inlets = range.map((i) => [i * spacing, 0, 0.042])
+function slab(p, m, x, z, w, d, y, h, holes) {
+  const shape = new Shape()
+  shape
+    .moveTo(-w / 2, -d / 2)
+    .lineTo(w / 2, -d / 2)
+    .lineTo(w / 2, d / 2)
+    .lineTo(-w / 2, d / 2)
+    .closePath()
+  for (const [u, v, r = drainRadius] of holes) {
+    const bore = new Path()
+    bore.absarc(u - x, z - v, r, 0, tau, true)
+    shape.holes.push(bore)
+  }
+  mesh(
+    p,
+    new ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 24 }),
+    m,
+    x,
+    y,
+    z,
+  ).rotation.x = -Math.PI / 2
+}
+for (const [m, w, d, y, h] of [
+  [granite, 8.64, 3.64, 0, 0.085],
+  [joint, 8.598, 3.598, 0.085, 0.044],
+])
+  slab(basin, m, 0, 0, w, d, y, h, [backDrain, bottomDrain, ...inlets])
+for (const [x, z] of inlets) {
+  band(basin, steel, 0.032, 0.042, 0, floor, 0.001, 48).position.set(x, 0, z)
+  // Receiver collar surrounded by the four cut tiles.
+  band(basin, joint, 0.042, 0.109, floor - 0.016, 0.015, 0.001, 48).position.set(x, 0, z)
+  band(basin, steel, 0.042, 0.098, floor - 0.001, 0.001, 0.0002, 48).position.set(x, 0, z)
+}
+for (const [x, z] of [backDrain, bottomDrain]) {
+  const end = z > 0 ? floor - 0.01 : 0.315
+  band(basin, steel, 0.039, drainRadius, 0, end, 0.001, 48).position.set(x, 0, z)
+  band(basin, steel, 0.039, 0.059, end, 0.004, 0.001, 48).position.set(x, 0, z)
+}
 for (let a = 0; a < 16; a++)
   for (let b = 0; b < 6; b++) {
     if (b === 5 && (a === 13 || a === 14)) {
@@ -141,20 +184,50 @@ for (let a = 0; a < 16; a++)
       box(basin, bed, 3 + direction * 0.409, floor - 0.008, 1.25, 0.178, 0.016, 0.212, 0.002)
       continue
     }
-    box(basin, bed, -3.75 + a * 0.5, floor - 0.008, 0.5 * b - 1.25, 0.496, 0.016, 0.496, 0.002)
+    const x = -3.75 + 0.5 * a,
+      z = 0.5 * b - 1.25
+    const receiver = inlets.find(([cx]) => Math.abs(x - cx) < 0.4)
+    if (!receiver || Math.abs(z) > 0.3) {
+      box(basin, bed, x, floor - 0.008, z, 0.496, 0.016, 0.496, 0.002)
+      continue
+    }
+    const dx = Math.sign(x - receiver[0]),
+      dz = Math.sign(z)
+    const tile = new Shape()
+    const w = Math.abs(x - receiver[0]) + 0.248
+    const inner = dx * (x - receiver[0]) - 0.248
+    tile
+      .moveTo(inner, Math.sqrt(0.11 ** 2 - inner ** 2))
+      .lineTo(inner, 0.498)
+      .lineTo(w, 0.498)
+      .lineTo(w, 0.002)
+      .lineTo(Math.sqrt(0.11 ** 2 - 0.002 ** 2), 0.002)
+    for (let k = 1; k < 12; k++) {
+      const start = Math.asin(0.002 / 0.11),
+        a = start + ((Math.acos(inner / 0.11) - start) * k) / 12
+      tile.lineTo(0.11 * Math.cos(a), 0.11 * Math.sin(a))
+    }
+    // Local X always faces away from the supply. Rotate instead of reflecting normals.
+    const geom = new ExtrudeGeometry(tile, { depth: 0.016, bevelEnabled: false })
+    if (dx * dz > 0) geom.rotateX(Math.PI).translate(0, 0, 0.016)
+    const cut = mesh(basin, geom, bed, receiver[0], floor - 0.016, 0)
+    cut.rotation.x = -Math.PI / 2
+    cut.rotation.z = dx > 0 ? 0 : Math.PI
   }
 for (const sign of [-1, 1]) {
   box(trim, joint, 4.15 * sign, 0.273, 0, 0.3, 0.288, 3)
   if (sign > 0) box(trim, joint, 0, 0.273, 1.65, 8.6, 0.288, 0.3)
   else {
     for (const t of [-1, 1]) box(trim, joint, t * 2.45, 0.273, -1.65, 3.7, 0.288, 0.3)
-    box(overflow, joint, 0, 0.218, -1.65, 1.2, 0.178, 0.3)
+    slab(overflow, joint, 0, -1.65, 1.2, 0.3, 0.129, 0.178, [backDrain])
     box(overflow, joint, 0, 0.362, -1.76, 1.2, 0.11, 0.08)
     box(overflow, steel, 0, 0.356, -1.516, 1.2, 0.098, 0.032, 0.002)
 
     for (const s of [-1, 1]) box(overflow, steel, s * 0.593, 0.362, -1.626, 0.014, 0.11, 0.188, 0.002)
-    box(overflow, steel, 0, 0.414, -1.626, 1.172, 0.006, 0.188, 0.001)
-    box(overflow, black, 0, 0.311, -1.626, 1.172, 0.008, 0.188)
+    // The coping covers the trough in the assembly. Leave it open for inspection.
+    slab(overflow, black, 0, -1.626, 1.172, 0.188, 0.307, 0.008, [backDrain])
+    for (const z of [-1.706, -1.546]) box(overflow, steel, 0, 0.3975, z, 1.172, 0.012, 0.012, 0.002)
+    for (let j = -9; j <= 9; j++) box(overflow, steel, j * 0.06, 0.407, -1.626, 0.009, 0.007, 0.188, 0.001)
     for (let i = -3; i <= 3; i++) box(overflow, steel, i * 0.15, 0.362, -1.487, 0.014, 0.11, 0.033, 0.001)
     box(overflow, steel, 0, 0.309, -1.488, 1.204, 0.012, 0.029, 0.002)
     for (const x of [-0.58, 0.58]) {
@@ -171,20 +244,21 @@ for (const sign of [-1, 1]) {
     box(trim, granite, 4.321 * sign, 0.241, 1.196 * j, 0.048, 0.314, 1.19, 0.004)
     box(trim, coping, 4.215 * sign, 0.457, 0.998 * j, 0.434, 0.08, 0.992, 0.008)
   }
-  box(trim, bronze, 0, 0.407, 1.822 * sign, 8.677, 0.02, 0.045, 0.003)
-  box(trim, bronze, 4.319 * sign, 0.407, 0, 0.045, 0.02, 3.598, 0.003)
+  box(trim, bronze, 0, 0.407, 1.825 * sign, 8.684, 0.02, 0.046, 0.003)
+  box(trim, bronze, 4.321 * sign, 0.407, 0, 0.048, 0.02, 3.604, 0.003)
 }
 // Floor collector: grate bridges a shallow sump, the outlet ends at the pan.
 const sump = group(basin, 'Collector', 3, floor, 1.25)
-box(sump, black, 0, -0.013, 0, 0.64, 0.006, 0.212, 0.001)
+slab(sump, black, 0, 0, 0.64, 0.212, -0.016, 0.006, [[0, 0]])
 for (const s of [-1, 1]) {
   box(sump, steel, 0, 0.009, 0.111 * s, 0.668, 0.018, 0.016, 0.002)
   box(sump, steel, 0.327 * s, 0.009, 0, 0.014, 0.018, 0.207, 0.002)
-  box(sump, steel, 0, 0.008, 0.058 * s, 0.64, 0.005, 0.008, 0.001)
+  box(sump, steel, 0, 0.0065, 0.058 * s, 0.644, 0.007, 0.008, 0.001)
+  box(sump, steel, 0, -0.004, 0.103 * s, 0.64, 0.015, 0.006, 0.001)
+  box(sump, steel, 0.317 * s, -0.003, 0, 0.006, 0.017, 0.204, 0.001)
 }
 for (let j = -21; j <= 21; j++) box(sump, steel, j * 0.015, 0.014, 0, 0.008, 0.009, 0.207, 0.001)
-for (const x of [-0.327, 0.327])
-  for (const z of [-0.073, 0.073]) pin(sump, bright, x, 0.019, z, 0.004, 0.002, 'y', 8)
+for (const x of [-0.327, 0.327]) for (const z of [-0.073, 0.073]) screw(sump, x, 0.018, z, 0.0045)
 
 // Closed lathe profiles leave a through-bore. Keep each fitting local to its mounting face.
 function ring(p, m, profile, n = 64) {
@@ -314,66 +388,140 @@ for (const i of range) {
     pin(supports, steel, x, 0.046, z, 0.009, 0.092, 'y')
     pin(supports, steel, x, 0.005, z, 0.018, 0.01, 'y')
     pin(supports, steel, x, 0.086, z, 0.014, 0.012, 'y')
+    pin(supports, bronze, x, 0.076, z, 0.012, 0.008, 'y', 6)
+    for (const s of [-1, 1])
+      screw(supports, x + s * 0.013 * Math.sin(a), 0.01, z - s * 0.013 * Math.cos(a), 0.003)
   }
-  pin(supports, steel, 0, 0.081, -0.109, 0.012, 0.022, 'y', 8)
-  pin(supports, black, 0, 0.039, -0.109, 0.005, 0.078, 'y')
-  pin(supports, black, 0, 0.004, -0.109, 0.016, 0.008, 'y')
+  pin(supports, steel, 0, 0.083, -0.122, 0.014, 0.018, 'y', 8)
+  pin(supports, black, 0, 0.069, -0.122, 0.009, 0.012, 'y')
+  pin(supports, black, 0, 0.036, -0.122, 0.005, 0.06, 'y')
+  pin(supports, steel, 0, 0.009, -0.122, 0.013, 0.014, 'y', 8)
+  pin(supports, black, 0, 0.002, -0.122, 0.017, 0.004, 'y')
   batch(supports)
 }
 
 // Portable still water, replaced by moving jets and the reflecting surface in the viewer.
 const still = group(assembly, 'StillWater')
-const aqua = material('Water', 0x259caa, 0.14, 0.23, 0, {
+const aqua = material('Water', 0x21899d, 0.32, 0.045, 0, {
   transparent: true,
   opacity: 0.67,
   depthWrite: false,
 })
-const mist = material('Spray', 0x66bed7, 0.16, 0.25, 0, {
+const mist = material('Spray', 0x51b1cd, 0.23, 0.16, 0, {
   transparent: true,
   opacity: 0.83,
   depthWrite: false,
   emissive: 0x143d4d,
 })
-mesh(still, new PlaneGeometry(8, 3), aqua, 0, water, 0, 'Surface').rotation.x = -Math.PI / 2
+// Keep the waterline fixed at the spillway. Vary normals to catch light between impacts.
+const waves = rng(547)
+const sheet = new PlaneGeometry(8, 3, 80, 30)
+const { position, normal } = sheet.attributes
+for (let k = 0; k < position.count; k++) {
+  const x = position.getX(k),
+    y = position.getY(k)
+  const d = Math.hypot(x - Math.round(x / spacing) * spacing, y)
+  const u = 0.034 * Math.sin(x * 14 + y * 8 + 3 * Math.cos(d * 6)) + 0.068 * (waves() - 0.5)
+  const v = 0.046 * Math.cos(d * 19 + x * 3) + 0.071 * (waves() - 0.5)
+  normal.setXYZ(k, u, v, 1)
+}
+sheet.normalizeNormals()
+const ripple = new TorusGeometry(0.071, 0.0035, 5, 16, tau * 0.76).rotateX(-Math.PI / 2)
+const tubes = new Map()
+const drop = new SphereGeometry(1, 7, 5)
+const sprayRandom = rng(193)
+mesh(still, sheet, aqua, 0, water, 0, 'Surface').rotation.x = -Math.PI / 2
 for (const i of range) {
   const streams = group(still, 'Spray' + (i + 2), i * spacing, 0, 0)
   for (const port of ports) {
     const core = port === ports[0]
     if (core) {
       const h = lift(i, normalHeight) + water - outlet
-      pin(streams, mist, 0, outlet + h / 2, 0, port.radius, h, 'y', 20)
+      const profile = Array.from({ length: 41 }, (_, j) => {
+        const f = j / 40
+        return new Vector2(
+          port.radius * (1 + 0.42 * f + 0.2 * f * Math.sin(f * 38 + i) + 0.7 * f ** 6),
+          f * h * 0.985,
+        )
+      })
+      profile.push(new Vector2(0.023, 0.994 * h), new Vector2(0.002, h))
+      const column = new LatheGeometry(profile, 14)
+      const vertices = column.attributes.position
+      for (let k = 0; k < vertices.count; k++) {
+        const t = vertices.getY(k) / h
+        vertices.setX(k, vertices.getX(k) + t * 0.009 * Math.sin(t * 12 + i))
+        vertices.setZ(k, vertices.getZ(k) + 0.024 * t * t)
+      }
+      column.computeVertexNormals()
+      mesh(streams, column, mist, 0, outlet, 0)
+      for (let j = 0; j < 195; j++) {
+        const f = sprayRandom(),
+          a = tau * sprayRandom()
+        const dist = 0.024 + (0.04 + 0.13 * f) * sprayRandom(),
+          r = 0.0025 + 0.006 * sprayRandom()
+        const y = water + 0.024 + (1 - f * f) * (h - 0.015)
+        mesh(streams, drop, mist, dist * Math.cos(a), y, dist * Math.sin(a) + 0.024).scale.set(
+          r,
+          r * (1.2 + f),
+          r,
+        )
+      }
       continue
     }
-    // Sample at equal time steps to preserve tight bends at the crown.
-    const { speed, duration } = path(i, port, normalHeight)
-    const side = new Vector3(port.dz, 0, -port.dx).normalize()
-    const pos = [],
-      uv = [],
-      indices = []
-    for (let k = 0; k <= 48; k++) {
-      const f = k / 48
-      const center = new Vector3(...point(i, port, normalHeight, f)).sub(streams.position)
-      const tangent = new Vector3(port.dx * speed, speed - 9.81 * f * duration, port.dz * speed).normalize()
-      const normal = tangent.cross(side)
-      const radius = port.radius * (0.76 + 0.24 * Math.abs(2 * f - 1))
-      for (let j = 0; j < 8; j++) {
-        const offset = side
-          .clone()
-          .multiplyScalar(Math.cos((j * tau) / 8))
-          .addScaledVector(normal, Math.sin((j * tau) / 8))
-        pos.push(...offset.multiplyScalar(radius).add(center).toArray())
-        uv.push(j / 8, f)
-        const b = k * 8 + j,
-          c = k * 8 + ((j + 1) % 8)
-        if (k < 48) indices.push(b, c, b + 8, c, c + 8, b + 8)
+    // Within each crown the trajectories differ only by rotation about the jet.
+    const key = Math.abs(i) + ':' + port.scale
+    const reference = ports.find((p) => p.scale === port.scale)
+    if (!tubes.has(key)) {
+      const port = reference
+      // Sample at equal time steps to preserve tight bends at the crown.
+      const { speed, duration } = path(i, port, normalHeight)
+      const side = new Vector3(port.dz, 0, -port.dx).normalize()
+      const pos = [],
+        uv = [],
+        indices = []
+      for (let k = 0; k <= 48; k++) {
+        const f = k / 48
+        const center = new Vector3(...point(i, port, normalHeight, f)).sub(streams.position)
+        const tangent = new Vector3(port.dx * speed, speed - 9.81 * f * duration, port.dz * speed).normalize()
+        const normal = tangent.cross(side)
+        const radius = port.radius * (0.76 + 0.24 * Math.abs(2 * f - 1))
+        for (let j = 0; j < 8; j++) {
+          const offset = side
+            .clone()
+            .multiplyScalar(Math.cos((j * tau) / 8))
+            .addScaledVector(normal, Math.sin((j * tau) / 8))
+          pos.push(...offset.multiplyScalar(radius).add(center).toArray())
+          uv.push(j / 8, f)
+          const b = k * 8 + j,
+            c = k * 8 + ((j + 1) % 8)
+          if (k < 48) indices.push(b, c, b + 8, c, c + 8, b + 8)
+        }
       }
+      const tube = new BufferGeometry()
+      tube.setAttribute('position', new Float32BufferAttribute(pos, 3))
+      tube.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+      tube.setIndex(indices)
+      tube.computeVertexNormals()
+
+      tubes.set(key, tube)
     }
-    const tube = new BufferGeometry()
-    tube.setAttribute('position', new Float32BufferAttribute(pos, 3))
-    tube.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-    tube.setIndex(indices)
-    tube.computeVertexNormals()
-    mesh(streams, tube, mist, 0, 0, 0)
+    mesh(streams, tubes.get(key), mist, 0, 0, 0).rotation.y =
+      Math.atan2(reference.z, reference.x) - Math.atan2(port.z, port.x)
+    const [x, , z] = point(i, port, normalHeight, 1)
+    for (let k = 0; k < 7; k++) {
+      const a = sprayRandom() * tau,
+        d = 0.018 + 0.09 * sprayRandom(),
+        r = 0.003 + 0.005 * sprayRandom()
+      mesh(
+        streams,
+        drop,
+        mist,
+        x - streams.position.x + d * Math.cos(a),
+        water + 0.014 + 0.077 * sprayRandom(),
+        z + d * Math.sin(a),
+      ).scale.set(r, 1.5 * r, r)
+    }
+    mesh(streams, ripple, mist, x - streams.position.x, water + 0.004, z).rotation.y = tau * sprayRandom()
   }
   batch(streams)
 }

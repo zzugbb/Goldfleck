@@ -10,10 +10,27 @@ import {
   DoubleSide,
 } from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { ports, range, spacing, water, outlet, normalHeight, tau, lift } from './layout'
+import {
+  ports,
+  range,
+  spacing,
+  water,
+  outlet,
+  normalHeight,
+  tau,
+  lift,
+  maxHeight,
+  path,
+  landingRadius,
+  launchHistory,
+  samples,
+  frequency,
+} from './layout'
 const surface = /* glsl */ `
  uniform sampler2D tDiffuse;
- uniform float tick,level,flow,night,power;
+ uniform float tick,wake,night,power;
+ uniform vec2 rings[3];
+ uniform vec3 impact;
  uniform vec3 tint;
  varying vec4 reflected;
  varying vec3 p;
@@ -28,16 +45,17 @@ const surface = /* glsl */ `
  vec2 d=vec2(noise(uv*6.+vec2(t,-t*.7)),noise(uv*7.+vec2(-t,t*1.3)))-.5;
  float fine=noise(uv*32.+d*3.-t*2.);
  vec2 slope=d*.088+vec2(sin(uv.x*18.+uv.y*30.+t*3.),cos(uv.y*14.-uv.x*11.+t*2.))*.023;
+ slope*=.28+.72*wake;
  float froth=0.,glow=0.;
  for(int j=-2;j<=2;j++){
  vec2 v=uv-vec2(float(j)*${spacing},0.);
  float l=length(v);
- float h=level*(abs(j)==2?${lift(2, 1)}:abs(j)==1?${lift(1, 1)}:1.);
- float ring=h*.303*flow+.034;
- float dist=l-ring;
- float wave=sin(42.*dist-6.*t+fine*2.)+sin(75.*dist-12.*t+d.x);
- slope+=flow*normalize(v+vec2(.00001))*wave*.088*exp(-abs(dist)*1.65);
- froth+=flow*(exp(-abs(dist)*19.)*.7+exp(-l*6.)+.43*exp(-abs(l-h*.265)*24.));
+ vec2 dist=abs(l-rings[abs(j)]);
+ vec2 wave=sin(dist*vec2(52.,69.)-t*vec2(7.,10.)+fine*1.6+d.x)*exp(-dist*1.95);
+ slope+=wake*v/max(.001,l)*dot(wave,vec2(.064,.071));
+ vec2 foam=exp(-dist*vec2(25.,21.));
+ float splash=impact[abs(j)];
+ froth+=splash*(dot(foam,vec2(.48,.62))+exp(-l*7.));
  glow+=.5*exp(-l*2.3)+.7*exp(-l*6.);
  }
  vec3 view=normalize(cameraPosition-p);
@@ -52,7 +70,7 @@ const surface = /* glsl */ `
  base+=glow*tint*power*(.14+night*.88)*(.76+fine*.5);
  base=mix(base,mirror.rgb,min(.83,mirror.a*(.39+fres*.48)));
  base*=.52+.48*smoothstep(0.,.15,edge);
- base+=vec3(.12,.23,.23)*pow(fine,4.)*(1.-.83*night);
+ base+=vec3(.12,.23,.23)*pow(fine,4.)*(1.-.83*night)*(.24+.76*wake);
  base+=pow(max(dot(r,normalize(vec3(-.35,.61,-.7))),0.),170.)*(1.4-night);
  base=mix(base,mix(vec3(.85,1.,1.),mix(vec3(.12,.20,.26),tint*1.13,power),night),clamp(froth*smoothstep(.26,.83,fine)*1.3,0.,.9));
  gl_FragColor=vec4(base,.74+.14*fres);
@@ -61,6 +79,7 @@ const surface = /* glsl */ `
 // A continuous core breaks into beads on the descent. Each vertex carries its own launch port.
 const launch = /* glsl */ `
  uniform float tick,level,flow,night,power;
+ uniform vec2 history[${samples}];
  uniform vec3 tint;
  attribute vec4 origin,jet;
  attribute vec3 seed;
@@ -68,17 +87,30 @@ const launch = /* glsl */ `
  varying float alpha;
  void main(){
  float f=position.x;
- float rise=max(.002,level*jet.z-${(outlet - water).toFixed(3)});
- rise*=flow*flow;
- float speed=sqrt(19.62*rise);
- float duration=(speed+sqrt(speed*speed+19.62*${(outlet - water).toFixed(3)}))/9.81;
  float size=jet.w;
  float r=seed.x;
  float a=seed.y;
  vec2 radial=vec2(cos(a),sin(a));
+ vec2 source=vec2(level,flow);
  #ifdef BEADS
- f=fract(tick/duration+f);
+ // Sample by time since launch. Changing the slider cannot reset a droplet mid-flight.
+ float age=mod(tick+f*position.z,position.z);
+ float hop=mod(tick+position.x*.34,.34);
+ float launchSpeed=sqrt(19.62*(level*jet.z-${(outlet - water).toFixed(3)}));
+ float travel=(launchSpeed+sqrt(launchSpeed*launchSpeed+19.62*${(outlet - water).toFixed(3)}))/9.81;
+ float elapsed=position.y>0.?hop+travel:age;
+ float delay=elapsed*${frequency}.;
+ int idx=min(int(delay),${samples - 2});
+ source=mix(history[idx],history[idx+1],fract(delay));
+ #endif
+ float rise=max(.002,source.x*jet.z-${(outlet - water).toFixed(3)})*source.y*source.y;
+ float speed=sqrt(19.62*rise);
+ #ifdef BEADS
  speed*=.958+.042*r;
+ #endif
+ float duration=(speed+sqrt(speed*speed+19.62*${(outlet - water).toFixed(3)}))/9.81;
+ #ifdef BEADS
+ f=age/duration;
  #endif
  float t=f*duration;
  vec3 p=vec3(origin.x,${outlet},origin.y);
@@ -94,23 +126,25 @@ const launch = /* glsl */ `
  if(position.y>0.){
    // Secondary spray above each impact ring.
    p.xz=origin.xy+jet.xy*speed*duration+vec2(0.,origin.w);
-   p.xz+=radial*(.025+.21*f)*seed.z;
-   p.y=${water}+f*(1.-f)*(.11+.42*r);
+   float span=sqrt((.024+.104*r)*8./9.81)*source.y;
+
+   p.xz+=radial*(.021+.69*hop)*seed.z;
+   p.y=${water}+4.905*hop*(span-hop);
  }
  shine=.45+.83*r;
  alpha=(.43+.53*r)*smoothstep(.0,.035,p.y-${water});
  #else
- float radius=size*(1.+smoothstep(.0,.14,f)*(.14+.34*turbulence+.72*k));
+ float radius=size*(1.+smoothstep(.0,.14,f)*(.12+.43*turbulence+.74*k+.25*sin(3.*a+t*31.-tick*31.)));
  p.xz+=radial*radius;
  shine=.42+.39*turbulence+.35*pow(abs(cos(a+f*24.-tick*16.)),6.);
- alpha=(1.-smoothstep(.32,.85,f))*.93;
+ alpha=(1.-smoothstep(.28,.77,f))*(.8+.15*turbulence);
  #endif
- alpha*=smoothstep(.0,.4,flow)*smoothstep(.398,.408,p.y);
+ alpha*=smoothstep(.0,.4,source.y)*smoothstep(.398,.408,p.y);
  float illum=power*exp(-max(0.,p.y-.41)*.73);
- rgb=mix(vec3(.047,.36,.55),vec3(.11,.21,.32),night)*shine+tint*illum*(.058+1.65*night)*shine;
- rgb+=vec3(.88,1.,1.)*smoothstep(.82,1.08,shine)*(.88-.79*night);
+ rgb=mix(vec3(.027,.22,.31),vec3(.12,.24,.35),night)*shine+tint*illum*(.046+1.41*night)*shine;
+ rgb+=vec3(.88,1.,1.)*smoothstep(.82,1.08,shine)*(.87-.6*night);
  #ifdef BEADS
- rgb+=vec3(.56,.8,.91)*(.61-.56*night);
+ rgb+=vec3(.63,.83,.94)*(.64-.56*night);
  #endif
  vec4 mv=modelViewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*mv;
@@ -131,11 +165,16 @@ const fragment = /* glsl */ `
  #include <colorspace_fragment>
  }`
 export function createWater() {
+  const history = launchHistory()
   const root = new Group()
   const uniforms = {
     tick: { value: 0 },
     level: { value: normalHeight },
     flow: { value: 1 },
+    history: { value: history.values },
+    wake: { value: 1 },
+    rings: { value: new Float32Array(6) },
+    impact: { value: new Float32Array(3) },
     night: { value: 0 },
     power: { value: 1 },
     tint: { value: new Color(0x61e6ff) },
@@ -172,14 +211,15 @@ export function createWater() {
       indices: number[] = []
     for (const i of range)
       for (const [id, port] of ports.entries()) {
+        const cycle = path(i, port, maxHeight).duration + 0.01
         const add = (f: number, a: number, splash = 0) => {
-          pos.push(f, splash, 0)
+          pos.push(f, splash, cycle)
           origin.push(i * spacing + port.x, port.z, id * 4 + i, id === 0 ? 0.105 : 0)
           jet.push(port.dx, port.dz, lift(i, port.scale), port.radius)
           seed.push(rand(), a, rand())
         }
         if (beads) {
-          for (let j = 0; j < (id ? 215 : 1300); j++) add(rand(), tau * rand(), rand() < 0.23 ? 1 : 0)
+          for (let j = 0; j < (id ? 245 : 1450); j++) add(rand(), tau * rand(), rand() < 0.23 ? 1 : 0)
         } else {
           for (let row = 0; row <= 48; row++)
             for (let j = 0; j < 7; j++) {
@@ -214,5 +254,23 @@ export function createWater() {
     o.renderOrder = beads ? 3 : 2
     spray.add(o)
   }
-  return { root, spray, uniforms }
+  function update(dt: number | null) {
+    const h = uniforms.level.value,
+      flow = uniforms.flow.value
+    if (dt === null) history.reset(h, flow)
+    else history.advance(dt, h, flow)
+    // Approximate travel time to each crown from the last steady trajectory.
+    for (let i = 0; i < 3; i++) {
+      let impact = 0
+      for (const [j, p] of [ports[1], ports[6]].entries()) {
+        const k = 2 * Math.round(path(i, p, h).duration * frequency)
+        const height = history.values[k],
+          pressure = history.values[k + 1]
+        uniforms.rings.value[2 * i + j] = landingRadius(i, p, height, pressure)
+        impact += pressure * 0.5
+      }
+      uniforms.impact.value[i] = impact
+    }
+  }
+  return { root, spray, uniforms, update }
 }
