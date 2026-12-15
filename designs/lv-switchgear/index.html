@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>低压配电柜 · 碎金</title>
+    <meta
+      name="description"
+      content="定位低压配电柜列中的进线和馈线，查看电缆室、抽屉单元和柜顶进出线板，下载独立模型。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><span aria-hidden="true">←</span> 返回目录</a
+        >
+        <h1>低压配电柜</h1>
+        <span lang="en">Low Voltage Switchgear</span>
+        <a href="#assets">下载模型 <b>↓</b></a>
+      </header>
+      <div class="work">
+        <section id="scene" aria-label="低压配电柜三维预览">
+          <nav aria-label="取景">
+            <button data-view>柜列</button><button data-view>正面</button><button data-view>单柜</button>
+          </nav>
+          <button id="reverse" hidden>看背面</button>
+          <button id="tray" hidden>看托架</button>
+          <div id="caption" hidden></div>
+          <button id="back" hidden>← 返回柜列</button>
+          <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
+          <div class="tools">
+            <button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button
+            ><button id="reset" aria-label="整体归位">↺</button>
+          </div>
+          <div id="status" role="status">
+            <span>正在载入柜列…</span><button id="retry" hidden>重试</button>
+          </div>
+        </section>
+        <aside aria-busy="true">
+          <div class="head">回路定位<small>5 面柜 · 4,100 mm</small></div>
+          <div class="wait">三维预览就绪后可选柜查看。<a href="#assets">直接下载模型 ↓</a></div>
+          <div id="list" role="group" aria-label="柜号与去向"></div>
+          <div class="controls">
+            <div class="level">
+              <label for="level">馈线抽屉</label
+              ><select id="level"></select>
+            </div>
+            <div class="motion">
+              <input type="range" id="travel" min="0" max="310" value="310" aria-label="抽屉行程" /><output
+                for="travel"
+                id="reading"
+              ></output>
+            </div>
+            <div class="actions"><button id="door"></button><button id="slide"></button></div>
+          </div>
+          <div class="head">构件特写</div>
+          <div class="parts">
+            <button data-part><b>01</b>多功能仪表</button><button data-part><b>02</b>柜顶进出线</button
+            ><button data-part></button><button data-part></button>
+          </div>
+        </aside>
+      </div>
+      <section id="assets">
+        <h2>GLB 模型</h2>
+        <a href="./switchboard.glb" download="switchboard.glb">五面柜列</a>
+        <a href="./incomer.glb" download="incomer.glb">进线柜</a>
+        <a href="./feeder.glb" download="feeder.glb">抽屉式馈线柜</a>
+        <a href="./drawer.glb" download="drawer.glb">抽屉单元</a>
+        <a href="./meter.glb" download="meter.glb">多功能仪表</a>
+      </section>
+      <p class="note">
+        4,100 × 1,000 × 2,200 mm（宽 × 深 × 高） ·
+        柜号、回路及表计为静态样例。开门与抽拉仅展示装配关系，不代表实际操作流程。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
