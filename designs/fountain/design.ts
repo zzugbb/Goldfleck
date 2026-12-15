@@ -10,6 +10,7 @@ export default {
   styleFamilies: ['stage'],
   styles: ['建筑沙盘', '水面倒影', '昼夜光影'],
   keywords: [
+    '夜景',
     '喷泉',
     '水景',
     '水池',

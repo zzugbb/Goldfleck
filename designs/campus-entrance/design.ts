@@ -10,6 +10,7 @@ export default {
   styleFamilies: ['stage'],
   styles: ['建筑沙盘', '石材与金属', '昼夜光影'],
   keywords: [
+    '昼夜',
     '门岗',
     '大门',
     '园名石',

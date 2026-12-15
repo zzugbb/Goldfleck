@@ -30,7 +30,7 @@ export default {
   ],
   modelAsset: { anchor: '#model-download', contents: '带独立层门和轿门的平层货梯' },
   related: [
-    { id: 'data-center-building', reason: '从设备入口进入首层，定位收货区与货梯的衔接位置' },
+    { id: 'rolling-shutter', reason: '对照包装机柜通过设备入口和进入货梯时的净空' },
     { id: 'pallet-jack', reason: '到达梯厅前，先核对搬运车带托盘转弯的扫掠范围' },
   ],
 } satisfies DesignMeta

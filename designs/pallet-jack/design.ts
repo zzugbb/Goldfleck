@@ -15,6 +15,6 @@ export default {
   modelAsset: { anchor: '#download', contents: '短叉托盘搬运车' },
   related: [
     { id: 'trench-drain', reason: '用同款承载轮继续核对格栅通行' },
-    { id: 'tail-lift', reason: '把搬运车转角余量与车尾卸货作业空间一起对照' },
+    { id: 'pallet-collar', reason: '转看围板箱底托四面的进叉口和叠放方式' },
   ],
 } satisfies DesignMeta

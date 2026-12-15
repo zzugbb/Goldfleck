@@ -3,7 +3,7 @@ export default {
   title: '外墙风口',
   englishTitle: 'Wall Vent',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '核对外墙送排风口的位置与穿墙接管',
   caption: '从西立面选中送风或排风百叶，沿剖面追到室内，拆看背网、变径管和法兰。',
   kind: 'page',
@@ -11,6 +11,8 @@ export default {
   styles: ['百叶剖面', '镀锌风管', '轴测分解'],
   interactionPatterns: ['part-locate', 'section-view', 'route-trace'],
   keywords: [
+    '园区辅助用房',
+    '通风',
     '外墙百叶',
     '防雨百叶',
     '进风口',

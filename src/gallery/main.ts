@@ -46,7 +46,11 @@ const gallery = new URL('./', location.href)
 const filters: Omit<DirectoryFilters, 'q'> = { category: '', scene: [], kind: '', style: '', method: '', asset: '' }
 
 // Open the collection with a cross-section of the archive, then list other entries by title.
-const opening = ['frame-room', 'margin-notes', 'image-weight', 'rain-index', 'shift-slip', 'cron-calendar', 'punch-tune', 'rack-gauge']
+const opening = [
+  'frame-room', 'margin-notes', 'precision-ac', 'rain-index',
+  'shift-slip', 'campus-entrance', 'image-weight', 'rack-gauge',
+  'modular-ups', 'cron-calendar', 'punch-tune', 'workbench',
+]
 const rank = (id: string) => opening.includes(id) ? opening.indexOf(id) : opening.length
 const ordered = [...catalog].sort((a, b) => rank(a.id) - rank(b.id) || a.title.localeCompare(b.title, 'zh-CN'))
 const searchWorks = buildSearch(ordered)
@@ -121,6 +125,14 @@ function workCard(work: Design) {
     description.unshift(caption.id)
     item.append(caption)
   }
+  if (filters.asset && work.modelAsset) {
+    const contents = document.createElement('a')
+    contents.className = 'card-download'
+    contents.href = link.href + work.modelAsset.anchor
+    contents.textContent = '下载内容 · ' + work.modelAsset.contents
+    contents.setAttribute('aria-label', '前往《' + work.title + '》模型下载 · ' + work.modelAsset.contents)
+    item.append(contents)
+  }
   link.setAttribute('aria-describedby', description.join(' '))
 
   const meta = document.createElement('div')
@@ -194,6 +206,7 @@ const scenes = (['', ...sceneKeys] as (TopologyScene | '')[]).map(key => {
   button.addEventListener('click', () => {
     const enabled = key && !filters.scene.includes(key)
     applyFilters({
+      category: key ? topology : filters.category,
       scene: key ? sceneKeys.filter(scene => scene === key ? enabled : filters.scene.includes(scene)) : [],
     })
   })
@@ -221,7 +234,7 @@ const visualOptions = (Object.keys(styleFamilies) as StyleFamily[])
   })
 
 const styleExamples: Partial<Record<StyleFamily, string[]>> = {
-  industrial: ['liquid-rack', 'trench-drain', 'standby-power'],
+  industrial: ['liquid-rack', 'precision-ac', 'standby-power'],
   diagram: ['rack-gauge', 'low-flow', 'fabric-matrix'],
 }
 
@@ -332,11 +345,15 @@ function render() {
     button.setAttribute('aria-pressed', String(key === filters.category))
     number.textContent = String(key ? matched.filter(work => work.category === key).length : matched.length)
   }
-  sceneList.hidden = filters.category !== topology
-  const inParent = matched.filter(inCategory)
+  // Surface scene filters when browsing downloadable works directly from the home page.
+  sceneList.hidden = filters.category ? filters.category !== topology : !filters.asset
+  const inParent = matched.filter(work => work.category === topology)
   for (const { key, button, number } of scenes) {
-    button.setAttribute('aria-pressed', String(key ? filters.scene.includes(key) : !filters.scene.length))
-    number.textContent = String(key ? inParent.filter(work => work.topologyScene === key).length : inParent.length)
+    const selected = key ? filters.scene.includes(key) : !filters.scene.length
+    const available = key ? inParent.filter(work => work.topologyScene === key).length : inParent.length
+    button.setAttribute('aria-pressed', String(selected))
+    button.hidden = Boolean(key) && !selected && available === 0
+    number.textContent = String(available)
   }
 
   styleLabel.textContent = filters.style ? styleFamilies[filters.style].label : '找风格'
@@ -372,6 +389,7 @@ function render() {
   for (const input of kindInputs) input.checked = input.value === filters.kind
   assetToggle.checked = Boolean(filters.asset)
   clearQuery.hidden = !query.value
+  works.classList.toggle('show-downloads', Boolean(filters.asset))
   works.replaceChildren(...entries.map(workCard))
   empty.hidden = entries.length !== 0
   if (!empty.hidden) {

@@ -3,7 +3,7 @@ export default {
   title: '检修工作台',
   englishTitle: 'Service Workbench',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'maintenance',
   scene: '在运维支持区安排服务器拆盖和推车停靠',
   caption: '把机箱向台前移，检查上盖能否避开料盒，再挪动推车给抽屉留出行程。',
   kind: 'page',
@@ -11,6 +11,7 @@ export default {
   interactionPatterns: ['part-locate', 'clearance', 'compare', 'live-preview'],
   styles: ['桦木层板', '冲孔挂板', '伸缩滑轨'],
   keywords: [
+    '维修工作台',
     '运维工位',
     '检修台',
     '工作桌',
@@ -34,6 +35,6 @@ export default {
   },
   related: [
     { id: 'service-cart', reason: '沿用同一台双层推车，继续检查柜门与推把的间隙' },
-    { id: 'wall-ac', reason: '回到运维支持区，核对室内机的抽网和接管空间' },
+    { id: 'tool-cabinet', reason: '从工位转到工具柜，核对取箱时的层板高度与门前空间' },
   ],
 } satisfies DesignMeta

@@ -3,7 +3,7 @@ export default {
   title: '屋面空调',
   englishTitle: 'Rooftop AC',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '并排布置屋面空调，核对接管避让和检修余量',
   caption: '拉开两台外机，从保温管外沿量到邻机，看管线刚好让开后还能留多少检修空间。',
   kind: 'page',
@@ -11,6 +11,8 @@ export default {
   styles: ['屋面双机', '侧出风格栅', '间距标尺'],
   interactionPatterns: ['part-locate', 'clearance', 'live-preview'],
   keywords: [
+    '园区屋面',
+    '室外设备',
     '空调外机',
     '屋顶',
     '分体空调',
@@ -25,6 +27,6 @@ export default {
   modelAsset: { anchor: '#model-download', contents: '双机屋面组合、独立外机与减振支架' },
   related: [
     { id: 'data-center-building', reason: '查看机房楼屋面的检修口、风罩和汇水位置' },
-    { id: 'heat-rejection', reason: '对照机房排热设备的管线与穿墙点' },
+    { id: 'wall-ac', reason: '沿冷媒管回到室内，核对背板接管与跨层避让' },
   ],
 } satisfies DesignMeta

@@ -11,6 +11,8 @@ export default {
   styles: ['分隔柜列', '抽屉单元', '柜号铭牌'],
   interactionPatterns: ['part-locate', 'live-preview'],
   keywords: [
+    'LV-01', 'LV-02', 'LV-03', 'LV-04', 'LV-05',
+    '抽拉',
     '低压开关柜',
     '配电柜列',
     '抽出式',
@@ -28,9 +30,9 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '五面柜列、进线柜、抽屉式馈线柜、抽屉单元与仪表' },
+  modelAsset: { anchor: '#assets', contents: '五面柜列、进线柜与馈线柜（含检修动画）、抽屉单元和仪表' },
   related: [
-    { id: 'ups-bypass', reason: '对照 UPS 输入与制冷直馈的不同去向' },
-    { id: 'ups-battery', reason: '查看同一供配电区的后备电源柜列' },
+    { id: 'modular-ups', reason: '从 UPS 进线追到主机柜，查看功率模块和柜顶出线' },
+    { id: 'precision-ac', reason: '对照 QF25 回路和精密空调机身右侧的进线位置' },
   ],
 } satisfies DesignMeta

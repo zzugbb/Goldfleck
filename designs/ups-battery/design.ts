@@ -11,6 +11,8 @@ export default {
   styles: ['折边钢板', '模块剖视', '通道量线'],
   interactionPatterns: ['part-locate', 'live-preview', 'clearance', 'section-view'],
   keywords: [
+    'UPS柜',
+    '不间断电源',
     '蓄电池',
     '锂电池柜',
     '电池组',
@@ -23,9 +25,9 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '带动画整柜、八柜列、电池模块、托架与监控总成' },
+  modelAsset: { anchor: '#assets', contents: '带抽拉动画的整柜、八柜列、电池模块、托架与插座、监控总成' },
   related: [
     { id: 'ups-bypass', reason: '沿直流接入点核对哪些负载保有电池后备' },
-    { id: 'dual-feed', reason: '再从机柜侧核对两路供电的失电范围' },
+    { id: 'modular-ups', reason: '对照电池柜和 UPS 主机柜的模块抽拉与盲插接口' },
   ],
 } satisfies DesignMeta

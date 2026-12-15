@@ -3,7 +3,7 @@ import type { DesignMeta } from '../types'
 export default {
   title: '冷机',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '园区冷水机组摆位与接管',
   caption: '转到接管侧，核对冷水机组的水口、进风和检修朝向',
   kind: 'page',

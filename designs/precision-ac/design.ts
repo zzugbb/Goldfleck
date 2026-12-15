@@ -11,6 +11,10 @@ export default {
   styles: ['百叶回风门', '冷冻水盘管', '检修剖面'],
   interactionPatterns: ['part-locate', 'section-view', 'clearance'],
   keywords: [
+    '暖通',
+    '机房空调',
+    '空调机组',
+    '空调滤芯',
     '精密空调',
     'CRAH',
     '风冷机房',
@@ -28,7 +32,7 @@ export default {
   ],
   modelAsset: {
     anchor: '#assets',
-    contents: '整机与抽拉动画、过滤组件、冷冻水盘管、离心风机、接水盘、水路组件和送风软接',
+    contents: '整机与抽拉动画、过滤组件、冷冻水盘管、离心风机与慢转动画、接水盘、水路组件和送风软接',
   },
   related: [
     { id: 'hybrid-room', reason: '查看风液机房的空调机位与风管走向' },

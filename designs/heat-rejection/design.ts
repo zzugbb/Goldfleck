@@ -4,7 +4,7 @@ export default {
   title: '排热',
   englishTitle: 'Heat Rejection',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '室外设备排热管路核对',
   caption: '点室外设备或管线，追踪水路和制冷剂管穿墙后分别接哪间机房',
   kind: 'page',

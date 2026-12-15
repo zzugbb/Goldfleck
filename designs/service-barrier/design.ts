@@ -3,7 +3,7 @@ export default {
   title: '检修围挡',
   englishTitle: 'Expanding Barrier',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'maintenance',
   scene: '在园区检修井旁布置移动围挡，核对通行净宽',
   caption: '拉开五组剪叉杆，围住检修井，从支脚最外沿量到路缘。',
   kind: 'page',

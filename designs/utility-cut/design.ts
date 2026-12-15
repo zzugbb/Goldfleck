@@ -15,6 +15,6 @@ export default {
   modelAsset: { anchor: '#download', contents: '井室、地下管线与入楼点' },
   related: [
     { id: 'campus-section', reason: '从道路下方的入楼管口回到楼层和机房空间' },
-    { id: 'trench-drain', reason: '对照地下管线剖面和设备门前的排水构造' },
+    { id: 'service-barrier', reason: '从检修井转到地面，核对围挡展开后的通行净宽' },
   ],
 } satisfies DesignMeta

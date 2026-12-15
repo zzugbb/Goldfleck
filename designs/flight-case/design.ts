@@ -3,7 +3,7 @@ export default {
   title: '设备运输箱',
   englishTitle: 'Flight Case',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'maintenance',
   kind: 'page',
   scene: '在运维支持区开箱、装入服务器，并核对推车上盘的净口',
   caption: '转开蝴蝶锁，把机箱放进泡棉槽，再试试整箱和内托能否落入推车。',
@@ -11,6 +11,7 @@ export default {
   interactionPatterns: ['part-locate', 'clearance', 'compare', 'live-preview'],
   styles: ['铝合金包边', '球形护角', '分层泡棉'],
   keywords: [
+    '周转箱',
     '航空箱',
     '设备运输箱',
     '周转台',

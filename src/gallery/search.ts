@@ -2,6 +2,15 @@ import { categories, interactionPatterns, kindLabels, modelAssetLabel, styleFami
 
 export function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+    // QF-25, QF 25 and QF25 refer to the same circuit.
+    .replace(/([a-z])[-‐‑–](?=\d)/g, '$1')
+    .replace(/([a-z]) (?=\d+\b)/g, '$1')
+}
+
+// Short equipment codes must not match inside English words (UPS in Upstream, AC in Rack).
+function contains(value: string, term: string) {
+  if (!value.includes(term)) return false
+  return !/^[a-z]{1,3}$/.test(term) || value.split(/[^a-z]+/).includes(term)
 }
 
 // Match Chinese compounds against terms already present on the same work.
@@ -12,7 +21,9 @@ function matchesCompound(word: string, fields: string[]) {
   for (let start = 0; start < word.length - 1; start++) {
     if (!ends.has(start)) continue
     for (let end = start + 2; end <= word.length; end++) {
-      if (fields.some(field => field.includes(word.slice(start, end)))) ends.add(end)
+      const part = word.slice(start, end)
+      if (!fields.some(field => field.includes(part))) break
+      ends.add(end)
     }
   }
   return ends.has(word.length)
@@ -23,22 +34,26 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
     const category = categories[work.category]
     const labels = [
       kindLabels[work.kind],
-      ...(work.modelAsset ? [modelAssetLabel] : []),
+      ...(work.modelAsset ? [modelAssetLabel, '可下载模型', '模型下载'] : []),
       ...(work.topologyScene ? [topologyScenes[work.topologyScene]] : []),
       ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
       ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
       ...(work.styles ?? []),
     ]
+    const fields = [
+      [work.title, work.englishTitle ?? ''].filter(Boolean).map(normalize),
+      [normalize(work.scene)],
+      [work.id, ...(work.keywords ?? [])].map(normalize),
+      labels.map(normalize),
+      [work.caption, work.modelAsset?.contents].flatMap(value => value ? [normalize(value)] : []),
+    ]
     return {
-      work,
-      groups: [category.label, ...('keywords' in category ? category.keywords : [])].map(normalize),
-      fields: [
-        [work.title, work.englishTitle ?? ''].filter(Boolean).map(normalize),
-        [work.scene].map(normalize),
-        [work.id, ...(work.keywords ?? [])].map(normalize),
-        labels.map(normalize),
-        work.caption ? [normalize(work.caption)] : [],
-      ],
+      work, fields, searchable: fields.flat(),
+      groups: [
+        category.label,
+        ...('keywords' in category ? category.keywords : []),
+        ...(work.topologyScene ? [work.topologyScene] : []),
+      ].map(normalize),
     }
   })
 
@@ -46,13 +61,17 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
     const term = normalize(query)
     if (!term) return ordered
     const words = term
+      .replace(/(?:3d|三维|glb) ?模型/g, ' glb ')
+      .replace(/digital twin/g, '数字孪生')
+      .replace(/数字孪生(?=\p{Script=Han})/gu, '数字孪生 ')
       .replace(/(\p{Script=Han})(?=[a-z0-9])/gu, '$1 ')
       .replace(/([a-z0-9])(?=\p{Script=Han})/gu, '$1 ')
-      .split(' ')
+      .replace(/(\d)(?=[a-z]+\d)/g, '$1 ')
+      .trim().split(/\s+/)
     const results = []
-    for (const { work, groups, fields } of index) {
+    for (const { work, groups, fields, searchable } of index) {
       const fieldScore = (text: string) => {
-        const field = fields.findIndex(values => values.some(value => value.includes(text)))
+        const field = fields.findIndex(values => values.some(value => contains(value, text)))
         return field >= 0 ? (6 - field) * 10 + (fields[field].includes(text) ? 5 : 0) : 0
       }
       const phrase = fieldScore(term)
@@ -60,7 +79,6 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
         results.push({ work, phrase, words: 0 })
         continue
       }
-      const searchable = fields.flat()
       const scores = words.map(word => fieldScore(word)
         || (words.length > 1 && groups.includes(word) ? 1 : 0)
         || (matchesCompound(word, searchable) ? 1 : 0))

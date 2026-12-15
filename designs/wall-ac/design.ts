@@ -3,7 +3,7 @@ export default {
   title: '壁挂空调',
   englishTitle: 'Wall-mounted AC',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '检查辅助用房空调的滤网、排水和跨层接管',
   caption: '掀开面板抽出滤网，沿接水盘看冷凝水去向，再把一层立管移出二层机壳。',
   kind: 'page',
@@ -11,6 +11,7 @@ export default {
   styles: ['弧面机壳', '贯流风轮', '管线剖视'],
   interactionPatterns: ['part-locate', 'section-view', 'route-trace', 'clearance'],
   keywords: [
+    '园区辅助用房',
     '空调内机',
     '室内机',
     '挂机',

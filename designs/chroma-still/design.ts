@@ -12,7 +12,7 @@ export default {
   keywords: ['取色器', '调色板', '图片', 'palette', 'HEX', 'CSS'],
   interactionPatterns: ['live-preview'],
   related: [
-    { id: 'frame-room', reason: '从照片取色延伸到控制多种画幅的裁切' },
+    { id: 'favicon-cut', reason: '用选出的配色制作图标，查看缩到标签页后的辨识度' },
     { id: 'shadow-cast', reason: '对照一组视觉参数怎样在纸样上即时呈现' },
   ],
 } satisfies DesignMeta

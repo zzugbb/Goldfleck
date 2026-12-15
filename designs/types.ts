@@ -22,8 +22,10 @@ export type Category = keyof typeof categories
 export const topologyScenes = {
   'racks-network': '机柜与布线',
   'room-cooling': '机房与液冷',
+  hvac: '暖通与散热',
   power: '供配电',
   campus: '园区与室外设备',
+  maintenance: '检修与周转',
   handling: '进场与搬运',
 } as const
 

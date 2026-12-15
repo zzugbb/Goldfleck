@@ -35,6 +35,6 @@ export default {
   },
   related: [
     { id: 'roadside', reason: '接上路缘、步道和路灯，也可单独复用乔木与灌木' },
-    { id: 'data-center-building', reason: '对照机房楼的步行入口和设备接收区布置绿化' },
+    { id: 'fountain', reason: '沿入口步道布置绿篱和浅水池，比较日夜景观' },
   ],
 } satisfies DesignMeta

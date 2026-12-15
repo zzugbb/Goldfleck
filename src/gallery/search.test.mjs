@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { access, readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { readGlb } from '../../scripts/pack-glb.mjs'
 import { buildSearch } from './search.ts'
 import { topologyScenes } from '../../designs/types.ts'
 
@@ -43,7 +44,46 @@ test('连续中文和混合型号可检索，完整作品名排在首位', () =>
   assert.deepEqual(new Set(ids('来源定位')), new Set(['margin-notes', 'frame-ledger', 'regex-loupe']))
 })
 
-test('可下载模型的标记与各详情页实际提供的 GLB 一致', async () => {
+test('完整中英文名和目录名置顶，详情页的使用场景与风格细节能搜回原作', () => {
+  for (const work of works) {
+    for (const name of [work.title, work.englishTitle, work.id].filter(Boolean)) {
+      assert.equal(ids(name)[0], work.id, name)
+    }
+    for (const label of [work.scene, ...work.styles ?? []]) {
+      assert.ok(ids(label).includes(work.id), work.id + ' · ' + label)
+    }
+  }
+})
+
+test('缩写不误中英文单词内部，型号兼容空格、连字符、全角及连写', () => {
+  assert.ok(!ids('UPS').includes('shared-source'))
+  assert.ok(!ids('AC').includes('liquid-rack'))
+  assert.equal(ids('LV')[0], 'lv-switchgear')
+  assert.equal(ids('模块化UPS主机柜')[0], 'modular-ups')
+  assert.equal(ids('C2500D5A-PB')[0], 'standby-power')
+  assert.equal(ids('RTAF245')[0], 'air-cooled-chiller')
+  assert.deepEqual(ids('GB300NVL72'), ids('GB 300 NVL 72'))
+  for (const term of ['QF25', 'ＱＦ－２５', 'qf 25']) {
+    assert.deepEqual(new Set(ids(term)), new Set(['lv-switchgear', 'precision-ac']))
+  }
+})
+
+test('模型同义词、下载部件、场景与交互可组合搜索', () => {
+  const downloadable = new Set(works.filter(work => work.modelAsset).map(work => work.id))
+  for (const term of ['GLB', 'GLB模型', '模型下载', '可下载模型', '3D 模型', '三维模型']) {
+    assert.deepEqual(new Set(ids(term)), downloadable, term)
+  }
+  assert.deepEqual(ids('UPS三维模型'), ids('UPS GLB'))
+  assert.deepEqual(ids('数字孪生风机'), ids('digital twin 风机'))
+  assert.deepEqual(ids('UPS 控制单元'), ['modular-ups'])
+  assert.deepEqual(ids('检修与周转 零件盒'), ['tool-cabinet'])
+  assert.deepEqual(ids('机房 空调 送风软接'), ['precision-ac'])
+  assert.deepEqual(new Set(ids('暖通 通风')), new Set(['wall-vent', 'inline-fan']))
+  assert.deepEqual(new Set(ids('供配电 UPS 剖面查看')), new Set(['modular-ups', 'ups-battery']))
+})
+
+test('可下载标记、下载内容检索及动画与详情页实际提供的 GLB 一致', async () => {
+  const animated = new Set()
   for (const work of works) {
     const folder = new URL(work.id + '/', root)
     const html = await readFile(new URL('index.html', folder), 'utf8')
@@ -53,9 +93,14 @@ test('可下载模型的标记与各详情页实际提供的 GLB 一致', async 
     if (work.modelAsset) {
       assert.ok(html.includes('id="' + work.modelAsset.anchor.slice(1) + '"'), work.id)
       assert.ok(work.modelAsset.contents.trim(), work.id)
-      await Promise.all(fileLinks.map(link => access(new URL(link, folder))))
+      assert.ok(ids(work.modelAsset.contents).includes(work.id), work.id)
+      for (const link of fileLinks) {
+        const { gltf } = readGlb(await readFile(new URL(link, folder)))
+        if (gltf.animations?.length) animated.add(work.id)
+      }
     }
   }
+  assert.deepEqual(new Set(ids('GLB 动画')), animated)
 })
 
 test('细分场景与相关作品对应有效收录资料', () => {

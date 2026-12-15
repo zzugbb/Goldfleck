@@ -88,10 +88,12 @@ button { background: transparent; }
   margin-top: 9px;
 }
 #works h3 { overflow-wrap: anywhere; font: 700 clamp(19px,1.55vw,25px)/1.19 var(--serif); }
-.card-badges { position: relative; z-index: 1; display: flex; gap: 4px; white-space: nowrap; }
+.card-badges { display: flex; gap: 4px; white-space: nowrap; }
 .card-kind, .card-asset { padding: 2px 4px; color: #62533d; background: #eeeae0; font: 11px/1.35 var(--ui); }
 .card-asset { background: #ece4d1; }
 #works p { margin-top: 3px; font: 13px/1.5 var(--ui); color: var(--quiet); }
+#works .card-download { position: relative; align-self: start; padding-block: 5px; color: #76551e; font: 12px/1.5 var(--ui); }
+#works .card-download:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 .card-meta {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
@@ -113,6 +115,9 @@ button { background: transparent; }
   .card-heading { grid-row: 2; }
   .card-caption { grid-row: 3; align-self: start; }
   .card-meta { grid-row: 4; align-self: start; }
+  #works.show-downloads li { grid-row: span 5; }
+  .card-download { grid-row: 4; }
+  .show-downloads .card-meta { grid-row: 5; }
 }
 #works .work-link:hover, #works .work-link:focus-visible { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 #empty { padding: 50px 0; }
@@ -153,6 +158,10 @@ button { background: transparent; }
   #works p { font-size: 12px; line-height: 1.45; }
   .card-meta { gap: 0 5px; }
   .card-styles { gap: 0 6px; }
+}
+@media (max-width:460px) {
+  .card-heading { grid-template-columns: 1fr; align-content: start; gap: 4px; }
+  #works h3 { text-wrap: balance; }
 }
 @media (max-width:420px) {
   .card-heading { column-gap: 5px; }

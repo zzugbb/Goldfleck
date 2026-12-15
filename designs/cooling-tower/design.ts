@@ -3,7 +3,7 @@ import type { DesignMeta } from '../types'
 export default {
   title: '冷塔',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '闭式冷却塔摆位与接管',
   caption: '从整机判断进风和检修朝向，放大分辨工艺水进出口',
   kind: 'page',

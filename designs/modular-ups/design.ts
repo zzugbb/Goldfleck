@@ -9,8 +9,9 @@ export default {
   kind: 'page',
   styleFamilies: ['industrial', 'diagram'],
   styles: ['蜂窝网门', '模块阵列', '柜顶落位'],
-  interactionPatterns: ['part-locate', 'live-preview'],
+  interactionPatterns: ['part-locate', 'live-preview', 'section-view'],
   keywords: [
+    'UPS柜',
     'UPS',
     '模块化UPS',
     'UPS 主机',
@@ -23,7 +24,7 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '单柜与动画、五柜列、功率模块、托架插座、风扇和控制单元' },
+  modelAsset: { anchor: '#assets', contents: '带抽拉动画的单柜、五柜列、功率模块、托架插座、风扇和控制单元' },
   related: [
     { id: 'lv-switchgear', reason: '对照上游低压柜的 UPS 馈线' },
     { id: 'ups-battery', reason: '查看电池模块与后备电源柜列' },

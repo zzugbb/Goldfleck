@@ -11,7 +11,7 @@ export default {
   styleFamilies: ['industrial', 'stage'],
   styles: ['园区沙盘', '铺装与绿化', '金属固定件'],
   interactionPatterns: ['part-locate'],
-  modelAsset: { anchor: '#assets', contents: '园区沙盘、步道、直线与转角路缘、乔木、灌木、路灯和护柱' },
+  modelAsset: { anchor: '#assets', contents: '园区沙盘、步道、直线与转角路缘、精细与轻量乔木、灌木、路灯和护柱' },
   keywords: ['园区', '沙盘', '园区资产', '室外摆件', '停车区', '人行道', '路缘石', '转角', '乔木', '灌木', '路灯', '护柱', '停车位', 'GLB', 'Blender'],
   related: [
     { id: 'campus-section', reason: '把室外构件放到可分层查看的办公楼周边' },

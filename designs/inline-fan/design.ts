@@ -3,7 +3,7 @@ export default {
   title: '管道风机',
   englishTitle: 'Inline Fan',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '核对辅助用房风机的检修开度与接管余量',
   caption: '翻下电机和叶轮，看检修板在哪里碰到桥架，再沿风管移动整机，核对隔墙前的接管余量。',
   kind: 'page',
@@ -11,6 +11,7 @@ export default {
   styles: ['镀锌机壳', '离心叶轮', '侧视量距'],
   interactionPatterns: ['clearance', 'part-locate', 'route-trace'],
   keywords: [
+    '园区辅助用房',
     '矩形管道风机',
     '通风',
     '风管',

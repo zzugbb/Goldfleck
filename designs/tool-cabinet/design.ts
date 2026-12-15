@@ -3,7 +3,7 @@ export default {
   title: '工具柜',
   englishTitle: 'Tool Cabinet',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'maintenance',
   kind: 'page',
   scene: '在运维支持区布置三联工具柜，核对取箱和柜前停放空间',
   caption: '把层板升高一档，提箱越过挡边，再看推车停在哪里才能让柜门开足。',

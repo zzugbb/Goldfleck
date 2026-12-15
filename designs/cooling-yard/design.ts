@@ -3,7 +3,7 @@ export default {
   title: '散热场坪',
   englishTitle: 'Cooling Yard',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'hvac',
   scene: '核对室外机组从基础移到主路的共用通道',
   caption: '检修车停在两台机组外侧。沿搬运路线拖动，看哪一步会碰到车。',
   kind: 'page',

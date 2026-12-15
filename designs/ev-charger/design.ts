@@ -28,6 +28,6 @@ export default {
   modelAsset: { anchor: '#model-download', contents: '立式交流充电桩、Type 2 充电枪与五米盘线' },
   related: [
     { id: 'wheel-stop', reason: '调整车挡退距，核对前保险杠伸入步道的距离' },
-    { id: 'roadside', reason: '将充电车位接入停车区与路侧步道' },
+    { id: 'solar-carport', reason: '在充电车位上方加装光伏棚，核对柱脚和梁下净高' },
   ],
 } satisfies DesignMeta

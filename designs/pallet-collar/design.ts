@@ -4,7 +4,7 @@ export default {
   title: '围板箱',
   englishTitle: 'Pallet Collar',
   category: 'topology-digital-twins',
-  topologyScene: 'campus',
+  topologyScene: 'maintenance',
   scene: '在园区收货区布置周转箱',
   caption: '取下两层围板，转看四向进叉的底托，再放大箱角核对铰链和叠放定位片。',
   kind: 'page',
