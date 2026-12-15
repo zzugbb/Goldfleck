@@ -246,3 +246,105 @@ test('单件与整机的慢转动画仅驱动叶轮，绕固定机轴一周', as
     }
   }
 })
+
+test('盘底到达出水孔下沿，支承条落在斜底下方', () => {
+  const tray = get('Tray')
+  const y = mm(probe(tray, 346, 426, drain[2], 0, -1, 0).point.y)
+  const invert = mm(probe(tray, 349, drain[1], drain[2], 0, -1, 0).point.y)
+  assert.equal(y, invert)
+  assert.equal(invert, 391)
+  for (const z of [-124, 64])
+    for (const x of [-459, -287, 9, 327]) {
+      const underside = probe(tray, x, 370, z, 0, 1, 0).point.y
+      const cushion = probe(get('Chassis'), x, 401, z, 0, -1, 0).point.y
+      assert.ok(Math.abs(underside - cushion) < 0.00006, [x, z, underside, cushion].join())
+    }
+})
+test('滤芯后密封与盘管过渡框四边贴合，迎风面可通至管排', () => {
+  const f = get('Filter'),
+    bulk = get('Partitions')
+  for (const [x, y] of [
+    [-456, 752],
+    [266, 752],
+    [-95, 459],
+    [-95, 1041],
+  ]) {
+    const b = probe(bulk, x, y, 70),
+      g = probe(f, x, y, 55, 0, 0, 1)
+    assert.equal(mm(b.point.z), 61)
+    assert.equal(mm(g.point.z), 61)
+    assert.equal(b.object.material.name, 'Rubber')
+    assert.equal(g.object.material.name, 'Rubber')
+  }
+  for (const [x, y] of [
+    [-436, 750],
+    [253, 750],
+    [0, 466],
+    [0, 1036],
+  ]) {
+    assert.equal(mm(probe(bulk, x, y, 38).point.z), 13)
+  }
+  for (const x of [-395, -173, 6, 210])
+    for (const y of [490, 780, 1012]) {
+      assert.equal(
+        new Raycaster(
+          new Vector3(x, y, 59).multiplyScalar(0.001),
+          new Vector3(0, 0, -1),
+          0,
+          0.059,
+        ).intersectObject(bulk).length,
+        0,
+      )
+    }
+})
+test('抽芯门与四处背板凹把均向内退让，进线口有封堵', () => {
+  const door = get('Door')
+  assert.ok(mm(probe(door, 151, 284, 450).point.z) < 390)
+  assert.equal(mm(probe(door, 34, 284, 450).point.z), 416)
+  for (const x of [-269, 269])
+    for (const y of [241, 1598]) {
+      const hit = probe(root, x, y - 4, -460, 0, 0, 1)
+      assert.equal(mm(hit.point.z), -400)
+      assert.equal(hit.object.material.name, 'Polyamide')
+    }
+  const plug = probe(root, 550, 1420, 299, -1, 0, 0)
+  assert.equal(plug.object.material.name, 'Rubber')
+  assert.equal(mm(plug.point.x), 530)
+  assert.equal(probe(root, 550, 1469, 299, -1, 0, 0).object.material.name, 'paperQF-25')
+})
+test('滤材顶盖可独立选择，铜管两排各有九处交错回弯', () => {
+  const lid = get('FilterLid')
+  assert.ok(lid.parent === get('Filter'))
+  assert.equal(mm(probe(lid, -95, 1100, 200, 0, -1, 0).point.y), 1040)
+  const bends = get('Coil').children.find((n) => n.name.includes('BatchReturn'))
+  assert.equal(bends.count, 18)
+  for (const z of [-108, -36])
+    for (let i = 0; i < 9; i++) {
+      const dir = i % 2 ? -1 : 1
+      const turn = probe(bends, i % 2 ? 320 : -500, rows[i] + 29, z, dir, 0, 0)
+      assert.equal(mm(turn.point.x), i % 2 ? 290.2 : -480.2)
+    }
+})
+test('线束两端落在接头中心且避开风机前立柱和叶轮', () => {
+  const lead = get('FanHarness')
+  const pts = []
+  lead.traverse((o) => {
+    if (!o.isMesh) return
+    const pos = o.geometry.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const pt = new Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).multiplyScalar(1000)
+      const { x, y, z } = pt
+      assert.ok(y > 1554)
+      assert.ok(x < 189 || x > 215 || z < 202 || z > 228)
+      pts.push(pt)
+    }
+  })
+  for (const [x, y, z, axis] of [
+    [51, 1600, 5.5, 'z'],
+    [309, 1580, 263, 'x'],
+  ]) {
+    const ring = pts.filter((p) => Math.abs(p[axis] - (axis === 'z' ? z : x)) < 0.001)
+    assert.ok(ring.length >= 16)
+    assert.ok(ring.every((p) => Math.abs(p.distanceTo(new Vector3(x, y, z)) - 5) < 0.001))
+  }
+})

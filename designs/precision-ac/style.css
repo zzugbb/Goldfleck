@@ -610,12 +610,14 @@ aside[aria-busy] #unit {
 #circuit li:nth-child(2):before {
   background: linear-gradient(90deg, #de732e 50%, #009eb2 50%);
 }
+#inspect,
 #spin {
   width: 100%;
   border: 1px solid var(--accent);
   border-radius: 6px;
   font-size: 0.95em;
 }
+#inspect[aria-pressed='false'],
 #spin[aria-pressed='false'] {
   color: var(--accent);
 }

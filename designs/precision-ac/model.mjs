@@ -144,6 +144,33 @@ function sleeve(p, m, x, y, z, len = 33, outer = 8, inner = 4.1, axis = 'y') {
   // All collars in one hardware batch use the same geometry and finish.
   ring.name = 'Collar' + outer + 'x' + inner + 'x' + len
 }
+function union(p, x, y, z, length, acrossFlats, bore) {
+  const r = acrossFlats / Math.sqrt(3)
+  const geo = cached('hex' + [length, acrossFlats, bore].join(), () => {
+    const outline = new Shape(),
+      hole = new Path()
+    for (const [path, n, radius] of [
+      [outline, 6, r],
+      [hole, 32, bore + 0.5],
+    ]) {
+      for (let j = 0; j < n; j++) {
+        const a = (2 * Math.PI * j) / n
+        path[j ? 'lineTo' : 'moveTo'](radius * Math.cos(a), radius * Math.sin(a))
+      }
+      path.closePath()
+    }
+    outline.holes.push(hole)
+    return new ExtrudeGeometry(outline, {
+      depth: length - 1,
+      bevelSize: 0.5,
+      bevelThickness: 0.5,
+      bevelSegments: 1,
+    }).translate(0, 0, 0.5 - length / 2)
+  })
+  const nut = mesh(p, copper, geo, x, y, z)
+  nut.rotation.y = half
+  nut.name = 'BatchHex' + [length, acrossFlats, bore].join('x')
+}
 function bolt(p, x, y, z, axis = 'z', sign = 1) {
   const head = cached('cap', () => {
     const shape = new Shape(),
@@ -348,20 +375,24 @@ function filter() {
       path.push([dx + pitch * t, (j % 2 ? 26 : 236) + (j % 2 ? 210 : -210) * t])
     }
     // Pleat depth along X. Keep endpoints within each moulded spine.
-    const zig = path.map(([x, z], i) => [i < 2 || i > 30 ? x : x + (i % 2 ? -6 : 6), z])
+    const zig = path.map(([x, z], i) => [x + (i % 2 ? -1 : 1) * Math.min(5.6, i * 1.9, (32 - i) * 1.9), z])
     const outline = new Shape()
     for (const [i, [x, z]] of [...zig, ...zig.map(([x, z]) => [x + 1.4, z]).reverse()].entries())
       outline[i ? 'lineTo' : 'moveTo'](x, -z)
     outline.closePath()
-    mesh(q, media, new ExtrudeGeometry(outline, { depth: 552, bevelEnabled: false }), 0, 24, 0).rotation.x =
-      -half
+    const strip = new ExtrudeGeometry(outline, { depth: 552, bevelEnabled: false })
+    const uv = strip.attributes.uv
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 96, uv.getY(k) / 96)
+    mesh(q, media, strip, 0, 24, 0).rotation.x = -half
   }
   finish(q)
-  for (const y of [17, 583]) {
-    box(p, trim, 0, y, 128, 706, 14, 236, 2)
-  }
+  const lid = group(p, 'FilterLid')
+  box(p, trim, 0, 17, 130, 706, 14, 232, 2)
+  box(lid, trim, 0, 583, 130, 706, 14, 232, 2)
+  for (const x of [-345, -172, 0, 172, 345]) for (const z of [30, 230]) screw(lid, x, 590, z, 'y')
+  finish(lid)
   for (const x of [-350, 350]) box(p, alu, x, 5, 130, 32, 10, 232, 1)
-  for (const x of [-349, 349]) box(p, skin, x, 300, 128, 8, 552, 236, 2)
+  for (const x of [-349, 349]) box(p, skin, x, 300, 130, 8, 552, 232, 2)
   for (const z of [0, 246]) {
     bored(p, skin, 0, 300, z, 740, 600, 14, [[0, 0, 684, 546]], 6)
     bored(p, seal, 0, 300, z === 0 ? -3 : 260, 732, 592, 3, [[0, 0, 714, 574]], 5)
@@ -383,7 +414,14 @@ function filter() {
     box(p, skin, x, 300, 253, 32, 552, 14, 2)
     handle(p, orange, x, 300, 260)
   }
-  tag(p, 'CW / FILTER', 0, 580, 260.3, 61, 'paper')
+  tag(p, 'V4 / CW', 0, 580, 260.3, 57, 'paper')
+  // A directional mark on each runner is visible when the filter is drawn out.
+  for (const x of [-353, 353]) {
+    const sign = Math.sign(x)
+    tag(p, 'AIR', x + sign * 0.3, 498, 142, 66, 'paper').rotation.y = sign * half
+    box(p, teal, x + sign * 0.45, 468, 141, 0.9, 5, 63)
+    for (const k of both) box(p, teal, x + sign * 0.45, 468 + 6 * k, 117, 0.9, 5, 19).rotation.x = k * 0.72
+  }
   finish(p)
 }
 function coil() {
@@ -394,6 +432,11 @@ function coil() {
   const holes = rows.flatMap((y) => zset.map((z) => [z + 72, y - 751, 9.6]))
   const stack = group(p, 'FinPack')
   const plate = panelX(stack, fin, -424, 751, -72, 144, 590, 1, holes)
+  // Turn over the inlet and discharge edges. The folds stop before the first tube.
+  const lip = new BoxGeometry(3.4, 590, 0.65).toNonIndexed()
+  const fold = lip.clone().rotateY(-0.72).translate(-70.9, 0, 1.44)
+  const opposite = lip.rotateY(0.72).translate(70.9, 0, 1.44)
+  plate.geometry = mergeGeometries([plate.geometry, fold, opposite])
   for (let i = 0; i < 98; i++) {
     const o = i ? plate.clone() : plate
     o.position.x = -424 + i * 6.75
@@ -425,9 +468,26 @@ function coil() {
     for (const z of zset) {
       pin(p, tube, (right + left) / 2, y, z, 9.2, right - left, 'x', 24).name = 'BatchTube'
       if (i === rows.length - 1) continue
-      const x = i % 2 ? right : left,
-        a = x + (i % 2 ? 38.66 : -38.66)
-      bend(p, tube, 9.2, [x, y, z], [a, y, z], [a, y + 58, z], [x, y + 58, z])
+      // Every return has the same pitch. Rotate a single bend to the opposite end.
+      const bend = cached('returnBend', () => {
+        const pitch = rows[1] - rows[0],
+          k = (2 * pitch) / 3
+        return new TubeGeometry(
+          new CubicBezierCurve3(
+            new Vector3(),
+            new Vector3(k, 0, 0),
+            new Vector3(k, pitch, 0),
+            new Vector3(0, pitch, 0),
+          ),
+          24,
+          9.2,
+          24,
+          false,
+        )
+      })
+      const o = mesh(p, tube, bend, i % 2 ? right : left, y, z)
+      if (i % 2 === 0) o.rotation.y = Math.PI
+      o.name = 'BatchReturn'
     }
   }
   for (const y of pipes) {
@@ -435,26 +495,32 @@ function coil() {
     pin(p, tube, 272, y, -72, 16, 106)
     for (const z of [-123, -21]) pin(p, copper, 272, y, z, 17, 6)
     sleeve(p, tube, 291, y, -36, 38, 20, 14, 'x')
-    sleeve(p, copper, 290, y, -36, 12, 23, 20, 'x')
+    union(p, 296, y, -36, 15, 46, 20)
   }
   finish(p)
 }
 function tray() {
   const p = group(root, 'Tray')
   // Floor falls 12 mm across the clear width. Side sheets lap over its edges.
-  const floor = box(p, steel, -66, 392, -20, 826.1, 4, 324)
+  const floor = box(p, steel, -66, drain[1] - 10, -20, 826.1, 4, 324)
   floor.rotation.z = -Math.atan2(12, 826)
   for (const z of [-184, 144]) {
-    const s = new Shape().moveTo(-479, 396).lineTo(347, 384).lineTo(347, 444).lineTo(-479, 444).closePath()
+    const s = new Shape().moveTo(-479, 399).lineTo(347, 387).lineTo(347, 444).lineTo(-479, 444).closePath()
     mesh(p, steel, new ExtrudeGeometry(s, { depth: 4, bevelEnabled: false }), 0, 0, z - 2)
     box(p, alu, -66, 446, z, 836, 4, 11, 1)
   }
-  box(p, steel, -481, 420, -20, 4, 48, 332)
-  panelX(p, steel, 347, 414, -20, 332, 60, 4, [[drain[2] + 20, drain[1] - 414, 16]])
+  box(p, steel, -481, 421.5, -20, 4, 45, 332)
+  panelX(p, steel, 347, 415.5, -20, 332, 57, 4, [[drain[2] + 20, drain[1] - 415.5, 14]])
   for (const x of [-481, 349]) box(p, alu, x, 446, -20, 8, 4, 318, 1)
   sleeve(p, silver, 363, drain[1], drain[2], 24, 19, 14, 'x')
   sleeve(p, seal, 353, 405, 110, 4, 23, 19, 'x')
-  for (const x of [-395, 205]) box(p, alu, x, 446, -20, 30, 4, 328, 1)
+  for (const x of [-395, 205]) {
+    box(p, alu, x, 446, -20, 30, 4, 317, 1)
+    for (const dx of [-13, 13]) box(p, alu, x + dx, 438, -20, 4, 12, 325, 1)
+    screw(p, x, 439, 146)
+  }
+  for (const z of [-180, 140]) box(p, steel, -66, 439, z, 825, 10, 4, 1)
+  for (const z of [82, 138]) bolt(p, 351, 405, z, 'x')
   finish(p)
 }
 function water() {
@@ -465,6 +531,7 @@ function water() {
     sleeve(q, tube, 416, 0, 0, 212, 20, 15, 'x')
     for (const x of [330, 452, 499]) {
       sleeve(q, copper, x, 0, 0, 26, 29, 20, 'x')
+      if (x !== 452) union(q, x, 0, 0, 16, 59, 29)
       for (const s of both) sleeve(q, silver, x + s * 10, 0, 0, 4, 30, 29, 'x')
     }
     sleeve(q, m, 475, 0, 0, 20, 23, 20, 'x')
@@ -473,6 +540,13 @@ function water() {
     for (const x of [360, 422]) sleeve(q, copper, x, 0, 0, 10, 36, 32, 'x')
     pin(q, copper, 391, 0, 44, 20, 42)
     pin(q, silver, 391, 0, 71, 15, 12, 'z', 6)
+    for (const x of [347, 435]) sleeve(q, seal, x, 0, 0, 2, 24, 20, 'x')
+    for (const x of [360, 422])
+      for (const k of both) {
+        pin(q, copper, x, k * 21, 30, 6.5, 12)
+        bolt(q, x, k * 21, 36)
+      }
+    for (const dz of [-7, 7]) sleeve(q, black, 391, 0, 44 + dz, 2, 21, 20, 'z')
     pin(q, skin, 391, 0, 85, 10, 16)
     box(q, m, 391, 0, 98, 26, 158, 11, 5)
     bolt(q, 391, 0, 103.5)
@@ -529,7 +603,13 @@ function fan() {
   sleeve(rotor, rim, 0, 78, 0, 5, 260, 257)
   pin(rotor, trim, 0, 259, 0, 257, 6, 'y', 80)
   pin(rotor, rim, 0, 245, 0, 98, 22, 'y', 60)
-  pin(rotor, skin, 0, 228, 0, 82, 20, 'y', 60)
+  pin(rotor, skin, 0, 226, 0, 82, 16, 'y', 60)
+  pin(rotor, trim, 0, 216, 0, 38, 4, 'y', 48)
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3
+    bolt(rotor, 63 * Math.cos(a), 218, 63 * Math.sin(a), 'y', -1)
+  }
+  sleeve(rotor, alu, 0, 259, 0, 6, 260, 257, 'y')
   for (let i = 0; i < 9; i++) {
     const a = (i * 2 * Math.PI) / 9
     const s = new Shape()
@@ -584,9 +664,10 @@ function fan() {
   pin(spider, skin, 0, 350, 0, 113, 2, 'y', 60)
   for (const x of [-70, 70]) for (const z of [-57, 57]) bolt(spider, x, 373, z, 'y')
   box(spider, black, 126, 310, 0, 51, 66, 81, 6)
-  box(spider, trim, 151, 310, 0, 5, 56, 75, 2)
+  box(spider, trim, 152.75, 310, 0, 2.5, 56, 75, 1)
   for (const z of [-26, 26]) for (const y of [289, 331]) screw(spider, 154, y, z, 'x')
   sleeve(spider, black, 126, 310, 54, 27, 12, 6, 'z')
+  for (const z of [46, 60]) sleeve(spider, trim, 126, 310, z, 6, 14, 12, 'z')
   tag(spider, 'EC / 09', 0, 351.3, 0, 74, 'paper').rotation.x = -half
   finish(spider)
   finish(f)
@@ -656,14 +737,28 @@ function louvre() {
   const p = group(root, 'Door', pivot[0], 0, pivot[1])
   const mid = 414
   // Eight millimetres in front of the knuckle axis, the rear return is 31 mm deep.
-  bored(p, frost, mid, 664, back, bladeEnd - 17, 1000, 39, [[0, 86, 712, 592]], 6)
+  bored(
+    p,
+    frost,
+    mid,
+    664,
+    back,
+    bladeEnd - 17,
+    1000,
+    39,
+    [
+      [0, 86, 712, 592],
+      [246, -376, 129, 47],
+    ],
+    6,
+  )
   bored(p, rim, mid, 750, back, 712, 592, 32, [[0, 0, 684, 558]], 4)
   for (let j = 0; j < 23; j++) {
     const y = 486 + j * 24
     box(p, skin, mid, y, -14, 684, 5, 32, 2).rotation.x = 0.61
     box(p, trim, mid, y - 9, -0.5, 684, 5, 4, 1)
   }
-  for (const x of [200, 403, 606]) box(p, rim, x, 750, -28, 6, 558, 6, 1)
+  for (const x of [211, 414, 617]) box(p, rim, x, 750, -28, 6, 558, 6, 1)
   for (const y of [227, 422, 1081]) {
     box(p, trim, mid, y, back - 3, 674, 24, 6, 2)
     for (const x of [92, 731]) screw(p, x, y, back - 6, 'z', -1)
@@ -674,6 +769,11 @@ function louvre() {
     box(p, rim, 765, y, 14.5, 3, 14, 1)
     pin(p, skin, 765, y, back - 3, 12, 6)
   }
+  bored(p, skin, 660, 288, 8, 147, 62, 5, [[0, 0, 125, 43]], 6)
+  box(p, black, 660, 288, back + 2, 129, 47, 4, 2)
+  bored(p, skin, 660, 288, back + 4, 129, 47, 35, [[0, 0, 125, 43]])
+  box(p, trim, 660, 303, 3, 125, 13, 13, 3)
+  for (const x of [592, 728]) screw(p, x, 288, 13)
   tag(p, 'RETURN', mid, 1103, 8.4, 96, 'rack')
   for (const x of [78, 728]) for (const y of [185, 1143]) screw(p, x, y, 8)
   const h = group(root, 'Hinges')
@@ -713,23 +813,26 @@ function shell() {
     for (const x of [-340, -170, 0, 170, 340]) screw(frame, x, 62, 397 * s, 'z', s)
   }
   box(frame, skin, 0, 107, 0, width, 34, depth, 5)
-  box(frame, trim, 0, 127, -16, 1040, 6, 772, 2)
+  box(frame, trim, 0, 127, -11, 960, 6, 762, 2)
   for (const s of both) {
-    for (const z of [353, -375]) {
+    for (const z of [351, -375]) {
       box(frame, skin, s * 500, 970, z, 40, 1692, 44, 3)
-      for (const y of [159, 900, 1780]) bolt(frame, s * 500, y, z + 22)
+      for (const y of [159, 900, 1780]) {
+        if (z < 0 && s < 0 && y === 900) continue
+        bolt(frame, s * 480, y, z, 'x', -s)
+      }
     }
     // Stiffeners and fixed cradles under pan.
-    box(frame, trim, s * 492, 364, -12, 24, 36, 710, 3)
-    box(frame, trim, s * 500, 1268, -12, 38, 26, 710, 2)
+    box(frame, trim, s * 495, 364, -11, 24, 36, 684, 3)
+    box(frame, trim, s * 496, 1268, -12, 30, 26, 682, 2)
   }
   for (const z of [64, -124]) {
-    box(frame, skin, 0, 365, z, 960, 24, 34, 2)
+    box(frame, skin, 0, 365, z, 966, 24, 34, 2)
     const wedge = new Shape()
       .moveTo(-476, 377)
       .lineTo(344, 377)
-      .lineTo(344, 384)
-      .lineTo(-476, 396)
+      .lineTo(344, 387)
+      .lineTo(-476, 399)
       .closePath()
     mesh(frame, seal, new ExtrudeGeometry(wedge, { depth: 30, bevelEnabled: false }), 0, 0, z - 15)
   }
@@ -739,30 +842,49 @@ function shell() {
     box(frame, skin, x, 398, 267, 28, 50, 34, 1)
     box(frame, trim, x, 1058, 196, 42, 12, 312, 2)
   }
-  box(frame, skin, -95, 361, 268, 770, 24, 46, 2)
-  box(frame, skin, 313, 361, 268, 46, 24, 46, 2)
-  box(frame, trim, 408, 361, 268, 144, 24, 46, 2)
+  box(frame, skin, 0, 361, 268, 966, 24, 46, 2)
 
   // Front aperture and internal bulkhead. Air turns upwards only behind the coil.
   bored(frame, skin, -95, 665, 353, 770, 1000, 16, [[0, 85, 748, 609]], 4)
-  // Recess the handle passage in the aperture at the front; rails meet its sill.
-  for (const x of [-471, 281]) box(bulk, trim, x, 750, 199, 8, 608, 307, 1)
-  for (const x of [-468, 278]) box(bulk, black, x, 750, 32, 18, 600, 58, 2)
+  // Frame the active fin area, outside the copper return bends. The flexible
+  // gasket lands on the rear filter flange at Z = 61 and clears its fasteners.
+  for (const x of [-471, 281]) box(bulk, trim, x, 750, 183, 8, 600, 340, 1)
+  bored(bulk, trim, -95, 750, 8, 752, 600, 5, [[0, 0, 658, 560]], 3)
+  bored(bulk, seal, -95, 750, 13, 730, 590, 48, [[0, 0, 716, 576]], 4)
+  for (const x of [-425, 235]) {
+    bored(
+      bulk,
+      seal,
+      x,
+      750,
+      5,
+      20,
+      560,
+      3,
+      [-270, 0, 272].map((y) => [0, y, 4]),
+    )
+    for (const y of [480, 750, 1022]) screw(bulk, x, y, 13)
+  }
+  for (const y of [463, 1039]) box(bulk, seal, -95, y, 5.5, 640, 14, 5, 1)
   box(bulk, skin, -95, 1071, 168, 770, 14, 370, 2)
-  box(bulk, seal, -95, 1059, -7, 701, 10, 20, 1)
-  box(bulk, trim, -95, 438, 33, 706, 20, 49, 2)
-  for (const y of [458, 1042]) box(bulk, black, -95, y, 34, 728, 14, 54, 2)
-  // Partition the service riser from the rear plenum.
-  box(bulk, skin, 301, 864, -273, 12, 834, 254, 2)
-  box(bulk, skin, -474, 864, -273, 12, 834, 254, 2)
-  box(bulk, skin, -86, 437, -293, 770, 10, 226, 2)
-  for (const x of [-475, 285]) box(bulk, trim, x, 750, -149, 18, 600, 5, 1)
+  box(bulk, seal, -95, 1059, -7, 700, 10, 20, 1)
+  // Close the dry lower bay without obstructing the pan or its support rails.
+  box(bulk, trim, -95, 434, 252, 646, 32, 202, 2)
+  // Bridge above the tray without crossing the two channel flanges.
+  box(bulk, trim, -95, 449, 79.5, 732, 2, 143, 0.5)
+  for (const x of [-420.5, 230.5]) box(bulk, seal, x, 440, 252, 5, 20, 202, 1)
+  // Rear return plenum. Folded ends land on the side baffles.
+  for (const x of [-474, 301]) {
+    box(bulk, skin, x, 864.5, -271, 12, 833, 250, 2)
+    box(bulk, trim, x + (x < 0 ? 15 : -15), 750, -149, 18, 600, 5, 1)
+  }
+  box(bulk, skin, -86, 437, -289.5, 774, 10, 207, 2)
   // Floor of pressure chamber, four legs of the fan land around the bell.
-  panelY(frame, trim, 0, 1281, -16, 960, 780, 9, [[-75, -46, 173]], 4)
+  panelY(frame, trim, 0, 1281, -9.5, 960, 767, 9, [[-75, -52.5, 173]], 4)
   box(frame, skin, 0, 1151, 372, 960, 21, 6, 1)
   for (const sign of both) {
-    box(frame, skin, 499 * sign, 1285, 0, 38, 8, 659, 1)
-    box(frame, skin, sign * 471, 1507, 364, 18, 392, 19, 1)
+    box(frame, skin, 496 * sign, 1285, 0, 32, 8, 658, 1)
+    box(frame, skin, sign * 472, 1507, 364, 16, 392, 19, 1)
   }
 
   for (const x of [-352, 202]) for (const z of [-339, 215]) bolt(frame, x, 1281, z, 'y', -1)
@@ -790,11 +912,11 @@ function shell() {
         768,
         b - a,
         18,
-        s > 0 && a === 126 ? holes.map(([z, h, r]) => [z + 22, h - y, r]) : [],
+        s < 0 ? [] : a === 126 ? holes.map(([z, h, r]) => [z + 22, h - y, r]) : [[321, 1420 - y, 26]],
         5,
       )
       for (const z of [-375, 333]) for (const v of [a + 29, y, b - 29]) screw(wall, s * 538, v, z, 'x', s)
-      for (const z of [-310, 270]) box(wall, trim, s * 516, y, z, 8, b - a - 124, 26, 2)
+      for (const z of [-310, 240]) box(wall, trim, s * 516, y, z, 8, b - a - 124, 26, 2)
     }
     for (const [z, y, r] of s === 1 ? holes : []) {
       sleeve(wall, black, 529, y, z, 18, r, r - 3, 'x')
@@ -810,20 +932,58 @@ function shell() {
       )
       label.rotation.y = half
     }
+    if (s > 0) {
+      sleeve(wall, skin, 529, 1420, 299, 18, 26, 20, 'x')
+      sleeve(wall, silver, 533, 1420, 299, 6, 20, 16, 'x')
+      pin(wall, seal, 527, 1420, 299, 19.9, 6, 'x', 32)
+      tag(wall, 'QF-25', 538.4, 1469, 299, 79, 'paper').rotation.y = half
+      sleeve(hmi, black, 489.5, 1420, 299, 61, 19, 14, 'x')
+      for (const x of [469, 510]) sleeve(hmi, trim, x, 1420, 299, 9, 22, 19, 'x')
+    }
+    for (const [y, dy] of [
+      [640, 960],
+      [1494, 522],
+    ]) {
+      for (const z of [-336, 248]) box(wall, trim, s * 538.25, y, z, 0.5, dy, 1.6)
+    }
     // Corner caps
-    box(wall, trim, s * 530, 970, 371, 20, 1692, 14, 3)
-    box(shell, frost, s * 269, 970, -415, 535, 1688, 16, 4)
+    box(wall, trim, s * 530, 990, 368, 20, 1652, 10, 3)
+    bored(
+      shell,
+      frost,
+      s * 269,
+      970,
+      -423,
+      535,
+      1688,
+      16,
+      [
+        [0, 241 - 970, 134, 30],
+        [0, 1598 - 970, 134, 30],
+      ],
+      4,
+    )
     for (const y of [160, 610, 1172, 1778]) for (const x of [27, 492]) screw(shell, s * x, y, -423, 'z', -1)
-    for (const y of [410, 870, 1360, 1700]) box(shell, trim, s * 237, y, -403, 454, 8, 8, 1)
+    for (const y of [410, 870, 1360, 1700]) box(shell, trim, s * 244, y, -403, 450, 8, 8, 1)
   }
   box(shell, skin, 0, 970, -400, 37, 1692, 14, 1)
   tag(shell, 'CW / 02', -415, 1738, -423.4, 123, 'paper').rotation.y = Math.PI
+  for (const x of [-269, 269]) {
+    for (const y of [241, 1598]) {
+      // Rear service pull, recessed behind a gasketed bezel.
+      bored(shell, skin, x, y, -424.8, 158, 46, 1.8, [[0, 0, 134, 30]], 6)
+      box(shell, black, x, y, -399, 146, 42, 2, 1)
+      for (const dy of [-17, 17]) box(shell, trim, x, y + dy, -403.5, 140, 4, 7, 1)
+      for (const dx of [-69, 69]) box(shell, trim, x + dx, y, -403.5, 4, 30, 7, 1)
+      box(shell, alu, x, y + 9, -419, 134, 10, 8, 2)
+    }
+  }
   // Facade, floating shadow gaps between access leaves backed by folded rails.
-  box(frame, skin, 0, 142, 395, width, 36, 59, 4)
-  box(frame, teal, 0, 162, 394, 1070, 4, 50, 1)
-  box(frame, skin, 0, 1169, 397, 1074, 8, 46, 1)
-  box(frame, trim, -534, 666, 387, 12, 998, 24, 2)
-  box(frame, skin, -512, 666, 376, 32, 998, 5, 1)
+  box(frame, skin, 0, 142, 399, width, 36, 51, 4)
+  box(frame, teal, 0, 162, 397, 1070, 4, 44, 1)
+  box(frame, skin, -111, 1169, 397, 852, 8, 46, 1)
+  box(frame, trim, -537, 666, 387, 6, 998, 24, 2)
+  box(frame, skin, -515, 666, 375.5, 38, 998, 5, 1)
   box(frame, skin, 311, 664.5, 390, 12, 1001, 36, 2)
   for (const y of [338, 1106]) {
     // Mating blocks behind the recessed locking cams, clear of the sweep.
@@ -833,31 +993,42 @@ function shell() {
   }
   box(front, frost, -112, 1466, 397, 854, 586, 46, 6)
   box(front, skin, 0, 1789, 399, width, 54, 50, 4)
-  box(front, teal, 0, 1759, 400, width - 4, 5, 44, 1)
+  box(front, teal, 0, 1760, 400, width - 4, 4, 44, 1)
   for (const y of [1207, 1724]) for (const x of [-502, 279]) bolt(front, x, y, 420)
   tag(front, 'CW / 02', -392, 1656, 420.4, 193)
+  for (const y of [1207, 1724]) box(front, trim, 279, y, 369, 62, 32, 10, 2)
+  for (const x of [-442, 283]) {
+    box(front, skin, x, 1466, 369, 20, 256, 10, 2)
+  }
+
   for (const y of [1237, 1530]) box(front, trim, -105, y, 369, 716, 26, 10, 2)
   bored(
     hmi,
     skin,
     429,
-    962,
+    961,
     376,
     222,
-    1593,
+    1592,
     44,
-    Array.from({ length: 8 }, (_, i) => [0, 464 + 15 * i - 962, 144, 8]),
+    Array.from({ length: 8 }, (_, i) => [0, 464 + 15 * i - 961, 144, 8]),
     6,
   )
-  box(hmi, black, 416, 517, 369, 146, 140, 2, 1)
-  for (const x of [350, 487]) box(hmi, rim, x, 517, 373, 4, 138, 6, 1)
+  box(hmi, black, 429, 517, 374, 154, 140, 2, 1)
+  for (const x of [354, 504]) box(hmi, rim, x, 517, 375.5, 4, 138, 1)
   box(hmi, rim, 429, 1486, 421, 197, 163, 4, 6)
   box(hmi, glass, 429, 1495, 423.5, 176, 100, 1, 1)
   tag(hmi, 'Climate', 429, 1495, 424.3, 170, 'screen')
   for (let i = 0; i < 4; i++) {
     pin(hmi, i === 0 ? led : trim, 355 + i * 18, 1424, 424, 4, 2)
   }
-  for (let i = 0; i < 3; i++) box(hmi, trim, 452 + i * 25, 1424, 424, 17, 10, 2, 1)
+  for (const [i, x] of [449, 474, 499].entries()) {
+    box(hmi, trim, x, 1424, 423.9, 19, 13, 1.8, 1)
+    if (i === 2) tag(hmi, 'OK', x, 1424, 424.95, 16, 'paper')
+    else
+      for (const k of both)
+        box(hmi, black, x + k * 2, 1424, 424.91, 5, 1.1, 0.1).rotation.z = k * (i === 0 ? 1 : -1) * 0.65
+  }
   tag(hmi, 'QF-25', 429, 1337, 420.4, 86, 'paper')
   for (const y of [282, 1114, 1696]) {
     pin(hmi, black, 485, y, 421, 14, 2)
@@ -872,7 +1043,9 @@ function shell() {
   box(hmi, skin, 398, 1448, 217, 114, 275, 10, 3)
   for (const x of [354, 442]) for (const y of [1327, 1569]) screw(hmi, x, y, 212, 'z', -1)
   sleeve(hmi, black, 323, 1580, 263, 28, 12, 6, 'x')
-  bend(hmi, black, 5, [51, 1600, 5.5], [51, 1600, 131], [185, 1580, 263], [309, 1580, 263])
+  const lead = group(hmi, 'FanHarness')
+  bend(lead, black, 5, [51, 1600, 5.5], [51, 1600, 176], [109, 1580, 263], [309, 1580, 263])
+  finish(lead)
   for (const p of [frame, shell, side, front, hmi, bulk, fasteners]) finish(p)
 }
 shell()

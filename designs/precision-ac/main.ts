@@ -27,7 +27,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { parts as specs, pose, angle, end, depth, sweep } from './layout'
+import { parts as specs, pose, angle, end, depth, sweep, travel } from './layout'
 
 // Treat a drag that returns to its starting point as a drag throughout.
 function onTap(canvas: HTMLCanvasElement, select: (event: PointerEvent) => void) {
@@ -154,6 +154,15 @@ async function init(context: WebGL2RenderingContext) {
     draw()
   }
   spin.onclick = () => setSpin(!spinning)
+  const inspect = el('inspect')
+  const lid = find('FilterLid'),
+    fins = find('FinPack')
+  let exposed = false
+  inspect.onclick = () => {
+    exposed = !exposed
+    reverse = false
+    refresh()
+  }
   const bodies = specs.map(([id]) => find(id))
   const aisle = el('aisle') as HTMLInputElement
   const sidebar = document.querySelector('aside')!
@@ -173,6 +182,9 @@ async function init(context: WebGL2RenderingContext) {
     tick = line(gapInk, 0, 0, 1400, 8)
   const dim = line(gapInk, 645, 0, 10, 1)
   tick.position.y = 0.024
+  dim.position.y = 0.037
+  const endMarks = [-645, 645].map((x) => line(gapInk, x, 0, 16, 72))
+  for (const marker of endMarks) marker.position.y = 0.05
   line(wallInk, 0, depth / 2, 1400, 7)
   function arrow(a: number[], b: number[], warm = false) {
     const ink = new MeshBasicMaterial({ color: warm ? 0xe17c31 : 0x00a7be, toneMapped: false })
@@ -209,6 +221,8 @@ async function init(context: WebGL2RenderingContext) {
     last = 0,
     value = end,
     goal = end
+  let shown = -1,
+    shownWidth = ''
   const home = new Vector3()
   function draw() {
     if (!frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(render)
@@ -228,35 +242,40 @@ async function init(context: WebGL2RenderingContext) {
         : value + Math.sign(goal - value) * Math.min(step, Math.abs(goal - value))
       renderer.shadowMap.needsUpdate = true
     }
-    const { turn, slide, projection } = pose(value)
-    door.rotation.y = angle(turn)
-    filter.position.z = rest + slide / 1000
-    range.value = String(value)
-    range.setAttribute('aria-valuetext', '门开 ' + turn + ' 度，抽出 ' + slide + ' 毫米')
-    el('state').textContent = slide
-      ? slide === 230
-        ? '检修位'
-        : '部分抽出'
-      : turn === 90
-        ? '门已开'
-        : turn
-          ? '门已转动'
-          : '闭合'
-    el('turn').textContent = '门角 ' + turn + '°'
-    el('reading').textContent = String(slide)
-    stops.forEach((b) => pressed(b, Number(b.dataset.stop) === value))
-    const width = Number(aisle.value),
-      free = width - projection
-    const front = depth / 2
-    wall.position.z = (front + width) / 1000
-    tick.position.z = (front + projection) / 1000
-    dim.position.z = (front + (width + projection) / 2) / 1000
-    dim.scale.z = Math.max(1, Math.abs(free)) / 1000
-    gapInk.color.setHex(free < 0 ? 0xd35826 : 0x00867b)
-    el('gap').textContent = width + ' mm'
-    el('reach').textContent = '占用 ' + projection + ' mm'
-    el('free').textContent = (free < 0 ? '超出 ' : '剩余 ') + Math.abs(free) + ' mm'
-    el('free').dataset.alert = String(free < 0)
+    if (value !== shown || aisle.value !== shownWidth) {
+      shown = value
+      shownWidth = aisle.value
+      const { turn, slide, projection } = pose(value)
+      door.rotation.y = angle(turn)
+      filter.position.z = rest + slide / 1000
+      range.value = String(value)
+      range.setAttribute('aria-valuetext', '门开 ' + turn + ' 度，抽出 ' + slide + ' 毫米')
+      el('state').textContent = slide
+        ? slide === travel
+          ? '检修位'
+          : '部分抽出'
+        : turn === 90
+          ? '门已开'
+          : turn
+            ? '门已转动'
+            : '闭合'
+      el('turn').textContent = '门角 ' + turn + '°'
+      el('reading').textContent = String(slide)
+      stops.forEach((b) => pressed(b, Number(b.dataset.stop) === value))
+      const width = Number(aisle.value),
+        free = width - projection
+      const front = depth / 2
+      wall.position.z = (front + width) / 1000
+      tick.position.z = (front + projection) / 1000
+      for (const marker of endMarks) marker.position.z = tick.position.z
+      dim.position.z = (front + (width + projection) / 2) / 1000
+      dim.scale.z = Math.max(1, Math.abs(free)) / 1000
+      gapInk.color.setHex(free < 0 ? 0xd35826 : 0x00867b)
+      el('gap').textContent = width + ' mm'
+      el('reach').textContent = '占用 ' + projection + ' mm'
+      el('free').textContent = (free < 0 ? '超出 ' : '剩余 ') + Math.abs(free) + ' mm'
+      el('free').dataset.alert = String(free < 0)
+    }
     floor.visible = part < 0 && view !== 2 && camera.position.y > controls.target.y
     renderer.render(scene, camera)
     if (value !== goal || spinning) draw()
@@ -293,6 +312,8 @@ async function init(context: WebGL2RenderingContext) {
         [0.4, 0.18, 1],
         [0.49, 0.7, 1],
       ][part]
+      if (exposed && part === 0) dir = [0, 1, 0.13]
+      if (exposed && part === 1) dir = [0.29, 0.14, 1]
       if (reverse) dir = dir.map((n) => -n)
       const forward = new Vector3(...dir).normalize()
       const right = new Vector3().crossVectors(new Vector3(0, 1, 0), forward).normalize()
@@ -330,17 +351,27 @@ async function init(context: WebGL2RenderingContext) {
     pressed(el('cut'), cut)
     el('back').hidden = !detail
     spin.hidden = part !== 2
+    inspect.hidden = part !== 0 && part !== 1
+    pressed(inspect, exposed)
+    inspect.textContent = part === 0 ? (exposed ? '装回顶盖' : '俯看滤材') : exposed ? '显示翅片' : '查看铜管'
+    lid.visible = !(part === 0 && exposed)
+    fins.visible = !(part === 1 && exposed)
     el('back').textContent = ['← 返回整机', '← 返回风路', '← 返回净空'][view]
-    el('reverse').hidden = !detail
+    el('reverse').hidden = !detail || (part === 0 && exposed)
     el('reverse').textContent = reverse ? '看正面' : '翻面'
     caption.hidden = !detail
-    caption.textContent = detail ? specs[part][2] + (reverse ? ' · 反向' : '') : ''
+    const title = exposed ? (part === 0 ? '滤材俯视' : '盘管走管') : detail ? specs[part][2] : ''
+    caption.textContent = title + (reverse ? ' · 反向' : '')
     document.querySelector('nav')!.hidden = detail
     document.querySelector<HTMLElement>('.hint')!.hidden = detail
     el('service').hidden = detail || view === 1
     el('space').hidden = detail || view !== 2
     el('guide').textContent = detail
-      ? specs[part][3]
+      ? exposed
+        ? part === 0
+          ? '已移去顶盖。四道 V 形滤材的开口朝向橙色拉手，尖端朝向盘管。'
+          : '已隐藏翅片。两排铜管各有十段直管，沿交错的回弯连到右侧汇管。'
+        : specs[part][3]
       : view === 2
         ? '灰线为通道边界。开门全程最多占用 ' + sweep + ' mm，未计人员操作空间。'
         : view === 1
@@ -360,9 +391,13 @@ async function init(context: WebGL2RenderingContext) {
       setSpin(false)
       rotor.stop()
     }
+    exposed = false
     part = i
     reverse = false
-    if (i >= 0) goal = value
+    if (i >= 0) {
+      goal = value
+      filter.position.z = rest + pose(value).slide / 1000
+    }
     refresh()
     if (status.hidden && stage.getBoundingClientRect().top < -5) stage.scrollIntoView({ block: 'start' })
   }
