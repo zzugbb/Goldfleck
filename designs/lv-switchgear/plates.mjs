@@ -12,6 +12,7 @@ const paths = {
   V: '002640',
   Y: '002340 2326',
   Z: '00400646',
+  z: '02420646',
   ' ': '',
   '/': '4006',
   '.': '2526',
@@ -88,15 +89,19 @@ function plate(w, h) {
 
 export function badge(text, style) {
   const screen = style === 'screen'
-  const { bar, label, bytes } = plate(128, screen ? 90 : 32)
+  const key = style === 'key'
+  const { bar, label, bytes } = plate(128, screen ? 90 : key ? 128 : 32)
   if (screen) {
     const ice = [167, 236, 214]
     bar(0, 0, 128, 90, [15, 43, 48])
     label(7, 8, 'L1   L2   L3', ice)
     bar(6, 20, 116, 1, [74, 122, 120])
     label(8, 30, '400.0 V', ice, 2)
-    label(8, 55, '50.00 HZ', ice)
+    label(8, 55, '50.00 Hz', ice)
     for (let i = 0; i < 4; i++) bar(7 + 30 * i, 75, 22, 3, ice)
+  } else if (key) {
+    bar(0, 0, 128, 128, light)
+    label(34, 22, text, dark, 12)
   } else {
     const white = style === 'paper'
     if (white) bar(0, 0, 128, 32, light)

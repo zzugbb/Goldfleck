@@ -231,3 +231,85 @@ test('检查共享网格的每个三角面面积与顶点法向', () => {
     }
   })
 })
+test('六层双侧滑条在整个抽拉行程内都留在导槽中，收回后贴近止挡', () => {
+  for (const i of [2, 3])
+    for (const [j, height] of tiers.entries()) {
+      const id = cabinets[i].id,
+        x = center(i) + bay(i)
+      const tray = get(id + 'Tray' + j),
+        drawer = get(id + 'Drawer' + j)
+      for (const s of [-1, 1])
+        for (const v of [-121, -93]) {
+          const y = height + v,
+            u = x + s * 260
+          const runner = mm(probe(drawer, u, y, -115, 0, 0, 1).point.z)
+          const stop = mm(probe(tray, u, y, 0).point.z)
+          assert.equal(runner - stop, 0.5)
+          // At this section the runners overlap the guide even at full extension.
+          const z = 282
+          for (const t of [-1, 1]) {
+            const wall = probe(tray, u, y, z, 0, t, 0)
+            assert.equal(mm(wall.point.y), y + 6 * t)
+            for (let slide = 0; slide <= stroke; slide += 10) {
+              const edge = probe(drawer, u, y + 7 * t, z - slide, 0, -t, 0)
+              assert.equal(mm(edge.point.y), y + 4.5 * t)
+            }
+          }
+          const side = probe(tray, u, y, z, s, 0, 0)
+          const runnerSide = probe(drawer, u + 4 * s, y, z, -s, 0, 0)
+          assert.equal(mm((side.point.x - runnerSide.point.x) * s), 1)
+        }
+    }
+})
+test('六个十针辅助接口逐针进入空心插套，针尖和底座间有余量', () => {
+  for (const i of [2, 3])
+    for (const [j, height] of tiers.entries()) {
+      const id = cabinets[i].id,
+        x = center(i) + bay(i),
+        y = height - 14
+      const tray = get(id + 'Tray' + j),
+        drawer = get(id + 'Drawer' + j)
+      for (let k = 0; k < 10; k++) {
+        const u = x - 180 + 10 * k
+        const tip = probe(drawer, u, y, -172, 0, 0, 1)
+        assert.equal(tip.object.material.name, 'Nickel')
+        assert.equal(mm(tip.point.z), -157)
+        assert.equal(mm(probe(tray, u, y, -130).point.z), -160)
+        assert.equal(mm(probe(tray, u + 2.7, y, -130).point.z), -150)
+        assert.equal(mm(probe(tray, u + 4, y, -130).point.z), -148)
+        for (const s of [-1, 1]) {
+          const socket = probe(tray, u, y, -154, s, 0, 0)
+          const pin = probe(drawer, u + 3 * s, y, -154, -s, 0, 0)
+          assert.equal(socket.object.material.name, 'Contacts')
+          assert.ok(Math.abs((socket.point.x - pin.point.x) * s * 1000 - 0.15) < 0.001)
+        }
+      }
+    }
+})
+test('电缆室上下支承、三排夹具和控制线压盖落在相应安装面', () => {
+  for (const i of [2, 3]) {
+    const frame = get(cabinets[i].id + 'Frame'),
+      x = center(i) + 300
+    for (const k of [-1, 0, 1]) {
+      const u = x + 17 + k * 51
+      assert.equal(mm(probe(frame, u, 903, 225).point.z), 179)
+      const base = probe(frame, u, 903, 164)
+      const pad = probe(frame, u, 903, 162, 0, 0, 1)
+      assert.equal(base.object.material.name, 'Insulator')
+      assert.equal(pad.object.material.name, 'Nickel')
+      assert.equal(mm(base.point.z), 163)
+      assert.equal(mm(pad.point.z), 163)
+      for (const y of [1772, 1375, 1100])
+        for (const s of [-1, 1]) {
+          const side = probe(frame, u + s * 24.5, y, 175, -s, 0, 0)
+          assert.equal(mm(side.point.x), u + s * 23)
+          assert.equal(side.object.material.name, 'Polyamide')
+        }
+    }
+    for (const s of [-1, 1]) {
+      const gland = probe(frame, x + s * 24, 555, 220)
+      assert.equal(gland.object.material.name, 'Nickel')
+      assert.ok(mm(gland.point.z) > 119)
+    }
+  }
+})

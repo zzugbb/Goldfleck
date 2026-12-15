@@ -182,6 +182,8 @@ async function init(context: WebGL2RenderingContext) {
     h = 0,
     last = 0
   const home = new Vector3()
+  const returning = () =>
+    rows.some((r, i) => r.slides.some((n, j) => (i !== selected || j !== tier) && n > 0))
   function draw() {
     if (!frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(render)
   }
@@ -193,9 +195,7 @@ async function init(context: WebGL2RenderingContext) {
     last = now
     let moving = false
     // Other drawers return to their own stops before a new one moves out.
-    const busy =
-      rows.some((r, i) => r.slides.some((n, j) => (i !== selected || j !== tier) && n > 0)) &&
-      !reduced.matches
+    const busy = !reduced.matches && returning()
     rows.forEach((r, i) => {
       const a = opened && i === selected ? swing : 0
       r.angle = step(r.angle, a, 0.16 * dt)
@@ -204,13 +204,19 @@ async function init(context: WebGL2RenderingContext) {
       r.slides.forEach((n, j) => {
         const end = i === selected && j === tier ? goal : 0
         const value = step(n, busy ? 0 : end, dt * 0.55)
+        // Follow the isolated unit without changing the stroke on entry or exit.
+        if (part === 2 && i === selected && j === tier) {
+          const delta = (value - n) / 1000
+          controls.target.z += delta
+          camera.position.z += delta
+        }
         r.slides[j] = value
         r.drawers[j].position.z = value / 1000
         if (value !== end) moving = true
       })
     })
     const n = Math.round(rows[selected].slides[tier] ?? 0)
-    range.value = String(n)
+    if (!range.matches(':active')) range.value = String(n)
     el('reading').textContent = n + ' mm'
     range.setAttribute('aria-valuetext', n + ' 毫米')
     floor.visible = part < 0 && camera.position.y > controls.target.y
@@ -353,12 +359,6 @@ async function init(context: WebGL2RenderingContext) {
     view = v
     reverse = flip
     if (index === 3) opened = true
-    if ((index === 2 || index === 4) && hasDrawers(selected)) {
-      // Keep the isolated bucket centred even when switching views mid-stroke.
-      rows.forEach((r, i) =>
-        r.slides.forEach((_, j) => (r.slides[j] = i === selected && j === tier ? goal : 0)),
-      )
-    }
     for (const [i, r] of rows.entries()) {
       r.group.visible = i === selected || (part < 0 && view !== 2)
       r.group.traverse((o) => {
@@ -403,9 +403,7 @@ async function init(context: WebGL2RenderingContext) {
   }
   range.oninput = () => {
     goal = Number(range.value)
-    rows.forEach((r, i) =>
-      r.slides.forEach((_, j) => (r.slides[j] = i === selected && j === tier ? goal : 0)),
-    )
+    if (!returning()) rows[selected].slides[tier] = goal
     if (part >= 0) focus(2)
     btn('slide').textContent = goal ? '收回单元' : '抽出单元'
     draw()
@@ -416,7 +414,10 @@ async function init(context: WebGL2RenderingContext) {
   level.onchange = () => {
     tier = Number(level.value)
     goal = stroke
-    action()
+    if (part === 2 || part === 4) {
+      focus(view, part, reverse)
+      reveal()
+    } else action()
   }
   parts.forEach(
     (b, i) =>

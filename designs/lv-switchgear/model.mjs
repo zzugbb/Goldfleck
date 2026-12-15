@@ -99,13 +99,13 @@ function pin(p, m, x, y, z, r, d, axis = 'z', n = 20) {
   if (axis === 'z') o.rotation.x = Math.PI / 2
   return o
 }
-function sleeve(p, m, x, y, z, len = 33) {
-  const geo = cached('sleeve' + len, () => {
+function sleeve(p, m, x, y, z, len = 33, outer = 8, inner = 4.1, axis = 'y') {
+  const geo = cached(['sleeve', len, outer, inner].join(), () => {
     const shape = new Shape(),
       hole = new Path()
     for (const [path, r] of [
-      [shape, 8],
-      [hole, 4.1],
+      [shape, outer],
+      [hole, inner],
     ]) {
       for (let i = 0; i < 24; i++) {
         const a = (i * Math.PI) / 12
@@ -114,11 +114,16 @@ function sleeve(p, m, x, y, z, len = 33) {
       path.closePath()
     }
     shape.holes.push(hole)
-    return new ExtrudeGeometry(shape, { depth: len, curveSegments: 12, bevelEnabled: false })
-      .translate(0, 0, -len / 2)
-      .rotateX(-Math.PI / 2)
+    return new ExtrudeGeometry(shape, { depth: len, curveSegments: 12, bevelEnabled: false }).translate(
+      0,
+      0,
+      -len / 2,
+    )
   })
-  mesh(p, m, geo, x, y, z)
+  const ring = mesh(p, m, geo, x, y, z)
+  if (axis === 'y') ring.rotation.x = -Math.PI / 2
+  // All collars in one hardware batch use the same geometry and finish.
+  ring.name = 'Collar' + outer + 'x' + inner + 'x' + len
 }
 function bolt(p, x, y, z, axis = 'z', sign = 1) {
   const head = cached('cap', () => {
@@ -153,7 +158,7 @@ function bolt(p, x, y, z, axis = 'z', sign = 1) {
 }
 function tag(p, text, x, y, z, w, style = 'rack') {
   const key = style + text
-  const h = style === 'screen' ? 90 : 32
+  const h = style === 'screen' ? 90 : style === 'key' ? 128 : 32
   const m = cached('ink' + key, () => {
     maps[key] = badge(text, style)
     return material(key, 0xffffff, 0.55, 0.05)
@@ -172,7 +177,7 @@ function finish(p) {
     hardware = new Map()
   for (const o of [...p.children]) {
     if (!o.isMesh) continue
-    if (o.name === 'SocketHead' || o.name === 'Washer') {
+    if (o.name === 'SocketHead' || o.name === 'Washer' || o.name.startsWith('Collar')) {
       o.position.multiplyScalar(0.001)
       o.updateMatrix()
       const parts = hardware.get(o.name) ?? []
@@ -241,6 +246,11 @@ function pilot(p, x, y, z, m) {
   pin(p, m, x, y, z + 9, 10, 4)
   pin(p, m, x, y, z + 11.4, 8, 1)
 }
+// Pressed louvres have a shaded lower reveal, even in a straight-on view.
+function louvre(p, x, y, w) {
+  box(p, skin, x, y - 1, front + 0.55, w - 5, 5, 1.1, 0.45)
+  box(p, face, x, y + 1.3, front + 1.9, w, 4.2, 3.8, 1.2)
+}
 function meter() {
   const p = group(null, 'Meter')
   box(p, black, 0, 0, -35, 90, 90, 70, 3)
@@ -255,12 +265,16 @@ function meter() {
   }
   for (const s of both) {
     box(p, silver, s * 47, 0, -14, 4, 37, 23, 1)
+    box(p, silver, s * 50, 0, -3, 8, 37, 2, 0.7)
     bolt(p, 49 * s, 0, -14, 'x', s)
     for (const y of [-31, -26, 26, 31]) box(p, rim, 45.5 * s, y, -39, 1, 2, 46)
     const h = s === -1 ? 6 : 5
     box(p, darkTeal, 0, 29 * s, -78, 81, 18, 16, 1)
     for (let k = 0; k < h; k++) {
       const x = (k - (h - 1) / 2) * 13
+      // Separate screw faces and wire entries on the top and bottom edges.
+      sleeve(p, black, x, s * 38.75, -78, 1.5, 4.4, 3.1)
+      pin(p, rim, x, s * 38.15, -78, 3, 0.3, 'y', 16)
       pin(p, black, x, 29 * s, -86.5, 5, 1)
       pin(p, silver, x, 29 * s, -87.5, 3.6, 1.2)
       box(p, rim, x, 29 * s, -88.3, 5, 0.85, 0.4)
@@ -268,6 +282,10 @@ function meter() {
   }
   box(p, skin, 19, 0, -74, 40, 18, 8, 1)
   box(p, seal, 26, 0, -79, 16, 12, 2)
+  for (const s of both) {
+    box(p, silver, 26 + s * 8.5, 0, -80, 1, 14, 4)
+    box(p, silver, 26, s * 6.5, -80, 16, 1, 4)
+  }
   for (let j = 0; j < 8; j++) box(p, copper, 20.75 + 1.5 * j, -3, -80.4, 0.7, 4, 0.8)
   tag(p, 'M / 01', -21, 0, -70.1, 23, 'paper').rotation.y = Math.PI
   return finish(p)
@@ -297,8 +315,7 @@ function fascia(p, spare, w, x) {
   tag(p, 'AC / 3', c, y + 81, 420.2, 108, 'paper')
   box(p, rim, x + 85, y - 65, 421, 150, 38, 2, 2)
 
-  for (const s of both)
-    for (let k = 0; k < 5; k++) box(p, face, x + s * 128, y - 172 + k * 10, 421, 169, 5, 3, 1)
+  for (const s of both) for (let k = 0; k < 5; k++) louvre(p, x + s * 128, y - 172 + k * 10, 169)
 }
 function breaker(p, x, y, z) {
   // Recessed breaker fascia with a separate trip unit, push buttons and folding grip.
@@ -318,10 +335,10 @@ function breaker(p, x, y, z) {
     [50, darkTeal, 'I'],
   ]) {
     box(p, m, x + dx, y + 55, z + 35, 52, 49, 12, 4)
-    tag(p, t, x + dx, y + 55, z + 41.2, 42, 'paper')
+    tag(p, t, x + dx, y + 55, z + 41.2, 31, 'key')
   }
   box(p, black, x + 20, y - 23, z + 33, 110, 34, 6, 2)
-  tag(p, 'O   /   I', x + 20, y - 23, z + 36.2, 96, 'paper')
+  tag(p, 'O  /  I', x + 20, y - 23, z + 36.2, 96, 'paper')
   box(p, silver, x + 20, y - 88, z + 32, 112, 4, 4)
   box(p, skin, x + 127, y, z + 37, 65, 224, 16, 5)
   for (const s of both) box(p, black, x + 127, y + s * 76, z + 50, 44, 23, 15, 4)
@@ -354,9 +371,11 @@ function drawer() {
     const x = 251 * s
     box(p, steel, x, -54, 136, 8, 212, 512, 2)
     box(p, steel, x, 54, 136, 18, 5, 512, 1)
-    for (const y of [-121, -93]) box(p, rim, 256 * s, y, 120, 2, 9, 423, 1)
+    for (const y of [-121, -93]) box(p, rim, 258.5 * s, y, 120, 7, 9, 423, 1)
     for (const z of [-83, 340]) for (const y of [-138, 23]) bolt(p, s * 255, y, z, 'x', s)
-    box(p, steel, x, 82, 374, 8, 56, 36, 1)
+    box(p, steel, x, 83, 374, 8, 53, 36, 1)
+    box(p, steel, 235 * s, 83, 389, 24, 53, 6, 1)
+    bolt(p, 235 * s, 83, 386, 'z', -1)
     box(p, rim, 250 * s, 0, 424, 40, 212, 8, 3)
     for (const y of [-80, 80]) {
       box(p, black, 250 * s, y, 450, 24, 23, 46, 5)
@@ -371,15 +390,15 @@ function drawer() {
   pilot(p, -157, 4, 420, red)
   tag(p, 'O  /  I', -125, -34, 420.2, 113, 'paper')
   box(p, rim, -122, 90, 421, 170, 45, 2, 2)
-  tag(p, 'O', 74, 83, 420.2, 47, 'paper')
-  tag(p, 'I', 153, 4, 420.2, 46, 'paper')
-  for (let j = 0; j < 4; j++) for (const s of both) box(p, face, s * 106, -137 + j * 11, 421, 159, 5, 3, 1.2)
+  tag(p, 'O', 76, 84, 420.2, 26, 'key')
+  tag(p, 'I', 157, 4, 420.2, 26, 'key')
+  for (let j = 0; j < 4; j++) for (const s of both) louvre(p, s * 106, -137 + j * 11, 159)
   // Open steel bucket, shaft coupler, control contact block and two covered pole banks.
   box(p, rim, 76, -141, 100, 216, 38, 305, 4)
   for (const t of both) for (const z of [-36, 236]) bolt(p, 76 + 99 * t, -122, z, 'y')
   for (const t of both) {
-    for (const z of [-68, 346]) bolt(p, 221 * t, -160, z, 'y')
-    box(p, steel, t * 221, -159, 141, 19, 2, 366, 0.8)
+    for (const z of [-68, 346]) bolt(p, 221 * t, -158, z, 'y')
+    box(p, steel, t * 221, -159, 139, 19, 2, 440, 0.8)
   }
   box(p, black, 76, -54, 110, 185, 136, 266, 5)
   box(p, skin, 76, 4, 176, 162, 104, 160, 4)
@@ -396,37 +415,59 @@ function drawer() {
       box(p, porcelain, x, y, -141, 40, 51, 30, 3)
       for (const s of both) box(p, copper, x + 6 * s, y, -166, 5, 28, 20, 1)
       const end = k === 0 ? 35 : -98
-      cable(
-        p,
-        k === 0 ? black : skin,
-        9,
-        [x, y, -120],
-        [x, y, -74],
-        [x, end, -75],
-        [x, end, k === 0 ? 98 : -20],
-      )
+      const stop = k === 0 ? 12 : -23
+      pin(p, rim, x, y, -114, 13, 12)
+      pin(p, black, x, end, stop - 8, 13, 16)
+      pin(p, silver, x, end, stop - 14, 13.5, 3)
+      cable(p, k === 0 ? black : skin, 9, [x, y, -110], [x, y, -76], [x, end, -76], [x, end, stop - 15])
     }
-    box(p, rim, x, 3, 46, 46, 71, 68, 3)
-    pin(p, silver, x, 3, 46, 7, 74, 'y')
+    box(p, rim, x, 25, 46, 46, 62, 68, 3)
+    bolt(p, x, 56, 46, 'y')
   }
   box(p, steel, -136, -149, 130, 150, 22, 48, 1)
   for (let j = 0; j < 9; j++) {
     const x = -201 + j * 16
     box(p, j === 1 ? darkTeal : face, x, -111, 130, 15, 54, 46, 1)
-    for (const z of [118, 142]) pin(p, black, x, -83, z, 4, 2, 'y')
+    for (const z of [118, 142]) {
+      pin(p, black, x, -83, z, 5, 2, 'y')
+      pin(p, silver, x, -81.6, z, 3.6, 0.8, 'y')
+      box(p, rim, x, -81, z, 4.6, 0.4, 0.9)
+    }
   }
   for (const [j, x] of [-157, -94].entries()) {
     pin(p, rim, x, 4, 372, 13, 40)
-    cable(p, j ? darkTeal : rim, 4, [x, 4, 352], [x, 4, 190], [x, -104, 227], [-201 + 32 * j, -104, 153])
+    const target = -201 + 32 * j
+    pin(p, black, target, -104, 158, 6, 10)
+    pin(p, skin, x, 4, 346, 7, 12)
+    cable(p, j ? darkTeal : rim, 4, [x, 4, 341], [x, 4, 224], [target, -104, 225], [target, -104, 162])
   }
   box(p, black, -135, -14, -136, 117, 44, 20, 2)
   box(p, skin, -135, -14, -106, 117, 44, 28, 2)
   for (let j = 0; j < 6; j++) {
     const x = -169 + 15 * j
-    cable(p, j % 2 === 0 ? skin : darkTeal, 3, [x, -12, -92], [x, -12, 24], [x, -94, 33], [x, -94, 107])
+    const target = -169 + 16 * j
+    pin(p, black, x, -12, -88, 5, 8)
+    pin(p, black, target, -104, 103, 5, 8)
+    cable(
+      p,
+      j % 2 === 0 ? skin : darkTeal,
+      3,
+      [x, -12, -85],
+      [x, -12, 10],
+      [target, -104, 20],
+      [target, -104, 100],
+    )
   }
   for (const s of both) for (const y of [-98, 95]) bolt(p, 225 * s, y, -126, 'z', -1)
-  for (let j = 0; j < 10; j++) pin(p, silver, -180 + 10 * j, -14, -146.4, 2, 0.8)
+  for (let j = 0; j < 10; j++) {
+    const a = -180 + 10 * j
+    pin(p, copper, a, -14, -146.5, 3.5, 1)
+    pin(p, silver, a, -14, -152, 2, 10)
+  }
+  for (const s of both) {
+    for (const v of [-29, 1]) bolt(p, -135 + 49 * s, v, -146, 'z', -1)
+    box(p, skin, -135, -14 + 13 * s, -152, 79, 3, 12, 0.8)
+  }
   return finish(p)
 }
 const bucket = drawer()
@@ -436,6 +477,15 @@ function rack(p, x, y) {
   for (const s of both) {
     box(p, steel, x + s * 270, y - 162, 92, 6, 32, 584, 1)
     box(p, rim, x + s * 265, y - 147, 92, 5, 32, 584, 1)
+    // Twin tracks capture the runners. The lower side bolts pass beneath them.
+    box(p, steel, x + s * 268, y - 106, 135, 10, 50, 470, 1)
+    for (const v of [-129, -85]) box(p, steel, x + s * 260.5, y + v, 135, 5, 4, 470, 0.8)
+    box(p, skin, x + s * 260.5, y - 107, 135, 5, 16, 470, 1)
+    for (const z of [-68, 57, 201, 336]) {
+      pin(p, silver, x + s * 257.5, y - 107, z, 5, 1, 'x', 16)
+      box(p, rim, x + s * 256.85, y - 107, z, 0.3, 1.1, 6)
+    }
+    for (const v of [-121, -93]) box(p, black, x + s * 260, y + v, -96, 6, 11, 8, 0.8)
     for (const z of [-170, 340]) bolt(p, x + s * 270, y - 146, z, 'y')
   }
   box(p, rim, x, y, -208, 534, 328, 16, 2)
@@ -455,8 +505,8 @@ function rack(p, x, y) {
   box(p, skin, x - 135, y - 14, -180, 119, 44, 40, 2)
   for (let j = 0; j < 10; j++) {
     const a = x - 180 + 10 * j
-    // Individual shrouds stop just short of the moving plug body.
-    pin(p, black, a, y - 14, -153.4, 4, 13.2)
+    sleeve(p, black, a, y - 14, -154, 12, 4.4, 3.25, 'z')
+    sleeve(p, copper, a, y - 14, -155, 10, 3.25, 2.15, 'z')
   }
 }
 function entry(p, x) {
@@ -481,6 +531,12 @@ function serviceDoor(parent, p, i) {
     box(p, rim, pivot - (sign * length) / 2 + side * (length / 2 - 7), y, 389, 25, h - 6, 8, 1)
     box(p, rim, pivot - (sign * length) / 2, y + side * (h / 2 - 6), 389, length - 40, 11, 8, 1)
   }
+  // Full-height returns tie the two seal strips to the compartment side walls.
+  if (hasDrawers(i)) {
+    for (const a of [pivot, pivot - length]) box(p, skin, a, y, 346, 16, h - 6, 78, 1)
+  } else {
+    for (const side of both) box(p, skin, side * (cabinets[i].width / 2 - 27), y, 380, 22, h - 14, 10, 1)
+  }
   const u = (-sign * length) / 2
   box(d, hasDrawers(i) ? face : shell, u, 0, -9, length - 18, h - 6, 12, 3)
   for (const s of both) {
@@ -498,12 +554,25 @@ function serviceDoor(parent, p, i) {
     sleeve(d, silver, 0, v, 0)
     box(d, skin, -sign * 12, v, -4, 15, 30, 8, 1)
     bolt(d, -sign * 25, v, -3)
-    if (v !== 0) lock(d, -sign * (length - 43), v, -3)
+    if (v !== 0) {
+      const a = -sign * (length - 43)
+      lock(d, a, v, -3)
+      pin(d, silver, a, v, -18.5, 11, 7, 'z', 6)
+      box(d, skin, a + sign * 7, v, -23.5, 32, 14, 3, 1)
+      pin(d, silver, a, v, -27, 6, 4, 'z', 6)
+    }
   }
   const pull = -sign * (length - 54)
   box(d, rim, pull, 0, 1, 36, 193, 8, 3)
   for (const s of both) box(d, black, pull, 65 * s, 15, 20, 22, 30, 4)
   box(d, skin, pull, 0, 28, 22, 157, 16, 5)
+  for (const s of both) {
+    bolt(d, pull, s * 65, -15, 'z', -1)
+    const a = u + s * (length / 2 - 85)
+    box(d, steel, a, 0, -16, 24, h - 115, 2, 0.8)
+    box(d, rim, a, 0, -22, 12, h - 180, 10, 1.5)
+    for (const t of both) bolt(d, a, t * (h / 2 - 73), -17, 'z', -1)
+  }
   pin(d, silver, pull, -83, 6, 8, 4)
   box(d, black, pull, -83, 8.3, 2, 9, 1)
   tag(d, hasDrawers(i) ? 'CABLE' : 'SERVICE', u, h / 2 - 120, -2.8, 125, 'paper')
@@ -523,17 +592,19 @@ function cableLugs(p, u) {
     cable(p, rim, 13, [a, 1866, 175], [a, 1350, 175], [a, 1370, 175], [a, 988, 175])
     for (const y of [1772, 1375, 1100]) {
       box(p, steel, a, y, 151, 43, 30, 22, 2)
-      box(p, black, a, y, 193.5, 41, 30, 11, 2)
-      for (const s of both) bolt(p, a + 16 * s, y, 199)
+      box(p, black, a, y, 193.5, 48, 30, 11, 2)
+      for (const side of both) box(p, black, a + 18 * side, y, 175, 10, 30, 26, 1)
+      for (const s of both) bolt(p, a + 17 * s, y, 199)
     }
     box(p, black, a, 980, 175, 35, 34, 35, 3)
     box(p, copper, a, 908, 175, 34, 112, 8, 2)
     bolt(p, a, 925, 179)
     bolt(p, a, 876, 179)
-    pin(p, porcelain, a, 903, 102, 20, 138)
+    pin(p, porcelain, a, 903, 98, 20, 130)
+    box(p, silver, a, 903, 167, 33, 70, 8, 2)
     for (const z of [57, 78, 99, 120]) pin(p, porcelain, a, 903, z, 24, 6)
     tag(p, 'L' + (k + 1), a, 949, 179.15, 32, 'paper')
-    box(p, copper, a, 981, 175, 18, 44, 6, 1)
+    pin(p, rim, a, 1004, 175, 15, 14, 'y')
   }
 }
 function cableBay(p, i, x, w) {
@@ -566,9 +637,13 @@ function cableBay(p, i, x, w) {
   }
   box(p, skin, x, 448, 92, 142, 183, 118, 4)
   for (const t of both) bolt(p, x + t * 46, 510, 151)
-  for (const [j, y] of [614, 510].entries()) {
-    const a = x - 65 + j * 64
-    cable(p, black, 5, [a, 690, 92], [a, y, 211], [a, y, 191], [a, 500, 150])
+  for (const [j, offset] of [-44, 0].entries()) {
+    const a = x + offset,
+      b = x - 24 + j * 48
+    pin(p, rim, a, 680, 96, 8, 12, 'y')
+    pin(p, black, b, 546.5, 112, 11, 14, 'y', 8)
+    pin(p, silver, b, 556, 112, 8, 5, 'y')
+    cable(p, j ? darkTeal : black, 5, [a, 675, 96], [a, 628, 96], [b, 605, 112], [b, 558, 112])
   }
   tag(p, circuit(i, 1), x, 428, 151.2, 105)
 }
@@ -661,7 +736,9 @@ function lineBay(p, i) {
       for (let j = 0; j < 4; j++) pin(p, porcelain, x, y, -87 + j * 24, 46, 10)
       box(p, silver, x, y, 34, 92, 68, 18, 3)
     }
-    box(p, copper, x, 539, 49, 68, 480, 12, 2)
+    box(p, copper, x, 558, 49, 68, 518, 12, 2)
+    box(p, rim, x, 810, 49, 98, 18, 42, 3)
+    box(p, black, x, 794, 49, 80, 14, 26, 2)
     for (const y of [365, 678]) for (const dy of [-16, 16]) bolt(p, x, y + dy, 55)
     for (let j = 0; j < 2; j++) {
       const u = x + (j - 0.5) * 34
