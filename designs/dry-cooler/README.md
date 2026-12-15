@@ -1,5 +1,7 @@
 # 干冷 · Dry Cooler
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/dry-cooler/)
+
 巡检单上写着「风机 2」，现场却有两台外观相同的风机。《干冷》用一台 Liebert DSO225A 演示怎样从部件编号找到实物。两根铜接管集中在长侧板的一端，转到机器背面仍可沿这个参照数出两台风机。
 
 DSO225A 是一台低矮、顶出风的室外干式冷却器。泵送的水或乙二醇溶液在盘管内流动，空气从机底穿过翅片后向上排出。作品呈现外接管未安装的单机，CDU 水路是应用示例。同属干式冷却器的设备也有把盘管斜置成 V 形的布局，侧面外形随盘管布置而变。[Vertiv 结构和用途说明](https://www.vertiv.com/48ea08/globalassets/shared/liebert-air-cooled-direct-drive-drycoolers-technical-design-manual_00.pdf#page=7) · [Güntner V 型干冷器](https://guntner.com/products/dry-coolers/v-shape-vario-dc)

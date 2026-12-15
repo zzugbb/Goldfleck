@@ -1,3 +1,4 @@
+import { modelProgress, offerRetry } from '../../src/model-loading'
 import type { RackComponent, RackView, createRackViewer } from './viewer'
 
 const asset = new URL('./rack.glb', import.meta.url).href
@@ -52,9 +53,12 @@ type Viewer = Awaited<ReturnType<typeof createRackViewer>>
 document.querySelector<HTMLAnchorElement>('#model-download')!.href = asset
 
 async function start() {
+  viewport.setAttribute('aria-busy', 'true')
+  viewport.dataset.state = 'loading'
+  status.textContent = '正在加载 NVIDIA 机柜模型…'
   try {
     const { createRackViewer } = await import('./viewer')
-    const viewer = await createRackViewer(viewport, asset)
+    const viewer = await createRackViewer(viewport, asset, modelProgress(status))
     let activeView: RackView = 'front'
     let component: RackComponent | null = null
     let detail = false
@@ -143,6 +147,7 @@ async function start() {
   } catch {
     viewport.dataset.state = 'error'
     status.textContent = '三维预览未能加载。可以下载 GLB，在支持三维模型的工具中打开。'
+    offerRetry(status, start)
   } finally {
     viewport.setAttribute('aria-busy', 'false')
   }

@@ -1,5 +1,7 @@
 # 检修围挡 · Expanding Barrier
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/service-barrier/)
+
 在园区运维界面标出一处待检修的井，先摆下四段移动围挡，再看靠路缘的通行带还剩多少。单段也可以拿去布置卸货位、停车位或维护场坪，临时划分作业区域。
 
 ## 操作与读数

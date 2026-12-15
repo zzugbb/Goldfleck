@@ -1,20 +1,25 @@
-# 设计作品
+# 作品索引
 
-每件作品各占一个目录，有独立的展示页。先选一个具体的使用时刻，再决定展示多少界面。比如设计「保存配置前核对改动」，可以只展示设置页里的确认区域，让人看清改了哪个字段、原值和新值怎么对齐。做游戏存档选择时，则可以留出一整屏，让场景缩略图和文字一起唤起玩家的记忆。
+[在线浏览](https://zzugbb.github.io/Goldfleck/) · [筛选可下载模型](https://zzugbb.github.io/Goldfleck/?asset=glb) · [收录作品](#收录作品)
 
-```
-designs/
-  types.ts        作品资料的公共类型
-  <id>/
-    index.html    作品页，对应 /designs/<id>/
-    design.ts     随作品放在一起的收录资料
-    README.md     作品说明、复用方法及适用的素材来源
-    cover.jpg          可选，作品实景原图（建议 16:9）
-    cover-small.webp   从原图生成的目录缩略图
-    # 样式、脚本、资源都放在这个目录里
-```
+| 场景 | 作品说明 |
+| --- | --- |
+| 浏览与发现 | [帧谱](frame-ledger/README.md) · [页边有据](margin-notes/README.md) |
+| 编辑与创作 | [取色标本](chroma-still/README.md) · [候场](dialogue-stage/README.md) · [微标](favicon-cut/README.md) · [留景](frame-room/README.md) · [轻片](image-weight/README.md) · [孔乐](punch-tune/README.md) · [影铸](shadow-cast/README.md) |
+| 分析与核对 | [印证](digest-press/README.md) · [对时](epoch-desk/README.md) · [落点](motion-press/README.md) · [拾则](regex-loupe/README.md) |
+| 管理与协作 | [时格](cron-calendar/README.md) · [交班条](shift-slip/README.md) |
+| 机柜与布线 | [织阵](fabric-matrix/README.md) · [液架](liquid-rack/README.md) · [纤路](patch-field/README.md) · [到柜](rack-approach/README.md) · [柜尺](rack-gauge/README.md) · [余量](rack-headroom/README.md) · [接线簿](rack-wiring/README.md) · [上联](uplink/README.md) |
+| 机房与液冷 | [排气](cdu-air-vent/README.md) · [供回](cdu-loop/README.md) · [补液](cdu-makeup/README.md) · [冷廊](cold-aisle/README.md) · [抽芯](filter-access/README.md) · [换热](heat-exchange/README.md) · [风液机房](hybrid-room/README.md) · [寻漏](leak-trace/README.md) · [低流量](low-flow/README.md) · [机房精密空调](precision-ac/README.md) · [快接](quick-connect/README.md) · [风过机列](thermal-atlas/README.md) · [阀位](valve-boundary/README.md) · [水封](water-seal/README.md) |
+| 暖通与散热 | [冷机](air-cooled-chiller/README.md) · [冷塔](cooling-tower/README.md) · [散热场坪](cooling-yard/README.md) · [干冷](dry-cooler/README.md) · [排热](heat-rejection/README.md) · [管道风机](inline-fan/README.md) · [屋面空调](roof-ac/README.md) · [壁挂空调](wall-ac/README.md) · [外墙风口](wall-vent/README.md) |
+| 供配电 | [箱变](compact-substation/README.md) · [双路](dual-feed/README.md) · [低压配电柜](lv-switchgear/README.md) · [模块化 UPS 主机柜](modular-ups/README.md) · [同源](shared-source/README.md) · [备电](standby-power/README.md) · [UPS 电池柜](ups-battery/README.md) · [旁路](ups-bypass/README.md) |
+| 园区与室外设备 | [寻址](asset-locator/README.md) · [入线](cable-entry/README.md) · [园区主入口](campus-entrance/README.md) · [层见](campus-section/README.md) · [机房楼](data-center-building/README.md) · [充电桩](ev-charger/README.md) · [园区景观喷泉](fountain/README.md) · [园区绿化带](greenbelt/README.md) · [围界](perimeter-fence/README.md) · [路侧](roadside/README.md) · [光伏车棚](solar-carport/README.md) · [井下](utility-cut/README.md) · [导向](wayfinding/README.md) · [车挡](wheel-stop/README.md) |
+| 检修与周转 | [设备运输箱](flight-case/README.md) · [围板箱](pallet-collar/README.md) · [检修围挡](service-barrier/README.md) · [检修推车](service-cart/README.md) · [工具柜](tool-cabinet/README.md) · [检修工作台](workbench/README.md) |
+| 进场与搬运 | [货梯](freight-lift/README.md) · [托运](pallet-jack/README.md) · [设备卷帘门](rolling-shutter/README.md) · [进场](site-access/README.md) · [尾板](tail-lift/README.md) · [截水](trench-drain/README.md) |
+| 沉浸式体验 | [错山](fold-stage/README.md) · [檐下频率](rain-index/README.md) |
 
-`<id>` 用简短的英文或拼音目录名。每个带 `index.html` 的子目录都会自动构建成独立页面。准备在总览中展示时，在作品目录里添加 `design.ts` 即可。下面是一件音乐播放器的收录资料。
+## 收录作品
+
+每件作品放在 `designs/<id>/`，目录名使用简短的英文或拼音。提供独立页面 `index.html`、收录资料 `design.ts` 和一份 `README.md`。说明开头链接到 `https://zzugbb.github.io/Goldfleck/designs/<id>/`，正文只保留体验方法、复用要点和必要的来源。新增或改名后运行 `npm run index` 更新上表。
 
 ```ts
 import type { DesignMeta } from '../types'
@@ -31,15 +36,10 @@ export default {
 } satisfies DesignMeta
 ```
 
-- `category` 填写 [分类定义](types.ts) 中的一个键。根据使用者在界面里要完成的主要任务选一组。`scene` 写这件作品解决的具体任务，如「游戏提示音编排」。
-- `topologyScene` 适用于「拓扑与数字孪生」，从[细分场景](types.ts)里选择作品最主要的一项。卡片显示细分场景，详情页可分别进入一级分类与细分场景。
-- `caption` 用一句短话写出画面或交互中值得借鉴的细节，读者扫过卡片时就能判断是否要点开。
-- `englishTitle` 可登记作品页使用的英文作品名，进入名称检索。
-- `kind` 选 `page` 或 `component`。`styles` 收录可观察到的视觉特征。`keywords` 补充用户可能搜索的近义词和技术名词，如「裁剪」「crop」。
-- `styleFamilies` 可从[视觉风格词表](types.ts)选一到两项，依据作品里能看见的版式、材质或图形。首页和作品页都按登记顺序展示这些大类。《柜尺》是运维组件，它的工程图与刻度归「图纸与仪表」；翻牌时钟的造型和翻转效果则归「机械与器物」。没有合适的大类时可先省略，保留作品自己的 `styles`。多个作品形成新的风格大类时再扩充词表。
-- `interactionPatterns` 登记作品里可操作的手法。例如《轻片》的 `compare` 可拖动分界线比较压缩前后，《页边有据》的 `source-locate` 可从结论跳到原文，《到柜》的 `part-locate` 可从告警定位到柜门。选中手法会缩小当前结果范围，关键词仍可继续使用。
-- `related` 可列出一到两件有关联的作品。每项写目标目录 `id` 和一句 `reason`，说清可对照的处理方式或下一个使用步骤。也从已有作品检查一遍来路，例如《低压配电柜》可沿两条出线分别进入《模块化 UPS 主机柜》和《机房精密空调》。
-- `modelAsset` 用在详情页提供 GLB 下载的作品。用 `anchor` 填下载链接或下载区的页内定位。勾选「可下载 GLB」后，目录卡片上的摘要可直达该位置。详情页显示 `contents` 清单并参与搜索，写清可复用的整机和部件名称。文件自带动画时标明动画内容，例如「独立尾板与带尾板整车，均含升降动画」。仅在网页中演示的动作写入 `caption` 或作品说明。
+- 按用户的主要任务选一个 [`category`](types.ts)。`scene` 写具体任务，如「游戏提示音编排」。拓扑与数字孪生作品再选一个 `topologyScene`，如机房制冷选 `room-cooling`、室外冷却机组选 `hvac`。
+- `caption` 简述值得体验的操作，`keywords` 补充型号和同义词。作品有英文名时登记 `englishTitle`。
+- `kind` 选 `page` 或 `component`。用 `styles` 写具体视觉特征，`styleFamilies` 和 `interactionPatterns` 使用[公共词表](types.ts)。
+- 用 `related` 指向一两件相关作品，写清对照理由，也检查是否有其他作品可以链接回来。
 
 ### 收录和更新时间
 
@@ -47,9 +47,9 @@ export default {
 
 ### 登记可下载的模型
 
-在 `modelAsset` 中用 `form` 登记模型形态。所有文件形态一致时，直接填 `unit`（独立设备）、`part`（零部件）或 `scene`（组合场景）。混合提供整机和部件时，按源文件名逐项登记，参见[机房精密空调](precision-ac/design.ts)。
+在 `modelAsset` 中用 `anchor` 指向下载区，`contents` 概括下载内容并参与搜索，`form` 登记模型形态。所有文件形态一致时，直接填 `unit`（独立设备）、`part`（零部件）或 `scene`（组合场景）。混合提供整机和部件时，按源文件名逐项登记，参见[机房精密空调](precision-ac/design.ts)。
 
-用 `<a href="./fan.glb" download="ec-fan.glb">` 提供下载。构建时会索引两个文件名，读取文件大小、动画与默认场景的三角面数，目录无需请求模型。不同作品可以使用相同文件名。
+用 `<a href="./fan.glb" download="ec-fan.glb">` 提供下载。链接文字写清部件名称，必要时用 `data-terms="离心风机 EC风机"` 补充检索词。构建时会索引两个文件名和中文名，读取文件大小、动画与默认场景的三角面数，目录无需请求模型。不同作品可以使用相同文件名。
 
 网格规模优先识别同目录下的版本对，如 `tree-lite.glb` 和 `tree.glb` 分别归为轻量和精细。其余文件按默认场景实例化后的三角面数划分，5 万及以下为轻量，超过 25 万为精细，中间为常规。此项只表示网格规模，不能据此判断尺寸精度或渲染帧率。
 
@@ -60,40 +60,6 @@ export default {
 ```html
 <a class="gallery-return" href="../../" aria-label="返回目录"><span aria-hidden="true">←</span> 返回目录</a>
 ```
-
-## 给新作品选分类
-
-| 使用者的主要任务 | 分类 | 可收录的页面或局部 |
-| --- | --- | --- |
-| 找到并阅读感兴趣的内容 | 浏览与发现 | 内容目录、社区信息流、搜索框与筛选器 |
-| 理解产品、项目或作品的特点 | 展示与介绍 | 产品官网、项目主页、功能介绍、更新发布页 |
-| 创作或修改内容 | 编辑与创作 | 发帖编辑器、图片裁切器、富文本工具栏 |
-| 判断数据、原文或结果是否正确 | 分析与核对 | 成绩分析、配置核对单、表单提交前的差异预览 |
-| 安排工作并协调资源 | 管理与协作 | 项目看板、排期日历、审批任务列表 |
-| 规划设备位置、追踪连接或定位运行状态 | 拓扑与数字孪生 | 机柜上架图、超节点互联图、三维机房巡检视图 |
-| 进入一个可游玩或沉浸体验的场景 | 沉浸式体验 | 游戏章节、环境声播放器、交互故事 |
-| 进入账户或调整个人偏好 | 账号与设置 | 登录注册页、个人资料表单、通知开关 |
-| 选购商品并取得服务 | 交易与服务 | 商品详情、购物车、预约表单、支付结果 |
-
-同一个表单可以收在不同组里。注册表单归「账号与设置」，预约看展归「交易与服务」，发布一篇游记归「编辑与创作」。如果一件作品横跨几个流程，按它实际展示、最值得参考的那个环节归档，用场景和检索词补充其他线索。
-
-遇到现有分类难以表达的用户任务时，可以在 [分类定义](types.ts) 增加稳定的英文键、中文名称和简短说明，再给作品指定这个键。首页根据收录数量展示分类，预留的组会在第一件作品加入时出现。
-
-### 拓扑与数字孪生
-
-每件作品选择一个主要场景，设备名、型号和其他检索线索放在 `keywords` 中。细分场景为单选，可叠加作品类型、风格、交互手法、下载条件和搜索词。选择「全部场景」后可跨场景搜索。
-
-| 细分场景 | `topologyScene` | 收录范围 |
-| --- | --- | --- |
-| 机柜与布线 | `racks-network` | 机柜上架、端口寻线、上联与超节点带宽 |
-| 机房与液冷 | `room-cooling` | 整房管线、冷通道、机房精密空调、CDU 与柜侧液路 |
-| 暖通与散热 | `hvac` | 楼宇送排风、分体空调、室外冷却机组和散热场坪 |
-| 供配电 | `power` | 变电站、备用电源、低压配电、UPS 主机与电池柜 |
-| 园区与室外设备 | `campus` | 楼栋、出入口、景观、停车设施与地下管线 |
-| 检修与周转 | `maintenance` | 检修工位、工具存放、推车停靠、围挡和周转箱 |
-| 进场与搬运 | `handling` | 进场路线、装卸、门洞通行、货梯和搬运车 |
-
-例如《园区主入口》看门岗与人车出入口的布置，归园区。《设备卷帘门》核对带包装的机柜能否通过，归进场与搬运。《设备运输箱》比较装箱和推车停靠，归检修与周转。
 
 ## 封面和模型
 

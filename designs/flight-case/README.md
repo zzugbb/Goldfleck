@@ -1,5 +1,7 @@
 # 设备运输箱 · Flight Case
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/flight-case/)
+
 在机房楼运维支持区布置收货、登记和拆箱工位。可以试着把服务器横放进大箱，再比较整箱和抽出的内托能否放进检修推车。适合复用在园区漫游、设备交接、备件周转和装箱预览里。
 
 ![设备运输箱发布页实景](./cover.jpg)

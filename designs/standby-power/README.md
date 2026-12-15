@@ -1,5 +1,7 @@
 # 备电 · Centum Force
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/standby-power/)
+
 园区室外备用电源布置用的单体模型。打开整机后，可以切换到侧面和端面的检修门，再区分侧面进风、箱顶风机排热和双筒排烟。园区总览用设备朝向，巡检页可以沿用同样的部件近景。
 
 - **尺寸**　康明斯 Centum Force C2500D5A-PB 的 40 英尺高箱外廓为 **12.192 × 2.438 × 2.896 m**。箱顶双排烟筒依照片比例重建，模型总高 **3.400 m**。五金细尺寸和背向侧板也按公开图像比例估算。 [康明斯原厂数据表](https://cdn.ade-power.com/assets/pdf/generators/cummins/cummins-c2500d5a-pb-data-sheet.pdf#page=2)

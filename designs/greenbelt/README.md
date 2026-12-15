@@ -1,5 +1,7 @@
 # 园区绿化带 · Campus Greenbelt
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/greenbelt/)
+
 ![作品页实际渲染](cover.jpg)
 
 园区主路、停车区或楼前步道边的一段复层种植。俯视时核对步道开口和树冠边界，平视时检查绿篱遮挡和林下层次。已有道路的项目可以只取植物组，按相同坐标放回绿地。

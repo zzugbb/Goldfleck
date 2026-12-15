@@ -1,5 +1,7 @@
 # 模块化 UPS 主机柜
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/modular-ups/)
+
 用于供配电辅助区的柜前巡检、备件查找和柜顶回路定位。单柜可核对功率模块与固定托架的配合，五柜列可对照上游[低压配电柜](../lv-switchgear/README.md)、[电池柜](../ups-battery/README.md)和四路 IT 负载。
 
 ## 查看与操作

@@ -1,5 +1,7 @@
 # UPS 电池柜
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/ups-battery/)
+
 供配电辅助区的柜前巡检与备件定位样板。页面默认从右前方观察第 06 层，便于对照模块的前后位置、托架和打开的柜门。可和[《旁路》](../ups-bypass/README.md)的后备电源关系配合查看。
 
 ## 查看与操作

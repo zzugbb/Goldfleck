@@ -1,5 +1,7 @@
 # 低压配电柜
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/lv-switchgear/)
+
 在供配电辅助区巡检时，从五面柜中找到 UPS 馈线、冷却液分配单元（CDU）和精密空调对应的柜号，查看柜顶落位、电缆室和可抽出的功能单元。可与[《旁路》](../ups-bypass/README.md)的供电关系、[《UPS 电池柜》](../ups-battery/README.md)的柜列排布一起参考。
 
 ## 查看与操作

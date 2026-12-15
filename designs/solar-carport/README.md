@@ -1,5 +1,7 @@
 # 光伏车棚 · Solar Carport
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/solar-carport/)
+
 给园区东侧一排车位加棚时，先从沙盘上看顶棚覆盖范围，再移开棚顶，检查柱脚、充电桩、车挡与车头的位置。切到侧面，可以沿车位比较同一根悬挑梁不同位置的净高。
 
 ## 查看与操作

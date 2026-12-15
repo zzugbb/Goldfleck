@@ -19,20 +19,21 @@ npm run build
 
 界面改动请走一遍关键操作，并检查窄屏布局。作品页改动请直接打开该页，核对返回目录、相关作品以及下载入口（适用时）。涉及模型时，一并核对 GLB 的尺寸、方向和下载文件。
 
-新增作品，或改动目录、模型下载及部署路径时，请同步更新[验收记录](docs/acceptance.md)，记录本次复核的版本、环境与实测结果。
+验证环境、操作和实际结果随提交或拉取请求记录。[早期验收记录](https://github.com/zzugbb/Goldfleck/blob/60ecc043e52c542b5346bd645d93846490305b9a/docs/acceptance.md)保留在 Git 历史中。
 
-新增作品时，请随作品目录提交 README，说明使用场景、主要交互和可复用内容。引用资料时附上来源，新增或替换外部素材时写明作者、来源、许可或授权、署名及改动。[作品收录说明](designs/README.md) · [素材与授权](ASSETS.md) · [《液架》署名示例](designs/liquid-rack/README.md#署名与许可)
+新增作品时，运行 `npm run index`，随作品目录提交一份 README，说明使用场景、主要交互和可复用内容。引用资料时附上来源，新增或替换外部素材时写明作者、来源、许可或授权、署名及改动。[作品收录说明](designs/README.md#收录作品) · [素材与授权](ASSETS.md) · [《液架》署名示例](designs/liquid-rack/README.md#署名与许可)
 
-在拉取请求中说明改动目的、验证结果和素材变动。界面前后变化可附截图。讨论请遵循[行为准则](CODE_OF_CONDUCT.md)。
+界面前后变化可附截图。讨论请遵循[行为准则](CODE_OF_CONDUCT.md)。
 
 ## 构建与发布
 
 [GitHub Actions](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml) 在拉取请求及 `main` 更新时运行测试与生产构建。通过检查的 `main` 会部署到 [GitHub Pages](https://zzugbb.github.io/Goldfleck/)。
 
-默认构建完成后，可用 `python3 scripts/check-site.py` 核对同站静态引用、锚点、GLB 下载文件及 Markdown 中的仓库内链接。脚本只使用 Python 3 标准库。要复查与线上相同的子路径，依次运行以下命令，打开预览地址下的 `/Goldfleck/`。
+默认构建完成后，可用 `python3 scripts/check-site.py` 核对同站静态引用、锚点、GLB 下载文件及 Markdown 中的仓库内链接。脚本只使用 Python 3 标准库。浏览器回归测试使用已安装的 Chrome。要复查与线上相同的子路径，依次运行以下命令，打开预览地址下的 `/Goldfleck/`。
 
 ```bash
 npm run build -- --base=/Goldfleck/
 python3 scripts/check-site.py /Goldfleck/
+npm run test:browser -- /Goldfleck/
 npm run preview -- --base=/Goldfleck/
 ```

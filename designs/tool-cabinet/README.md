@@ -1,5 +1,7 @@
 # 工具柜 · Tool Cabinet
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/tool-cabinet/)
+
 在机房楼运维支持区安排领用工具、存放备件和推车停靠。可以先在中列试取黄色工具箱，再看柜前放一辆检修推车时还能不能把门开足。
 
 ![工具柜发布页实景](./cover.jpg)

@@ -1,5 +1,7 @@
 # 园区景观喷泉 · Plaza Fountain
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/fountain/)
+
 ![夜景预览](cover.jpg)
 
 用于[主入口](../campus-entrance/README.md)旁的前庭、办公楼前广场或[绿化带](../greenbelt/README.md)之间的浅水景观。可查看低喷和高喷时的轮廓、灯色与水面倒影，再按需要取用水池或单个设备。作品为独立模块，未嵌入 Mirage。

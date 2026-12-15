@@ -1,6 +1,10 @@
 import type { DesignMeta, ModelForm } from '../../designs/types.ts'
+import { filenameQuery, normalize } from './search.ts'
 
 export type ModelFile = {
+  label: string
+  terms: string[]
+  anchor: string
   source: string
   name: string
   bytes: number
@@ -36,10 +40,38 @@ export function modelScale(file: ModelFile, files: ModelFile[]) {
   return file.triangles <= 50000 ? 'light' : file.triangles > 250000 ? 'detailed' : 'standard'
 }
 
-export function matchingFiles(work: ModelWork, filters: ModelFilters, filename = '') {
+// Recognize file-specific terms before applying facets. A work title or a scene
+// can provide context, but must not let another file satisfy a part constraint.
+export function matchingFiles(work: ModelWork, filters: ModelFilters, query = '') {
   const form = work.modelAsset?.form
-  return work.files.filter(file =>
-    (!filename || file.name.toLowerCase() === filename || file.source.toLowerCase() === filename) &&
+  const filename = filenameQuery(query)
+  let matches = work.files
+  if (filename) matches = matches.filter(f => [f.name, f.source].some(value => value.toLowerCase() === filename))
+  for (const token of normalize(query).split(' ')) {
+    if (!token || token.endsWith('.glb')) continue
+    if (token === '动画' || token === '含动画') {
+      matches = matches.filter(f => f.animated)
+      continue
+    }
+    if (token === '静态' || token === '静态模型') {
+      matches = matches.filter(f => !f.animated)
+      continue
+    }
+    const score = (file: ModelFile) => {
+      const names = [file.label, ...file.terms, file.source.slice(0, -4), file.name.slice(0, -4)].map(normalize)
+      if (names.includes(token)) return 2
+      if (token.length >= 2 && [file.label, ...file.terms].some(name =>
+        normalize(name).includes(token) || (name.length >= 2 && token.endsWith(normalize(name))))) return 1
+      return 0
+    }
+    const scores = work.files.map(score)
+    const best = Math.max(0, ...scores)
+    if (best) {
+      const selected = work.files.filter((_, index) => scores[index] === best)
+      matches = matches.filter(file => selected.includes(file))
+    }
+  }
+  return matches.filter(file =>
     (!filters.form || filters.form === (typeof form === 'string' ? form : form?.[file.source])) &&
     (!filters.motion || file.animated === (filters.motion === 'animated')) &&
     (!filters.scale || filters.scale === modelScale(file, work.files)))

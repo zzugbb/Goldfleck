@@ -8,11 +8,12 @@
     <title>碎金 · Goldfleck</title>
     <link rel="icon" href="data:," />
   </head>
-  <body>
+  <body id="top">
     <a class="skip" href="#collection">跳到作品</a>
     <header class="mast">
       <div class="mast-inner">
         <h1><a class="brand" href="./"><span class="fleck" aria-hidden="true"></span>碎金 <i lang="en">Goldfleck</i></a></h1>
+        <p class="tagline">可交互的界面设计参考与三维模型集</p>
         <div class="discovery">
           <details class="style-picker" id="style-picker">
             <summary><span id="style-label">找风格</span><span class="compact-style-label" aria-hidden="true">风格</span></summary>
@@ -32,6 +33,7 @@
             </div>
           </div>
         </div>
+        <a class="repository" href="https://github.com/zzugbb/Goldfleck" aria-label="GitHub 项目仓库">GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </header>
     <main class="shell">
@@ -78,10 +80,21 @@
             <button type="button" id="done-models">完成</button>
           </div>
         </div>
+        <noscript>互动目录需要启用 JavaScript，也可以浏览<a href="https://github.com/zzugbb/Goldfleck/tree/main/designs">作品索引</a>。</noscript>
         <ul id="works" aria-label="设计作品"></ul>
         <div id="empty" hidden><h3>没有找到匹配的作品</h3><p>试试其他关键词，或查看全部作品。</p><button id="reset" type="button">查看全部作品</button></div>
       </section>
     </main>
+    <button type="button" id="jump" hidden>↑ 搜索与筛选</button>
+    <footer class="site-footer">
+      <span>碎金 <i lang="en">Goldfleck</i></span>
+      <nav aria-label="项目链接">
+        <a href="https://github.com/zzugbb/Goldfleck#readme">关于项目</a>
+        <a href="https://github.com/zzugbb/Goldfleck/blob/main/ASSETS.md">素材与授权</a>
+        <a href="https://github.com/zzugbb/Goldfleck/issues/new/choose">反馈建议</a>
+        <a href="#top">回到顶部 ↑</a>
+      </nav>
+    </footer>
     <script type="module" src="/src/gallery/main.ts"></script>
   </body>
 </html>

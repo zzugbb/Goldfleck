@@ -47,3 +47,22 @@ a.gallery-return:active {
 @media (any-pointer: coarse) {
   a.gallery-return { min-block-size: 44px; }
 }
+
+a[download][data-model] { scroll-margin-block: 18vh; }
+a[download][data-model]:target {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.retry-model {
+  pointer-events: auto;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  padding: 7px 12px;
+  font: inherit;
+  cursor: pointer;
+}

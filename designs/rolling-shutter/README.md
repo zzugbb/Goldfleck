@@ -1,5 +1,7 @@
 # 设备卷帘门 · Rolling Shutter
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/rolling-shutter/)
+
 用于机房楼收货区、设备进场路线和园区数字孪生。把包装机柜停在设备入口前，核对卷帘升到什么位置才能留出净高。门洞与包装外廓沿用 Mirage A 栋样板的空间约束，门体、驱动和场景独立制作。
 
 ## 看门和搬运

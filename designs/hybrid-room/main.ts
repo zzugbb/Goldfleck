@@ -1,3 +1,4 @@
+import { offerRetry } from '../../src/model-loading'
 import { canInspectCabinet, deviceIds, deviceSummary, devices, layers, showsTrace, traces, type CabinetSide, type Device, type Layer, type View } from './data'
 import { assetUrl, createRoomScene } from './scene'
 
@@ -170,7 +171,10 @@ function setGraphicsStatus(status:'recovering'|'ready'|'unavailable') {
   stage.dataset.status=status
   notice.hidden=status==='ready'
   if(status==='recovering')notice.textContent='正在恢复三维画面…'
-  if(status==='unavailable')notice.textContent='当前无法显示三维视图。可下载 GLB 查看模型。'
+  if(status==='unavailable'){
+    notice.textContent='当前无法显示三维视图。可下载 GLB 查看模型。'
+    offerRetry(notice,()=>location.reload())
+  }
   for(const button of [...viewButtons,...zoomButtons,...cabinetButtons,reset])button.disabled=status==='unavailable'
   dragHint.hidden=status==='unavailable'
 }

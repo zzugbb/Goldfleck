@@ -1,5 +1,7 @@
 # 检修工作台 · Service Workbench
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/workbench/)
+
 给数据中心运维支持区、备件间或设备维修区布置工位。可从工位总览检查装配，也可在同一个模型上试两件事：上盖能否绕开料盒，推车停下后抽屉还能拉出多远。
 
 ![工作台实景](./cover.jpg)

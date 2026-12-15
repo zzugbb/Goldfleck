@@ -1,5 +1,7 @@
 # 园区主入口 · Campus Entrance
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/campus-entrance/)
+
 用于数据中心园区总览、访客导览和入口近景布置。把园名石、人行入口、门卫室、道闸与横移大门放在同一段路上，可单独检查各构件，也可按现场园名下载。沿步道可接[《园区绿化带》](../greenbelt/README.md)，大件进场路线可参考[《进场》](../site-access/README.md)。
 
 ## 预览和换字

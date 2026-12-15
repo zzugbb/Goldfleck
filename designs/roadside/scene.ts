@@ -15,8 +15,8 @@ const corners = (box: Box3) => [box.min.x, box.max.x].flatMap(x =>
   [box.min.y, box.max.y].flatMap(y => [box.min.z, box.max.z].map(z => new Vector3(x, y, z))),
 )
 
-export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds: Box3) => void) {
-  const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl.href)).scene
+export async function mountScene(host: HTMLElement, onPick: (part: Part, bounds: Box3) => void, progress: (event: ProgressEvent) => void) {
+  const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl.href, progress)).scene
   root.updateMatrixWorld()
   const nodes = new Map<Object3D, Part>()
   const bounds = new Map<Part, Box3>()

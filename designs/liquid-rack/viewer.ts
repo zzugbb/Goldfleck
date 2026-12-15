@@ -89,8 +89,8 @@ function contactShadow(width: number, depth: number) {
   return plane
 }
 
-export async function createRackViewer(host: HTMLElement, url: string) {
-  const { scene: rack } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
+export async function createRackViewer(host: HTMLElement, url: string, progress: (event: ProgressEvent) => void) {
+  const { scene: rack } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url, progress)
   const bounds = new Box3().setFromObject(rack)
   if (bounds.isEmpty()) throw new Error('机柜没有可用几何')
   const center = bounds.getCenter(new Vector3())

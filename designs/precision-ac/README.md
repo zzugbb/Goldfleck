@@ -1,5 +1,7 @@
 # 机房精密空调 · Precision Air Handler
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/precision-ac/)
+
 在[风液机房](../hybrid-room/README.md)中为冷通道布置上送风设备时，可以在这里单独看回风门、过滤器、冷冻水盘管与离心风机的装配关系，检查抽芯时对通道的占用。冷凝水出口之后的排水路径见[水封](../water-seal/README.md)。
 
 ## 交互

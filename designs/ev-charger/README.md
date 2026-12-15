@@ -1,5 +1,7 @@
 # 充电桩 · AC Charger
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/ev-charger/)
+
 给园区停车区增加交流充电位时，先在车位前端落桩，再看从桩体接到车尾的线缆是否进入旁边的通行带。样板沿用[《车挡》](../wheel-stop/README.md)的 2.80 × 5.10 m 车位和 4.40 × 1.73 m 车身。车辆、通行带和停车方向均为本页的布置示例。
 
 ## 观察和操作

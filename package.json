@@ -10,12 +10,15 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "node --experimental-transform-types --test",
+    "index": "node --experimental-transform-types scripts/work-index.mjs",
+    "test": "node --experimental-transform-types scripts/work-index.mjs --check && node --experimental-transform-types --test",
+    "test:browser": "node scripts/check-gallery.mjs",
     "preview": "vite preview"
   },
   "devDependencies": {
     "@types/three": "0.180.0",
     "meshoptimizer": "0.22.0",
+    "playwright-core": "1.59.1",
     "typescript": "^5.9.3",
     "vite": "^7.2.4"
   },

@@ -13,19 +13,13 @@
   <a href="https://zzugbb.github.io/Goldfleck/designs/hybrid-room/">风液机房</a>（三维设备与管线）
 </p>
 
-[参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md) · [验收记录](docs/acceptance.md)
+[作品索引](designs/README.md) · [参与贡献](CONTRIBUTING.md) · [素材与授权](ASSETS.md)
 
 ## 查找作品和模型
 
-打开[可下载 GLB 的作品](https://zzugbb.github.io/Goldfleck/?asset=glb)，点卡片上的下载摘要可直达作品页的下载区。每张卡片代表一件作品，一件作品可以提供多个文件。复用前请查阅作品目录中的 README，确认单位、原点、朝向和素材许可。
+在[作品索引](designs/README.md)按场景查看源码和说明，或在[在线目录](https://zzugbb.github.io/Goldfleck/)组合搜索。试试 `UPS 控制单元`、`3D 风机` 或 `ec-fan.glb`。目录网址可分享当前筛选，点「返回目录」会定位原卡片。
 
-- 空格分隔的关键词需要同时命中。试试 `UPS 控制单元`、`检修 工具箱` 或 `GLB 动画`。型号可用 `QF25` 或 `QF-25`。
-- 搜索 `3D 风机` 或 `GLB 风机` 都能找到可下载的风机模型。也可以输入源文件名或下载保存名，如 `ec-fan.glb`。同名文件会列出所有来源，试试 `bin.glb`，再加上 `工具柜` 缩小范围。
-- 细分场景一次选一个，点「全部场景」可跨场景搜索。例如搜 `风机`、选择「净空核对」，就能对照[管道风机](designs/inline-fan/README.md)和[机房精密空调](designs/precision-ac/README.md)的检修空间。
-- 所有作品可按最近新增、最近更新、最早收录或名称排序。没有关键词时默认展示推荐顺序，输入关键词后默认按相关性排列。
-- 勾选「可下载 GLB」后展开「模型筛选」，可组合模型形态、动画和网格规模。比如「零部件」「含动画」「轻量」需要同一份文件同时满足三项。点「完成」收起面板，已选条件仍然有效。
-- 模型摘要显示文件数量、作品下载总体积和动画状态。指定完整文件名时显示该文件的体积和动画状态。体积升序和降序始终按整件作品计算。
-- 复制目录网址可以分享当前组合。从卡片进入作品页，即使连续打开几件相关作品，点「返回目录」也会恢复筛选并定位最初的卡片。
+勾选[可下载 GLB](https://zzugbb.github.io/Goldfleck/?asset=glb)后，可按形态、动画和网格规模筛选同一份文件。点下载摘要直达作品页。体积排序按作品全部文件计算。复用前请查阅作品说明中的单位、朝向和素材许可。
 
 ## 本地运行
 
@@ -40,7 +34,7 @@ npm run dev
 
 `npm test` 运行目录检索、交互逻辑与部分模型的测试。`npm run build` 生成 `dist/`，`npm run preview` 可以预览构建结果。
 
-站点采用 Vite 和 TypeScript 多页构建，三维作品使用 Three.js。作品位于 `designs/<id>/`，目录页代码位于 `src/gallery/`。[作品收录说明](designs/README.md)
+站点采用 Vite 和 TypeScript 多页构建，三维作品使用 Three.js。作品位于 `designs/<id>/`，目录页代码位于 `src/gallery/`。[作品收录说明](designs/README.md#收录作品)
 
 ## 参与与许可
 

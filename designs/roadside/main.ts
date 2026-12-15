@@ -1,3 +1,4 @@
+import { modelProgress, offerRetry } from '../../src/model-loading'
 import type { Box3 } from 'three'
 import { isPart, parts, selectedPart, type View } from './data'
 import { mountScene } from './scene'
@@ -73,7 +74,7 @@ zoomOut.addEventListener('click', () => scene?.zoom(1 / 1.24))
 zoomIn.addEventListener('click', () => scene?.zoom(1.24))
 small.addEventListener('change', updateView)
 
-mountScene(model, (next, picked) => select(next, false, picked)).then(ready => {
+mountScene(model, (next, picked) => select(next, false, picked), modelProgress(notice)).then(ready => {
   scene = ready
   stage.dataset.state = 'ready'
   model.removeAttribute('aria-busy')
@@ -85,5 +86,6 @@ mountScene(model, (next, picked) => select(next, false, picked)).then(ready => {
   stage.dataset.state = 'unavailable'
   model.removeAttribute('aria-busy')
   notice.textContent = '无法打开三维沙盘。可查看构件说明并下载 GLB。'
+  offerRetry(notice, () => location.reload())
   for (const button of cameras) button.disabled = false
 })

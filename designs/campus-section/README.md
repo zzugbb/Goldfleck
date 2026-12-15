@@ -1,5 +1,7 @@
 # 层见 · 园区办公楼
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/campus-section/)
+
 [`campus.glb`](campus.glb) 是一块 58 × 41 米的模拟园区地块，含一栋五层办公楼、入口广场、车道及绿化。模型以米为单位，Y 轴朝上，主入口朝 +Z。树干、枝条和叶片都是网格几何，石材、沥青和屋面砾石的纹理随 GLB 一起导出。
 
 | 节点 | 内容 | 楼面标高 |

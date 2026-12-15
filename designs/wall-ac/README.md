@@ -1,5 +1,7 @@
 # 壁挂空调 · Wall-mounted AC
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/wall-ac/)
+
 在园区辅助用房布置分体空调时，既要能从前面取下两片滤网，也要在另一层看清立管从哪台设备旁通过。本页用一台可拆的室内机说明检修和接管，再用两层机位核对穿越关系。到达屋面后可继续参考[屋面空调](../roof-ac/README.md)。送排风管路另见[管道风机](../inline-fan/README.md)。
 
 ## 操作

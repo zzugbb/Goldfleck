@@ -1,5 +1,7 @@
 # 管道风机 · Inline Fan
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/inline-fan/)
+
 给园区辅助用房布置送排风管路时，可以从[外墙风口](../wall-vent/README.md)的室内管端继续往里看。带上软连接和变径，原来画方盒的位置还放得下吗？下方经过一段桥架，能把电机和叶轮翻下来吗？
 
 ## 操作

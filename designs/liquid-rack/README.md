@@ -1,5 +1,7 @@
 # 液架 · GB300 NVL72 液冷机柜
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/liquid-rack/)
+
 [下载整柜 GLB](rack.glb)。模型取自 NVIDIA Corporation 发布的 **GB300** SimReady 资产，型号字段为 Grace Blackwell 300 NVL72。碎金将原始 USD 几何转换为 GLB，供浏览器预览，以及在其他三维场景中复用。[NVIDIA 原始资产](https://huggingface.co/datasets/nvidia/simready-dsx/tree/02ea814c6e0cdf47e277569b4b5d0bb66bf9be9d/GB300)
 
 GLB 采用米制，Y 轴向上，机柜正面朝 +Z，原点在完整模型包围盒的底面中心。文件保留原资产默认可见的外部设备几何与材质，以及两个供回液空节点。整机内部的高细节 CAD 可以在官方 OpenUSD 中加载对应层。

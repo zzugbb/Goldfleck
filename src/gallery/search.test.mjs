@@ -189,3 +189,37 @@ test('模型条件与场景、关键词一起往返网址，关闭下载或非�
   url.searchParams.delete('asset')
   assert.deepEqual(modelFilters(url.searchParams), defaultModels)
 })
+
+test('部件别名、下载文件和动画必须命中同一件模型', () => {
+  const work = works.find(w => w.id === 'precision-ac')
+  const animated = { ...defaultModels, form: 'part', motion: 'animated' }
+  const fixed = { ...animated, motion: 'static' }
+  for (const term of ['盘管', '冷冻水盘管', '机房 盘管', '冷却盘管', 'coil.glb', 'coil']) {
+    assert.ok(ids(term).includes(work.id), term)
+    assert.deepEqual(matchingFiles(work, animated, term), [], term)
+    assert.deepEqual(matchingFiles(work, fixed, term).map(f => f.source), ['coil.glb'], term)
+  }
+  for (const term of ['风机', '离心风机', 'EC 风机', 'ec-fan.glb']) {
+    assert.deepEqual(matchingFiles(work, fixed, term), [], term)
+    assert.deepEqual(matchingFiles(work, animated, term).map(f => f.source), ['ec-fan.glb'], term)
+  }
+  assert.deepEqual(matchingFiles(work, defaultModels, '盘管 ec-fan.glb'), [])
+  assert.deepEqual(matchingFiles(work, defaultModels, '盘管 动画'), [])
+  assert.deepEqual(matchingFiles(work, defaultModels, '离心风机 静态'), [])
+  assert.deepEqual(matchingFiles(work, defaultModels, '静态 盘管').map(f => f.source), ['coil.glb'])
+  assert.equal(matchingFiles(work, defaultModels, '机房').length, 7)
+})
+
+test('每份说明能打开对应作品，每个多文件下载名称都能搜回对应文件', async () => {
+  for (const work of works) {
+    const doc = await readFile(new URL(work.id + '/README.md', root), 'utf8')
+    assert.ok(doc.includes('](https://zzugbb.github.io/Goldfleck/designs/' + work.id + '/)'), work.id)
+    assert.equal(new Set(work.files.map(f => f.anchor)).size, work.files.length)
+    if (work.files.length < 2) continue
+    for (const file of work.files) {
+      assert.ok(file.label, work.id + '/' + file.name)
+      assert.ok(ids(file.label).includes(work.id), file.label)
+      assert.ok(matchingFiles(work, defaultModels, file.label).includes(file), file.label)
+    }
+  }
+})

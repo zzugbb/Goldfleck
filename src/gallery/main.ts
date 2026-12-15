@@ -128,7 +128,7 @@ order.addEventListener('change', () => applyFilters({ sort: sorts.find(key => ke
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', year: 'numeric' })
 
-function workCard(work: Design, filename: string) {
+function workCard(work: Design, filename: string, matches: Design['files']) {
   const item = document.createElement('li')
   item.className = 'work-card'
   if (work.cover) {
@@ -192,12 +192,11 @@ function workCard(work: Design, filename: string) {
     item.append(caption)
   }
   if ((filters.asset || filename) && work.modelAsset) {
-    const matches = matchingFiles(work, filters, filename)
     const contents = document.createElement('a')
     contents.className = 'card-download'
-    contents.href = link.href + work.modelAsset.anchor
-    const file = filename ? matches[0] : undefined
-    const label = file ? file.name : matches.length === work.files.length
+    const file = matches.length === 1 && (filename || work.files.length > 1) ? matches[0] : undefined
+    contents.href = link.href + (file ? '#' + file.anchor : work.modelAsset.anchor)
+    const label = file ? (filename ? file.name : file.label || file.name) : matches.length === work.files.length
       ? work.files.length + ' 个模型' : '匹配 ' + matches.length + '/' + work.files.length + ' 个'
     const size = fileSize(file ? file.bytes : totalBytes(work))
     const motion = matches.some(model => model.animated) ? '含动画' : '静态'
@@ -372,10 +371,18 @@ document.addEventListener('pointerdown', event => {
 
 function render(legacy?: URL) {
   const term = query.value.trim()
-  const allMatches = searchWorks(term)
+  const asksMotion = /(?:^|\s)(?:含?动画|静态(?:模型)?)(?:\s|$)/.test(term)
+  const allMatches = searchWorks(term).filter(work =>
+    !asksMotion || !work.modelAsset || matchingFiles(work, defaultModels, term).length)
   const filename = filenameQuery(term)
-  const candidates = allMatches.filter(work => (!filters.kind || work.kind === filters.kind)
-    && (!filters.asset || matchingFiles(work, filters, filename).length > 0))
+  const files = new Map<Design, Design['files']>()
+  const candidates = allMatches.filter(work => {
+    if (filters.kind && work.kind !== filters.kind) return false
+    if (!filters.asset && !filename) return true
+    const matches = matchingFiles(work, filters, term)
+    files.set(work, matches)
+    return matches.length > 0
+  })
   const inCategory = (work: Design) => !filters.category || work.category === filters.category
   const inScene = (work: Design) => inCategory(work)
     && (!filters.scene || work.topologyScene === filters.scene)
@@ -463,10 +470,19 @@ function render(legacy?: URL) {
   assetToggle.checked = Boolean(filters.asset)
   clearQuery.hidden = !query.value
   works.classList.toggle('show-downloads', Boolean(filters.asset || filename))
-  works.replaceChildren(...entries.map(work => workCard(work, filename)))
+  works.replaceChildren(...entries.map(work => workCard(work, filename, files.get(work) ?? [])))
   empty.hidden = entries.length !== 0
   if (!empty.hidden) {
-    const canBroaden = Boolean(term && allMatches.length)
+    if (filters.motion && allMatches.some(work => inScene(work) && hasStyle(work) && hasMethod(work)
+      && (!filters.kind || filters.kind === work.kind)
+      && matchingFiles(work, { ...filters, motion: '' }, term).length)) {
+      emptyMessage.textContent = filters.motion === 'animated'
+        ? '符合其余条件的模型只有静态版本。' : '符合其余条件的模型都含动画。'
+      reset.textContent = '清除动画条件'
+      reset.value = 'motion'
+      return
+    }
+    const canBroaden = Boolean(term && allMatches.length && !filename)
     emptyMessage.textContent = canBroaden
       ? '当前筛选范围内没有匹配项，整个目录里有 ' + allMatches.length + ' 件作品符合这个关键词。'
       : term
@@ -526,6 +542,11 @@ clearQuery.addEventListener('click', () => {
   updateSearch()
 })
 reset.addEventListener('click', () => {
+  if (reset.value === 'motion') {
+    applyFilters({ motion: '' })
+    collection.focus()
+    return
+  }
   if (reset.value !== 'broaden') query.value = ''
   applyFilters({ category: '', scene: '', sort: '', kind: '', style: '', method: '', asset: '' })
   collection.focus()
@@ -540,3 +561,18 @@ if (location.hash.startsWith('#work-')) {
     card.closest('li')?.scrollIntoView({ block: 'nearest' })
   }
 }
+
+// Offer a shortcut only on the return scroll, leaving the cards unobstructed while browsing.
+const jump = element<HTMLButtonElement>('#jump')
+let previousY = scrollY
+window.addEventListener('scroll', () => {
+  if (scrollY < innerHeight || scrollY > previousY + 8) jump.hidden = true
+  else if (scrollY < previousY - 8) jump.hidden = false
+  if (Math.abs(scrollY - previousY) > 8) previousY = scrollY
+}, { passive: true })
+jump.addEventListener('click', () => {
+  window.scrollTo(0, 0)
+  jump.hidden = true
+  query.focus({ preventScroll: true })
+  setPatterns(false)
+})

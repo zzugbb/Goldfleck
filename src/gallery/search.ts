@@ -39,12 +39,14 @@ const aliases = new Map([
   ['空调器', '空调'], ['冷却液分配单元', 'cdu'], ['数据中心机房', '机房'],
 ])
 
-export function buildSearch<T extends DesignMeta & { id: string; files?: { source: string; name: string }[] }>(ordered: T[]) {
+export function buildSearch<T extends DesignMeta & { id: string; files?: { source: string; name: string; label: string; terms: string[]; animated: boolean }[] }>(ordered: T[]) {
   const index = ordered.map(work => {
     const category = categories[work.category]
     const labels = [
       kindLabels[work.kind],
       ...(work.modelAsset ? [modelAssetLabel, '可下载模型', '模型下载'] : []),
+      ...(work.files?.some(file => file.animated) ? ['含动画'] : []),
+      ...(work.files?.some(file => !file.animated) ? ['静态模型'] : []),
       ...(work.topologyScene ? [topologyScenes[work.topologyScene]] : []),
       ...(work.styleFamilies ?? []).map(key => styleFamilies[key].label),
       ...(work.interactionPatterns ?? []).map(key => interactionPatterns[key]),
@@ -55,7 +57,7 @@ export function buildSearch<T extends DesignMeta & { id: string; files?: { sourc
       [normalize(work.scene)],
       [work.id, ...(work.keywords ?? [])].map(normalize),
       labels.map(normalize),
-      [work.caption, work.modelAsset?.contents].flatMap(value => value ? [normalize(value)] : []),
+      [work.caption, work.modelAsset?.contents, ...(work.files ?? []).flatMap(file => [file.label, ...file.terms])].flatMap(value => value ? [normalize(value)] : []),
     ]
     return {
       work, fields, searchable: fields.flat(),
@@ -64,7 +66,9 @@ export function buildSearch<T extends DesignMeta & { id: string; files?: { sourc
         category.label,
         ...(work.files ?? []).flatMap(file => [file.name.slice(0, -4), file.source.slice(0, -4)]),
         ...('keywords' in category ? category.keywords : []),
-        ...(work.topologyScene ? [work.topologyScene] : []),
+        ...(work.files?.some(file => file.animated) ? ['含动画'] : []),
+      ...(work.files?.some(file => !file.animated) ? ['静态模型'] : []),
+      ...(work.topologyScene ? [work.topologyScene] : []),
       ].map(normalize),
     }
   })

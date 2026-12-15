@@ -1,3 +1,4 @@
+import { modelProgress, offerRetry } from '../../src/model-loading'
 import {
   ACESFilmicToneMapping, AmbientLight, Box3, BoxGeometry, Color, ConeGeometry, DirectionalLight, Group,
   HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
@@ -161,7 +162,7 @@ export async function createRoomScene(
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   let asset:Object3D
   try {
-    asset=(await loader.loadAsync(assetUrl)).scene
+    asset=(await loader.loadAsync(assetUrl,modelProgress(host.querySelector<HTMLElement>('#room-notice')!))).scene
   } catch(error) {
     controls.dispose()
     environment.dispose()
@@ -224,7 +225,10 @@ export async function createRoomScene(
     const mode=cabinetSide==='front'?'front':'fittings'
     const inspection=nextOverview?inspections.get(mode):undefined
     if(nextOverview&&!inspection&&!inspectionRequests.has(mode)){
-      const request=loader.loadAsync(inspectionUrls[mode]).then(({scene})=>{
+      const progress=modelProgress(detailNotice)
+      const request=loader.loadAsync(inspectionUrls[mode],event=>{
+        if(cabinetSide && (cabinetSide==='front'?'front':'fittings')===mode)progress(event)
+      }).then(({scene})=>{
         inspections.set(mode,scene)
         scene.traverse(object=>{
           if(object instanceof Mesh)object.castShadow=object.receiveShadow=true
@@ -241,7 +245,18 @@ export async function createRoomScene(
     const status=loading?(unavailableInspections.has(mode)?'fallback':'loading'):cabinetSide?'ready':''
     host.dataset.cabinetDetail=status
     detailNotice.hidden=!loading
-    if(loading)detailNotice.textContent=status==='fallback'?'当前显示概览精度':'正在载入端口细节…'
+    if(loading && status==='fallback'){
+      detailNotice.textContent='当前显示概览精度'
+      offerRetry(detailNotice,()=>{
+        unavailableInspections.delete(mode)
+        inspectionRequests.delete(mode)
+        detailNotice.textContent='正在载入端口细节…'
+        syncInspection()
+      })
+    }else if(loading && detailNotice.dataset.mode!==mode){
+      detailNotice.textContent='正在载入端口细节…'
+    }
+    detailNotice.dataset.mode=mode
     for(const cover of inspectionCovers)cover.visible=cabinetSide!=='rear'
     if(nextOverview===overview&&inspection===activeInspection)return
     if(overview)overview.visible=true

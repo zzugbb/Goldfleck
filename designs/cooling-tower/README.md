@@ -1,5 +1,7 @@
 # 冷塔 · BAC FXV
 
+[打开作品](https://zzugbb.github.io/Goldfleck/designs/cooling-tower/)
+
 园区闭式冷却塔摆位与工艺流体接管核对样板。整机用于判断风道、接管和检修的朝向，工艺水近景把上出口和下入口直接标在管口上。外置喷淋泵、吸水管和立管组成独立的喷淋回路。
 
 - **机型与尺寸**　BAC FXV-0806A-16D-H，单进风、标准风机外廓。原厂图表的 W × L × H 为 8′6″ × 6′0″ × 12′7″，即 **2.591 × 1.829 × 3.835 m**。接管侧的泵外伸 P 为 **0.457 m**，含泵总深 **2.286 m**。 [原厂立面与接口方向](https://baltimoreaircoil.com/download_api_endpoint/5842/B014_PAHBvi_FXV_ED_20230630.pdf#page=5) · [原厂型号尺寸表](https://baltimoreaircoil.com/download_api_endpoint/5842/B014_PAHBvi_FXV_ED_20230630.pdf#page=6)
