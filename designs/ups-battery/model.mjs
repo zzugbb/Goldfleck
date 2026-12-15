@@ -7,7 +7,8 @@ import {
   Path,
   PlaneGeometry,
   TubeGeometry,
-  CatmullRomCurve3,
+  CubicBezierCurve3,
+  CurvePath,
   Vector3,
   Mesh,
   MeshStandardMaterial,
@@ -131,15 +132,46 @@ function bolt(p, x, y, z, axis = 'z', sign = 1) {
   if (axis === 'x') cap.rotation.y = (sign * Math.PI) / 2
   else if (axis === 'y') cap.rotation.x = (-sign * Math.PI) / 2
   else if (sign < 0) cap.rotation.y = Math.PI
+  cap.name = 'SocketHead'
   const offset = cap.position
     .clone()
     .add(new Vector3(0, 0, sign * 0.5).applyAxisAngle(new Vector3(0, 1, 0), axis === 'x' ? Math.PI / 2 : 0))
   if (axis === 'y') offset.set(x, y + sign * 0.5, z)
-  pin(p, rim, ...offset.toArray(), 6.2, 1, axis, 16)
+  pin(p, rim, ...offset.toArray(), 6.2, 1, axis, 16).name = 'Washer'
 }
-function wire(p, m, r, points) {
-  const curve = new CatmullRomCurve3(points.map((v) => new Vector3(...v)))
-  mesh(p, m, new TubeGeometry(curve, 32, r, 12, false), 0, 0, 0)
+// Tangents are normal to both glands. The return bend stays inside the shut door.
+function harness(p, m, x, r, y, z, outer) {
+  const curve = new CurvePath()
+  const point = ([v, w]) => new Vector3(x, v, w)
+  function bend(...points) {
+    curve.add(new CubicBezierCurve3(...points.map(point)))
+  }
+  bend([y, z], [y, outer - 8], [y + 7, outer], [y + 28, outer])
+  bend([y + 28, outer], [y + 111, outer], [178, 241], [235, 241])
+  bend([235, 241], [240, 241], [246, 241], [253, 241])
+  mesh(p, m, new TubeGeometry(curve, 48, r, 16, false), 0, 0, 0)
+  for (const v of [239, 242, 245]) pin(p, black, x, v, 241, r + 1.6, 1.6, 'y')
+  pin(p, black, x, 249, 241, r + 2.5, 7, 'y')
+}
+// A recessed socket needs a real bore. Use the same pattern for the contact
+// carrier and its insulating face, with metal lining only inside the recess.
+function bored(p, m, x, y, z, w, h, d, holes) {
+  const shape = new Shape()
+  shape
+    .moveTo(-w / 2, -h / 2)
+    .lineTo(w / 2, -h / 2)
+    .lineTo(w / 2, h / 2)
+    .lineTo(-w / 2, h / 2)
+    .closePath()
+  for (const [u, v, r] of holes) {
+    const hole = new Path()
+    for (let i = 0; i < 20; i++) {
+      const a = (i * Math.PI) / 10
+      hole[i ? 'lineTo' : 'moveTo'](u + r * Math.cos(a), v + r * Math.sin(a))
+    }
+    shape.holes.push(hole.closePath())
+  }
+  mesh(p, m, new ExtrudeGeometry(shape, { depth: d, bevelEnabled: false }), x, y, z)
 }
 function tag(p, text, x, y, z, w) {
   const m = cached('ink' + text, () => {
@@ -156,14 +188,34 @@ function tag(p, text, x, y, z, w) {
 }
 // Batch within each separately selectable assembly. Clones retain shared meshes.
 function finish(p) {
-  const batches = new Map()
+  const batches = new Map(),
+    hardware = new Map()
   for (const o of [...p.children]) {
-    if (!o.isMesh || o.name) continue
+    if (!o.isMesh) continue
+    if (o.name === 'SocketHead' || o.name === 'Washer') {
+      // Keep the moving leaf baked for vertex-based sweep measurements.
+      if (p.name !== 'Door') {
+        o.position.multiplyScalar(0.001)
+        o.updateMatrix()
+        const parts = hardware.get(o.name) ?? []
+        parts.push(o)
+        hardware.set(o.name, parts)
+        p.remove(o)
+        continue
+      }
+    } else if (o.name) continue
     o.updateMatrix()
     const list = batches.get(o.material) ?? []
     list.push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix))
     batches.set(o.material, list)
     p.remove(o)
+  }
+  for (const [name, parts] of hardware) {
+    const { geometry, material } = parts[0]
+    const batch = new InstancedMesh(geometry, material, parts.length)
+    batch.name = p.name + name
+    parts.forEach((o, i) => batch.setMatrixAt(i, o.matrix))
+    p.add(batch)
   }
   for (const [m, list] of batches) mesh(p, m, mergeGeometries(list), 0, 0, 0)
   return p
@@ -238,17 +290,24 @@ for (const s of both)
     for (const x of [253, 279]) bolt(frame, s * x, 2024, z, 'y', -1)
   }
 for (const y of [579, 1535]) {
-  for (const sign of both) box(rear, skin, sign * 257, y + 14, -410.75, 54, 950, 19.5, 2)
+  for (const sign of both) box(rear, skin, sign * 257, y + 14, -410.25, 54, 950, 20.5, 2)
   box(rear, skin, 0, y + 14, -412.25, 460, 460, 16.5, 1)
   for (const sign of both) box(rear, skin, 0, y + 14 + sign * 432.5, -412.25, 460, 85, 16.5, 1)
   for (const x of [-261, 261]) for (const off of [-445, 0, 445]) bolt(rear, x, y + off + 14, -420.5, 'z', -1)
+  for (const x of [-205, 205]) box(rear, skin, x, y + 14, -421.85, 11, 406, 2.7, 1)
   for (const off of [-310, 310]) {
     vent(rear, rim, 0, y + 14 + off, -417, 10, 10, 46, 16, 38, 10, 2)
     for (let j = 0; j < 9; j++) box(rear, rim, 0, y + off - 54 + 17 * j, -421, 462, 11, 8, 1.5)
   }
 }
+for (const y of [116, 1071, 2026]) box(rear, black, 0, y, -407, 552, y === 1071 ? 6 : 4, 7)
 for (const x of [-126, 126]) {
   box(frame, rim, x, 2045, -198, 226, 6, 278, 1)
+  for (const side of both)
+    for (const end of both) {
+      pin(frame, silver, x + side * 104, 2048.8, -198 + end * 129, 4, 1.6, 'y', 12)
+      box(frame, black, x + side * 104, 2049.7, -198 + end * 129, 5, 0.2, 1)
+    }
   box(frame, black, x, 2048.5, -198, 196, 1, 246)
   for (let i = 0; i < 4; i++)
     for (const s of both) {
@@ -308,6 +367,10 @@ for (const s of both) {
   box(tray, rim, s * 233, -8, -338, 18, 20, 4, 1)
   box(tray, rim, s * 237, 0, 316, 12, 37, 6, 1)
   bolt(tray, s * 237, 0, 319)
+  // The rear post ends at -348. A turned ear bridges the setback to the shelf web.
+  box(tray, steel, s * 249, -7, -332, 12, 28, 32, 1)
+  box(tray, steel, s * 265, -7, -346, 20, 28, 4, 1)
+  bolt(tray, s * 265, -7, -344)
   for (const z of [-326, 306]) {
     box(tray, steel, s * 242.5, -8, z, 1, 28, 20)
     bolt(tray, s * 224, -15, z, 'x', -s)
@@ -320,15 +383,31 @@ for (const s of both) {
   for (const y of [36, 94]) bolt(tray, 73 * s, y, -338)
   box(tray, black, 82 * s, 65, -356, 80, 82, 12, 2)
 }
-for (const x of [-154, 154, 0]) {
-  const power = x !== 0
-  box(tray, black, x, 65, -333.5, 60, 56, 9, 3)
-  if (power) pin(tray, copper, x, 65, -328.5, 9, 1)
-  else for (let i = -2; i <= 2; i++) for (const y of [60, 70]) pin(tray, copper, i * 5, y, -328.5, 1.9, 1)
-  for (const s of both) {
-    box(tray, power ? orange : skin, x + s * 21, 65, -322.5, 7, 44, 13, 1)
-    box(tray, power ? orange : skin, x, 65 + s * 19, -322.5, 36, 6, 13, 1)
+// The two guides enter first, before either the power pins or the signal array.
+const terminals = [-154, 154, 0]
+const terminalName = (x) => (x === 0 ? 'COM' : x === 154 ? 'DC 1' : 'DC 2')
+const contacts = (x) =>
+  x ? [[0, 0, 5.4]] : Array.from({ length: 10 }, (_, i) => [((i % 5) - 2) * 5, i < 5 ? -5 : 5, 1.05])
+for (const x of terminals) {
+  const shroud = x ? orange : skin
+  box(tray, black, x, 65, -334, 62, 58, 8, 2)
+  bored(tray, shroud, x, 65, -330, 49, 44, 14, [[0, 0, 17.5]])
+  tag(tray, terminalName(x), x, 105, -337.7, 48)
+  for (const [u, v, r] of contacts(x)) {
+    const radius = r - (x ? 0.4 : 0.2)
+    pin(tray, copper, x + u, 65 + v, -325, radius, 10)
+    pin(tray, x ? black : copper, x + u, 65 + v, -319.5, radius * 0.82, 1)
   }
+  for (const dx of [-27.5, 27.5])
+    for (const dy of [-20, 20]) {
+      pin(tray, silver, x + dx, 65 + dy, -329, 2.5, 2, 'z', 6)
+    }
+}
+for (const s of both) {
+  const x = 92 * s
+  pin(tray, black, x, 65, -335, 10, 6)
+  pin(tray, silver, x, 65, -323, 4, 18)
+  mesh(tray, silver, new CylinderGeometry(2, 4, 3, 20).rotateX(Math.PI / 2), x, 65, -312.5)
 }
 finish(tray)
 const cell = group(null, 'Module')
@@ -339,12 +418,47 @@ box(cell, shell, 0, 132.5, -11, 436, 3, 598, 1)
 for (const s of both) {
   for (const z of [-281, -75, 125, 259]) bolt(cell, 199 * s, 134, z, 'y')
   for (const y of [28, 100]) box(cell, shell, 219 * s, y, -17, 2, 13, 452, 1)
-  box(cell, rim, s * 154, 65, -312, 47, 45, 4, 2)
-  box(cell, black, s * 154, 65, -320, 31, 29, 12, 2)
-  pin(cell, copper, s * 154, 65, -327, 8, 2)
+  bored(cell, rim, s * 92, 65, -322, 26, 26, 12, [[0, 0, 4.55]])
 }
-box(cell, black, 0, 65, -318, 30, 29, 16, 2)
-for (let i = -2; i <= 2; i++) for (const y of [60, 70]) pin(cell, copper, i * 5, y, -327, 1.45, 2)
+for (const x of terminals) {
+  box(cell, rim, x, 65, -312, 56, 48, 4, 2)
+  for (const dx of [-22, 22])
+    for (const dy of [-17, 17]) pin(cell, silver, x + dx, 65 + dy, -314.75, 3, 1.5, 'z', 6)
+  // Recesses run from -328 to -314. Pins extend from -330 to -319.
+  const ports = contacts(x)
+  bored(
+    cell,
+    black,
+    x,
+    65,
+    -328,
+    24,
+    23,
+    14,
+    ports.map(([u, v, r]) => [u, v, r + (x ? 1 : 0.33)]),
+  )
+  for (const [u, v, r] of ports) {
+    const wall = x ? 1 : 0.33
+    const ring = cached('contact' + r, () => {
+      const section = new Shape(),
+        bore = new Path()
+      for (const [path, size] of [
+        [section, r + wall],
+        [bore, r],
+      ]) {
+        for (let i = 0; i < 20; i++) {
+          const a = (i * Math.PI) / 10
+          path[i ? 'lineTo' : 'moveTo'](size * Math.cos(a), size * Math.sin(a))
+        }
+        path.closePath()
+      }
+      section.holes.push(bore)
+      return new ExtrudeGeometry(section, { depth: 13, bevelEnabled: false })
+    })
+    mesh(cell, copper, ring, x + u, 65 + v, -327)
+  }
+  tag(cell, terminalName(x), x, 101, -310.25, 48).rotation.y = Math.PI
+}
 box(cell, rim, 0, 67, 289, 434, 130, 2)
 box(cell, shell, 0, 67, 296, 442, 130, 12, 3)
 for (const s of both) {
@@ -355,11 +469,11 @@ for (const s of both) {
   const x = s * 191
   box(cell, rim, x, 66, 304, 48, 121, 5, 2)
   for (const y of [24, 108]) {
-    box(cell, orange, x, y, 321, 22, 20, 31, 4)
-    bolt(cell, x + 16 * s, y, 306.5)
+    box(cell, orange, x, y, 321, 19, 20, 31, 4)
+    bolt(cell, x + 17 * s, y, 306.5)
   }
-  box(cell, orange, x, 66, grip - 12, 22, 103, 21, 6)
-  box(cell, black, x, 66, grip - 11.5, 23, 54, 22, 5)
+  box(cell, orange, x, 66, grip - 10.5, 20, 103, 19, 6)
+  box(cell, black, x, 66, grip - 10.5, 21, 54, 20, 5)
   for (let j = -3; j <= 3; j++) box(cell, rim, x, 66 + 6 * j, grip - 0.4, 14, 2, 0.8, 0.31)
 }
 box(cell, black, 0, 43, 303, 299, 52, 2, 1)
@@ -370,6 +484,12 @@ for (const [i, m] of [led, black, black].entries()) {
   pin(cell, m, 94 + 19 * i, 100, 305, 4, 2)
 }
 
+for (const x of [-141, 141])
+  for (const y of [12, 74]) {
+    pin(cell, silver, x, y, 303, 3.4, 2, 'z', 12)
+    box(cell, black, x, y, 304.1, 4.3, 1, 0.2)
+  }
+for (const [i, name] of ['ON', 'AL', 'COM'].entries()) tag(cell, name, 94 + 19 * i, 86, 302.2, 18)
 tag(cell, 'LI / ION', 0, 134.25, 160, 121).rotation.x = -Math.PI / 2
 finish(cell)
 for (let i = 0; i < levels; i++) {
@@ -408,40 +528,34 @@ for (const [x, m] of [
   pin(deck, m, x, 70, 311, 21, 16)
   pin(deck, silver, x, 70, 320, 16, 5, 'z', 8)
   pin(deck, orange, x, 70, 328, 14, 12)
-  wire(deck, orange, 8, [
-    [x, 70, 330],
-    [x, 73, 340],
-    [x, 94, 346],
-    [x, 155, 346],
-    [x, 191, 310],
-    [x, 212, 241],
-    [x, 264, 241],
-  ])
+  harness(deck, orange, x, 8, 70, 331, 347)
+  for (const z of [324, 328, 332]) pin(deck, rim, x, 70, z, 14.4, 1.4)
+  tag(deck, x === 66 ? 'DC 1' : 'DC 2', x, 24, 295.3, 48)
   pin(deck, rim, x, 255, 241, 16, 18, 'y', 8)
   pin(deck, silver, x, 266, 241, 18, 4, 'y')
 }
 box(deck, black, 196, 73, 305, 24, 29, 20, 2)
 box(deck, skin, 196, 73, 319, 16, 18, 11, 1)
-wire(deck, black, 4, [
-  [196, 73, 324],
-  [196, 73, 340],
-  [196, 113, 344],
-  [196, 179, 330],
-  [196, 215, 249],
-  [196, 242, 241],
-  [196, 266, 241],
-])
+harness(deck, black, 196, 4, 73, 322, 341)
+tag(deck, 'COM', 196, 39, 295.3, 37)
 pin(deck, steel, 196, 259, 241, 10, 18, 'y', 6)
 box(deck, skin, 0, 279, 0, 480, 22, 554, 3)
 box(deck, rim, 0, 310, 0, 480, 40, 554, 2)
 for (const s of both) {
   box(deck, steel, 238 * s, 209, -35, 4, 118, 448)
   for (const z of [-227, -92, 43, 178]) bolt(deck, s * 240, 243, z, 'x', s)
-  box(deck, rim, 241 * s, 161, 277, 4, 26, 45)
+  box(deck, rim, 241 * s, 161, 276, 4, 26, 44)
   box(deck, skin, s * 238, 209, 232.5, 4, 118, 87, 1)
   if (s === 1) box(deck, rim, 0, 209, -256, 472, 118, 6, 1)
   box(deck, rim, 241 * s, 75, -322, 4, 136, 54)
 }
+// Shield the rear cavity, leaving the cable bend and glands in front of the bulkhead.
+box(deck, skin, 0, 209, 172, 472, 118, 6, 1)
+for (const x of [-216, 216]) for (const y of [167, 251]) bolt(deck, x, y, 175)
+box(deck, rim, -98, 209, 177, 198, 76, 4, 2)
+tag(deck, 'LI / ION', -125, 225, 179.25, 110)
+tag(deck, 'DC / 10', -140, 195, 179.25, 80)
+for (const y of [184, 234]) pin(deck, silver, -6, y, 180, 2.7, 2, 'z', 6)
 finish(deck)
 deck.position.y = 1678
 // Shrouded distribution spine behind the landing blocks.
@@ -488,10 +602,18 @@ root.updateMatrixWorld()
 root.traverse((o) => {
   if (!o.isMesh) return
   const matrices = copies.get(o.geometry) ?? []
-  for (let i = 0; i < rowCount; i++)
-    matrices.push(
-      new Matrix4().makeTranslation(((i - (rowCount - 1) / 2) * width) / 1000, 0, 0).multiply(o.matrixWorld),
-    )
+  const local = new Matrix4()
+  for (let j = 0; j < (o.isInstancedMesh ? o.count : 1); j++) {
+    if (o.isInstancedMesh) o.getMatrixAt(j, local)
+    for (let i = 0; i < rowCount; i++) {
+      matrices.push(
+        new Matrix4()
+          .makeTranslation(((i - (rowCount - 1) / 2) * width) / 1000, 0, 0)
+          .multiply(o.matrixWorld)
+          .multiply(local),
+      )
+    }
+  }
   copies.set(o.geometry, matrices)
 })
 root.traverse((o) => {

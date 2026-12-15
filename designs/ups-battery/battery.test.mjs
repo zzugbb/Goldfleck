@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Vector3, Texture, Raycaster, AnimationMixer, LoopOnce } from 'three'
+import { Box3, Vector3, Texture, Raycaster, AnimationMixer, LoopOnce, Matrix4 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
 import { readGlb } from '../../scripts/pack-glb.mjs'
@@ -63,10 +63,32 @@ test('整柜及实例柜列保持落地面、宽深高和正向', async () => {
     depth / 2,
   ])
   assert.ok(bank.children.every((n) => n.isInstancedMesh && n.count % rowCount === 0))
-  assert.equal(
-    bank.children.reduce((n, o) => n + o.count, 0),
-    rowCount * root.getObjectsByProperty('isMesh', true).length,
-  )
+  // Compare material, placement and orientation of every bank instance,
+  // including fastener sets nested in the original cabinet.
+  function placements(asset, repeat) {
+    const entries = []
+    asset.traverse((o) => {
+      if (!o.isMesh) return
+      const local = new Matrix4()
+      for (let j = 0; j < (o.isInstancedMesh ? o.count : 1); j++) {
+        if (o.isInstancedMesh) o.getMatrixAt(j, local)
+        const world = local.premultiply(o.matrixWorld)
+        for (let k = 0; k < repeat; k++) {
+          const transform = world.clone()
+          transform.elements[12] += ((k - (repeat - 1) / 2) * width) / 1000
+          entries.push(
+            [
+              o.material.name,
+              o.geometry.attributes.position.count,
+              ...transform.elements.map((n) => Math.round(n * 1e5)),
+            ].join(),
+          )
+        }
+      }
+    })
+    return entries.sort()
+  }
+  assert.deepEqual(placements(bank, 1), placements(root, rowCount))
 })
 test('拆件的全部网格、材质与相对变换和整柜逐项相同', async () => {
   for (const [id, name] of splits) {
@@ -79,6 +101,7 @@ test('拆件的全部网格、材质与相对变换和整柜逐项相同', async
       const ref = assembly.children[j]
       assert.equal(m.material.name, ref.material.name)
       assert.deepEqual(m.matrix.elements, ref.matrix.elements)
+      assert.deepEqual(m.instanceMatrix?.array, ref.instanceMatrix?.array)
       for (const attr of ['position', 'normal', 'uv'])
         assert.deepEqual(m.geometry.attributes[attr].array, ref.geometry.attributes[attr].array)
       assert.deepEqual(m.geometry.index?.array, ref.geometry.index?.array)
@@ -114,22 +137,69 @@ test('十层底面落在双侧托架上，抽出全程仍有支承并避开上�
     assert.ok(b[2] + travel < -55)
   }
 })
-test('盲插两极和信号排在后板齐平，移动后分离', () => {
+function probe(o, x, y, z, dx, dy, dz) {
+  const hit = new Raycaster(
+    new Vector3(x, y, z).multiplyScalar(0.001),
+    new Vector3(dx, dy, dz),
+  ).intersectObject(o)[0]
+  assert.ok(hit, [o.name, x, y, z].join(' '))
+  return hit
+}
+test('导向先于插针进入，两个动力端与十个信号端逐孔核对深度和间隙', () => {
   const cell = get('Module06'),
     seat = get('Carrier06')
   const y = base(5) + 65
-  for (const [x, dy] of [
-    [154, 0],
+  for (const x of [-92, 92]) {
+    assert.equal(mm(front(seat, x, y)), -311)
+    assert.equal(mm(probe(cell, x, y, -400, 0, 0, 1).point.z), -310)
+    assert.ok(Math.abs(probe(cell, x, y, -317, 1, 0, 0).point.x * 1000 - x - 4.55) < 0.001)
+  }
+  const pins = [
     [-154, 0],
-    [0, 5],
-    [0, -5],
-  ]) {
-    const hit = new Raycaster(
-      new Vector3(x / 1000, (y + dy) / 1000, -1),
-      new Vector3(0, 0, 1),
-    ).intersectObject(cell)[0]
-    assert.equal(mm(hit.point.z), -328)
-    assert.equal(mm(front(seat, x, y + dy)), -328)
+    [154, 0],
+  ]
+  for (const dy of [-5, 5]) for (const x of [-10, -5, 0, 5, 10]) pins.push([x, dy])
+  for (const [x, dy] of pins) {
+    const power = Math.abs(x) > 100
+    const centerY = y + dy
+    assert.equal(mm(front(seat, x, centerY)), -319)
+    assert.equal(mm(probe(cell, x, centerY, -400, 0, 0, 1).point.z), -314)
+    const contact = probe(cell, x, centerY, -322, 1, 0, 0)
+    assert.equal(contact.object.material.name, 'Contacts')
+    const pin = probe(seat, x + (power ? 7 : 1.7), centerY, -322, -1, 0, 0)
+    assert.equal(pin.object.material.name, 'Contacts')
+    assert.equal(mm(contact.point.x - pin.point.x), power ? 0.4 : 0.2)
+    assert.equal(mm(probe(cell, x + (power ? 8 : 1.7), centerY, -400, 0, 0, 1).point.z), -328)
+  }
+})
+test('托架后耳落在两侧立柱上，后盖与立柱贴合', () => {
+  for (const x of [-265, 265]) {
+    for (let i = 0; i < levels; i++) {
+      const y = base(i) - 7
+      const post = probe(get('Frame'), x, y, -300, 0, 0, -1)
+      const ear = probe(get('Carrier' + slot(i)), x, y, -400, 0, 0, 1)
+      assert.equal(mm(post.point.z), -348)
+      assert.equal(mm(ear.point.z), -348)
+    }
+    for (const y of [580, 1550]) {
+      assert.equal(mm(probe(get('Frame'), x, y, -500, 0, 0, 1).point.z), -400)
+      assert.equal(mm(front(get('RearPanel'), x, y)), -400)
+    }
+  }
+})
+test('线束转弯避开控制盒和关闭的柜门，压盖与壳体相接', () => {
+  const deck = get('Management')
+  for (const x of [66, 134, 196]) {
+    for (let y = 110; y <= 150; y++) {
+      const back = probe(deck, x, 1678 + y, 296, 0, 0, 1)
+      assert.ok(mm(back.point.z) > 297)
+      assert.ok(mm(front(deck, x, 1678 + y)) < 364)
+    }
+    assert.ok(Math.abs(mm(front(deck, x, 1678 + 232)) - (x === 196 ? 245 : 249)) < 1)
+    assert.equal(
+      mm(probe(deck, x + (x === 196 ? 8 : 14), 1678 + 234, 241, 0, 1, 0).point.y),
+      1678 + (x === 196 ? 250 : 246),
+    )
   }
 })
 test('整度开门的最远点和每毫米抽拉余量来自实际顶点', () => {

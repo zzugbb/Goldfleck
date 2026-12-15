@@ -5,7 +5,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   Box3,
-  Plane,
+  Ray,
   ShadowMaterial,
   PlaneGeometry,
   DirectionalLight,
@@ -142,6 +142,9 @@ async function init(context: WebGL2RenderingContext) {
   floor.receiveShadow = true
   scene.add(root, key, key.target, new HemisphereLight(0xe6f4ff, 0xf7ead9, 1.05), floor)
   let selection = 5,
+    pending = -1,
+    hinge = 1.025,
+    socket = false,
     position = 90 + travel,
     target = position,
     part = -1,
@@ -176,19 +179,21 @@ async function init(context: WebGL2RenderingContext) {
     cells.forEach((o, i) => (o.position.z = i === selection ? slide / 1000 : 0))
     range.value = String(position)
     const label =
-      degrees < 90
-        ? '柜门 ' + degrees + '°'
-        : slide === 0
-          ? '柜门 90°'
-          : position === target
-            ? '已抽出'
-            : position < target
-              ? '抽出中'
-              : '回收中'
+      pending >= 0
+        ? '收回第 ' + slot(selection) + ' 层'
+        : degrees < 90
+          ? '柜门 ' + degrees + '°'
+          : slide === 0
+            ? '柜门 90°'
+            : position === target
+              ? '已抽出'
+              : position < target
+                ? '抽出中'
+                : '回收中'
     el('state').textContent = label
     el('reading').textContent = String(slide)
     range.setAttribute('aria-valuetext', label + '，抽出 ' + slide + ' 毫米')
-    stops.forEach((b) => pressed(b, position === Number(b.dataset.stop)))
+    stops.forEach((b) => pressed(b, pending < 0 && position === Number(b.dataset.stop)))
     const gap = Math.round(remaining(profile, position))
     el('gap').textContent = gap + ' mm'
     line.querySelector('span')!.textContent = gap + ' mm'
@@ -200,6 +205,11 @@ async function init(context: WebGL2RenderingContext) {
       const rotating = position < 90 || (position === 90 && target < 90)
       const step = Math.max(1, Math.round(Math.min(45, now - last) * (rotating ? 0.14 : 0.39)))
       position += Math.sign(target - position) * Math.min(step, Math.abs(target - position))
+      if (position === 90 && pending >= 0) {
+        selection = pending
+        pending = -1
+        target = 90 + travel
+      }
       update()
     }
     last = now
@@ -251,10 +261,14 @@ async function init(context: WebGL2RenderingContext) {
       dir = [0.65, 0.74, 1]
     }
     if (part === 3) {
-      dir = [0.38, 1.02, -1]
+      // Look down into the gap from either side. Use just the connector bay for framing.
+      dir = socket ? [0.1, 1, 1.27] : [0.1, 1, -1.27]
+      aim = [0, (base(selection) + 65) / 1000, socket ? -0.327 : -0.078]
+      sx = 0.56
+      sy = 0.316
     }
     if (part === 4) {
-      aim = [-0.284, 1.025, 0.396]
+      aim = [-0.284, hinge, 0.396]
       dir = [-1, 0.33, 0.87]
       sx = 0.24
       sy = 0.24
@@ -270,7 +284,7 @@ async function init(context: WebGL2RenderingContext) {
     controls.target.set(aim[0], aim[1], aim[2])
     camera.position.set(dir[0], dir[1], dir[2]).normalize().multiplyScalar(6).add(controls.target)
     camera.zoom = 1
-    if (part >= 0 && part <= 3) {
+    if (part >= 0 && part <= 2) {
       // Fit the projected assembly, including the far rim of the tray, into the area between controls.
       camera.lookAt(controls.target)
       const bounds = new Box3()
@@ -302,7 +316,19 @@ async function init(context: WebGL2RenderingContext) {
     controls.update()
     draw()
   }
+  function cancelSwitch() {
+    pending = -1
+    level.value = String(selection)
+  }
   function focus(index: number, nextView = 0) {
+    if (index >= 0 && pending >= 0) {
+      selection = pending
+      cancelSwitch()
+      position = 90 + travel
+    }
+    if (part !== index) socket = false
+    el('reverse').hidden = index !== 3
+    el('reverse').textContent = socket ? '看插头' : '看插座'
     part = index
     view = nextView
     if (part === 3) position = 90 + travel
@@ -320,7 +346,7 @@ async function init(context: WebGL2RenderingContext) {
     if (part >= 0)
       caption.textContent =
         (part >= 1 && part <= 3 ? '第 ' + slot(selection) + ' 层 · ' : '') +
-        parts[part].innerText.slice(2).trim()
+        (part === 3 ? (socket ? '盲插座' : '盲插头') : parts[part].innerText.slice(2).trim())
     parts.forEach((b, i) => pressed(b, i === part))
     views.forEach((b, i) => pressed(b, i === view && part === -1))
     pressed(el('cut'), cut && part < 0)
@@ -338,6 +364,7 @@ async function init(context: WebGL2RenderingContext) {
     if (rect.top < 0 || rect.bottom > innerHeight) stage.scrollIntoView({ block: 'start' })
   }
   function move(to: number, immediate = false) {
+    cancelSwitch()
     if (part !== -1) focus(-1)
     target = to
     if (reduced.matches || immediate) position = target
@@ -345,14 +372,26 @@ async function init(context: WebGL2RenderingContext) {
     update()
   }
   function choose(i: number) {
-    selection = i
     level.value = String(i)
-    update()
+    // Complete the return stroke before handing off to a different physical tray.
+    if (part < 0 && i !== selection && position > 90 && !reduced.matches) {
+      pending = i
+      target = 90
+      last = performance.now()
+      update()
+      return
+    }
+    pending = -1
+    selection = i
     if (part >= 1 && part <= 3) focus(part)
-    else if (part >= 0 || pose(position).slide === 0) {
-      focus(-1)
+    else {
+      if (part >= 0) focus(-1)
       move(90 + travel)
     }
+  }
+  el('reverse').onclick = () => {
+    socket = !socket
+    focus(3)
   }
   level.onchange = () => {
     choose(Number(level.value))
@@ -361,6 +400,9 @@ async function init(context: WebGL2RenderingContext) {
   parts.forEach(
     (b, i) =>
       (b.onclick = () => {
+        if (i === 5) foot.set(0.269, 0, 0.323)
+        if (i === 4) hinge = 1.025
+        if (i === 3) socket = false
         focus(i)
         reveal()
       }),
@@ -422,7 +464,7 @@ async function init(context: WebGL2RenderingContext) {
     e.preventDefault()
   }
   const ray = new Raycaster()
-  const grillePlane = new Plane(new Vector3(0, 0, 1), -0.39)
+  const localRay = new Ray()
   const crossing = new Vector3()
   onTap(canvas, (e) => {
     if (part !== -1 || view === 2) return
@@ -431,25 +473,28 @@ async function init(context: WebGL2RenderingContext) {
       new Vector2((2 * (e.clientX - rect.left)) / w - 1, 1 - (2 * (e.clientY - rect.top)) / h),
       camera,
     )
+    root.updateMatrixWorld()
     const hit = ray.intersectObjects(root.children.filter((o) => o.visible))[0]
-    // Treat a closed perforated door as one pick surface, including its holes.
-    if (
-      position === 0 &&
-      ray.ray.direction.z < 0 &&
-      ray.ray.intersectPlane(grillePlane, crossing) &&
-      Math.abs(crossing.x - 0.004) < 0.229 &&
-      crossing.y > 0.12 &&
-      crossing.y < 2.02 &&
-      (!hit || hit.distance > crossing.distanceTo(ray.ray.origin))
-    )
-      return move(90)
+    // Test both sides in the rotating door frame. Only block hits beyond the sheet.
+    localRay.copy(ray.ray).applyMatrix4(door.matrixWorld.clone().invert())
+    const t = (-0.008 - localRay.origin.z) / localRay.direction.z
+    if (Number.isFinite(t) && t > 0 && (!hit || hit.distance > t)) {
+      localRay.at(t, crossing)
+      if (Math.abs(crossing.x - 0.292) < 0.229 && crossing.y > 0.12 && crossing.y < 2.02) {
+        move(position < 90 ? 90 : 0)
+        return
+      }
+    }
     if (!hit) return
     let o: Object3D = hit.object
     while (o.parent && o.parent !== root) o = o.parent
     if (o === door || o === find('Frame')) {
       const local = door.worldToLocal(hit.point.clone())
-      if (Math.abs(local.x) < 0.01 && Math.abs(local.z) < 0.01 && Math.abs(local.y - 1.025) < 0.058)
+      const axis = [0.236, 1.025, 1.814].find((y) => Math.abs(local.y - y) < 0.058)
+      if (axis !== undefined && Math.abs(local.x) < 0.01 && Math.abs(local.z) < 0.01) {
+        hinge = axis
         return focus(4)
+      }
     }
     if (o === door) return move(position < 90 ? 90 : 0)
     if (o === find('Management')) return focus(0)
@@ -462,21 +507,18 @@ async function init(context: WebGL2RenderingContext) {
       const index = Math.round((hit.point.y * 1000 - base(0) - 65) / pitch)
       if (index >= 0 && index < levels && Math.abs(hit.point.y * 1000 - base(index) - 65) < 19) {
         choose(index)
-        move(90 + travel)
         return
       }
     }
     const i = cells.indexOf(o),
       j = trays.indexOf(o)
     if (i >= 0) {
-      if (selection === i && position === 90 + travel) focus(1)
-      else {
-        choose(i)
-        move(90 + travel)
-      }
+      if (pending < 0 && selection === i && position === 90 + travel) focus(1)
+      else choose(i)
     }
     if (j >= 0) {
-      choose(j)
+      selection = j
+      cancelSwitch()
       focus(2)
     }
   })
