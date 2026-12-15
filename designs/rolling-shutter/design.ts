@@ -1,0 +1,33 @@
+import type { DesignMeta } from '../types'
+export default {
+  title: '设备卷帘门',
+  englishTitle: 'Rolling Shutter',
+  category: 'topology-digital-twins',
+  topologyScene: 'handling',
+  scene: '设备入口升降与包装机柜通行',
+  caption: '升降卷帘，移开罩壳看帘片卷绕，再用包装机柜核对门下净高。',
+  kind: 'page',
+  styleFamilies: ['industrial', 'diagram'],
+  styles: ['金属帘片', '卷筒剖面', '净高标尺'],
+  interactionPatterns: ['live-preview', 'clearance', 'part-locate', 'section-view'],
+  keywords: [
+    '工业门',
+    '设备门',
+    '卷帘门',
+    '收货区',
+    '升降门',
+    '机柜进场',
+    '门洞',
+    '电机',
+    '导轨',
+    '卷筒',
+    '园区',
+    'GLB',
+    'Mirage',
+  ],
+  modelAsset: { anchor: '#assets', contents: '带升降动画的整门、驱动总成、双侧导轨和控制盒' },
+  related: [
+    { id: 'data-center-building', reason: '回到机房楼核对设备门的朝向与门前高差' },
+    { id: 'freight-lift', reason: '机柜穿过收货区后，继续核对货梯平层与门口净空' },
+  ],
+} satisfies DesignMeta

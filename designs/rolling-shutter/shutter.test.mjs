@@ -1,0 +1,171 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Vector3, Texture, Raycaster, AnimationMixer, LoopOnce } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unpackGeometry } from '../../scripts/meshopt-glb.mjs'
+import { readGlb } from '../../scripts/pack-glb.mjs'
+import {
+  height,
+  width,
+  pitch,
+  count,
+  pose,
+  load,
+  speed,
+  shaft,
+  initial,
+  track,
+  shoe,
+  margin,
+  canPass,
+  distance,
+} from './motion.ts'
+globalThis.self = globalThis
+const loader = new GLTFLoader()
+loader.register(() => ({ name: 'SkipBrowserImages', loadTexture: () => Promise.resolve(new Texture()) }))
+const ids = ['door', 'drive', 'guides', 'control']
+const bytes = (id) => readFileSync(new URL(id + '.glb', import.meta.url))
+const array = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
+async function parse(raw) {
+  const data = await unpackGeometry(raw)
+  const { gltf } = readGlb(data)
+  assert.ok(gltf.images.every((im) => im.bufferView != null && !im.uri))
+  const { scene, animations } = await loader.parseAsync(array(data), '')
+  scene.updateMatrixWorld(true)
+  scene.animations = animations
+  return scene
+}
+const [root, ...components] = await Promise.all(ids.map((id) => parse(bytes(id))))
+const find = (id) => root.getObjectByName(id)
+const bounds = (o) => new Box3().setFromObject(o, true)
+const near = (a, b, tol = 1e-5) => assert.ok(Math.abs(a - b) < tol, a + ' ≠ ' + b)
+
+test('四份文件无退化面或反向面', () => {
+  for (const root of [find('RollingDoor'), ...components]) {
+    const a = new Vector3(),
+      b = new Vector3(),
+      c = new Vector3(),
+      sum = new Vector3(),
+      n = new Vector3()
+    root.traverse((o) => {
+      if (!o.isMesh) return
+      const {
+        index,
+        attributes: { position, normal },
+      } = o.geometry
+      for (let t = 0; t < (index?.count ?? position.count); t += 3) {
+        const vertex = (j) => (index ? index.getX(t + j) : t + j)
+        a.fromBufferAttribute(position, vertex(0))
+        b.fromBufferAttribute(position, vertex(1)).sub(a)
+        c.fromBufferAttribute(position, vertex(2)).sub(a)
+        sum.set(0, 0, 0)
+        for (let j = 0; j < 3; j++) sum.add(n.fromBufferAttribute(normal, vertex(j)))
+        assert.ok(b.cross(c).lengthSq() > 1e-21 && b.dot(sum) >= 0, o.name)
+      }
+    })
+  }
+})
+
+test('下载拆件复装后与整门一致，导轨内沿和门下净高以实物网格为准', () => {
+  for (const [i, name] of ['Drive', 'Guides', 'Control'].entries()) {
+    const original = find(name),
+      copy = components[i].children[0]
+    assert.equal(copy.name, name)
+    assert.equal(copy.position.length(), 0)
+    const a = bounds(original),
+      b = bounds(copy).translate(original.position)
+    near(a.min.distanceTo(b.min), 0)
+    near(a.max.distanceTo(b.max), 0)
+    assert.equal(original.children.length, copy.children.length)
+  }
+  near(bounds(find('Bottom')).min.y, initial)
+  near(bounds(find('Guides')).min.y, 0)
+  near(bounds(find('RightGuide')).min.x, width / 2)
+  near(bounds(find('LeftGuide')).max.x, -width / 2)
+  near(bounds(find('Brackets')).min.y, 2.9)
+  near(bounds(find('Hood')).min.y, 2.965)
+})
+test('沿轴线检查轴套与减速机的贯通口、端盖和导轨内槽', () => {
+  const ray = (name, x, y, z, dx, dy, dz) =>
+    new Raycaster(new Vector3(x, y, z), new Vector3(dx, dy, dz)).intersectObject(find(name))[0]?.point
+  near(ray('Drive', 1.51, shaft.y, shaft.z, 1, 0, 0).x, 1.7425)
+  near(ray('Drive', 1.51, shaft.y + 0.06, shaft.z, 1, 0, 0).x, 1.56)
+  assert.equal(ray('Brackets', -1.6, shaft.y, shaft.z, 1, 0, 0), undefined)
+  for (const sign of [-1, 1]) {
+    const name = sign > 0 ? 'RightGuide' : 'LeftGuide'
+    near(ray(name, 0, 1, track, sign, 0, 0).x, sign * 1.476)
+    for (const dz of [-1, 1]) {
+      const hit = ray(name, sign * 1.44, 1, track, 0, 0, dz)
+      near(hit.z, track + dz * 0.022)
+    }
+  }
+})
+test('每毫米核对卷绕的连续性、刚性节距、导轨与卷筒间距', () => {
+  let previous
+  for (let mm = 0; mm <= height * 1000; mm++) {
+    const { pins, turn } = pose(mm / 1000)
+    near(pins.at(-1).y, mm / 1000 + shoe)
+    near(pins.at(-1).z, track)
+    if (previous) assert.ok(turn > previous.turn)
+    pins.forEach((p, j) => {
+      if (previous) assert.ok(distance(previous.pins[j], p) < 0.0011)
+      if (j) near(distance(p, pins[j - 1]), pitch, 1e-8)
+      if (p.y <= 2.9) near(p.z, track)
+      assert.ok(distance(p, shaft) >= shaft.r - 1e-7)
+      assert.ok(p.y < 3.48 && p.z < 0.475 && p.z > 0.03)
+    })
+    previous = { pins, turn }
+  }
+})
+test('卷层之间留出端锁厚度，帘片弦线避开支承环', () => {
+  for (let cm = 0; cm <= height * 100; cm++) {
+    const { pins } = pose(cm / 100)
+    pins.slice(1).forEach((p, i) => {
+      const a = pins[i]
+      function toSegment(q) {
+        const t = Math.max(
+          0,
+          Math.min(1, ((q.y - a.y) * (p.y - a.y) + (q.z - a.z) * (p.z - a.z)) / (pitch * pitch)),
+        )
+        return distance(q, { y: a.y + t * (p.y - a.y), z: a.z + t * (p.z - a.z) })
+      }
+      assert.ok(toSegment(shaft) > 0.117)
+      for (let j = 0; j < pins.length; j++) if (j !== i && j !== i + 1) assert.ok(toSegment(pins[j]) > 0.015)
+    })
+  }
+})
+test('实载 Open 动画正反向定位，逐帧核对卷筒、铰点和密封条', () => {
+  const door = find('RollingDoor').clone(),
+    mixer = new AnimationMixer(door),
+    clip = root.animations[0]
+  assert.equal(clip.name, 'Open')
+  near(clip.duration, 7)
+  assert.equal(clip.tracks.length, 2 + 2 * count)
+  const action = mixer.clipAction(clip).setLoop(LoopOnce, 1)
+  action.clampWhenFinished = true
+  const slats = Array.from({ length: count }, (_, i) => door.getObjectByName('Slat' + i))
+  const anchor = door.getObjectByName('Anchor'),
+    bottom = door.getObjectByName('Bottom')
+  for (const cm of [...Array.from({ length: 281 }, (_, i) => i), 158, 0, 233, 280, 0]) {
+    const h = cm / 100
+    action.reset().play()
+    mixer.setTime(h / speed)
+    door.updateMatrixWorld(true)
+    near(bounds(bottom).min.y, h)
+    const { pins } = pose(h)
+    near(distance(anchor.getWorldPosition(new Vector3()), pins[0]), 0)
+    slats.forEach((slat, i) => {
+      near(distance(slat.position, pins[i + 1]), 0)
+      near(distance(new Vector3(0, pitch, 0).applyMatrix4(slat.matrixWorld), pins[i]), 0)
+    })
+  }
+})
+test('包装机柜齐平时不演示搬运，净高有余量才放行', () => {
+  assert.ok(load.width < width)
+  assert.equal(margin(initial), -740)
+  assert.equal(margin(height), 480)
+  assert.equal(canPass(2.31), false)
+  assert.equal(canPass(load.height), false)
+  assert.equal(canPass(2.33), true)
+})

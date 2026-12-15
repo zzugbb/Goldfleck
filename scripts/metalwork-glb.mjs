@@ -34,11 +34,11 @@ globalThis.FileReader = class {
   }
 }
 
-export async function saveMetalwork(root, name, directory, maps = {}) {
+export async function saveMetalwork(root, name, directory, maps = {}, animations = []) {
   root.traverse((n) => {
     if (n.isMesh) indexExact(n.geometry)
   })
-  const data = await new GLTFExporter().parseAsync(root, { binary: true })
+  const data = await new GLTFExporter().parseAsync(root, { binary: true, animations })
   const { gltf, binary } = readGlb(Buffer.from(data))
   const chunks = [binary]
   let size = binary.length

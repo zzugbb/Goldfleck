@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>设备卷帘门 · 碎金</title>
+    <meta
+      name="description"
+      content="升降工业卷帘门，查看帘片卷绕和门下净高，下载带动画的整门及三份拆件 GLB。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true">
+      <defs>
+        <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5" /></symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+        <symbol id="rise" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7" /></symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <a class="gallery-return" href="../../" aria-label="返回目录"
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8" /></svg>返回目录</a
+        >
+        <h1>设备卷帘门 <i lang="en">Rolling Shutter</i></h1>
+        <a href="#assets"
+          ><svg aria-hidden="true"><use href="#down" /></svg>下载模型</a
+        >
+      </header>
+      <div class="work">
+        <section id="scene" aria-label="卷帘门三维预览">
+          <div class="views" role="group" aria-label="取景">
+            <button data-view="0" aria-pressed="true">斜视</button><button data-view="1">正面</button
+            ><button data-view="2">侧面</button>
+          </div>
+          <button id="hood" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6-10 6zM2 14l10 6 10-6" /></svg
+            ><span>移开罩壳</span>
+          </button>
+          <div id="measure" hidden><span></span></div>
+          <div class="tools">
+            <button id="minus" aria-label="缩小">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+            </button>
+            <button id="plus" aria-label="放大">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+            </button>
+            <button id="reset" aria-label="整体归位">
+              <svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7" /></svg>
+            </button>
+          </div>
+          <button id="halt" hidden>暂停</button>
+          <button id="back" hidden>返回整门</button>
+          <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移</p>
+          <div id="status" role="status">
+            <span>正在加载卷帘门…</span><button id="retry" hidden>重试</button>
+          </div>
+        </section>
+        <aside>
+          <div class="read">
+            <h2>门下净高</h2>
+            <span>净宽 2.80 m</span>
+          </div>
+          <div class="number">
+            <output id="reading" for="height">1.58</output> m <span id="state">半开</span>
+          </div>
+          <input type="range" min="0" max="280" value="158" step="1" id="height" aria-label="门下净高" />
+          <div class="stops">
+            <button data-stop="0">全关</button><button data-stop="158">半开</button
+            ><button data-stop="280">全开</button>
+          </div>
+          <div class="run">
+            <button id="open">
+              <svg aria-hidden="true"><use href="#rise" /></svg>上升
+            </button>
+            <button id="pause">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>暂停
+            </button>
+            <button id="close">
+              <svg aria-hidden="true"><use href="#rise" /></svg>下降
+            </button>
+          </div>
+          <div class="compare">
+            <button role="switch" aria-checked="false" id="load">机柜通行对照 <span></span></button>
+            <div class="result"><span>含包装高 2.32 m</span><strong id="gap">差 0.74 m</strong></div>
+            <button id="pass" hidden>演示通过</button>
+          </div>
+          <h2>构件查看</h2>
+          <div class="parts">
+            <button data-part="0">
+              <b>01</b>卷筒与帘片<svg aria-hidden="true"><use href="#arrow" /></svg></button
+            ><button data-part="1">
+              <b>02</b>驱动总成<svg aria-hidden="true"><use href="#arrow" /></svg></button
+            ><button data-part="2">
+              <b>03</b>导轨上口<svg aria-hidden="true"><use href="#arrow" /></svg></button
+            ><button data-part="3">
+              <b>04</b>底梁与密封条<svg aria-hidden="true"><use href="#arrow" /></svg></button
+            ><button data-part="4">
+              <b>05</b>控制盒<svg aria-hidden="true"><use href="#arrow" /></svg>
+            </button>
+          </div>
+        </aside>
+      </div>
+      <section id="assets">
+        <h2>GLB 模型</h2>
+        <a href="./door.glb" download="door.glb"
+          ><svg aria-hidden="true"><use href="#down" /></svg>整门与动画</a
+        ><a href="./drive.glb" download="drive.glb"
+          ><svg aria-hidden="true"><use href="#down" /></svg>驱动总成</a
+        ><a href="./guides.glb" download="guides.glb"
+          ><svg aria-hidden="true"><use href="#down" /></svg>双侧导轨</a
+        ><a href="./control.glb" download="control.glb"
+          ><svg aria-hidden="true"><use href="#down" /></svg>控制盒</a
+        >
+      </section>
+      <p class="note">
+        整门含 7 秒开启动画。墙体、地坪与包装机柜仅作场景参照。净高按门槛至底部密封条计算，未计搬运余量。
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
