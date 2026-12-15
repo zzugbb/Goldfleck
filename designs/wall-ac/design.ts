@@ -31,7 +31,16 @@ export default {
     'split AC',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '壁挂室内机、背挂板、冷媒双管与安装组合' },
+  modelAsset: {
+    form: {
+      'wall-ac.glb': 'scene',
+      'indoor-unit.glb': 'unit',
+      'wall-plate.glb': 'part',
+      'line-set.glb': 'part',
+    },
+    anchor: '#model-download',
+    contents: '壁挂室内机、背挂板、冷媒双管与安装组合',
+  },
   related: [
     { id: 'roof-ac', reason: '沿冷媒管到达屋面，继续核对室外机阀口与检修空间' },
     { id: 'inline-fan', reason: '对照同一辅助用房的送排风管和电机检修开度' },

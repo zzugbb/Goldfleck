@@ -3,9 +3,10 @@ import {
   categories, interactionPatterns, kindLabels, modelAssetLabel, styleFamilies, topologyScenes,
   type Category, type StyleFamily, type TopologyScene,
 } from '../../designs/types'
-import { directoryUrl, type DirectoryFilters } from './directory-params'
-import { directoryView } from './directory-view'
-import { buildSearch } from './search'
+import { availableSorts, byDate, bySize, directoryUrl, legacyScene, sortOptions, type DirectoryFilters } from './directory-params'
+import { directoryView, orderWorks } from './directory-view'
+import { buildSearch, filenameQuery } from './search'
+import { defaultModels, fileSize, matchingFiles, modelFilters, modelKeys, modelOptions, totalBytes } from './models'
 import './styles.css'
 
 const element = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -17,7 +18,10 @@ const mobileCategory = element('#mobile-category')
 const sceneList = element('#topology-scenes')
 const heading = element('#heading')
 const count = element('#count')
-const scope = element('#scope')
+const clearFilters = element('#clear-filters')
+const order = element<HTMLSelectElement>('#order')
+const orderLabel = element('#order-label')
+const hasDates = catalog.some(work => work.added)
 const resultStatus = element('#result-status')
 const query = element<HTMLInputElement>('#query')
 const clearQuery = element<HTMLButtonElement>('#clear-query')
@@ -43,7 +47,7 @@ const categoryKeys = (Object.keys(categories) as Category[]).filter(key => popul
 const sceneKeys = (Object.keys(topologyScenes) as TopologyScene[])
   .filter(key => catalog.some(work => work.topologyScene === key))
 const gallery = new URL('./', location.href)
-const filters: Omit<DirectoryFilters, 'q'> = { category: '', scene: [], kind: '', style: '', method: '', asset: '' }
+const filters: Omit<DirectoryFilters, 'q'> = { ...defaultModels, category: '', scene: '', sort: '', kind: '', style: '', method: '', asset: '' }
 
 // Open the collection with a cross-section of the archive, then list other entries by title.
 const opening = [
@@ -72,7 +76,59 @@ function directoryLink(values: Partial<DirectoryFilters>, label: string, name: s
   return link
 }
 
-function workCard(work: Design) {
+const modelPanel = element('#model-options')
+const modelToggle = element('#model-toggle')
+const clearModels = element<HTMLButtonElement>('#clear-models')
+const modelLabels = { form: '模型形态', motion: '动画状态', scale: '网格规模' }
+
+function showModels(open: boolean) {
+  modelPanel.hidden = !open
+  modelToggle.setAttribute('aria-expanded', String(open))
+}
+function closeModels() {
+  showModels(false)
+  modelToggle.focus()
+}
+modelToggle.addEventListener('click', () => showModels(modelPanel.hidden))
+element('#done-models').addEventListener('click', closeModels)
+modelPanel.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeModels()
+})
+clearModels.addEventListener('click', () => {
+  applyFilters(defaultModels)
+  modelToggle.focus()
+})
+clearFilters.addEventListener('click', () => {
+  applyFilters({ scene: '', kind: '', asset: '', style: '', method: '' })
+  collection.focus()
+})
+const choices = modelKeys.map(key => {
+  const group = document.createElement('fieldset')
+  const legend = document.createElement('legend')
+  legend.textContent = modelLabels[key]
+  group.append(legend)
+  const inputs = Object.entries({ '': '全部', ...modelOptions[key] }).map(([value, name]) => {
+    const label = document.createElement('label')
+    const input = document.createElement('input')
+    input.type = 'radio'
+    input.className = 'sr'
+    input.name = key
+    input.value = value
+    input.addEventListener('change', () => applyFilters({ [key]: value }))
+    label.append(input, name)
+    group.append(label)
+    return input
+  })
+  element('#model-choices').append(group)
+  return { key, inputs }
+})
+
+let sorts: ReturnType<typeof availableSorts> = []
+order.addEventListener('change', () => applyFilters({ sort: sorts.find(key => key === order.value) ?? '' }))
+
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', year: 'numeric' })
+
+function workCard(work: Design, filename: string) {
   const item = document.createElement('li')
   item.className = 'work-card'
   if (work.cover) {
@@ -84,6 +140,16 @@ function workCard(work: Design) {
     image.height = 270
     image.loading = 'lazy'
     item.append(image)
+  }
+  if (byDate(filters.sort)) {
+    const updated = filters.sort === 'updated'
+    const stamp = updated ? work.updated : work.added
+    if (stamp) {
+      const date = document.createElement('time')
+      date.dateTime = new Date(stamp).toISOString()
+      date.textContent = (updated ? '更新 ' : '收录 ') + dateFormat.format(stamp)
+      item.append(date)
+    }
   }
   const cardHeading = document.createElement('div')
   cardHeading.className = 'card-heading'
@@ -101,7 +167,7 @@ function workCard(work: Design) {
   kind.className = 'card-kind'
   kind.textContent = kindLabels[work.kind]
   badges.append(kind)
-  if (work.modelAsset) {
+  if (work.modelAsset && !filters.asset && !filename) {
     const asset = document.createElement('span')
     asset.className = 'card-asset'
     const label = document.createElement('span')
@@ -125,12 +191,20 @@ function workCard(work: Design) {
     description.unshift(caption.id)
     item.append(caption)
   }
-  if (filters.asset && work.modelAsset) {
+  if ((filters.asset || filename) && work.modelAsset) {
+    const matches = matchingFiles(work, filters, filename)
     const contents = document.createElement('a')
     contents.className = 'card-download'
     contents.href = link.href + work.modelAsset.anchor
-    contents.textContent = '下载内容 · ' + work.modelAsset.contents
-    contents.setAttribute('aria-label', '前往《' + work.title + '》模型下载 · ' + work.modelAsset.contents)
+    const file = filename ? matches[0] : undefined
+    const label = file ? file.name : matches.length === work.files.length
+      ? work.files.length + ' 个模型' : '匹配 ' + matches.length + '/' + work.files.length + ' 个'
+    const size = fileSize(file ? file.bytes : totalBytes(work))
+    const motion = matches.some(model => model.animated) ? '含动画' : '静态'
+    const summary = label + ' · ' + (matches.length < work.files.length && !file ? '共 ' : '') + size + ' · ' + motion
+    contents.textContent = summary
+    contents.title = '查看下载 · ' + summary
+    contents.setAttribute('aria-label', '前往《' + work.title + '》模型下载 · ' + summary)
     item.append(contents)
   }
   link.setAttribute('aria-describedby', description.join(' '))
@@ -138,7 +212,7 @@ function workCard(work: Design) {
   const meta = document.createElement('div')
   meta.className = 'card-meta'
   const category = directoryLink(
-    { category: work.category, scene: work.topologyScene ? [work.topologyScene] : [] },
+    { category: work.category, scene: work.topologyScene ?? '' },
     work.topologyScene ? topologyScenes[work.topologyScene] : categories[work.category].label,
     '浏览场景',
   )
@@ -157,14 +231,18 @@ function workCard(work: Design) {
   return item
 }
 
-function storeFilters(method: 'pushState' | 'replaceState') {
+function storeFilters(method: 'pushState' | 'replaceState', keepHash = false) {
   const url = directoryUrl(location.href, { ...filters, q: query.value.trim() })
-  if (url.hash.startsWith('#work-')) url.hash = ''
+  if (!keepHash && url.hash.startsWith('#work-')) url.hash = ''
   if (url.href !== location.href) history[method](null, '', url)
 }
 
 function applyFilters({ q, ...changes }: Partial<DirectoryFilters>) {
   if (q !== undefined) query.value = q
+  if (changes.asset === '') {
+    Object.assign(filters, defaultModels)
+    if (bySize(filters.sort)) filters.sort = ''
+  }
   Object.assign(filters, changes)
   storeFilters('pushState')
   render()
@@ -196,7 +274,7 @@ const groups = (['', ...categoryKeys] as DirectoryFilters['category'][]).map(key
   button.addEventListener('click', () => {
     closeIndex()
     if (toggle.offsetWidth) toggle.focus()
-    if (key !== filters.category) applyFilters({ category: key, scene: [] })
+    if (key !== filters.category) applyFilters({ category: key, scene: '' })
   })
   return { key, button, number }
 })
@@ -204,11 +282,7 @@ const groups = (['', ...categoryKeys] as DirectoryFilters['category'][]).map(key
 const scenes = (['', ...sceneKeys] as (TopologyScene | '')[]).map(key => {
   const { button, number } = countButton(sceneList, key ? topologyScenes[key] : '全部场景')
   button.addEventListener('click', () => {
-    const enabled = key && !filters.scene.includes(key)
-    applyFilters({
-      category: key ? topology : filters.category,
-      scene: key ? sceneKeys.filter(scene => scene === key ? enabled : filters.scene.includes(scene)) : [],
-    })
+    if (key !== filters.scene) applyFilters({ category: key ? topology : filters.category, scene: key })
   })
   return { key, button, number }
 })
@@ -296,50 +370,48 @@ document.addEventListener('pointerdown', event => {
   if (!searchBox.contains(event.target as Node)) setPatterns(false)
 })
 
-function updateScope(chips: ReturnType<typeof directoryView>['chips']) {
-  const buttons = chips.map(({ label, changes }) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    const text = document.createElement('span')
-    text.textContent = label
-    const close = document.createElement('span')
-    close.textContent = '×'
-    close.setAttribute('aria-hidden', 'true')
-    button.append(text, close)
-    button.setAttribute('aria-label', '清除筛选 · ' + label)
-    button.addEventListener('click', () => {
-      const adjacent = button.nextElementSibling ?? button.previousElementSibling
-      const adjacentLabel = adjacent?.getAttribute('aria-label')
-      applyFilters(changes)
-      const next = [...scope.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === adjacentLabel)
-      const focus = next ?? collection
-      focus.focus({ preventScroll: true })
-    })
-    return button
-  })
-  scope.replaceChildren(...buttons)
-  scope.hidden = buttons.length === 0
-}
-
-function render() {
+function render(legacy?: URL) {
   const term = query.value.trim()
   const allMatches = searchWorks(term)
-  const candidates = allMatches.filter(work => (!filters.kind || work.kind === filters.kind) && (!filters.asset || work.modelAsset))
+  const filename = filenameQuery(term)
+  const candidates = allMatches.filter(work => (!filters.kind || work.kind === filters.kind)
+    && (!filters.asset || matchingFiles(work, filters, filename).length > 0))
   const inCategory = (work: Design) => !filters.category || work.category === filters.category
   const inScene = (work: Design) => inCategory(work)
-    && (!filters.scene.length || Boolean(work.topologyScene && filters.scene.includes(work.topologyScene)))
+    && (!filters.scene || work.topologyScene === filters.scene)
   const hasStyle = (work: Design) => !filters.style || work.styleFamilies?.includes(filters.style)
   const hasMethod = (work: Design) => !filters.method || work.interactionPatterns?.includes(filters.method)
   const matched = candidates.filter(work => hasStyle(work) && hasMethod(work))
+  if (legacy && filters.scene) {
+    filters.scene = legacyScene(legacy, filters.scene, matched)
+    storeFilters('replaceState', true)
+  }
   const withinScene = candidates.filter(inScene)
   const entries = matched.filter(inScene)
-  const category = filters.category ? categories[filters.category].label : ''
-  const { title, chips } = directoryView({ ...filters, q: term })
-  heading.textContent = title
-  mobileCategory.textContent = category || '全部作品'
+  orderWorks(entries, filters.sort)
+  const view = directoryView({ ...filters, q: term })
+  heading.textContent = view.title
+  mobileCategory.textContent = filters.category ? categories[filters.category].label : '全部作品'
   count.textContent = entries.length + ' 件'
-  resultStatus.textContent = [title, ...chips.map(chip => chip.label), entries.length + ' 件作品'].join('，')
-  updateScope(chips)
+  resultStatus.textContent = view.status + '，' + entries.length + ' 件作品'
+  const options = availableSorts(Boolean(filters.asset), hasDates)
+  if (sorts.length !== options.length) {
+    sorts = options
+    order.replaceChildren(new Option(), ...sorts.map(key => new Option(sortOptions[key], key)))
+    order.options[0].value = ''
+  }
+  order.options[0].textContent = term ? '相关性优先' : '默认推荐'
+  order.value = filters.sort
+  orderLabel.textContent = view.sort
+  clearFilters.hidden = !view.canReset
+  modelToggle.hidden = !filters.asset
+  if (!filters.asset) showModels(false)
+  modelToggle.textContent = view.modelCount ? '模型筛选 (' + view.modelCount + ')' : '模型筛选'
+  modelToggle.classList.toggle('active', Boolean(view.modelCount))
+  clearModels.disabled = !view.modelCount
+  for (const { key, inputs } of choices) {
+    for (const input of inputs) input.checked = filters[key] === input.value
+  }
 
   for (const { key, button, number } of groups) {
     button.setAttribute('aria-pressed', String(key === filters.category))
@@ -349,7 +421,7 @@ function render() {
   sceneList.hidden = filters.category ? filters.category !== topology : !filters.asset
   const inParent = matched.filter(work => work.category === topology)
   for (const { key, button, number } of scenes) {
-    const selected = key ? filters.scene.includes(key) : !filters.scene.length
+    const selected = key === filters.scene
     const available = key ? inParent.filter(work => work.topologyScene === key).length : inParent.length
     button.setAttribute('aria-pressed', String(selected))
     button.hidden = Boolean(key) && !selected && available === 0
@@ -383,14 +455,15 @@ function render() {
     button.hidden = available === 0 && key !== filters.method && Boolean(key)
     number.textContent = String(available)
   }
+  patternToggle.textContent = filters.method ? interactionPatterns[filters.method] : '交互'
   patternToggle.dataset.active = String(Boolean(filters.method))
   patternToggle.setAttribute('aria-label', filters.method ? '交互手法 · ' + interactionPatterns[filters.method] : '按交互手法筛选')
   setPatterns(false)
   for (const input of kindInputs) input.checked = input.value === filters.kind
   assetToggle.checked = Boolean(filters.asset)
   clearQuery.hidden = !query.value
-  works.classList.toggle('show-downloads', Boolean(filters.asset))
-  works.replaceChildren(...entries.map(workCard))
+  works.classList.toggle('show-downloads', Boolean(filters.asset || filename))
+  works.replaceChildren(...entries.map(work => workCard(work, filename)))
   empty.hidden = entries.length !== 0
   if (!empty.hidden) {
     const canBroaden = Boolean(term && allMatches.length)
@@ -412,18 +485,21 @@ function readLocation() {
     params.delete('topic')
     history.replaceState(history.state, '', url)
   }
-  const selected = new Set(params.getAll('scene'))
-  filters.category = categoryKeys.find(key => key === params.get('category')) ?? (sceneKeys.some(key => selected.has(key)) ? topology : '')
-  filters.scene = filters.category === topology ? sceneKeys.filter(key => selected.has(key)) : []
+  const selected = params.getAll('scene').filter((key): key is TopologyScene => Object.hasOwn(topologyScenes, key))
+  filters.category = categoryKeys.find(key => key === params.get('category')) ?? (selected.length ? topology : '')
+  filters.scene = filters.category === topology ? selected[0] ?? '' : ''
   filters.style = visualOptions.find(option => option.key === params.get('style'))?.key ?? ''
   filters.method = methods.find(option => option.key === params.get('method'))?.key ?? ''
   const kind = params.get('kind')
   filters.kind = kind === 'page' || kind === 'component' ? kind : ''
   filters.asset = params.get('asset') === 'glb' ? 'glb' : ''
+  filters.sort = availableSorts(Boolean(filters.asset), hasDates).find(key => key === params.get('sort')) ?? ''
+  Object.assign(filters, modelFilters(params))
+  showModels(false)
   query.value = params.get('q') ?? ''
   closeIndex()
   stylePicker.open = false
-  render()
+  render(selected.length > 1 || (filters.scene === 'campus' && !params.has('scenes')) ? url : undefined)
 }
 
 toggle.addEventListener('click', () => {
@@ -451,7 +527,7 @@ clearQuery.addEventListener('click', () => {
 })
 reset.addEventListener('click', () => {
   if (reset.value !== 'broaden') query.value = ''
-  applyFilters({ category: '', scene: [], kind: '', style: '', method: '', asset: '' })
+  applyFilters({ category: '', scene: '', sort: '', kind: '', style: '', method: '', asset: '' })
   collection.focus()
 })
 window.addEventListener('popstate', readLocation)

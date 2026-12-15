@@ -12,7 +12,11 @@ export default {
   styles: ['配电单线图', '机房剖视', '线缆与柜体装配'],
   interactionPatterns: ['compare', 'route-trace', 'live-preview'],
   keywords: ['UPS', '检修旁路', '配电', '单线图', '电池柜', '低压', '断电', '数字孪生', '机房', 'GLB'],
-  modelAsset: { anchor: '#download', contents: 'UPS 与检修旁路配电区' },
+  modelAsset: {
+    form: 'scene',
+    anchor: '#download',
+    contents: 'UPS 与检修旁路配电区',
+  },
   related: [
     { id: 'dual-feed', reason: '对照旁路切换与 A/B 支路失电时的柜级反馈' },
     { id: 'shared-source', reason: '核查两路电源是否依赖同一个上游' },

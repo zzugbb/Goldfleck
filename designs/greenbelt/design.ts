@@ -30,6 +30,15 @@ export default {
   ],
   interactionPatterns: ['part-locate', 'compare', 'live-preview'],
   modelAsset: {
+    form: {
+      'greenbelt.glb': 'scene',
+      'greenbelt-lite.glb': 'scene',
+      'grove.glb': 'part',
+      'hedge.glb': 'part',
+      'shrubs.glb': 'part',
+      'grass.glb': 'part',
+      'pit.glb': 'part',
+    },
     anchor: '#model-download',
     contents: '精细与轻量样段、乔木组、转角绿篱、自然灌丛、观赏草和树池',
   },

@@ -27,7 +27,16 @@ export default {
     'duct fan',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '风机整机、矩形软连接、减振吊架与带变径段的安装组合' },
+  modelAsset: {
+    form: {
+      'fan-module.glb': 'scene',
+      'inline-fan.glb': 'unit',
+      'flexible-joint.glb': 'part',
+      'fan-hanger.glb': 'part',
+    },
+    anchor: '#model-download',
+    contents: '风机整机、矩形软连接、减振吊架与带变径段的安装组合',
+  },
   related: [
     { id: 'wall-vent', reason: '从室内风机继续沿方管追到外墙百叶，核对接管方向与法兰孔距' },
     { id: 'roof-ac', reason: '对照辅助用房屋面外机的管线避让和检修间距' },

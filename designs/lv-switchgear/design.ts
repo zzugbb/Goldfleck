@@ -30,7 +30,17 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '五面柜列、进线柜与馈线柜（含检修动画）、抽屉单元和仪表' },
+  modelAsset: {
+    form: {
+      'switchboard.glb': 'scene',
+      'incomer.glb': 'unit',
+      'feeder.glb': 'unit',
+      'drawer.glb': 'part',
+      'meter.glb': 'part',
+    },
+    anchor: '#assets',
+    contents: '五面柜列、进线柜与馈线柜（含检修动画）、抽屉单元和仪表',
+  },
   related: [
     { id: 'modular-ups', reason: '从 UPS 进线追到主机柜，查看功率模块和柜顶出线' },
     { id: 'precision-ac', reason: '对照 QF25 回路和精密空调机身右侧的进线位置' },

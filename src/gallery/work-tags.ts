@@ -1,5 +1,6 @@
 import { categories, interactionPatterns, kindLabels, modelAssetLabel, styleFamilies, topologyScenes, type DesignMeta } from '../../designs/types'
-import { workRecords } from '../work-records'
+import titles from 'virtual:work-titles'
+import { relatedUrl } from './return-link'
 import { directoryUrl, type DirectoryFilters } from './directory-params'
 import styles from './work-tags.css?inline'
 
@@ -61,7 +62,7 @@ export function showWorkTags(work: DesignMeta) {
   appendField(facets, '作品类型', [directoryLink({ kind: work.kind }, kindLabels[work.kind])])
   const sceneLinks = [directoryLink({ category: work.category }, categories[work.category].label)]
   if (work.topologyScene) {
-    sceneLinks.push(directoryLink({ category: work.category, scene: [work.topologyScene] }, topologyScenes[work.topologyScene]))
+    sceneLinks.push(directoryLink({ category: work.category, scene: work.topologyScene }, topologyScenes[work.topologyScene]))
   }
   appendField(facets, '场景分类', sceneLinks, {
     label: '使用场景',
@@ -94,12 +95,12 @@ export function showWorkTags(work: DesignMeta) {
   const related = document.createElement('ul')
   related.className = 'related-works'
   for (const entry of work.related ?? []) {
-    const target = workRecords.get(entry.id)
-    if (!target || target === work) continue
+    const target = titles[entry.id]
+    if (!target) continue
     const item = document.createElement('li')
     const link = document.createElement('a')
-    link.href = new URL('../' + encodeURIComponent(entry.id) + '/', location.href).href
-    link.textContent = target.title
+    link.href = relatedUrl(entry.id).href
+    link.textContent = target
     const reason = document.createElement('p')
     reason.textContent = entry.reason
     item.append(link, reason)

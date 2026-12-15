@@ -29,7 +29,17 @@ function matchesCompound(word: string, fields: string[]) {
   return ends.has(word.length)
 }
 
-export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[]) {
+export function filenameQuery(query: string) {
+  return query.trim().toLowerCase().split(/\s+/).find(word => word.endsWith('.glb')) ?? ''
+}
+
+const aliases = new Map([
+  ['3d', 'glb'], ['三维', 'glb'], ['gltf', 'glb'],
+  ['不间断电源', 'ups'], ['暖通空调', '暖通'], ['配电盘', '配电柜'],
+  ['空调器', '空调'], ['冷却液分配单元', 'cdu'], ['数据中心机房', '机房'],
+])
+
+export function buildSearch<T extends DesignMeta & { id: string; files?: { source: string; name: string }[] }>(ordered: T[]) {
   const index = ordered.map(work => {
     const category = categories[work.category]
     const labels = [
@@ -49,8 +59,10 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
     ]
     return {
       work, fields, searchable: fields.flat(),
+      filenames: new Set(work.files?.flatMap(file => [file.name.toLowerCase(), file.source.toLowerCase()])),
       groups: [
         category.label,
+        ...(work.files ?? []).flatMap(file => [file.name.slice(0, -4), file.source.slice(0, -4)]),
         ...('keywords' in category ? category.keywords : []),
         ...(work.topologyScene ? [work.topologyScene] : []),
       ].map(normalize),
@@ -58,7 +70,9 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
   })
 
   return (query: string) => {
-    const term = normalize(query)
+    const filename = filenameQuery(query)
+    const term = normalize(filename ? query.toLowerCase().replace(filename, '') : query)
+    if (filename && !term) return index.filter(item => item.filenames.has(filename)).map(item => item.work)
     if (!term) return ordered
     const words = term
       .replace(/(?:3d|三维|glb) ?模型/g, ' glb ')
@@ -67,9 +81,10 @@ export function buildSearch<T extends DesignMeta & { id: string }>(ordered: T[])
       .replace(/(\p{Script=Han})(?=[a-z0-9])/gu, '$1 ')
       .replace(/([a-z0-9])(?=\p{Script=Han})/gu, '$1 ')
       .replace(/(\d)(?=[a-z]+\d)/g, '$1 ')
-      .trim().split(/\s+/)
+      .trim().split(/\s+/).map(word => aliases.get(word) ?? word)
     const results = []
-    for (const { work, groups, fields, searchable } of index) {
+    for (const { work, groups, fields, searchable, filenames } of index) {
+      if (filename && !filenames.has(filename)) continue
       const fieldScore = (text: string) => {
         const field = fields.findIndex(values => values.some(value => contains(value, text)))
         return field >= 0 ? (6 - field) * 10 + (fields[field].includes(text) ? 5 : 0) : 0

@@ -26,7 +26,16 @@ export default {
     'GLB',
   ],
   interactionPatterns: ['part-locate', 'live-preview'],
-  modelAsset: { anchor: '#model-download', contents: '整套喷泉、景观水池、冠状喷头和水下环灯' },
+  modelAsset: {
+    form: {
+      'fountain.glb': 'unit',
+      'basin.glb': 'part',
+      'nozzle.glb': 'part',
+      'light.glb': 'part',
+    },
+    anchor: '#model-download',
+    contents: '整套喷泉、景观水池、冠状喷头和水下环灯',
+  },
   related: [
     { id: 'campus-entrance', reason: '与主入口组合布置园区前庭' },
     { id: 'greenbelt', reason: '沿水池两侧布置绿化和步道' },

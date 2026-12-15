@@ -12,7 +12,11 @@ export default {
   styles:['园区轴测','位置面包屑','引线标注'],
   interactionPatterns:['part-locate', 'live-preview'],
   keywords: ['园区','数字孪生','告警','跨楼定位','机房定位','同名机柜','R03','上下文恢复','GLB', '设备定位', '园区巡检'],
-  modelAsset: { anchor: '#download', contents: '园区与机柜定位样板' },
+  modelAsset: {
+    form: 'scene',
+    anchor: '#download',
+    contents: '园区与机柜定位样板',
+  },
   related: [
     { id: 'rack-approach', reason: '定位到楼栋后，接着看怎样抵达一台具体机柜' },
     { id: 'campus-section', reason: '对照按楼层展开的园区空间' },

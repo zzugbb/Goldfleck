@@ -24,7 +24,11 @@ export default {
     '道口',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '散热场坪、两座基础、机组、车位标线和主路接坡' },
+  modelAsset: {
+    form: 'scene',
+    anchor: '#model-download',
+    contents: '散热场坪、两座基础、机组、车位标线和主路接坡',
+  },
   related: [
     { id: 'heat-rejection', reason: '核对两台室外机组的管线和机房归属' },
     { id: 'tail-lift', reason: '检修车停稳后，检查展开尾板需要的车后空间' },

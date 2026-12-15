@@ -29,4 +29,10 @@ npm run build
 
 [GitHub Actions](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml) 在拉取请求及 `main` 更新时运行测试与生产构建。通过检查的 `main` 会部署到 [GitHub Pages](https://zzugbb.github.io/Goldfleck/)。
 
-本地复查与线上相同的子路径构建时，运行 `npm run build -- --base=/Goldfleck/`，再运行 `npm run preview -- --base=/Goldfleck/`，打开输出地址后的 `/Goldfleck/`。
+默认构建完成后，可用 `python3 scripts/check-site.py` 核对同站静态引用、锚点、GLB 下载文件及 Markdown 中的仓库内链接。脚本只使用 Python 3 标准库。要复查与线上相同的子路径，依次运行以下命令，打开预览地址下的 `/Goldfleck/`。
+
+```bash
+npm run build -- --base=/Goldfleck/
+python3 scripts/check-site.py /Goldfleck/
+npm run preview -- --base=/Goldfleck/
+```

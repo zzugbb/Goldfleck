@@ -31,6 +31,14 @@ export default {
   ],
   interactionPatterns: ['part-locate', 'live-preview'],
   modelAsset: {
+    form: {
+      'entrance.glb': 'scene',
+      'monument.glb': 'part',
+      'gate.glb': 'part',
+      'booth.glb': 'unit',
+      'barriers.glb': 'part',
+      'pedestrian.glb': 'part',
+    },
     anchor: '#model-download',
     contents: '整体入口、园名石、格栅大门、门卫室、双向道闸和人行入口',
   },

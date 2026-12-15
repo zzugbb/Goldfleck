@@ -24,7 +24,18 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '带抽拉动画的单柜、五柜列、功率模块、托架插座、风扇和控制单元' },
+  modelAsset: {
+    form: {
+      'ups-cabinet.glb': 'unit',
+      'ups-bank.glb': 'scene',
+      'power-module.glb': 'part',
+      'cooling-fan.glb': 'part',
+      'module-guide.glb': 'part',
+      'controller.glb': 'part',
+    },
+    anchor: '#assets',
+    contents: '带抽拉动画的单柜、五柜列、功率模块、托架插座、风扇和控制单元',
+  },
   related: [
     { id: 'lv-switchgear', reason: '对照上游低压柜的 UPS 馈线' },
     { id: 'ups-battery', reason: '查看电池模块与后备电源柜列' },

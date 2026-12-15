@@ -24,7 +24,15 @@ export default {
     '减振支架',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '双机屋面组合、独立外机与减振支架' },
+  modelAsset: {
+    form: {
+      'roof-ac.glb': 'scene',
+      'outdoor-unit.glb': 'unit',
+      'roof-stand.glb': 'part',
+    },
+    anchor: '#model-download',
+    contents: '双机屋面组合、独立外机与减振支架',
+  },
   related: [
     { id: 'data-center-building', reason: '查看机房楼屋面的检修口、风罩和汇水位置' },
     { id: 'wall-ac', reason: '沿冷媒管回到室内，核对背板接管与跨层避让' },

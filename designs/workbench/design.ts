@@ -30,6 +30,15 @@ export default {
     'GLB',
   ],
   modelAsset: {
+    form: {
+      'workbench.glb': 'scene',
+      'base.glb': 'unit',
+      'drawers.glb': 'unit',
+      'light.glb': 'unit',
+      'pegboard.glb': 'part',
+      'bin.glb': 'part',
+      'chassis.glb': 'unit',
+    },
     anchor: '#model-download',
     contents: '检修工位、基础台、抽屉柜、工作灯、挂板总成、料盒和机箱',
   },

@@ -25,7 +25,16 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '带升降动画的整门、驱动总成、双侧导轨和控制盒' },
+  modelAsset: {
+    form: {
+      'door.glb': 'unit',
+      'drive.glb': 'part',
+      'guides.glb': 'part',
+      'control.glb': 'part',
+    },
+    anchor: '#assets',
+    contents: '带升降动画的整门、驱动总成、双侧导轨和控制盒',
+  },
   related: [
     { id: 'data-center-building', reason: '回到机房楼核对设备门的朝向与门前高差' },
     { id: 'freight-lift', reason: '机柜穿过收货区后，继续核对货梯平层与门口净空' },

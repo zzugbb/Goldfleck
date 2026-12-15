@@ -11,7 +11,11 @@ export default {
   interactionPatterns: ['part-locate'],
   styles: ['工业设备', '局部近景'],
   keywords: ['冷机', '风冷冷水机', 'Trane', 'Sintesis', 'RTAF 245', '螺杆压缩机', '微通道冷凝器', '冷冻水', '园区资产', 'GLB'],
-  modelAsset: { anchor: '#download', contents: '风冷冷水机组' },
+  modelAsset: {
+    form: 'unit',
+    anchor: '#download',
+    contents: '风冷冷水机组',
+  },
   related: [
     { id: 'cooling-tower', reason: '对照冷却塔的进出水与检修面' },
     { id: 'heat-rejection', reason: '从单机摆位延伸到设备和机房之间的排热管路' },

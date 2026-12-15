@@ -26,6 +26,15 @@ export default {
     'GLB',
   ],
   modelAsset: {
+    form: {
+      'tool-cabinet.glb': 'scene',
+      'bins.glb': 'unit',
+      'tools.glb': 'unit',
+      'drawers.glb': 'unit',
+      'shelf.glb': 'part',
+      'toolbox.glb': 'unit',
+      'bin.glb': 'part',
+    },
     anchor: '#model-download',
     contents: '三联工具柜、料盒柜、工具箱柜、抽屉柜、层板、工具箱和零件盒',
   },

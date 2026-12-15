@@ -1,9 +1,28 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { modelFiles } from './scripts/model-index.mjs'
+import { workDates } from './scripts/work-dates.mjs'
+import ts from 'typescript'
 import { defineConfig, type HtmlTagDescriptor } from 'vite'
 
 const root = dirname(fileURLToPath(import.meta.url))
+
+// Read just the title for related links without bundling every design into each page.
+function workTitle(path: string) {
+  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest)
+  let value = source.statements.find(ts.isExportAssignment)?.expression
+  while (value && (ts.isSatisfiesExpression(value) || ts.isAsExpression(value) || ts.isParenthesizedExpression(value))) {
+    value = value.expression
+  }
+  if (value && ts.isObjectLiteralExpression(value)) {
+    for (const prop of value.properties) {
+      if (ts.isPropertyAssignment(prop) && (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name))
+        && prop.name.text === 'title' && ts.isStringLiteralLike(prop.initializer)) return prop.initializer.text
+    }
+  }
+  throw new Error('请在默认导出的作品资料中填写字符串标题 ' + path)
+}
 
 function pages(): Record<string, string> {
   const inputs: Record<string, string> = {
@@ -27,6 +46,27 @@ function pages(): Record<string, string> {
 export default defineConfig({
   plugins: [{
     name: 'gallery-page',
+    resolveId(id) {
+      if (id === 'virtual:work-dates' || id === 'virtual:model-files' || id === 'virtual:work-titles') return '\0' + id
+    },
+    load(id) {
+      if (id === '\0virtual:work-dates') return 'export default ' + JSON.stringify(workDates(root))
+      if (id !== '\0virtual:model-files' && id !== '\0virtual:work-titles') return
+      const records: Record<string, unknown> = {}
+      const folder = resolve(root, 'designs')
+      for (const key of readdirSync(folder)) {
+        const meta = resolve(folder, key, 'design.ts')
+        if (!existsSync(meta)) continue
+        if (id === '\0virtual:model-files') {
+          const files = modelFiles(dirname(meta), (path: string) => this.addWatchFile(path))
+          if (files.length) records[key] = files
+        } else {
+          this.addWatchFile(meta)
+          records[key] = workTitle(meta)
+        }
+      }
+      return 'export default ' + JSON.stringify(records)
+    },
     transformIndexHtml: {
       order: 'pre',
       handler(html, { filename }) {
@@ -55,7 +95,7 @@ export default defineConfig({
         tags.push({
           tag: 'script',
           attrs: { type: 'module' },
-          children: `import work from './design.ts'
+          children: `import work from './design.ts?detail'
 import { showWorkTags } from '/src/gallery/work-tags.ts'
 showWorkTags(work)`,
           injectTo: 'body',

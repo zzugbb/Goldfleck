@@ -25,7 +25,11 @@ export default {
     '园区摆件',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '立式交流充电桩、Type 2 充电枪与五米盘线' },
+  modelAsset: {
+    form: 'unit',
+    anchor: '#model-download',
+    contents: '立式交流充电桩、Type 2 充电枪与五米盘线',
+  },
   related: [
     { id: 'wheel-stop', reason: '调整车挡退距，核对前保险杠伸入步道的距离' },
     { id: 'solar-carport', reason: '在充电车位上方加装光伏棚，核对柱脚和梁下净高' },

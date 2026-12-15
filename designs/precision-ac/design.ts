@@ -31,6 +31,15 @@ export default {
     'Mirage',
   ],
   modelAsset: {
+    form: {
+      'precision-ac.glb': 'unit',
+      'filter.glb': 'part',
+      'coil.glb': 'part',
+      'ec-fan.glb': 'part',
+      'drain-pan.glb': 'part',
+      'water-set.glb': 'part',
+      'duct-cuff.glb': 'part',
+    },
     anchor: '#assets',
     contents: '整机与抽拉动画、过滤组件、冷冻水盘管、离心风机与慢转动画、接水盘、水路组件和送风软接',
   },

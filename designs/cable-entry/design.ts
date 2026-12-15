@@ -12,7 +12,11 @@ export default {
   styles: ['三维剖视', '引线标注', '纸色工作台'],
   interactionPatterns: ['part-locate', 'section-view', 'route-trace'],
   keywords: ['园区', '柴油发电机', '柴发', '地下电缆', '穿线井', '拉线井', '手孔井', '电气套管', '端子', '接线盒', '入楼', 'GLB'],
-  modelAsset: { anchor: '#download', contents: '柴发出线端、电缆井与入楼接口' },
+  modelAsset: {
+    form: 'scene',
+    anchor: '#download',
+    contents: '柴发出线端、电缆井与入楼接口',
+  },
   related: [
     { id: 'standby-power', reason: '回到柴发整机，核对电气端检修门和设备朝向' },
     { id: 'utility-cut', reason: '对照道路施工中的通信井、雨水井和入楼管口' },

@@ -26,7 +26,15 @@ export default {
     'duct',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '独立百叶、穿墙组件与带吊架的完整风管组合' },
+  modelAsset: {
+    form: {
+      'wall-vent.glb': 'scene',
+      'sleeve.glb': 'part',
+      'louver.glb': 'part',
+    },
+    anchor: '#model-download',
+    contents: '独立百叶、穿墙组件与带吊架的完整风管组合',
+  },
   related: [
     { id: 'roof-ac', reason: '对照同一组辅助用房的屋面外机和穿屋面管线' },
     { id: 'data-center-building', reason: '在楼栋外立面核对风口、入口和屋面设备的相对位置' },

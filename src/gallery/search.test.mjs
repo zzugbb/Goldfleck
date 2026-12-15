@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { readGlb } from '../../scripts/pack-glb.mjs'
+import { fileURLToPath } from 'node:url'
+import { modelFiles } from '../../scripts/model-index.mjs'
+import { defaultModels, matchingFiles, modelFilters, modelOptions, modelScale, totalBytes } from './models.ts'
+import { directoryUrl } from './directory-params.ts'
+import { directoryView, orderWorks } from './directory-view.ts'
 import { buildSearch } from './search.ts'
 import { topologyScenes } from '../../designs/types.ts'
 
@@ -11,7 +15,7 @@ const works = (await Promise.all((await readdir(root, { withFileTypes: true }))
   .map(async ({ name: id }) => {
     const path = new URL(id + '/design.ts', root)
     try {
-      return { id, ...(await import(path)).default }
+      return { id, ...(await import(path)).default, files: modelFiles(fileURLToPath(new URL('.', path))) }
     } catch (error) {
       if (error.code !== 'ERR_MODULE_NOT_FOUND' || error.url !== path.href) throw error
       return undefined
@@ -86,6 +90,7 @@ test('可下载标记、下载内容检索及动画与详情页实际提供的 G
   const animated = new Set()
   for (const work of works) {
     const folder = new URL(work.id + '/', root)
+    assert.ok((await readFile(new URL('README.md', folder), 'utf8')).trim(), work.id)
     const html = await readFile(new URL('index.html', folder), 'utf8')
     const fileLinks = (html.match(/<a\b[^>]*>/g) ?? []).filter(link => /\bdownload(?=[\s=>])/.test(link))
       .map(link => link.match(/\bhref="(\.\/[^"]+\.glb)"/)?.[1]).filter(Boolean)
@@ -94,9 +99,15 @@ test('可下载标记、下载内容检索及动画与详情页实际提供的 G
       assert.ok(html.includes('id="' + work.modelAsset.anchor.slice(1) + '"'), work.id)
       assert.ok(work.modelAsset.contents.trim(), work.id)
       assert.ok(ids(work.modelAsset.contents).includes(work.id), work.id)
-      for (const link of fileLinks) {
-        const { gltf } = readGlb(await readFile(new URL(link, folder)))
-        if (gltf.animations?.length) animated.add(work.id)
+      const { form } = work.modelAsset
+      const sources = work.files.map(file => file.source)
+      assert.deepEqual(sources, fileLinks.map(link => link.slice(2)), work.id)
+      if (typeof form === 'object') assert.deepEqual(Object.keys(form).sort(), sources.sort(), work.id)
+      for (const file of work.files) {
+        const key = typeof form === 'string' ? form : form[file.source]
+        assert.ok(Object.hasOwn(modelOptions.form, key), work.id)
+        assert.ok(file.bytes > 0 && file.triangles > 0, file.name)
+        if (file.animated) animated.add(work.id)
       }
     }
   }
@@ -113,4 +124,68 @@ test('细分场景与相关作品对应有效收录资料', () => {
       seen.add(id)
     }
   }
+})
+
+test('按原文件名和保存名检索，重名保留所有来源，其他关键词继续缩小范围', () => {
+  for (const work of works) {
+    for (const { name, source } of work.files) {
+      for (const term of [name, source, source.toUpperCase(), name.slice(0, -4)]) {
+        assert.ok(ids(term).includes(work.id), work.id + ' · ' + term)
+      }
+    }
+  }
+  assert.deepEqual(new Set(ids('bin.glb')), new Set(['tool-cabinet', 'workbench']))
+  assert.deepEqual(ids('bin.glb 工具柜'), ['tool-cabinet'])
+  assert.deepEqual(ids('ec-fan.glb 机房'), ['precision-ac'])
+  assert.deepEqual(ids('ups-cabinet.glb'), ['modular-ups'])
+  assert.deepEqual(ids('3D 风机'), ids('GLB 风机'))
+  assert.deepEqual(ids('风机 三维'), ids('风机 GLB'))
+  assert.equal(ids('配电盘')[0], 'lv-switchgear')
+})
+
+test('形态、动画、网格规模、文件名必须同时命中同一份 GLB', () => {
+  const work = id => works.find(w => w.id === id)
+  const filters = { ...defaultModels, form: 'part', motion: 'animated', scale: 'light' }
+  assert.deepEqual(matchingFiles(work('precision-ac'), filters).map(f => f.source), ['ec-fan.glb'])
+  assert.deepEqual(matchingFiles(work('precision-ac'), filters, 'coil.glb'), [])
+  assert.deepEqual(matchingFiles(work('precision-ac'), { ...defaultModels, motion: 'static' }, 'coil.glb')
+    .map(f => f.source), ['coil.glb'])
+  assert.deepEqual(matchingFiles(work('modular-ups'), filters), [])
+  const { files } = work('greenbelt')
+  assert.deepEqual(files.slice(0, 2).map(file => modelScale(file, files)), ['detailed', 'light'])
+  assert.equal(files[0].triangles, 1065010)
+})
+
+test('普通模型按三角面数区分网格规模，显式配对版本优先', () => {
+  const files = [50000, 50001, 250000, 250001].map(triangles => ({ source: triangles + '.glb', triangles }))
+  assert.deepEqual(files.map(file => modelScale(file, files)), ['light', 'standard', 'standard', 'detailed'])
+  const pair = ['tree.glb', 'tree-lite.glb'].map(source => ({ source, triangles: 100000 }))
+  assert.deepEqual(pair.map(file => modelScale(file, pair)), ['detailed', 'light'])
+})
+
+test('总大小按整件作品计算，默认顺序保持检索相关性', () => {
+  const list = works.filter(work => work.files.length)
+  const original = [...list]
+  orderWorks(list, '')
+  assert.deepEqual(list, original)
+  for (const sort of ['small', 'large']) {
+    orderWorks(list, sort)
+    const values = list.map(w => totalBytes(w))
+    assert.deepEqual(values, [...values].sort((a, b) => sort === 'small' ? a - b : b - a))
+  }
+})
+
+test('模型条件与场景、关键词一起往返网址，关闭下载或非法值不会留下隐藏条件', () => {
+  const model = { form: 'part', motion: 'animated', scale: 'light' }
+  const filters = { ...model, asset: 'glb', scene: 'campus', sort: 'small', q: 'bin.glb' }
+  const url = directoryUrl('https://example.com/Goldfleck/', filters)
+  assert.deepEqual(modelFilters(url.searchParams), model)
+  assert.deepEqual(url.searchParams.getAll('scene'), [filters.scene])
+  assert.equal(url.searchParams.get('scenes'), '2')
+  assert.equal(url.searchParams.get('q'), 'bin.glb')
+  assert.equal(url.searchParams.get('sort'), 'small')
+  assert.equal(directoryView(filters).modelCount, 3)
+  assert.deepEqual(modelFilters(new URLSearchParams('asset=glb&scale=bad&motion=constructor')), defaultModels)
+  url.searchParams.delete('asset')
+  assert.deepEqual(modelFilters(url.searchParams), defaultModels)
 })

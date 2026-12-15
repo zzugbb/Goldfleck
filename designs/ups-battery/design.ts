@@ -25,7 +25,17 @@ export default {
     'GLB',
     'Mirage',
   ],
-  modelAsset: { anchor: '#assets', contents: '带抽拉动画的整柜、八柜列、电池模块、托架与插座、监控总成' },
+  modelAsset: {
+    form: {
+      'battery-cabinet.glb': 'unit',
+      'battery-bank.glb': 'scene',
+      'battery-module.glb': 'part',
+      'carrier.glb': 'part',
+      'management.glb': 'part',
+    },
+    anchor: '#assets',
+    contents: '带抽拉动画的整柜、八柜列、电池模块、托架与插座、监控总成',
+  },
   related: [
     { id: 'ups-bypass', reason: '沿直流接入点核对哪些负载保有电池后备' },
     { id: 'modular-ups', reason: '对照电池柜和 UPS 主机柜的模块抽拉与盲插接口' },

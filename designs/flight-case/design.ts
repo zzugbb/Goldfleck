@@ -24,7 +24,18 @@ export default {
     'Mirage',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '周转工位、周转台、大箱、小箱、缓冲内托和嵌入式提手' },
+  modelAsset: {
+    form: {
+      'station.glb': 'scene',
+      'large.glb': 'unit',
+      'small.glb': 'unit',
+      'table.glb': 'unit',
+      'carrier.glb': 'part',
+      'handle.glb': 'part',
+    },
+    anchor: '#model-download',
+    contents: '周转工位、周转台、大箱、小箱、缓冲内托和嵌入式提手',
+  },
   related: [
     { id: 'workbench', reason: '查看装入内托的同一台机箱，核对检修时的开盖余量' },
     { id: 'service-cart', reason: '近看上盘卷边、推把与脚轮，比较两种停放位置' },

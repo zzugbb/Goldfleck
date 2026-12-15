@@ -24,7 +24,11 @@ export default {
     '园区摆件',
     'GLB',
   ],
-  modelAsset: { anchor: '#model-download', contents: '带刹车脚轮的伸缩钢围挡单件' },
+  modelAsset: {
+    form: 'unit',
+    anchor: '#model-download',
+    contents: '带刹车脚轮的伸缩钢围挡单件',
+  },
   related: [
     { id: 'utility-cut', reason: '沿地下管线找到需要围护的检修井' },
     { id: 'perimeter-fence', reason: '检查固定围栏的检修门开角和门侧通道' },

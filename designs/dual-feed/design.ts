@@ -12,7 +12,11 @@ export default {
   styles:['三维机房','配电母线','双路状态'],
   interactionPatterns:['route-trace', 'live-preview'],
   keywords:['数据中心','供电冗余','A/B 供电','配电柜','插接母线','PDU','断电演练','三维机房','GLB'],
-  modelAsset: { anchor: '#download', contents: '机房双路配电样板' },
+  modelAsset: {
+    form: 'scene',
+    anchor: '#download',
+    contents: '机房双路配电样板',
+  },
   related: [
     { id: 'shared-source', reason: '检查两路电源是否来自同一个上游' },
     { id: 'ups-bypass', reason: '继续看检修切换时，哪些负载保留电池后备' },

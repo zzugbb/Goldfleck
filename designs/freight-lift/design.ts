@@ -28,7 +28,11 @@ export default {
     'GLB',
     'freight elevator',
   ],
-  modelAsset: { anchor: '#model-download', contents: '带独立层门和轿门的平层货梯' },
+  modelAsset: {
+    form: 'unit',
+    anchor: '#model-download',
+    contents: '带独立层门和轿门的平层货梯',
+  },
   related: [
     { id: 'rolling-shutter', reason: '对照包装机柜通过设备入口和进入货梯时的净空' },
     { id: 'pallet-jack', reason: '到达梯厅前，先核对搬运车带托盘转弯的扫掠范围' },
