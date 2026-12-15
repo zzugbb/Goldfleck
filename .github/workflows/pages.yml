@@ -19,6 +19,13 @@ jobs:
     name: 测试与构建
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PAGES_BASE: /${{ github.event.repository.name }}/
+    outputs:
+      sample: ${{ steps.site.outputs.sample }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,15 +37,40 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test
+      - id: tests
+        run: npm test
+      - name: 解码并检查全部 GLB
+        id: models
+        run: node scripts/check-models.mjs | tee "$RUNNER_TEMP/models.log"
       - name: 构建 GitHub Pages 站点
-        env:
-          PAGES_BASE: /${{ github.event.repository.name }}/
+        id: build
         run: |
           npm run build -- --base="$PAGES_BASE"
+          printf '\n<!-- %s -->\n' "$GITHUB_SHA" >> dist/index.html
           cp LICENSE dist/LICENSE
-          python3 scripts/check-site.py "$PAGES_BASE"
-          npm run test:browser -- "$PAGES_BASE"
+      - name: 核对页面、下载、体积变化与文档
+        id: site
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/check-site.py "$PAGES_BASE" | tee "$RUNNER_TEMP/site.log"
+      - name: 安装 WebKit
+        run: node_modules/.bin/playwright-core install --with-deps webkit
+      - name: Chrome 全站巡检与 WebKit 移动端回归
+        id: browser
+        run: npm run --silent test:browser -- "$PAGES_BASE" --webkit | tee "$RUNNER_TEMP/browser.log"
+      - name: 汇总检查结果
+        if: always()
+        run: |
+          {
+            echo '### 发布前检查'
+            echo '单元测试 ${{ steps.tests.outcome }} · 模型 ${{ steps.models.outcome }} · 构建 ${{ steps.build.outcome }} · 站点 ${{ steps.site.outcome }} · 浏览器 ${{ steps.browser.outcome }}'
+            echo
+            for log in models site browser; do
+              if [[ -f "$RUNNER_TEMP/$log.log" ]]; then
+                sed -E 's/^::(warning|notice):://; s/^/- /' "$RUNNER_TEMP/$log.log"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: 上传站点文件
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -49,6 +81,8 @@ jobs:
     name: 发布到 GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
+    outputs:
+      url: ${{ steps.publish.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,3 +96,21 @@ jobs:
       - name: 发布站点
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  live:
+    name: 核对线上发布内容
+    needs: [verify, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-site.py
+          sparse-checkout-cone-mode: false
+      - name: 对比线上文件与本次构建
+        env:
+          PAGES_URL: ${{ needs.deploy.outputs.url }}
+          PAGES_SAMPLE: ${{ needs.verify.outputs.sample }}
+        shell: bash
+        run: python3 scripts/check-site.py --live "$PAGES_URL" | tee -a "$GITHUB_STEP_SUMMARY"

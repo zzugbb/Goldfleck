@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { readdirSync } from 'node:fs'
+import { chromium, webkit } from 'playwright-core'
 import { preview } from 'vite'
 
-const base = process.argv[2] || '/'
+const base = process.argv.slice(2).find(arg => !arg.startsWith('--')) || '/'
 const server = await preview({ base, preview: { host: '127.0.0.1', port: 0 } })
 const url = new URL(base, server.resolvedUrls.local[0]).href
-let browser
-try {
-  browser = await chromium.launch({ channel: 'chrome' })
-  for (const width of [1280, 390, 320]) {
+
+async function checkDirectory(browser, widths) {
+  for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 830 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -46,10 +46,12 @@ try {
     assert.equal(await query.inputValue(), '盘管')
     assert.equal(new URL(page.url()).searchParams.get('form'), 'part')
     assert.deepEqual(errors, [])
-    console.log(width + 'px · 组合筛选、空结果恢复、下载定位、作品标签与返回通过')
+    console.log(browser.browserType().name(), width + 'px · 组合筛选、空结果恢复、下载定位、作品标签与返回通过')
     await page.close()
   }
+}
 
+async function checkRetry(browser) {
   // Simulate a failed large download without transferring the rack on every CI run.
   const rack = await browser.newPage()
   rack.setDefaultTimeout(10000)
@@ -66,6 +68,83 @@ try {
   assert.ok(await rack.locator('#model-download').isVisible())
   await rack.close()
   console.log('大型模型失败重试与备用下载入口通过')
+}
+
+// Compare the actual gallery thumbnail with the detail page's share image.
+// Sample at low resolution to tolerate WebP compression and different resamplers.
+async function checkCover(thumbnail) {
+  const original = new URL(document.querySelector('meta[property="og:image"]').content).pathname
+  const canvas = document.createElement('canvas')
+  canvas.width = 32
+  canvas.height = 18
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  async function sample(src) {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const bitmap = await createImageBitmap(img, { resizeWidth: 32, resizeHeight: 18, resizeQuality: 'high' })
+    ctx.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    return { width: img.naturalWidth, height: img.naturalHeight, pixels: ctx.getImageData(0, 0, 32, 18).data }
+  }
+  const [full, small] = await Promise.all([sample(original), sample(thumbnail)])
+  const scale = Math.min(1, 864 / Math.max(full.width, full.height))
+  if (Math.abs(full.width * scale - small.width) > 1 || Math.abs(full.height * scale - small.height) > 1)
+    throw new Error('封面缩略图尺寸不符')
+  const error = full.pixels.reduce((sum, value, i) => sum + Math.abs(value - small.pixels[i]), 0)
+  return error / (32 * 18 * 3)
+}
+
+async function checkWorks(browser) {
+  const home = await browser.newPage()
+  await home.goto(url)
+  const cards = await home.locator('#works .work-card').evaluateAll(items => items.map(item => [
+    item.querySelector('.work-link').href, item.querySelector('img.cover')?.src,
+  ]))
+  await home.close()
+  const works = readdirSync('dist/designs')
+  assert.deepEqual(cards.map(([href]) => href).sort(), works.map(id => url + 'designs/' + id + '/').sort())
+  const failures = []
+  const covers = []
+  for (const [href, thumbnail] of cards) {
+    const page = await browser.newPage()
+    const errors = new Set()
+    page.setDefaultTimeout(15000)
+    page.on('pageerror', error => errors.add(error.message))
+    page.on('response', r => {
+      if (r.status() >= 400) errors.add(r.status() + ' ' + r.url())
+    })
+    page.on('requestfailed', r => errors.add(r.failure().errorText + ' ' + r.url()))
+    try {
+      await page.goto(href)
+      await page.locator('#work-tags li a').first().waitFor()
+      await page.locator('a.gallery-return').first().waitFor()
+      assert.equal(await page.locator('a.gallery-return').first().evaluate(a => a.href), url)
+      assert.match(thumbnail, /\.webp$/)
+      const difference = await page.evaluate(checkCover, thumbnail)
+      if (difference > 8) covers.push(href.slice(url.length))
+    } catch (error) {
+      errors.add(error.message)
+    }
+    if (errors.size) failures.push(href + ' ' + [...errors].join(', '))
+    await page.close()
+  }
+  if (covers.length) console.log('::warning::请核对封面和缩略图 ' + covers.join('、'))
+  assert.equal(failures.length, 0, failures.join('\n'))
+  console.log(works.length + ' 件作品的页面加载、相关作品、返回目录和封面检查通过')
+}
+
+let browser
+try {
+  browser = await chromium.launch({ channel: 'chrome' })
+  await checkDirectory(browser, [1280, 390, 320])
+  await checkRetry(browser)
+  await checkWorks(browser)
+  if (process.argv.includes('--webkit')) {
+    await browser.close()
+    browser = await webkit.launch()
+    await checkDirectory(browser, [390])
+  }
 } finally {
   await browser?.close()
   await server.close()

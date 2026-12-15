@@ -1,10 +1,17 @@
-"""Check Markdown and the production multi-page build without network access."""
+"""Verify the local build and docs, or compare a live Pages release with the build."""
+import hashlib
+import json
+import os
 import re
+import subprocess
 import sys
-from xml.etree import ElementTree
+import time
 from html.parser import HTMLParser
+from http.client import HTTPException
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
+from urllib.request import urlopen
+from xml.etree import ElementTree
 
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
@@ -41,7 +48,8 @@ class Page(HTMLParser):
 def check_build():
     sources = [root / 'index.html', *sorted(root.glob('designs/*/index.html'))]
     pages = {dist / src.relative_to(root): Page(dist / src.relative_to(root)) for src in sources}
-    refs = models = 0
+    refs = 0
+    downloads = []
     public = pages[dist / 'index.html'].meta['canonical']
     assert urlsplit(public).path == prefix and public.startswith('https://'), public
     assert prefix in Page(dist / '404.html').refs, '404 页面缺少返回目录的入口'
@@ -73,14 +81,83 @@ def check_build():
             asset = dist / unquote(urlsplit(urljoin(route, href)).path[len(prefix):])
             assert name == download, (source, name, download)
             assert asset.read_bytes() == (source.parent / unquote(src)).read_bytes(), (source, href)
-            models += 1
+            downloads.append((asset, path))
     sizes = {asset: asset.stat().st_size for asset in (dist / 'assets').glob('*.glb')}
     total = sum(sizes.values())
     print(f'{len(sizes)} 个 GLB 共 {total / 1e6:.2f} MB，单件最大 {max(sizes.values(), default=0) / 1e6:.2f} MB')
     for asset, size in sizes.items():
         if size > 50_000_000:
             print(f'::warning::{asset.name} 超过 50 MB，请复核预览加载和压缩情况')
-    print(f'{len(pages)} 个页面，{refs} 处同站引用，{models} 个 GLB 下载与源文件一致')
+    print(f'{len(pages)} 个页面，{refs} 处同站引用，{len(downloads)} 个 GLB 下载与源文件一致')
+
+    # Pass only paths and digests to the live job. Sample a real, small download.
+    if os.environ.get('GITHUB_OUTPUT'):
+        model, work = min(downloads, key=lambda item: item[0].stat().st_size)
+        sample = [dist / 'index.html', dist / 'sitemap.xml', dist / '404.html', work, model]
+        for path in (dist / 'index.html', work):
+            for extension in ('.js', '.css'):
+                route = urljoin(base, path.relative_to(dist).as_posix())
+                assets = [urlsplit(urljoin(route, ref)) for ref in pages[path].refs if ref.endswith(extension)]
+                asset = next(uri for uri in assets if uri.netloc == 'local.invalid')
+                sample.append(dist / unquote(asset.path[len(prefix):]))
+        manifest = {}
+        for path in sample:
+            route = path.relative_to(dist).as_posix().removesuffix('index.html')
+            manifest[route] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            print('sample=' + json.dumps(manifest), file=output)
+
+
+def check_live(url):
+    sample = json.loads(os.environ['PAGES_SAMPLE'])
+    assert '' in sample and 'sitemap.xml' in sample
+    url = url.rstrip('/') + '/'
+    for path, digest in sample.items():
+        target = urljoin(url, path)
+        assert target.startswith(url), target
+        for attempt in range(6):
+            try:
+                with urlopen(target + '?check=' + digest[:12] + '-' + str(attempt), timeout=12) as response:
+                    if hashlib.sha256(response.read()).hexdigest() != digest:
+                        raise ValueError('内容与本次构建不一致')
+                break
+            except (OSError, ValueError, HTTPException) as error:
+                print(f'{target} 第 {attempt + 1} 次检查失败，{error}', flush=True)
+                if attempt == 5:
+                    raise
+                time.sleep(10)
+    print(f'线上 {len(sample)} 项与本次构建逐字节一致，覆盖首页、作品页、站点地图、404、脚本、样式及 GLB 下载')
+
+
+def check_changes(revision):
+    if not revision or not revision.strip('0'):
+        return
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+
+    try:
+        diff = git('diff', '--no-renames', '--name-status', '-z', revision, 'HEAD', '--', 'designs/')
+        fields = diff.split('\0')
+        changes = {Path(name): status for status, name in zip(fields[::2], fields[1::2])}
+        affected = set()
+        delta = 0
+        for path, status in changes.items():
+            folder = Path(*path.parts[:2])
+            if len(path.parts) >= 3 and path.name != 'design.ts' and path.suffix in {'.html', '.ts', '.css', '.glb'}:
+                if (root / folder / 'index.html').exists() and folder / 'cover.jpg' not in changes:
+                    affected.add(folder.name)
+            if path.suffix == '.glb':
+                old = 0 if status == 'A' else int(git('cat-file', '-s', f'{revision}:{path}'))
+                new = 0 if status == 'D' else (root / path).stat().st_size
+                delta += new - old
+                if old and new - old >= max(1_000_000, old * 0.2):
+                    print(f'::warning::{path} 从 {old / 1e6:.2f} MB 增至 {new / 1e6:.2f} MB')
+        print(f'相对 {revision[:7]}，GLB 源文件合计变化 {delta / 1e6:+.2f} MB')
+        if affected:
+            print('::notice::作品有改动但封面未更新，请按需复核 ' + '、'.join(sorted(affected)))
+    except subprocess.CalledProcessError:
+        print('::warning::无法读取比较基线，跳过体积变化与封面更新提醒')
 
 
 def check_docs():
@@ -105,5 +182,9 @@ def check_docs():
 
 
 if __name__ == '__main__':
-    check_build()
-    check_docs()
+    if sys.argv[1:2] == ['--live']:
+        check_live(sys.argv[2])
+    else:
+        check_build()
+        check_docs()
+        check_changes(os.environ.get('BASE_SHA'))

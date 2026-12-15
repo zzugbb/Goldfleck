@@ -27,11 +27,12 @@ npm run build
 
 ## 构建与发布
 
-[GitHub Actions](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml) 在拉取请求及 `main` 更新时运行测试与生产构建。通过检查的 `main` 会部署到 [GitHub Pages](https://zzugbb.github.io/Goldfleck/)。
+[GitHub Actions](https://github.com/zzugbb/Goldfleck/actions/workflows/pages.yml) 在拉取请求及 `main` 更新时运行测试、模型检查、生产构建和浏览器巡检。检查摘要列出模型体积变化和需复核的封面。通过检查的 `main` 会部署到 [GitHub Pages](https://zzugbb.github.io/Goldfleck/)，随后抽查线上文件与本次构建是否一致。
 
-默认构建完成后，可用 `python3 scripts/check-site.py` 核对同站静态引用、锚点、GLB 下载文件及 Markdown 中的仓库内链接。脚本只使用 Python 3 标准库。浏览器回归测试使用已安装的 Chrome。要复查与线上相同的子路径，依次运行以下命令，打开预览地址下的 `/Goldfleck/`。
+默认构建完成后，可用 `python3 scripts/check-site.py` 核对站内引用、锚点、GLB 下载和文档链接。全站巡检使用已安装的 Chrome。要加测移动端 WebKit，先运行 `npx playwright-core install webkit`，再给下方浏览器命令追加 `--webkit`。按线上子路径复查时运行以下命令。
 
 ```bash
+node scripts/check-models.mjs
 npm run build -- --base=/Goldfleck/
 python3 scripts/check-site.py /Goldfleck/
 npm run test:browser -- /Goldfleck/

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { checkModel } from './check-models.mjs'
 import { packGlb, readGlb } from './pack-glb.mjs'
 import { compressGeometry, unpackGeometry } from './meshopt-glb.mjs'
 
@@ -119,4 +120,40 @@ test('去重与 Meshopt 压缩保留纹理变换，解包后逐字节恢复几�
   assert.deepEqual(compressed.subarray(texture.byteOffset, texture.byteOffset + texture.byteLength), image)
   assert.deepEqual(await unpackGeometry(packed), original)
   assert.equal(await compressGeometry(packed), packed)
+})
+
+test('模型巡检能在解码后发现无效坐标、索引和材质', async () => {
+  const gltf = {
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 44 }],
+    bufferViews: [
+      { buffer: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 6 },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
+    ],
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+    materials: [{}],
+  }
+  const data = Buffer.alloc(44)
+  data.writeFloatLE(1, 12)
+  data.writeFloatLE(1, 28)
+  data.writeUInt16LE(1, 38)
+  data.writeUInt16LE(2, 40)
+  const check = () => checkModel(fixture(gltf, data))
+  assert.equal(await check(), 1)
+  data.writeFloatLE(NaN)
+  await assert.rejects(check(), /非有限/)
+  data.writeFloatLE(0)
+  data.writeUInt16LE(3, 40)
+  await assert.rejects(check(), /顶点索引/)
+  data.writeUInt16LE(1, 40)
+  await assert.rejects(check(), /面积为零/)
+  data.writeUInt16LE(2, 40)
+  gltf.materials = []
+  await assert.rejects(check(), /材质索引/)
 })
