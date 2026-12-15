@@ -46,6 +46,8 @@ class Page(HTMLParser):
 
 
 def check_build():
+    # Match Pages paths exactly even on a case-insensitive macOS volume.
+    files = {path for path in dist.rglob('*') if path.is_file()}
     sources = [root / 'index.html', *sorted(root.glob('designs/*/index.html'))]
     pages = {dist / src.relative_to(root): Page(dist / src.relative_to(root)) for src in sources}
     refs = 0
@@ -60,7 +62,7 @@ def check_build():
         info = page.meta
         assert info['canonical'] == info['og:url'] == urljoin(public, path.parent.relative_to(dist).as_posix() + '/'), path
         assert info['description'] and info['description'] == info['og:description'] and info['og:title'], path
-        assert info['og:image'].startswith(public) and (dist / info['og:image'][len(public):]).is_file(), path
+        assert info['og:image'].startswith(public) and (dist / info['og:image'][len(public):]) in files, path
         for ref in page.refs:
             uri = urlsplit(urljoin(route, ref))
             if uri.netloc != 'local.invalid':
@@ -69,7 +71,7 @@ def check_build():
             target = dist / unquote(uri.path[len(prefix):])
             if target.is_dir():
                 target /= 'index.html'
-            assert target.is_file(), (path, ref, '缺少文件')
+            assert target in files, (path, ref, '缺少文件或路径大小写不符')
             if uri.fragment and target in pages:
                 assert unquote(uri.fragment) in pages[target].ids, (path, ref, '缺少锚点')
             refs += 1

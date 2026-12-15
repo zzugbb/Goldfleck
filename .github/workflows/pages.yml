@@ -17,8 +17,8 @@ concurrency:
 jobs:
   verify:
     name: 测试与构建
-    # Playwright 1.59.1 尚未提供 Ubuntu 26.04 的 WebKit 构建。
-    runs-on: ubuntu-24.04
+    # macOS 已提供 WebKit 所需的系统库，避免每次巡检都通过 apt 安装依赖。
+    runs-on: macos-15
     timeout-minutes: 15
     env:
       PAGES_BASE: /${{ github.event.repository.name }}/
@@ -55,7 +55,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/check-site.py "$PAGES_BASE" | tee "$RUNNER_TEMP/site.log"
       - name: 安装 WebKit
-        run: node_modules/.bin/playwright-core install --with-deps webkit
+        id: webkit
+        run: node_modules/.bin/playwright-core install webkit
       - name: Chrome 全站巡检与 WebKit 移动端回归
         id: browser
         run: npm run --silent test:browser -- "$PAGES_BASE" --webkit | tee "$RUNNER_TEMP/browser.log"
@@ -64,7 +65,7 @@ jobs:
         run: |
           {
             echo '### 发布前检查'
-            echo '单元测试 ${{ steps.tests.outcome }} · 模型 ${{ steps.models.outcome }} · 构建 ${{ steps.build.outcome }} · 站点 ${{ steps.site.outcome }} · 浏览器 ${{ steps.browser.outcome }}'
+            echo '单元测试 ${{ steps.tests.outcome }} · 模型 ${{ steps.models.outcome }} · 构建 ${{ steps.build.outcome }} · 站点 ${{ steps.site.outcome }} · WebKit 安装 ${{ steps.webkit.outcome }} · 浏览器 ${{ steps.browser.outcome }}'
             echo
             for log in models site browser; do
               if [[ -f "$RUNNER_TEMP/$log.log" ]]; then
