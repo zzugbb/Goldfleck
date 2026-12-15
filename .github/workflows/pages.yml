@@ -17,7 +17,8 @@ concurrency:
 jobs:
   verify:
     name: 测试与构建
-    runs-on: ubuntu-latest
+    # Playwright 1.59.1 尚未提供 Ubuntu 26.04 的 WebKit 构建。
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       PAGES_BASE: /${{ github.event.repository.name }}/
