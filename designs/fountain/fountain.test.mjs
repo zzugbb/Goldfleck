@@ -173,3 +173,49 @@ test('变高和停喷保留飞行中水滴的发射条件，静态模式立即�
   near(pair(samples - 1)[0], minHeight)
   assert.equal(pair(samples - 1)[1], 0)
 })
+
+test('溢流与回水拆件包含接管和法兰，隐藏其他节点后仍直通底面', () => {
+  for (const model of [root, components[0]]) {
+    for (const [name, x, z, y] of [
+      ['Overflow', 0, -1.626, 0.315],
+      ['Collector', 3, 1.25, floor - 0.01],
+    ]) {
+      const fitting = model.getObjectByName(name)
+      near(bounds(fitting).min.y, 0)
+      const bore = new Raycaster(new Vector3(x, 0.04, z), new Vector3(1, 0, 0))
+      near(bore.intersectObject(fitting)[0].distance, 0.039)
+      const flange = new Raycaster(new Vector3(x + 0.0525, y + 0.009, z), new Vector3(0, -1, 0))
+      near(flange.intersectObject(fitting)[0].point.y, y + 0.004)
+    }
+  }
+})
+test('盖板五颗内六角螺钉位于壳体密封圈上方，喷嘴下端与套座整圈贴合', () => {
+  const nozzle = components[1],
+    cap = outlet - floor - 0.018
+  const down = (x, z) =>
+    new Raycaster(new Vector3(x, cap + 0.025, z), new Vector3(0, -1, 0)).intersectObject(nozzle)
+  for (let i = 0; i < 5; i++) {
+    const a = (2 * Math.PI * i) / 5,
+      x = 0.0655 * Math.cos(a),
+      z = 0.0655 * Math.sin(a)
+    const hits = down(x, z)
+    near(hits[0].point.y, cap + 0.0006)
+    near(down(x + 0.0028, z)[0].point.y, cap + 0.002)
+    assert.ok(hits.some((h) => Math.abs(h.point.y - (cap - 0.01)) < 1e-5))
+    for (const p of ports) assert.ok(Math.hypot(x - p.x, z - p.z) > p.radius + 0.003 + 0.0042)
+  }
+  for (const p of ports) {
+    const x = p.x - 0.015 * p.dx,
+      z = p.z - 0.015 * p.dz
+    for (let j = 0; j < 8; j++) {
+      const a = (Math.PI * j) / 4
+      const start = new Vector3(
+        x + (p.radius + 0.0008) * Math.cos(a),
+        cap + 0.002,
+        z + (p.radius + 0.0008) * Math.sin(a),
+      )
+      const hit = new Raycaster(start, new Vector3(0, 1, 0)).intersectObject(nozzle)[0]
+      near(hit.point.y, cap + 0.003)
+    }
+  }
+})

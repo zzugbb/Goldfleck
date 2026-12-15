@@ -84,7 +84,7 @@ function batch(node) {
   for (const [m, types] of groups) {
     const pieces = []
     for (const [geo, objs] of types) {
-      if (objs.length >= 5) {
+      if (objs.length >= 5 || (objs.length >= 3 && geo.attributes.position.count > 400)) {
         const instances = new InstancedMesh(geo, m, objs.length)
         instances.name = node.name + '_' + m.name + '_' + i++
         objs.forEach((o, k) => instances.setMatrixAt(k, o.matrix))
@@ -136,6 +136,7 @@ const assembly = group(null, 'Fountain'),
 const backDrain = [0, -1.626],
   bottomDrain = [3, 1.25]
 const drainRadius = 0.047
+const sump = group(basin, 'Collector', bottomDrain[0], floor, bottomDrain[1])
 const inlets = range.map((i) => [i * spacing, 0, 0.042])
 function slab(p, m, x, z, w, d, y, h, holes) {
   const shape = new Shape()
@@ -170,10 +171,18 @@ for (const [x, z] of inlets) {
   band(basin, joint, 0.042, 0.109, floor - 0.016, 0.015, 0.001, 48).position.set(x, 0, z)
   band(basin, steel, 0.042, 0.098, floor - 0.001, 0.001, 0.0002, 48).position.set(x, 0, z)
 }
-for (const [x, z] of [backDrain, bottomDrain]) {
-  const end = z > 0 ? floor - 0.01 : 0.315
-  band(basin, steel, 0.039, drainRadius, 0, end, 0.001, 48).position.set(x, 0, z)
-  band(basin, steel, 0.039, 0.059, end, 0.004, 0.001, 48).position.set(x, 0, z)
+// Keep the drain and its flange with the removable fitting, in local coordinates.
+for (const [part, [x, z], end] of [
+  [overflow, backDrain, 0.315],
+  [sump, bottomDrain, floor - 0.01],
+]) {
+  const origin = part.position
+  band(part, steel, 0.039, drainRadius, -origin.y, end, 0.001, 48).position.set(x - origin.x, 0, z - origin.z)
+  band(part, steel, 0.039, 0.059, end - origin.y, 0.004, 0.001, 48).position.set(
+    x - origin.x,
+    0,
+    z - origin.z,
+  )
 }
 for (let a = 0; a < 16; a++)
   for (let b = 0; b < 6; b++) {
@@ -226,7 +235,7 @@ for (const sign of [-1, 1]) {
     for (const s of [-1, 1]) box(overflow, steel, s * 0.593, 0.362, -1.626, 0.014, 0.11, 0.188, 0.002)
     // The coping covers the trough in the assembly. Leave it open for inspection.
     slab(overflow, black, 0, -1.626, 1.172, 0.188, 0.307, 0.008, [backDrain])
-    for (const z of [-1.706, -1.546]) box(overflow, steel, 0, 0.3975, z, 1.172, 0.012, 0.012, 0.002)
+    for (const z of [-1.71, -1.542]) box(overflow, steel, 0, 0.3975, z, 1.172, 0.012, 0.02, 0.001)
     for (let j = -9; j <= 9; j++) box(overflow, steel, j * 0.06, 0.407, -1.626, 0.009, 0.007, 0.188, 0.001)
     for (let i = -3; i <= 3; i++) box(overflow, steel, i * 0.15, 0.362, -1.487, 0.014, 0.11, 0.033, 0.001)
     box(overflow, steel, 0, 0.309, -1.488, 1.204, 0.012, 0.029, 0.002)
@@ -248,7 +257,6 @@ for (const sign of [-1, 1]) {
   box(trim, bronze, 4.321 * sign, 0.407, 0, 0.048, 0.02, 3.604, 0.003)
 }
 // Floor collector: grate bridges a shallow sump, the outlet ends at the pan.
-const sump = group(basin, 'Collector', 3, floor, 1.25)
 slab(sump, black, 0, 0, 0.64, 0.212, -0.016, 0.006, [[0, 0]])
 for (const s of [-1, 1]) {
   box(sump, steel, 0, 0.009, 0.111 * s, 0.668, 0.018, 0.016, 0.002)
@@ -286,9 +294,33 @@ function band(p, m, ri, ro, y, h, b = 0.001, n = 64) {
     n,
   )
 }
+// Recess the hex socket below the face, including on the small clamps and feet.
 function screw(p, x, y, z, r) {
-  pin(p, bright, x, y + 0.001, z, r, 0.002, 'y', 16)
-  pin(p, black, x, y + 0.0021, z, r * 0.43, 0.0004, 'y', 6)
+  const key = 'socket' + r
+  if (!cache.has(key)) {
+    const face = new Shape()
+    face.absarc(0, 0, r, 0, tau, false)
+    const hex = new Path()
+    for (let j = 0; j < 6; j++) {
+      const a = (-tau * j) / 6
+      const u = r * 0.43 * Math.cos(a),
+        v = r * 0.43 * Math.sin(a)
+      if (j === 0) hex.moveTo(u, v)
+      else hex.lineTo(u, v)
+    }
+    hex.closePath()
+    face.holes.push(hex)
+    const head = new ExtrudeGeometry(face, {
+      depth: 0.0016,
+      curveSegments: 12,
+      bevelSize: 0.00018,
+      bevelThickness: 0.0002,
+      bevelSegments: 1,
+    })
+    cache.set(key, head.rotateX(-Math.PI / 2))
+  }
+  mesh(p, cache.get(key), bright, x, y + 0.0002, z)
+  pin(p, black, x, y + 0.0003, z, r * 0.46, 0.0006, 'y', 6).rotation.y = Math.PI / 6
 }
 const nozzle = group(null, 'Nozzle')
 const capY = outlet - floor - 0.018
@@ -315,6 +347,17 @@ ring(nozzle, steel, [
 band(nozzle, black, 0.062, 0.069, capY - 0.01, 0.003, 0.0005)
 const plate = new Shape()
 plate.absarc(0, 0, 0.071, 0, tau, false)
+// Fasten through the seal into the shell rim. Keep clear of both nozzle circles.
+for (let i = 0; i < 5; i++) {
+  const angle = (tau * i) / 5
+  const x = 0.0655 * Math.cos(angle),
+    z = 0.0655 * Math.sin(angle)
+  const clearance = new Path()
+  clearance.absarc(x, -z, 0.00225, 0, tau, true)
+  plate.holes.push(clearance)
+  pin(nozzle, steel, x, capY - 0.0035, z, 0.002, 0.007, 'y', 16)
+  screw(nozzle, x, capY, z, 0.004)
+}
 for (const port of ports) {
   const { x, z, radius: r, dx, dz } = port
   const baseX = x - dx * 0.015,
@@ -322,15 +365,34 @@ for (const port of ports) {
   const hole = new Path()
   hole.absarc(baseX, -baseZ, r + 0.003, 0, tau, true)
   plate.holes.push(hole)
-  band(nozzle, bronze, r, r + 0.0031, -0.007, 0.011, 0.0004, 32).position.set(baseX, capY, baseZ)
-  const tube = band(nozzle, bright, r, r + 0.0019, 0, 0.015 * Math.hypot(1, dx, dz), 0.0005, 32)
-  // Position the angled lip at the jet origin.
-  tube.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(dx, 1, dz).normalize())
+  band(nozzle, bronze, r, r + 0.003, -0.007, 0.01, 0.0004, 48).position.set(baseX, capY, baseZ)
+  // Keep the foot level on the bushing while tilting the outlet.
+  const slope = Math.hypot(dx, dz)
+  const tube = band(nozzle, bright, r, r + 0.0019, 0, 0.015 * Math.hypot(1, slope), 0.0005, 32)
+  if (slope) {
+    const key = `tilt/${r}/${slope.toFixed(6)}`
+    if (!cache.has(key)) {
+      const geometry = tube.geometry.clone()
+      const vertices = geometry.attributes.position
+      const top = new Vector3(),
+        axis = new Vector3(0, 0, 1)
+      for (let j = 0; j < vertices.count; j++) {
+        top.fromBufferAttribute(vertices, j)
+        if (top.y > 0.01) top.applyAxisAngle(axis, -Math.atan(slope))
+        else top.x += top.y * slope
+        vertices.setXYZ(j, top.x, top.y, top.z)
+      }
+      geometry.computeVertexNormals()
+      cache.set(key, geometry)
+    }
+    tube.geometry = cache.get(key)
+    tube.rotation.y = -Math.atan2(dz, dx)
+  }
   tube.position.set(baseX, capY + 0.003, baseZ)
 }
 mesh(
   nozzle,
-  new ExtrudeGeometry(plate, { depth: 0.007, curveSegments: 14, bevelEnabled: false }),
+  new ExtrudeGeometry(plate, { depth: 0.007, curveSegments: 24, bevelEnabled: false }),
   steel,
   0,
   capY - 0.007,
@@ -341,11 +403,8 @@ for (let i = 0; i < 6; i++) {
     x = 0.076 * Math.cos(a),
     z = 0.076 * Math.sin(a)
   pin(nozzle, bright, x, 0.021, z, 0.01, 0.002, 'y', 24)
-  pin(nozzle, steel, x, 0.026, z, 0.0075, 0.008, 'y', 6)
-}
-for (let i = 0; i < 5; i++) {
-  const a = (tau * i) / 5 + tau / 10
-  screw(nozzle, Math.cos(a) * 0.039, capY, Math.sin(a) * 0.039, 0.004)
+  band(nozzle, steel, 0.00485, 0.0085, 0.022, 0.007, 0.00065, 6).position.set(x, 0, z)
+  pin(nozzle, bright, x, 0.0265, z, 0.0042, 0.009, 'y', 24)
 }
 // A recessed annular luminaire with a dry central opening and a bottom cable gland.
 const light = group(null, 'RingLight')
@@ -452,6 +511,19 @@ for (const i of range) {
         vertices.setX(k, vertices.getX(k) + t * 0.009 * Math.sin(t * 12 + i))
         vertices.setZ(k, vertices.getZ(k) + 0.024 * t * t)
       }
+      // Close the small remaining crown with a fan instead of a ring of collapsed faces.
+      const centerIndex = vertices.count
+      const crown = profile.length - 1
+      const coords = [...vertices.array, vertices.getX(crown), h, 0.024]
+      const indices = [...column.index.array]
+      for (let j = 0; j < 14; j++) {
+        const a = j * profile.length + crown
+        indices.push(a, a + profile.length, centerIndex)
+      }
+      column.setAttribute('position', new Float32BufferAttribute(coords, 3))
+      column.setAttribute('uv', new Float32BufferAttribute([...column.attributes.uv.array, 0.5, 1], 2))
+      column.deleteAttribute('normal')
+      column.setIndex(indices)
       column.computeVertexNormals()
       mesh(streams, column, mist, 0, outlet, 0)
       for (let j = 0; j < 195; j++) {

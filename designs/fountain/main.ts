@@ -262,6 +262,7 @@ async function init(context: WebGL2RenderingContext) {
     controls.maxDistance = distance * 3.5
     controls.minDistance = distance * 0.1
     controls.update()
+    stage.classList.remove('adjusted')
     press(views, view)
     draw()
   }
@@ -282,6 +283,8 @@ async function init(context: WebGL2RenderingContext) {
     waterFX.root.visible = index < 0
     const bounds = new Box3().setFromObject(objects[Math.max(0, index)], true)
     shadow.position.y = index <= 0 ? -0.002 : bounds.min.y - 0.0004
+    // The exposed drain pipes are cut at grade. Avoid a floating grate shadow far below its flange.
+    shadow.visible = index !== 4 && index !== 3
     const extent = index <= 0 ? 5.3 : bounds.getSize(new Vector3()).length() * 0.7
     bounds.getCenter(key.target.position)
     key.position.set(-13, 12, 9).add(key.target.position)
@@ -310,6 +313,7 @@ async function init(context: WebGL2RenderingContext) {
     if (stage.getBoundingClientRect().top < -3) stage.scrollIntoView({ block: 'start' })
   }
   controls.addEventListener('change', () => {
+    stage.classList.add('adjusted')
     const d = camera.position.clone().sub(controls.target).normalize()
     press(
       views,
@@ -362,8 +366,12 @@ async function init(context: WebGL2RenderingContext) {
   }
 
   const ray = new Raycaster()
-  // A ray down the open bore would otherwise select the tile beneath it.
-  // Keep this hit volume out of the rendered scene and respect nearer solid surfaces.
+  // Fill the grate slots and central bores for picking only. A nearer surface still wins.
+  const slots = new Mesh(new PlaneGeometry(0.64, 0.206))
+  slots.position.copy(objects[4].position)
+  slots.position.y += 0.0185
+  slots.rotation.x = -Math.PI / 2
+  slots.updateMatrixWorld()
   const core = new Mesh(new CylinderGeometry(ports[0].radius, ports[0].radius, 1, 20))
   onTap(canvas, (e) => {
     if (part !== -1) return
@@ -373,14 +381,18 @@ async function init(context: WebGL2RenderingContext) {
       camera,
     )
     const hit = ray.intersectObject(root)[0]
+    const slot = ray.intersectObject(slots)[0]
+    const onGrate = slot && (!hit || slot.distance < hit.distance)
     for (const i of range) {
       const top = outlet + (water + lift(i, u.level.value) - outlet) * u.flow.value ** 2
       core.scale.y = top - outlet + 0.02
       core.position.set(i * spacing, top - core.scale.y / 2, 0)
       core.updateMatrixWorld()
       const volume = ray.intersectObject(core)[0]
-      if (volume && (!hit || volume.distance < hit.distance)) return choose(1)
+      if (volume && volume.distance < (onGrate ? slot.distance : (hit?.distance ?? Infinity)))
+        return choose(1)
     }
+    if (onGrate) return choose(4)
     let o: Object3D | null = hit?.object ?? null
     while (o) {
       if (o === objects[3]) return choose(3)

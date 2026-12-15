@@ -30,7 +30,7 @@ const surface = /* glsl */ `
  uniform sampler2D tDiffuse;
  uniform float tick,wake,night,power;
  uniform vec2 rings[3];
- uniform vec3 impact;
+ uniform vec2 impact[3];
  uniform vec3 tint;
  varying vec4 reflected;
  varying vec3 p;
@@ -54,8 +54,8 @@ const surface = /* glsl */ `
  vec2 wave=sin(dist*vec2(52.,69.)-t*vec2(7.,10.)+fine*1.6+d.x)*exp(-dist*1.95);
  slope+=wake*v/max(.001,l)*dot(wave,vec2(.064,.071));
  vec2 foam=exp(-dist*vec2(25.,21.));
- float splash=impact[abs(j)];
- froth+=splash*(dot(foam,vec2(.48,.62))+exp(-l*7.));
+ vec2 splash=impact[abs(j)];
+ froth+=dot(splash,foam*vec2(.48,.62)+.5*exp(-l*7.));
  glow+=.5*exp(-l*2.3)+.7*exp(-l*6.);
  }
  vec3 view=normalize(cameraPosition-p);
@@ -120,14 +120,13 @@ const launch = /* glsl */ `
  float k=smoothstep(.12,.8,f);
  vec2 wobble=vec2(sin(22.*t-22.*tick+origin.z),cos(t*29.-tick*29.+origin.x*10.));
  p.xz+=wobble*(.001+.005*turbulence)*k;
- float shine=.38+.55*turbulence;
+ float shine;
  #ifdef BEADS
  p.xz+=radial*(size*r+(.02+.14*seed.z*seed.z)*k*sqrt(rise));
  if(position.y>0.){
    // Secondary spray above each impact ring.
    p.xz=origin.xy+jet.xy*speed*duration+vec2(0.,origin.w);
    float span=sqrt((.024+.104*r)*8./9.81)*source.y;
-
    p.xz+=radial*(.021+.69*hop)*seed.z;
    p.y=${water}+4.905*hop*(span-hop);
  }
@@ -135,21 +134,30 @@ const launch = /* glsl */ `
  alpha=(.43+.53*r)*smoothstep(.0,.035,p.y-${water});
  #else
  float radius=size*(1.+smoothstep(.0,.14,f)*(.12+.43*turbulence+.74*k+.25*sin(3.*a+t*31.-tick*31.)));
+ // The axial stream breaks up around the apex. Only the beads carry
+ // the return flow, avoiding two overlapping ribbons with a flat top.
+ if(origin.w>0.){
+   float crown=smoothstep(.26,.51,f);
+   radius*=1.+crown*(.25+.34*sin(4.*a+tick*8.+origin.z+f*42.));
+   p.xz+=wobble*crown*.009;
+ }
  p.xz+=radial*radius;
  shine=.42+.39*turbulence+.35*pow(abs(cos(a+f*24.-tick*16.)),6.);
- alpha=(1.-smoothstep(.28,.77,f))*(.8+.15*turbulence);
+ float breakup=origin.w>0.?smoothstep(.29,.50,f):smoothstep(.32,.78,f);
+ alpha=(1.-breakup)*(.80+.15*turbulence);
  #endif
  alpha*=smoothstep(.0,.4,source.y)*smoothstep(.398,.408,p.y);
  float illum=power*exp(-max(0.,p.y-.41)*.73);
- rgb=mix(vec3(.027,.22,.31),vec3(.12,.24,.35),night)*shine+tint*illum*(.046+1.41*night)*shine;
+ rgb=mix(vec3(.043,.26,.34),vec3(.12,.24,.35),night)*shine+tint*illum*(.046+1.41*night)*shine;
  rgb+=vec3(.88,1.,1.)*smoothstep(.82,1.08,shine)*(.87-.6*night);
  #ifdef BEADS
- rgb+=vec3(.63,.83,.94)*(.64-.56*night);
+ // Shaded edges remain visible against a light sky.
+ rgb+=vec3(.63,.83,.94)*(.13+.52*smoothstep(.28,.84,seed.z))*(1.-.81*night);
  #endif
  vec4 mv=modelViewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*mv;
  #ifdef BEADS
- gl_PointSize=clamp((.004+.011*r)*projectionMatrix[1][1]*viewport/(-2.*mv.z),1.,9.);
+ gl_PointSize=clamp((.004+.012*r)*projectionMatrix[1][1]*viewport/(-2.*mv.z),1.,9.);
  #endif
  }`
 const fragment = /* glsl */ `
@@ -174,7 +182,7 @@ export function createWater() {
     history: { value: history.values },
     wake: { value: 1 },
     rings: { value: new Float32Array(6) },
-    impact: { value: new Float32Array(3) },
+    impact: { value: new Float32Array(6) },
     night: { value: 0 },
     power: { value: 1 },
     tint: { value: new Color(0x61e6ff) },
@@ -259,17 +267,15 @@ export function createWater() {
       flow = uniforms.flow.value
     if (dt === null) history.reset(h, flow)
     else history.advance(dt, h, flow)
-    // Approximate travel time to each crown from the last steady trajectory.
+    // Delay each impact independently by its nominal flight time.
     for (let i = 0; i < 3; i++) {
-      let impact = 0
       for (const [j, p] of [ports[1], ports[6]].entries()) {
         const k = 2 * Math.round(path(i, p, h).duration * frequency)
         const height = history.values[k],
           pressure = history.values[k + 1]
         uniforms.rings.value[2 * i + j] = landingRadius(i, p, height, pressure)
-        impact += pressure * 0.5
+        uniforms.impact.value[2 * i + j] = pressure
       }
-      uniforms.impact.value[i] = impact
     }
   }
   return { root, spray, uniforms, update }
