@@ -12,8 +12,7 @@
   <a href="https://zzugbb.github.io/Goldfleck/">在线体验</a> ·
   <a href="designs/README.md">作品索引</a> ·
   <a href="https://zzugbb.github.io/Goldfleck/?asset=glb">模型下载</a> ·
-  <a href="docs/model-reuse.md">复用指南</a> ·
-  <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="docs/model-reuse.md">复用指南</a>
 </p>
 
 在浏览器中体验日常产品的页面与组件。进入数字孪生场景，还可以查看园区设施、追踪机柜布线和供电路径，或观察设备检修过程。可下载的三维模型包括整机、独立构件和组合场景，部分 GLB 内含动画。
@@ -43,6 +42,6 @@ npm run dev
 
 ## 参与与许可
 
-欢迎[报告问题或提出作品建议](https://github.com/zzugbb/Goldfleck/issues/new/choose)。交流请遵循[行为准则](CODE_OF_CONDUCT.md)，安全问题请按[安全政策](SECURITY.md)私密报告。
+欢迎[报告问题或提出作品建议](https://github.com/zzugbb/Goldfleck/issues/new/choose)。提交改动前请阅读[贡献指南](CONTRIBUTING.md)。交流请遵循[行为准则](CODE_OF_CONDUCT.md)，安全问题请按[安全政策](SECURITY.md)私密报告。
 
 项目原创代码、文档、三维模型、动画及程序化材质与贴图采用 [Apache-2.0](LICENSE)。第三方资源沿用各自的许可，具体范围与署名要求见[素材与授权](ASSETS.md)。
