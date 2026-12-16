@@ -45,7 +45,7 @@ class Page(HTMLParser):
                 self.downloads.append((ref, attrs['download'], attrs.get('id')))
 
 
-def check_build():
+def check_build(changes):
     # Match Pages paths exactly even on a case-insensitive macOS volume.
     files = {path for path in dist.rglob('*') if path.is_file()}
     sources = [root / 'index.html', *sorted(root.glob('designs/*/index.html'))]
@@ -83,7 +83,7 @@ def check_build():
             asset = dist / unquote(urlsplit(urljoin(route, href)).path[len(prefix):])
             assert name == download, (source, name, download)
             assert asset.read_bytes() == (source.parent / unquote(src)).read_bytes(), (source, href)
-            downloads.append((asset, path))
+            downloads.append((asset, path, (source.parent / unquote(src)).relative_to(root)))
     sizes = {asset: asset.stat().st_size for asset in (dist / 'assets').glob('*.glb')}
     total = sum(sizes.values())
     print(f'{len(sizes)} 个 GLB 共 {total / 1e6:.2f} MB，单件最大 {max(sizes.values(), default=0) / 1e6:.2f} MB')
@@ -92,22 +92,51 @@ def check_build():
             print(f'::warning::{asset.name} 超过 50 MB，请复核预览加载和压缩情况')
     print(f'{len(pages)} 个页面，{refs} 处同站引用，{len(downloads)} 个 GLB 下载与源文件一致')
 
-    # Pass only paths and digests to the live job. Sample a real, small download.
     if os.environ.get('GITHUB_OUTPUT'):
-        model, work = min(downloads, key=lambda item: item[0].stat().st_size)
-        sample = [dist / 'index.html', dist / 'sitemap.xml', dist / '404.html', work, model]
-        for path in (dist / 'index.html', work):
-            for extension in ('.js', '.css'):
-                route = urljoin(base, path.relative_to(dist).as_posix())
-                assets = [urlsplit(urljoin(route, ref)) for ref in pages[path].refs if ref.endswith(extension)]
-                asset = next(uri for uri in assets if uri.netloc == 'local.invalid')
-                sample.append(dist / unquote(asset.path[len(prefix):]))
-        manifest = {}
-        for path in sample:
-            route = path.relative_to(dist).as_posix().removesuffix('index.html')
-            manifest[route] = hashlib.sha256(path.read_bytes()).hexdigest()
-        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-            print('sample=' + json.dumps(manifest), file=output)
+        select_samples(pages, downloads, changes)
+
+
+def select_samples(pages, downloads, changes):
+    # Prefer changed models and new works. Ignore deleted pages, docs and tests.
+    def priority(path):
+        return path.suffix != '.glb', changes[path] != 'A', path.name == 'design.ts', path
+
+    changed = []
+    for path in sorted(changes, key=priority):
+        if len(path.parts) < 3 or path.suffix == '.md' or '.test.' in path.name:
+            continue
+        work = dist / path.parts[0] / path.parts[1] / 'index.html'
+        if work in pages and work not in changed:
+            changed.append(work)
+
+    # Download one small file, even when the changed work only ships a large model.
+    small = [item for item in downloads if item[0].stat().st_size <= 8_000_000]
+    model, owner, _ = min(small or downloads, key=lambda item: (
+        item[2] not in changes, item[1] not in changed[:2], item[1] not in changed, item[0].stat().st_size))
+    render = [p.parent.name for p in changed if any((root / p.parent.relative_to(dist)).glob('*.glb'))][:3]
+    if not render:
+        render = [owner.parent.name]
+
+    works = list(dict.fromkeys([*changed[:2], owner]))
+    sample = [dist / 'index.html', dist / 'sitemap.xml', dist / '404.html', *works, model]
+    for path in [dist / 'index.html', *works]:
+        route = urljoin(base, path.relative_to(dist).as_posix())
+        assets = {}
+        for ref in pages[path].refs:
+            uri = urlsplit(urljoin(route, ref))
+            if uri.netloc == 'local.invalid' and uri.path.endswith(('.js', '.css')):
+                asset = dist / unquote(uri.path[len(prefix):])
+                assets.setdefault(asset.suffix, asset)
+        assert '.js' in assets and '.css' in assets, (path, '缺少发布抽查所需的脚本或样式')
+        sample.extend(assets.values())
+    manifest = {}
+    for path in sample:
+        route = path.relative_to(dist).as_posix().removesuffix('index.html')
+        manifest[route] = hashlib.sha256(path.read_bytes()).hexdigest()
+    print('发布抽查作品 ' + '、'.join(p.parent.name for p in works) + '，下载 ' + model.name)
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+        print('sample=' + json.dumps(manifest), file=output)
+        print('render=' + ','.join(render), file=output)
 
 
 def check_live(url):
@@ -132,8 +161,9 @@ def check_live(url):
 
 
 def check_changes(revision):
+    changes = {}
     if not revision or not revision.strip('0'):
-        return
+        return changes
 
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
@@ -160,6 +190,7 @@ def check_changes(revision):
             print('::notice::作品有改动但封面未更新，请按需复核 ' + '、'.join(sorted(affected)))
     except subprocess.CalledProcessError:
         print('::warning::无法读取比较基线，跳过体积变化与封面更新提醒')
+    return changes
 
 
 def check_docs():
@@ -187,6 +218,5 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['--live']:
         check_live(sys.argv[2])
     else:
-        check_build()
+        check_build(check_changes(os.environ.get('BASE_SHA')))
         check_docs()
-        check_changes(os.environ.get('BASE_SHA'))

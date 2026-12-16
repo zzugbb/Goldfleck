@@ -1,11 +1,83 @@
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { chromium, webkit } from 'playwright-core'
 import { preview } from 'vite'
 
 const base = process.argv.slice(2).find(arg => !arg.startsWith('--')) || '/'
 const server = await preview({ base, preview: { host: '127.0.0.1', port: 0 } })
 const url = new URL(base, server.resolvedUrls.local[0]).href
+
+const renderWorks = (process.env.RENDER_WORKS || 'tool-cabinet').split(',').slice(0, 3)
+let screenshots = 0
+
+async function captureFailure(page) {
+  if (screenshots >= 5 || page.isClosed()) return
+  try {
+    const name = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1) || 'home'
+    const file = [++screenshots, page.context().browser().browserType().name(), page.viewportSize().width, name].join('-')
+    const path = join(process.env.RUNNER_TEMP || '.cache', 'browser-failures', file + '.png')
+    await page.screenshot({ path, timeout: 3000 })
+    console.log('巡检失败截图 ' + path)
+  } catch (error) {
+    console.warn('截图失败', error.message)
+  }
+}
+
+// Measure the existing cold navigation before any scrolling or filtering.
+async function checkBudget(page) {
+  await page.waitForLoadState('networkidle')
+  const sizes = await page.evaluate(() => {
+    const entries = performance.getEntriesByType('resource')
+    const sum = items => items.reduce((n, item) => n + item.decodedBodySize, 0)
+    return {
+      js: sum(entries.filter(item => new URL(item.name).pathname.endsWith('.js'))),
+      images: sum(entries.filter(item => item.initiatorType === 'img')),
+      total: sum(entries) + sum(performance.getEntriesByType('navigation')),
+    }
+  })
+  for (const [name, bytes, limit] of [
+    ['脚本', sizes.js, 170_000], ['缩略图', sizes.images, 1_800_000], ['首屏总量', sizes.total, 2_000_000],
+  ]) {
+    console.log((bytes > limit ? '::warning::' : '') + '首页' + name + ' ' + Math.ceil(bytes / 1000) + ' / ' + limit / 1000 + ' kB（解压后）')
+  }
+}
+
+// Only sampled pages retain their last WebGL frame for pixel inspection.
+function keepFrame() {
+  const original = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (type, options) {
+    if (type !== 'webgl2') return original.call(this, type, options)
+    const gl = original.call(this, type, { ...options, preserveDrawingBuffer: true })
+    if (gl) this.dataset.renderProbe = ''
+    return gl
+  }
+}
+
+function hasModel() {
+  const canvas = [...document.querySelectorAll('canvas[data-render-probe]')]
+    .filter(c => c.clientWidth > 100 && c.clientHeight > 100 && c.checkVisibility({ opacityProperty: true }))
+    .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
+  if (!canvas || canvas.getContext('webgl2').isContextLost()) return false
+  const ctx = new OffscreenCanvas(48, 36).getContext('2d')
+  ctx.drawImage(canvas, 0, 0, 48, 36)
+  const pixels = ctx.getImageData(0, 0, 48, 36).data
+  // Look for contrast in the central two thirds, ignoring empty margins and alpha.
+  let edges = 0
+  for (let y = 6; y < 30; y++) {
+    for (let x = 8; x < 40; x++) {
+      const i = (y * 48 + x) * 4
+      if (pixels[i + 3] < 30) continue
+      for (let c = i; c < i + 3; c++) {
+        if (Math.abs(pixels[c] - pixels[c - 4]) > 18 || Math.abs(pixels[c] - pixels[c - 48 * 4]) > 18) {
+          edges++
+          break
+        }
+      }
+    }
+  }
+  return edges >= 12
+}
 
 async function checkDirectory(browser, widths) {
   for (const width of widths) {
@@ -98,12 +170,14 @@ async function checkCover(thumbnail) {
 async function checkWorks(browser) {
   const home = await browser.newPage()
   await home.goto(url)
+  await checkBudget(home)
   const cards = await home.locator('#works .work-card').evaluateAll(items => items.map(item => [
     item.querySelector('.work-link').href, item.querySelector('img.cover')?.src,
   ]))
-  await home.close()
   const works = readdirSync('dist/designs')
   assert.deepEqual(cards.map(([href]) => href).sort(), works.map(id => url + 'designs/' + id + '/').sort())
+  for (const id of renderWorks) assert.ok(works.includes(id), '未找到抽查作品 ' + id)
+  await home.close()
   const failures = []
   const covers = []
   for (const [href, thumbnail] of cards) {
@@ -116,6 +190,8 @@ async function checkWorks(browser) {
     })
     page.on('requestfailed', r => errors.add(r.failure().errorText + ' ' + r.url()))
     try {
+      const id = href.split('/').at(-2)
+      if (renderWorks.includes(id)) await page.addInitScript(keepFrame)
       await page.goto(href)
       await page.locator('#work-tags li a').first().waitFor()
       await page.locator('a.gallery-return').first().waitFor()
@@ -123,10 +199,18 @@ async function checkWorks(browser) {
       assert.match(thumbnail, /\.webp$/)
       const difference = await page.evaluate(checkCover, thumbnail)
       if (difference > 8) covers.push(href.slice(url.length))
+      if (renderWorks.includes(id)) {
+        await page.waitForFunction(hasModel, null, { timeout: 10000, polling: 250 })
+          .catch(error => { throw new Error('模型画布中心未检测到有效画面，' + error.message) })
+        console.log('WebGL 画面检查通过 ' + id)
+      }
     } catch (error) {
       errors.add(error.message)
     }
-    if (errors.size) failures.push(href + ' ' + [...errors].join(', '))
+    if (errors.size) {
+      await captureFailure(page)
+      failures.push(href + ' ' + [...errors].join(', '))
+    }
     await page.close()
   }
   if (covers.length) console.log('::warning::请核对封面和缩略图 ' + covers.join('、'))
@@ -145,6 +229,11 @@ try {
     browser = await webkit.launch()
     await checkDirectory(browser, [390])
   }
+} catch (error) {
+  for (const context of browser?.contexts() ?? []) {
+    for (const page of context.pages()) await captureFailure(page)
+  }
+  throw error
 } finally {
   await browser?.close()
   await server.close()

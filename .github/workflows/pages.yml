@@ -59,7 +59,17 @@ jobs:
         run: node_modules/.bin/playwright-core install webkit
       - name: Chrome 全站巡检与 WebKit 移动端回归
         id: browser
+        env:
+          RENDER_WORKS: ${{ steps.site.outputs.render }}
         run: npm run --silent test:browser -- "$PAGES_BASE" --webkit | tee "$RUNNER_TEMP/browser.log"
+      - name: 保存巡检失败截图
+        if: failure() && steps.browser.outcome == 'failure'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: browser-failures
+          path: ${{ runner.temp }}/browser-failures/*.png
+          if-no-files-found: ignore
+          retention-days: 5
       - name: 汇总检查结果
         if: always()
         run: |
