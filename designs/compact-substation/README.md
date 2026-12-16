@@ -6,6 +6,8 @@
 
 [terra-6c.glb](terra-6c.glb) 采用米制，Y 轴朝上，落地原点为底座中心。散热长面朝 +Z，原厂照片中可见的端面门朝 +X。钢壳、顶盖、端面门及混凝土底座均保留独立节点。预览照明和地面属于展示环境，导出件只含设备与底座。
 
+自建箱变外壳与底座模型采用 [Apache-2.0](../../LICENSE)。
+
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/compact-substation/build_model.py
 node --test designs/compact-substation/model.test.mjs

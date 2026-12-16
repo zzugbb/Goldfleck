@@ -11,4 +11,6 @@
 
 ## 资产复用
 
+自建快接插头与插座模型采用 [Apache-2.0](../../LICENSE)。
+
 [`uqd04.glb`](uqd04.glb) 包含已对轴的两组快接，采用米制，Y 轴向上，轴向从节点到软管为 +X。两组模型位于 Y = ±0.030 m。可以保留整组，也可以分别取其下以 CPC 零件号命名的插头和插座。将 `Node mounting face` 对齐节点面板外表面，将软管起点对齐 `Hose seat`。原有的 `Node threaded end` 与 `Hose barb end` 标记伸入对接件的端点，便于核对装配覆盖。需要参数化接入时，`model.ts` 的 `createCoupling()` 返回分开的 `root`、`plug` 与 `socket`。GLB 和页面模型使用同一套重建几何。

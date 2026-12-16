@@ -21,7 +21,7 @@
 
 ## 重新导出
 
-在仓库根目录用 Blender 运行建模脚本。贴图随建模生成并嵌入 GLB。系统有 libjpeg-turbo 的 `jpegtran` 时，脚本会为木纹 JPEG 优化熵编码，保留解码后的像素。发布过程再合并完全相同的数据并无损压缩几何。
+在仓库根目录用 Blender 运行建模脚本。贴图随建模生成并嵌入 GLB。系统有 libjpeg-turbo 的 `jpegtran` 时，脚本会为木纹 JPEG 优化熵编码，保留解码后的像素。
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/pallet-collar/build_model.py -- --out /tmp/pallet-collar-raw.glb
@@ -29,4 +29,4 @@ node scripts/pack-glb.mjs /tmp/pallet-collar-raw.glb /tmp/pallet-collar-dedup.gl
 node scripts/meshopt-glb.mjs compress /tmp/pallet-collar-dedup.glb designs/pallet-collar/case.glb
 ```
 
-使用普通 GLB 的工具可以先运行 `node scripts/meshopt-glb.mjs unpack designs/pallet-collar/case.glb /tmp/pallet-collar.glb`。
+导入器需支持 `EXT_meshopt_compression` 和 `KHR_texture_transform`。解压后仍需支持纹理变换，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。

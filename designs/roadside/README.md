@@ -8,6 +8,8 @@
 
 ## 模型复用
 
+原创场景与独立构件模型采用 [Apache-2.0](../../LICENSE)。铺装和花池使用的 Poly Haven 贴图采用 CC0 1.0，详见[构造与材质来源](#构造与材质来源)。
+
 所有 GLB 均以米为单位、Y 轴朝上。材质和贴图内嵌。整段模型保留独立命名的构件层级。
 
 | 文件 | 落位 |
@@ -43,8 +45,4 @@ for asset in roadside tree tree-lite shrub lamp bollard; do
 done
 ```
 
-压缩版可在网页和 Blender 5.2.3 直接打开。其他工具可先还原为普通 GLB。
-
-```sh
-node scripts/meshopt-glb.mjs unpack designs/roadside/roadside.glb /tmp/roadside-unpacked.glb
-```
+压缩版可在网页和 Blender 5.2.3 中直接打开。其他工具如需解压，请参阅[解压 Meshopt](../../docs/model-reuse.md#解压-meshopt)。

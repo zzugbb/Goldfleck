@@ -21,7 +21,9 @@
 
 ## 模型复用
 
-[场坪 GLB](cooling-yard.glb) 以米为单位，根节点 `COOLING_YARD` 的原点在 10.50 × 14.10 m 场坪铺装面中心。+X 朝东，+Y 朝上，+Z 朝南侧主路。下载件保持两台机组落座，车辆与路线仅供页面演示。加载时支持 EXT_meshopt_compression、EXT_mesh_gpu_instancing 和 KHR_texture_transform 即可保留压缩、实例及纹理缩放。
+场坪及机组的原创模型与程序化贴图采用 [Apache-2.0](../../LICENSE)。
+
+[场坪 GLB](cooling-yard.glb) 以米为单位，根节点 `COOLING_YARD` 的原点在 10.50 × 14.10 m 场坪铺装面中心。+X 朝东，+Y 朝上，+Z 朝南侧主路。下载件保持两台机组落座，车辆与路线仅供页面演示。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。要保留纹理缩放，还需支持 `KHR_texture_transform`。
 
 | 节点 | 落位或用途 |
 | --- | --- |
@@ -33,10 +35,10 @@
 
 [finish.mjs](finish.mjs) 用同一组颗粒和气孔生成各自的颜色图和法线图。混凝土、沥青和对应标线可成组复用。[model.mjs](model.mjs) 中的机脚、管口、检修盖和金属纹理调整仅应用于场坪副本。01 号的机脚连接座、风机托梁、盘管内部扁通道与电箱收边按样板补绘，作为外观和连接关系示意。两台机组的折弯均按 4 mm 板厚示意，01 号单槽脚板内半径取 3 mm，02 号支腿竖向折角内半径取 2 mm。保留原机组脚板孔位、吊孔及管口的中心与直径。路缘砂浆层两侧各退进 3 mm，量道口时取路缘石内边。锚杆埋入 106 mm、外露 26 mm，螺距 1.5 mm，均为样板设定。
 
-[layout.ts](layout.ts) 集中管理落位、停车余量和两段直线行程。`vanPose` 求倒车姿态，`gateGaps` 按指定宽度计算沿车位中心线过道口的余量，`route` 返回行程上限与首次接触线中点。适用于本例两处机位和车位关系。更换场地时应同步修改坐标、检测条件和标线并重建模型。仓库根目录使用 Node.js 24 运行 `node --experimental-transform-types designs/cooling-yard/model.mjs`，再运行 `npm test`。构建逐字节检查顶点重排和 Meshopt 解包结果。
+[layout.ts](layout.ts) 集中管理落位、停车余量和两段直线行程。`vanPose` 求倒车姿态，`gateGaps` 按指定宽度计算沿车位中心线过道口的余量，`route` 返回行程上限与首次接触线中点。适用于本例两处机位和车位关系。更换场地时应同步修改坐标、检测条件和标线并重建模型。运行 `node --experimental-transform-types designs/cooling-yard/model.mjs` 重建场坪。
 
 ## 依据与素材
 
-- 场坪、两处机位、车位及出入口尺寸对照 Mirage 园区样板的散热区布局。车模采用碎金已有整车，未套用 Mirage 示意车的尺寸。接坡落差、地坪构造、基础厚度、紧固件及标线为本作样板设定。
+- 场坪、两处机位、车位和出入口尺寸取自园区散热区样板。接坡落差、地坪构造、基础厚度、紧固件及标线为本作样板设定。
 - 机组直接复用碎金[《排热》](../heat-rejection/README.md)的 MCM080 和[《干冷》](../dry-cooler/README.md)的 DSO225A。固定件沿两台机组的脚板孔定位，现场外接管线省略。对应 [Vertiv 冷凝器总图 DPN003756](https://www.vertiv.com/49a406/globalassets/shared/liebert-mc-60hz-user-manual_0.pdf#page=101) 和 [Vertiv 干冷器外形图 DPN000274](https://www.vertiv.com/48ea08/globalassets/shared/liebert-air-cooled-direct-drive-drycoolers-technical-design-manual_00.pdf#page=52)。
 - 预览直接加载[《尾板》](../tail-lift/README.md)的带尾板厢式车，采用原动画首帧。尺寸参考与来源随原作记录。场坪几何、混凝土和沥青纹理、标线及页面实景封面均由项目自制，未新增第三方素材。

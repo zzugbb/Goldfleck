@@ -32,7 +32,7 @@
 
 - `BODY`、`DISPLAY`、`POST`、`SERVICE`、`BASE` 对应机壳、面板、立柱、检修盖和底板。
 - `HOLSTER`、`SADDLE`、`GLAND` 对应枪座、挂架和出线接头。`PLUG` 的局部原点在插头端面，沿 −Z 插入。`CABLE` 为收纳线。接车时隐藏收纳线，按 `pose` 移动枪头并用 [cable.ts](cable.ts) 中的 `cableGeometry(points, 'connected')` 沿同一长度的曲线重新生成网格。收枪时用 `'parked'` 保持线圈截面连续。将毫米坐标换算为米后再应用到 GLB。
-- 在仓库根目录用 Node.js 24 运行 `node designs/ev-charger/model.mjs` 重新导出。生成器按构件和材质合并、复用相同顶点。刚性部件逐轴按法线和位置重排顶点并回写索引，三角形顺序不变。枪线保留沿路径的截面顺序。用 Meshopt 无损压缩并逐字节验证解包结果。加载器须支持 `EXT_meshopt_compression`。
+- 运行 `node designs/ev-charger/model.mjs` 重新导出。刚性部件保留三角形顺序，枪线保留沿路径的截面顺序。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ## 构造与素材
 

@@ -13,7 +13,7 @@
 
 ## 空间核对
 
-单位为 mm。按 Mirage 园区 A 栋的两层辅助用房和四条管路取样，位置与编号沿用《外墙风口》的局部坐标。以下为本样板在这组空间中的几何结果。
+下表以园区 A 栋的两层辅助用房和四条管路为例，沿用[《外墙风口》](../wall-vent/README.md)的局部坐标和编号，单位为 mm。
 
 - 各层管轴距本层基准面 2510，外墙管端距外墙外表面 1440。两层隔墙中线分别距外墙外表面 3500、4500，扣掉半墙厚 95，靠风机一侧的墙面在 3405、4405。原简模中心距隔墙中线 570，距墙面只有 475。
 - 组合单侧占用 266（半机长）+ 4（垫片）+ 120（软连接）+ 4（垫片）+ 180（变径）= 574。原位越过墙面 99，移到 574 时齐平。默认取 774，墙前余 200。此时外墙管端至组合在一层 SA-01 / EA-01 为 617，二层 SA-02 / EA-02 为 1617。侧视仅用管段轮廓和基准面量距，未计现场连接件或后续管线。
@@ -43,10 +43,9 @@ GLB 使用米制，Y 向上，X 沿管宽，沿 +Z 端进风、−Z 端出风。
 
 ## 重新生成
 
-在仓库根目录使用 Node.js 24。[生成脚本](model.mjs)共享叶片、紧固件和重复总成，按构件与材质合并网格。使用[金属件导出脚本](../../scripts/metalwork-glb.mjs)精确去重，压缩后解码并与打包版逐字节比对。加载器需支持 EXT_meshopt_compression，也可用最后一条命令导出普通 GLB。
+[生成脚本](model.mjs)通过[金属件导出脚本](../../scripts/metalwork-glb.mjs)打包风机与独立构件。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ```sh
 node designs/inline-fan/model.mjs
 node --experimental-transform-types --test designs/inline-fan/model.test.mjs
-node scripts/meshopt-glb.mjs unpack designs/inline-fan/fan-module.glb /tmp/fan-module.glb
 ```

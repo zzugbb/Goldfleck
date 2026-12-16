@@ -8,6 +8,8 @@
 - **外观构造**　按图册正立面和两端视图复原压纹面板、侧面双扇门、窄通风百叶和控制窗。顶置六组风机与带防雨盖的双排烟筒参照图册中的现场安装照片。箱体处于合门停机状态，资产范围为设备外观和可见构造。 [现场照片](https://mart.cummins.com/imagelibrary/data/assetfiles/0077857.pdf#page=2) · [原厂构造图](https://mart.cummins.com/imagelibrary/data/assetfiles/0077857.pdf#page=4) · [多角度现场照片](https://ade-power.com/generators/cummins/c2500d5a-pb)
 - **导入**　[centum-force.glb](centum-force.glb) 采用米制、Y 轴向上，原点在箱底中心。带控制窗的检修面朝 +Z，电气端双开门朝 +X，散热风机舱在 −X 一侧。门、百叶、风机和烟筒分组保留，贴图内嵌。
 
+自建发电机组外观模型及程序化贴图采用 [Apache-2.0](../../LICENSE)。
+
 在 Blender 中重建并复核导出件：
 
 ```sh

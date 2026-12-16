@@ -20,6 +20,8 @@
 
 ## 材质与许可
 
+原创设备、管线、井体、场地几何与程序化贴图采用 [Apache-2.0](../../LICENSE)。下表列出另行采用 CC0 1.0 的两种贴图。
+
 | 材质 | 作者、来源与许可 | 项目中的处理 |
 | --- | --- | --- |
 | Brown Mud | Rob Tuytel · [Poly Haven](https://polyhaven.com/a/brown_mud) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 将颜色和法线图降采样至 1536 像素，AO、粗糙度及金属度组合图降采样至 768 像素并重新编码。按米制坐标贴合局部起伏的剖面，埋入碎石和分层颜色由原创建模补充。 |
@@ -35,13 +37,9 @@
 - 每个主节点包含 `*_Surface_Anchor` 和 `*_Section_Anchor` 供标注与取景定位，`Building_Inlet_Rear_Anchor` 对准墙后压紧法兰。`FE01_Cable_1` 至 `FE01_Cable_4` 的 GLB 额外属性记录 `from` 和 `to`，指向两端同号的 `Terminal_*`。
 - `data.ts` 包含节点编号、标高、取景和线缆路径。换成项目台账中的数据时，可沿用清单与三维的联动方式。
 
-下载的 GLB 用 Meshopt 无损打包几何，网页和 Blender 5.2.3 已实测。其他工具可使用下列还原命令生成普通 GLB。
+发布模型已在网页和 Blender 5.2.3 中验证。其他工具如需解压，请参阅[解压 Meshopt](../../docs/model-reuse.md#解压-meshopt)。
 
-```sh
-node scripts/meshopt-glb.mjs unpack designs/cable-entry/cable-entry.glb /tmp/cable-entry-unpacked.glb
-```
-
-重新生成发布模型时，先去重，再进行无损压缩。
+重新生成发布模型时，按顺序运行以下命令。
 
 ```sh
 node --experimental-transform-types designs/cable-entry/build-model.mjs

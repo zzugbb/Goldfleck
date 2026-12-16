@@ -2,7 +2,7 @@
 
 [打开作品](https://zzugbb.github.io/Goldfleck/designs/rolling-shutter/)
 
-用于机房楼收货区、设备进场路线和园区数字孪生。把包装机柜停在设备入口前，核对卷帘升到什么位置才能留出净高。门洞与包装外廓沿用 Mirage A 栋样板的空间约束，门体、驱动和场景独立制作。
+用于机房楼收货区、设备进场路线和园区数字孪生。把包装机柜停在设备入口前，核对卷帘升到什么位置才能留出净高。门洞与包装外廓取自园区 A 栋样板，门体、驱动和场景独立制作。
 
 ## 看门和搬运
 
@@ -12,6 +12,8 @@
 - 打开机柜通行对照，包装连底座宽 0.85 m、深 1.30 m、高 2.32 m。门洞净宽与最大净高均为 2.80 m。默认还差 0.74 m，全开余 0.48 m。齐平时不演示通过。门停稳且净高有余量时可沿门洞中心线往返，途中可暂停和继续，搬运未结束时锁定升降。侧视自动移开墙体。进入构件特写会退出搬运对照。
 
 ## 模型与复装
+
+原创卷帘门、独立构件模型及内嵌动画采用 [Apache-2.0](../../LICENSE)。
 
 单位为米，+Y 朝上，+Z 朝操作侧，+X 指向正视图右边。原点为门洞中线、完成地面和墙体安装面的交点。导轨内缘 X = ±1.40，帘片直行段中心 Z = 0.068。拆件坐标方向相同，按下表平移，无需旋转或缩放。
 
@@ -32,7 +34,7 @@
 
 门体部件及安装关系参考 [Cookson 构件图](https://www.cooksondoor.com/architect-tools-and-resources/rolling-door-101) 和 [Overhead Door 安装手册](https://overheaddoor-production-assets.azureedge.net/assets/docs/default-source/commercial-products/rolling-service-doors/rolling-service-door-installation-model-610-620-625-627---300922.pdf)。帘片截面与节距参考 [Hart Doors 工业卷帘图册](https://www.hartdoors.com/wp-content/uploads/2023/09/203-Industrial-Roller-Shutter-V10.7.pdf#page=2)。驱动与控制布局参考 GfA 的[轴装驱动](https://gfa-elektromaten.com/en-DE/products_SI.html)、[安装尺寸图](https://gfa-elektromaten.com/en-DE/products_SI.html?cid=4656&file=files/GfA/bilder/Products/03_Einbauzeichnungen_Drawings_pdf/50001216_D1.pdf)和[控制器](https://gfa-elektromaten.com/en-GB/product-detail/ts-971-2.html)。未使用厂商模型、图片或贴图。封面来自实际页面。
 
-使用 Node.js 24 在仓库根目录执行。生成器共享重复帘片的几何，按材质合并静态件，实例化紧固件，内嵌程序生成的金属纹理，再做资源去重和无损压缩。查看器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`。最后一条命令在更新实拍封面后生成目录缩略图。
+重复帘片共用几何，金属纹理已嵌入模型。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。最后一条命令仅在更换封面后执行。
 
 ```sh
 node designs/rolling-shutter/model.mjs

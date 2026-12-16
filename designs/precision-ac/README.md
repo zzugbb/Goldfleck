@@ -13,6 +13,8 @@
 
 ## 米制 GLB
 
+原创整机、独立构件模型及内嵌动画采用 [Apache-2.0](../../LICENSE)。
+
 整机以底座中心为原点，+Y 向上，+Z 朝检修面，+X 朝正视者右侧。底脚落地 Y = 0。下表使用毫米，尺寸按宽 × 深 × 高排列。把拆件根节点平移至表中装配点即可复位，无需旋转。盘管、水路和接水盘保留机身基准，便于成组拼装。
 
 | 文件 | 尺寸 | 装配点 XYZ | 主要节点与用途 |
@@ -33,15 +35,13 @@
 
 - [Vertiv Liebert PEX+ 冷冻水型技术手册](https://www.vertiv.com/49218a/globalassets/products/thermal-management/room-cooling/liebert-pex/liebert-pexcw-technical-manual.pdf#page=42)的气流布置图、EC 风机与水管示意，以及[原厂产品照片](https://www.vertiv.com/en-asia/products-catalog/thermal-management/room-cooling/liebert.pex/)用于理解机身分区、百叶回风面与上送风关系。
 - [Vertiv Liebert CW 系统设计手册](https://www.vertiv.com/globalassets/products/thermal-management/room-cooling/liebert-cw-system-design-manual_00.pdf#page=8)用于对照过滤、盘管和风机的相对顺序。机内风机架、静压箱、翅片间距、检修行程和接口均为独立设计，未按特定厂商型号复刻。
-- 仅读取 Mirage 的 room-02-air 机位、顶部送风、冷凝水出口和 QF-25 回路作为场地参考。模型、程序纹理、仪表字形与图标均在仓库内生成，复用本仓库金属件导出、紧固件与铭牌绘制方法。未使用外部模型、贴图、商标或原厂图片。
+- 场地布置参考园区样板的 `room-02-air` 机位、顶部送风、冷凝水出口和 QF-25 回路。模型、程序纹理、仪表字形与图标均在仓库内生成，复用本仓库金属件导出、紧固件与铭牌绘制方法。未使用外部模型、贴图、商标或原厂图片。
 
 ## 生成与验证
-
-仓库根目录使用 Node.js 24 运行。
 
 ```sh
 node designs/precision-ac/model.mjs
 node --experimental-transform-types --test designs/precision-ac/ac.test.mjs
 ```
 
-文件内嵌贴图，加载器需支持 EXT_mesh_gpu_instancing 和 EXT_meshopt_compression。按装配分组复用翅片、回弯、叶片、套环和紧固件，合并同材质网格，精确索引后去重并无损压缩，解压与压缩前逐字节比对。页面只加载整机，特写沿用同一组节点。灯光、地面、风向箭头、净空线在页面单独生成。静止时按需渲染。
+文件内嵌贴图。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。页面只加载整机，特写沿用同一组节点。灯光、地面、风向箭头和净空线由页面生成。

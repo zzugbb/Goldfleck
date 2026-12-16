@@ -13,6 +13,8 @@
 
 ## 坐标与复用
 
+原创单柜、柜列、独立构件模型及内嵌动画采用 [Apache-2.0](../../LICENSE)。
+
 六份 GLB 均使用米制，+Y 向上、+Z 朝维护面、+X 朝柜前观察者右侧。单柜和柜列以闭柜占地中心为原点，支脚落在 Y = 0。下表数值单位为毫米，尺寸按宽 × 深 × 高排列，含外露紧固件。
 
 | 下载 | 尺寸 | 装配基准 |
@@ -34,7 +36,7 @@
 
 ## 柜顶位置
 
-对照 Mirage 的 `src/campus-layout.ts` 和 `src/hybrid-power.ts` 中 A 栋二层供配电辅助区的柜列占地和走线平面位置。柜宽等分，未另计施工间隙。坐标为封板中心相对整列原点的 X、Z，单位毫米。封盖最高点 Y = 2100。外部走线的高度偏移没有计入柜体。
+柜列占地和走线位置参考园区 A 栋二层供配电辅助区的平面布局。柜宽等分，未另计施工间隙。坐标为封板中心相对整列原点的 X、Z，单位毫米。封盖最高点 Y = 2100。外部走线的高度偏移没有计入柜体。
 
 | 柜号 | 标识 | 对应位置 | X | Z |
 | --- | --- | --- | ---: | ---: |
@@ -50,15 +52,13 @@
 - [Delta Modulon DPH 产品图](https://www.delta-emea.com/de-DE/products/Modulon/dph-series-50kva-600kva-three-phase-modular-ups)、[系列规格表](https://www.deltapowersolutions.com/media/download/Leaflet_UPS_DPH-300-500-600kVA_en_v3.2.pdf#page=2)和[模块布局说明](https://deltaelectronicsindia.com/en-IN/products/Modulon/50kva-600kva-three-phase-modular-ups-dph-series)用于对照前部网门、上方监控屏、模块堆叠和风扇排列。
 - [华为 UPS5000-H 产品文档](https://info.support.huawei.com/Energy/info/en_US/all/docView/EDOC1100174460)表 3-4 中功率模块的高、宽、深为 130、442、750 mm，用于对照机箱比例。样板另计把手、前板及盲插结构。
 - 层数、孔位、针脚、门轴和行程为独立展示设计。回路名沿用场地样例，仪表、指示灯和负载为静态图形。风扇静止，内部电路和线束以封闭隔室表达，未模拟联锁、触片变形或通电行为。动画只展示装配关系，不用于选型、接线、检修或施工。
-- 几何、纹理、网孔及铭牌均在仓库内生成。复用仓库的金属材质、程序字形和导出工具，未引入厂商图片、商标、第三方模型或贴图。Mirage 仅用于核对场地。
+- 几何、纹理、网孔及铭牌均在仓库内生成。复用仓库的金属材质、程序字形和导出工具，未引入厂商图片、商标、第三方模型或贴图。
 
 ## 生成与验证
-
-在仓库根目录使用 Node.js 24 运行以下命令。
 
 ```sh
 node designs/modular-ups/model.mjs
 node --experimental-transform-types --test designs/modular-ups/ups.test.mjs
 ```
 
-拆件从米制单柜节点提取，贴图内嵌。加载器需支持 `EXT_mesh_gpu_instancing` 与 `EXT_meshopt_compression`。导出时复用网格及紧固件实例，按材质合并护网，精确索引和缓冲去重后无损压缩，再解压逐字节比对。页面使用按需渲染，旋转和缩放复用阴影。地面、灯光和界面提示仅在页面生成。
+拆件从米制单柜节点提取，贴图内嵌。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。地面、灯光和界面提示仅在页面生成。

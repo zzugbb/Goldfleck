@@ -10,6 +10,8 @@
 
 ## 模型复用
 
+原创建筑模型及构件采用 [Apache-2.0](../../LICENSE)。混凝土贴图与牌面字体来源见[构造与素材](#构造与素材)。
+
 [building.glb](building.glb) 以米为单位，Y 轴朝上。原点在建筑主体占地中心的场地标高，南侧人行立面朝 +Z，东侧设备立面朝 +X。外墙主体 31.20 × 19.20 m，女儿墙压顶距场地 10.60 m。含屋面风罩、雨棚和落水管的整体包围盒约为 33.33 × 21.12 × 10.80 m，依次为宽、进深、高。场地、路面和两处入口的示例铺装由页面单独绘制。
 
 | 节点 | 内容或示例落位 |
@@ -42,4 +44,4 @@ node scripts/pack-glb.mjs designs/data-center-building/building.glb
 node scripts/meshopt-glb.mjs compress designs/data-center-building/building.glb
 ```
 
-需要普通 GLB 时，运行 `node scripts/meshopt-glb.mjs unpack designs/data-center-building/building.glb /tmp/building.glb`。
+模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。

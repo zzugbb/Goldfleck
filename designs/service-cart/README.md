@@ -2,7 +2,7 @@
 
 [打开作品](https://zzugbb.github.io/Goldfleck/designs/service-cart/)
 
-布置机房楼首层运维区或维护场坪时，可以把这台车放在工作台边，也可以移到工具柜前，看看门开到哪里会碰到推把，以及车后给人留下多少通道。这对应 Mirage 园区维护周转区和楼内运维区的推车停放任务。两种摆位共用下载件的几何。
+布置机房楼首层运维区或维护场坪时，可以把这台车放在工作台边，也可以移到工具柜前，看看门开到哪里会碰到推把，以及车后给人留下多少通道。两种摆位共用下载件的几何。
 
 ## 观察和操作
 
@@ -34,7 +34,7 @@
 
 ## 重新导出
 
-在仓库根目录安装 Node 依赖后，使用 Blender 运行生成脚本。脚本导出后会进行无损打包。
+安装项目依赖后，使用 Blender 运行生成脚本。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ```bash
 blender --background --factory-startup --python-exit-code 1 --python designs/service-cart/build_model.py

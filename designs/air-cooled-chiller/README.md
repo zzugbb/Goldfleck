@@ -10,6 +10,8 @@
 - **外观依据**　钣金、压缩机、管口中心及五金细节按原厂外形图和同系列实拍比例复原。模型用于园区摆位和可视化，施工接管定位以实际订货图为准。 [原厂系列外形图](https://www.tranehk.com/files/Products/RLC-PRC046D-GB_0416.pdf#page=51) · [同系列整机实拍](https://www.hosbv.com/en/product/10321/waterchillers/Trane-RTAF-280-XE-SN.html)
 - **模型导入**　[trane-rtaf-245.glb](trane-rtaf-245.glb) 采用米制，Y 轴向上，原点位于底部机架中心。冷冻水接管端朝 +X，控制柜端朝 −X。水室、两个管口、风机、冷凝器模块、压缩机和柜门保留命名节点，材质与纹理均嵌入文件。
 
+自建冷水机组模型及内嵌材质采用 [Apache-2.0](../../LICENSE)。
+
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/air-cooled-chiller/build_model.py
 node --test designs/air-cooled-chiller/model.test.mjs

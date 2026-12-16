@@ -21,4 +21,6 @@ UPS 计划检修时，选定演练工况，分别核对四个负载是否有电�
 - 电池在旁路柜对侧，从柜底接入 UPS 的 DC 落线板。旁路柜的交流线由顶板进出。下层桥架承接 UPS 组和 IT 馈线，上层桥架承接两路制冷直馈，由横档上的衬垫夹具支撑和约束。各路线表示回路的外部走向，导体根数、并行导管和现场尺寸按项目设备及施工资料确定。 [进线示意](https://www.eaton.com/content/dam/eaton/products/backup-power-ups-surge-it-power-distribution/backup-power-ups/eaton-93pm-ups/93pm-480v/eaton-93pm-480v-gen2-250kw-ups-manual-p-164001031.pdf#page=67) · [原厂单线图](https://www.eaton.com/content/dam/eaton/products/backup-power-ups-surge-it-power-distribution/backup-power-ups/eaton-93pm-ups/93pm-480v/eaton-93pm-480v-gen2-250kw-ups-manual-p-164001031.pdf#page=114) · [桥架线缆夹具](https://automotive.eaton.com/us/en-us/catalog/support-systems/cable-containment.html)
 - 静态 GLB 包含五台设备、双层桥架、穿墙套管和柜底直流沟，采用米制、Y 向上，设备与八条线缆均有独立命名节点。浏览器中的路径着色与剖视由界面切换。
 
-运行 `node --experimental-transform-types designs/ups-bypass/build-model.mjs` 可重建 GLB。运行 `node --experimental-transform-types --test designs/ups-bypass/model.test.mjs` 可核对四种工况、线缆端点、进出线开孔和导出模型。需 Node.js 22.18 或更新版本。
+配电设备及管线的原创模型采用 [Apache-2.0](../../LICENSE)。
+
+运行 `node --experimental-transform-types designs/ups-bypass/build-model.mjs` 可重建 GLB。运行 `node --experimental-transform-types --test designs/ups-bypass/model.test.mjs` 可核对四种工况、线缆端点、进出线开孔和导出模型。

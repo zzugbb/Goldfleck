@@ -22,11 +22,13 @@
 
 ## 模型复用
 
+整房模型中的原创围护结构、风冷网络柜、空调及管线采用 [Apache-2.0](../../LICENSE)。NVIDIA 机柜与 Vertiv CDU 沿用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，再发布整房时请同时保留下方两项署名和改动说明。
+
 下载的米制 GLB 包含围护、风冷网络柜、空调及各管线的样板几何，以及《液架》与《供回》沿用的 NVIDIA 机柜和 Vertiv CDU。四台 GB300 共享概览几何，各自带有一组柜前网络和柜后交流尾线。网页近景按需加载保留原厂几何的柜前端口，或《供回》的柜顶、接头和后部。进入柜后时移除遮住线束的护罩。供电、网络、外接管径与气流为样板数据，适用于布置与界面验证。
 
-轴向为 Y 朝上、Z 为进深。各设备底面中心使用 `Device_*` 节点，下面的 `CAD_*` 节点保留原厂设备。水路、送风管和桥架各有独立组。运行 `node designs/hybrid-room/build-model.mjs` 可重建整房 GLB，运行 `node designs/cdu-loop/build-rack-overview.mjs --front-wiring` 可重建柜前近景。这两个命令需 Node.js 22.18 或更新版本。
+轴向为 Y 朝上、Z 为进深。各设备底面中心使用 `Device_*` 节点，下面的 `CAD_*` 节点保留原厂设备。水路、送风管和桥架各有独立组。运行 `node designs/hybrid-room/build-model.mjs` 可重建整房 GLB，运行 `node designs/cdu-loop/build-rack-overview.mjs --front-wiring` 可重建柜前近景。
 
-重建后可合并重复的几何缓冲区，保留设备分组、端口位置和原有网格。
+整房 GLB 使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。重建后可合并重复的几何缓冲区，保留设备分组、端口位置和原有网格。
 
 ```sh
 node scripts/pack-glb.mjs designs/hybrid-room/room.glb

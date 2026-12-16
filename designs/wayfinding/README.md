@@ -8,6 +8,8 @@
 
 ## 模型复用
 
+原创导向场景和标牌模型采用 [Apache-2.0](../../LICENSE)。铺装贴图与牌面字体来源见[构造与素材](#构造与素材)。
+
 所有 GLB 均以米为单位，Y 轴朝上、牌面朝 +Z。墙牌以背部安装面中心为原点，立柱指向牌以底板中心为原点。整段的安装坐标和四件独立模型的牌面参数见 [signs.json](signs.json)。
 
 | 文件 | 样板尺寸与用法 |
@@ -28,7 +30,7 @@
 - 牌面文字由 Noto Sans SC 渲染，随 GLB 嵌入的是牌面栅格图。字库由 Google 与 Adobe 的 Noto CJK 项目提供，按 SIL Open Font License 1.1 发布。 [Noto Sans SC 来源](https://github.com/google/fonts/blob/main/ofl/notosanssc/upstream_info.md) · [OFL 1.1](https://github.com/google/fonts/blob/main/ofl/notosanssc/OFL.txt)
 - 场地铺装和混凝土底座沿用《入线》保存的 Rough Concrete 颜色、法线图，作者 Dimitrios Savva，Poly Haven，CC0 1.0。预制墙板和屋面卷材沿用法线图，并分别调整平铺比例及法线强度。沥青由《路侧》的原创脚本生成。 [Rough Concrete](https://polyhaven.com/a/rough_concrete) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
-在有 Pillow 的 Python 环境中，用 Noto Sans SC 的本地可变字体文件运行牌面脚本，再用 Blender 导出模型。五个发布 GLB 合并相同数据引用，并用 Meshopt 无损压缩几何。需要普通 GLB 时，可用同一脚本的 `unpack` 命令解包，例如 `node scripts/meshopt-glb.mjs unpack designs/wayfinding/wayfinding.glb /tmp/wayfinding.glb`。
+在有 Pillow 的 Python 环境中，用 Noto Sans SC 的本地可变字体文件运行牌面脚本，再用 Blender 导出模型。五份 GLB 均使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ```sh
 python3 designs/wayfinding/artwork.py --font NotoSansSC-VF.ttf --out /tmp/wayfinding-faces

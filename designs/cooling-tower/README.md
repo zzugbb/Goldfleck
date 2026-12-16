@@ -8,6 +8,8 @@
 - **造型依据**　使用原厂构造图和系列现场照交叉核对。外观包含闭合的检修门、下部集水盘、单侧进风格栅、塔顶轴流风机和外露喷淋管。五金、接口中心局部尺寸、风机护网和泵体按其公开图像比例复原。现场外接管和检修平台属于站点布置。 [原厂零件图](https://baltimoreaircoil.com/download_api_endpoint/5229/FXV_CCCT_PartsMap_20220405.pdf#page=1) · [原厂现场照片](https://baltimoreaircoil.com/sites/default/files/2020-03/FXV_4.png)
 - **导入**　[bac-fxv-0806.glb](bac-fxv-0806.glb) 采用米制。Y 朝上，原点在集水盘支承面中心，接管与检修面朝 +Z，单进风面朝 +X。进出水口、风机、格栅、泵、立管和检修门保留独立节点。
 
+自建冷却塔模型采用 [Apache-2.0](../../LICENSE)。
+
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python designs/cooling-tower/build_model.py
 node --test designs/cooling-tower/model.test.mjs

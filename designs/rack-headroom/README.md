@@ -13,4 +13,6 @@
 
 几何参考预制母线、插接箱、供回液及机柜安装标准。样板采用通用设备尺寸和外观。 [Schneider Electric iBusway](https://www.se.com/uk/en/product-range/60018-ibusway-for-data-centre/) · [Vertiv 液冷参考设计](https://www.vertiv.com/49661a/globalassets/documents/ai-hub-reference-design/vertiv-360ai-4xl400e-reference-designs-en-emea-sl-80085-web-1.pdf#page=10) · [Rittal 19 英寸安装尺寸](https://www.rittal.com/imf3/none/3_9077/5302053_Technische_gegevens_EN/#page=1) · [Rittal 42 U 冲孔立柱](https://www.rittal.com/pdf-creator/variant/ua-en/5302106#page=3)
 
-在仓库根目录运行 `node designs/rack-headroom/build-model.mjs` 可重新生成模型。
+原创机柜、供配电及液冷管路模型采用 [Apache-2.0](../../LICENSE)。
+
+模型使用 `EXT_mesh_gpu_instancing`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。运行 `node designs/rack-headroom/build-model.mjs` 可重新生成模型。

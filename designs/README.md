@@ -1,6 +1,6 @@
 # 作品索引
 
-[在线浏览](https://zzugbb.github.io/Goldfleck/) · [筛选可下载模型](https://zzugbb.github.io/Goldfleck/?asset=glb) · [收录作品](#收录作品)
+[在线浏览](https://zzugbb.github.io/Goldfleck/) · [筛选可下载模型](https://zzugbb.github.io/Goldfleck/?asset=glb) · [模型复用指南](../docs/model-reuse.md) · [收录作品](#收录作品)
 
 | 场景 | 作品说明 |
 | --- | --- |
@@ -19,7 +19,9 @@
 
 ## 收录作品
 
-每件作品放在 `designs/<id>/`，目录名使用简短的英文或拼音。提供独立页面 `index.html`、收录资料 `design.ts` 和一份 `README.md`。说明开头链接到 `https://zzugbb.github.io/Goldfleck/designs/<id>/`，正文只保留体验方法、复用要点和必要的来源。新增或改名后运行 `npm run index` 更新上表。
+开发和重建模型使用 Node.js 24。以下命令及各作品说明中的命令默认从仓库根目录执行，依赖安装见[贡献指南](../CONTRIBUTING.md#验证与提交)。
+
+每件作品放在 `designs/<id>/`，目录名使用简短的英文或拼音。提供独立页面 `index.html`、收录资料 `design.ts` 和一份 `README.md`。说明开头链接到 `https://zzugbb.github.io/Goldfleck/designs/<id>/`，正文介绍体验方法、复用要点和必要的来源。新增、改名或调整分类后，运行 `npm run index` 更新上表。
 
 ```ts
 import type { DesignMeta } from '../types'
@@ -47,6 +49,8 @@ export default {
 
 ### 登记可下载的模型
 
+在作品 README 中写明下载内容、单位、朝向、原点、必需扩展和许可。加载与解压步骤可链接到[复用指南](../docs/model-reuse.md)。预览与下载包含的素材不同时，写清差异。混合场景请分别列出原创构件与第三方资源的来源和许可，参见[《风液机房》](hybrid-room/README.md#模型复用)。
+
 在 `modelAsset` 中用 `anchor` 指向下载区，`contents` 概括下载内容并参与搜索，`form` 登记模型形态。所有文件形态一致时，直接填 `unit`（独立设备）、`part`（零部件）或 `scene`（组合场景）。混合提供整机和部件时，按源文件名逐项登记，参见[机房精密空调](precision-ac/design.ts)。
 
 用 `<a href="./fan.glb" download="ec-fan.glb">` 提供下载。链接文字写清部件名称，必要时用 `data-terms="离心风机 EC风机"` 补充检索词。构建时会索引两个文件名和中文名，读取文件大小、动画与默认场景的三角面数，目录无需请求模型。不同作品可以使用相同文件名。
@@ -63,10 +67,10 @@ export default {
 
 ## 封面和模型
 
-字体、配色、布局和交互样式都保留在作品目录内。挑封面时，让值得参照的部分出现在画面里。如果特色在交互上，就亲手走完那段操作，再挑最能看清变化的一刻。
+字体、配色、布局和交互样式保留在作品目录内。封面使用作品实景，优先截取最能体现交互效果的画面。
 
 新增或更换 `cover.jpg` 后，在有 Pillow 的 Python 环境运行 `python3 scripts/make-cover-previews.py --work <id>`，把对应的缩略图和原图一起提交。省略 `--work` 可刷新全部封面。首页和风格面板优先使用缩略图，只有原图的作品也可以正常显示。
 
 GLB 导出后可在仓库根目录运行 `node scripts/pack-glb.mjs designs/<id>/<model>.glb`。脚本合并字节与读取参数一致的数据，保留网格、贴图、动画和节点配置，生成更小的文件时才替换原路径。也可以在输入路径后指定输出路径以便对照。
 
-外部素材的记录方式见[素材与授权](../ASSETS.md)。作品测试和提交方式见[贡献指南](../CONTRIBUTING.md)。
+引用资料请附来源。使用第三方素材时写明作者、来源、许可、署名和改动，参见[素材与授权](../ASSETS.md)和[《液架》署名示例](liquid-rack/README.md#署名与许可)。测试与提交见[贡献指南](../CONTRIBUTING.md)。

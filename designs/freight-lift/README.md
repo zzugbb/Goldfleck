@@ -30,7 +30,7 @@
 - `CAR_FAST`、`CAR_SLOW`、`LANDING_FAST`、`LANDING_SLOW` 加 `_L` 或 `_R` 区分八扇门。下载姿态为全开。每扇宽 475 mm，含左右各 3 mm 的深色封边。封边随门扇移动，闭合时两侧封边在中线相接。关门时左右快扇各向中线平移 0.90 m，慢扇平移 0.45 m。可复用 [layout.ts](layout.ts) 的轨道、行程和装载判定。
 - `ROOF`、`LEFT`、`RIGHT`、`REAR` 可分别隐藏。剖开右侧时一并隐藏 `CONTROLS`。[cargo.ts](cargo.ts) 在装载模式生成包装和门厅地坪，地坪从层门地坎外沿接到 Z = 0.760 m。两者均不随 GLB 下载。
 
-在仓库根目录用 Node.js 24 运行 `node designs/freight-lift/model.mjs` 重新导出。脚本复用门板和侧壁的相同网格、合并重复数据，采用 Meshopt 无损压缩并逐字节核对解包结果。加载器须支持 `EXT_meshopt_compression`。
+运行 `node designs/freight-lift/model.mjs` 重新导出。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ## 构造与素材
 

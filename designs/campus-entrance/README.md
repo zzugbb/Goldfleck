@@ -14,6 +14,8 @@
 
 ## 坐标与复用
 
+入口场景及独立构件的原创模型采用 [Apache-2.0](../../LICENSE)。默认园名的字体来源见[构造与素材](#构造与素材)。
+
 米制，Y 向上，面向 +Z 的园外来车方向，正视时 +X 向右。整体以道路中心线和场地中线交点为原点，沥青面 Y = 0，铺装面 Y = 0.12，底板下缘 Y = −0.282。底板 22.8 × 10 m，树冠会越出底板。左右路缘之间 7.20 m，中岛宽 0.607 m，岛两侧各约 3.30 m。与更窄的主路拼接时需另留渐变段。门楼檐宽 14.70 m，檐下灯具下缘约 4.525 m。
 
 拆件各自以落地面为 Y = 0，保持原朝向。按表中 XYZ 平移即可复位。整体另含 Plaza 场地、Portico 门楼与墙、Planting 种植。
@@ -31,7 +33,7 @@ GLB 保留关闭姿态及运动枢轴，无烘焙动画。复用时可参考 [mo
 
 雨棚金属面层向后找坡约 1.5%，沿后檐设折边檐沟和两处雨水口，柱后设直径 108 mm 的落水管和管卡。仅表现可见构造，未建模檐内横管及地下管路。园名石表面采用程序生成的颗粒和层纹，夜景照明来自预览页，GLB 不含场景灯光。
 
-尺寸、材质、园名、运动时间与灯光均为本作独立设计。仅作沙盘外观与状态演示，未涵盖基础工程、内部传动、电气控制、车流联锁或实际车辆通行校核。Mirage 只用于理解场景需求。
+尺寸、材质、园名、运动时间与灯光均为本作独立设计。仅作沙盘外观与状态演示，未涵盖基础工程、内部传动、电气控制、车流联锁或实际车辆通行校核。
 
 ## 构造与素材
 
@@ -42,7 +44,7 @@ GLB 保留关闭姿态及运动枢轴，无烘焙动画。复用时可参考 [mo
 
 ## 生成与验证
 
-使用 Node.js 24。在仓库根目录运行以下命令。已有 name.bin 可直接构建，仅重制默认字样时才需要 Pillow 和 Noto Sans SC 可变字体。
+仓库内的 `name.bin` 可直接用于构建。仅重制默认字样时需要 Pillow 和 Noto Sans SC 可变字体。
 
 ```sh
 python3 designs/campus-entrance/name-mask.py /path/to/NotoSansSC.ttf
@@ -51,4 +53,4 @@ node --experimental-transform-types --test designs/campus-entrance/entrance.test
 python3 scripts/make-cover-previews.py --work campus-entrance
 ```
 
-同材质固定件分组批处理，重复格栅、铺装及植物以实例保存。通过项目的 [metalwork-glb](../../scripts/metalwork-glb.mjs) 嵌入纹理、合并重复引用并做 Meshopt 无损往返验证。查看器需支持 EXT_meshopt_compression 和 EXT_mesh_gpu_instancing。可运行 `node scripts/meshopt-glb.mjs unpack designs/campus-entrance/entrance.glb /tmp/entrance.glb` 去掉几何压缩，实例扩展仍保留。
+六份模型均使用 Meshopt 压缩。除园名石 `monument.glb` 外，其余五份还需支持 `EXT_mesh_gpu_instancing`。纹理由[金属件导出脚本](../../scripts/metalwork-glb.mjs)嵌入，加载与解压见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。

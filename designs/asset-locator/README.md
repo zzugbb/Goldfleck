@@ -15,6 +15,8 @@ AL-226 对应 B-201 的 R06，最近读数列出 U38 和 31 号端口。柜前�
 
 导出的 GLB 保留场地、楼栋、楼层、房间、机柜及设备节点，单位为米。柜门可独立控制。 [Schneider Electric NetShelter SX](https://www.se.com/us/en/product-range/61821-apc-netshelter-sx-enclosures/) · [Kingspan 数据中心百叶](https://lightairandwater.kingspan.com/data-centres/data-centres-louvres-facade-ventilation/)
 
+园区、楼栋及柜内设备的原创模型采用 [Apache-2.0](../../LICENSE)。
+
 ```sh
 node --experimental-transform-types --no-warnings designs/asset-locator/build-model.mjs
 node --experimental-transform-types --no-warnings --test designs/asset-locator/asset-locator.test.mjs

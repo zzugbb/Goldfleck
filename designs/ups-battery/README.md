@@ -14,7 +14,9 @@
 
 ## 样板尺寸和坐标
 
-Mirage A 栋二层供配电辅助区为电池柜列登记了 4.80 × 1.10 × 2.05 m 的布置范围，柜前预留 1.48 m。本作将宽度等分为八柜，单柜深度取 850 mm，未占满原场地深度。八柜列用来对照排布，未计相邻柜间施工间隙。没有移植或修改 Mirage 模型。
+原创电池柜、柜列、独立构件模型及内嵌动画采用 [Apache-2.0](../../LICENSE)。
+
+园区 A 栋二层供配电辅助区为电池柜列预留了 4.80 × 1.10 × 2.05 m 的布置范围，柜前预留 1.48 m。本作将宽度等分为八柜，单柜深度取 850 mm，未占满原场地深度。八柜列用来对照排布，未计相邻柜间施工间隙。
 
 GLB 采用米制，+Y 向上，+Z 朝维护面。单柜和柜列以占地中心为原点，四脚落在 Y = 0。表中尺寸单位为毫米，顺序为宽、深、高。
 
@@ -40,11 +42,9 @@ GLB 采用米制，+Y 向上，+Z 朝维护面。单柜和柜列以占地中心�
 
 ## 生成与验证
 
-在仓库根目录用 Node.js 24 运行以下命令。
-
 ```sh
 node designs/ups-battery/model.mjs
 node --experimental-transform-types --test designs/ups-battery/battery.test.mjs
 ```
 
-导出复用紧固件实例，使用精确顶点索引、相同缓冲去重和 Meshopt 无损压缩，解码后与去重文件逐字节比较。五份文件均需加载器支持 `EXT_meshopt_compression` 和 `EXT_mesh_gpu_instancing`。页面只请求整柜。拆件从完成米制转换的节点提取，所有贴图内嵌。
+页面只请求整柜。拆件从米制模型节点提取，贴图内嵌。导入这五份 GLB 均需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。

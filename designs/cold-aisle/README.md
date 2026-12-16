@@ -17,6 +17,8 @@
 
 ## GLB 复用
 
-下载的是整改后的米制围护套件，Y 向上，X 沿通道。包含两端滑门、顶板、立柱和补板，不含机柜、地板、导视和气流。具有独立节点的部件包括 `Sliding_leaf_left`、`Sliding_leaf_right`、`A03_removable_rack_bay_blanking_panel` 和 `B02_removable_roof_height_adapter`。运行 `node --experimental-transform-types designs/cold-aisle/build-model.mjs` 可从同一模型代码重建，需 Node.js 22.18 或更新版本。
+可下载的原创围护套件采用 [Apache-2.0](../../LICENSE)。预览中的 NVIDIA 机柜沿用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+
+下载的是整改后的米制围护套件，Y 向上，X 沿通道。包含两端滑门、顶板、立柱和补板，不含机柜、地板、导视和气流。具有独立节点的部件包括 `Sliding_leaf_left`、`Sliding_leaf_right`、`A03_removable_rack_bay_blanking_panel` 和 `B02_removable_roof_height_adapter`。运行 `node --experimental-transform-types designs/cold-aisle/build-model.mjs` 可从同一模型代码重建。
 
 运行 `node --experimental-transform-types --test designs/cold-aisle/model.test.mjs` 可复核顶板与封板周边、滑门全行程与密封，以及 GLB 中的整改状态。

@@ -13,7 +13,7 @@
 
 ## 落位与尺寸
 
-按 Mirage 的 A 栋辅助用房布置核对位置。将房间中心 X 加上风口在房间内的偏移，得到下表的楼栋局部 X。室外朝西立面看时，楼栋 X 向左增加。[位置参数](layout.ts)以楼栋 X = 12.25 m 为画面中心，切换楼层时沿用同一段 8.10 m 宽的墙面和相同比例。编号为本页索引。
+以园区 A 栋辅助用房为例。将房间中心 X 加上风口在房间内的偏移，得到下表的楼栋局部 X。室外朝西立面看时，楼栋 X 向左增加。[位置参数](layout.ts)以楼栋 X = 12.25 m 为画面中心，切换楼层时沿用同一段 8.10 m 宽的墙面和相同比例。编号为本页索引。
 
 | 楼层 | 送风口 X | 排风口 X | 中心距 | 楼栋内中心标高 |
 | --- | --- | --- | --- | --- |
@@ -44,10 +44,9 @@
 
 ## 重新生成
 
-在仓库根目录使用 Node.js 24。生成时复用叶片、网丝组、紧固件、法兰和吊架网格，按属性精确去重，使用 EXT_meshopt_compression 压缩几何并自动解压比对。最后一条命令可输出普通 GLB。
+模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ```sh
 node designs/wall-vent/model.mjs
 node --experimental-transform-types --test designs/wall-vent/model.test.mjs
-node scripts/meshopt-glb.mjs unpack designs/wall-vent/wall-vent.glb /tmp/wall-vent.glb
 ```

@@ -34,4 +34,4 @@ node scripts/pack-glb.mjs /tmp/wheel-stop-raw.glb /tmp/wheel-stop-dedup.glb
 node scripts/meshopt-glb.mjs compress /tmp/wheel-stop-dedup.glb designs/wheel-stop/wheel-stop.glb
 ```
 
-需要普通 GLB 时，运行 `node scripts/meshopt-glb.mjs unpack designs/wheel-stop/wheel-stop.glb /tmp/wheel-stop.glb`。
+模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。

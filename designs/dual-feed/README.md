@@ -22,4 +22,6 @@ A/B 支路和后置 PDU 关系参考原厂单线图，铝壳母线、接缝和�
 
 后侧 0U 安装位置和理线方式参考公开机柜资料。 [Vertiv VR Rack 安装指南](https://www.vertiv.com/4a85f3/globalassets/shared/vertiv-vr-rack-user-guide-sl-11425.pdf#page=22) · [Dell 机柜理线实拍](https://dl.dell.com/manuals/common/poweredge-4220_white%20papers21_en-us.pdf#page=16)
 
-GLB 使用米制坐标。围护、配电柜、三台机柜、机柜 PDU、柜内电源线和三路配电各有命名节点，页面中的演练高亮单独渲染。以 Node.js 22.18 或以上版本运行 `node designs/dual-feed/build-model.mjs` 可从源码重建。
+配电场景的原创模型采用 [Apache-2.0](../../LICENSE)。
+
+GLB 使用米制坐标。围护、配电柜、三台机柜、机柜 PDU、柜内电源线和三路配电各有命名节点，页面中的演练高亮单独渲染。运行 `node designs/dual-feed/build-model.mjs` 可从源码重建。

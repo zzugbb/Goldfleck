@@ -4,7 +4,7 @@
 
 ![夜景预览](cover.jpg)
 
-用于[主入口](../campus-entrance/README.md)旁的前庭、办公楼前广场或[绿化带](../greenbelt/README.md)之间的浅水景观。可查看低喷和高喷时的轮廓、灯色与水面倒影，再按需要取用水池或单个设备。作品为独立模块，未嵌入 Mirage。
+用于[主入口](../campus-entrance/README.md)旁的前庭、办公楼前广场或[绿化带](../greenbelt/README.md)之间的浅水景观。可查看低喷和高喷时的轮廓、灯色与水面倒影，再按需要取用水池或单个设备。
 
 ## 预览
 
@@ -13,6 +13,8 @@
 - 拖动旋转，滚轮缩放，右键平移。触屏可单指旋转、双指缩放平移。画布获得焦点后可用方向键、加减键和 Home。系统开启减少动态效果时显示静态帧，仍可调整喷高和灯光。
 
 ## 坐标与复用
+
+原创喷泉模型、独立构件及程序化贴图采用 [Apache-2.0](../../LICENSE)。
 
 米制，Y 向上，+X 沿池长向右，+Z 朝前。整套和水池以底面中心为原点，池沿最高点 Y = 0.497，外廓 8.864 × 3.866 m，水面 8 × 3 m。池底饰面 Y = 0.145，水面和后壁溢流堰顶 Y = 0.405，水深 0.26 m。五组喷头轴线 Z = 0，X 依次为 −3.04、−1.52、0、1.52、3.04 m。
 
@@ -29,7 +31,7 @@ GLB 内嵌程序生成的石材、池砖和拉丝金属纹理。静态水景固�
 
 入口水景及照明参考 [Oakbrook Center 实景](https://crystalfountains.com/projects/oakbrook-center/)。多孔喷型参考 [Crystal NLF](https://crystalfountains.com/product/nlf-series-crown-jet/)，环形灯体和光源排布参考 [Fontana ULR mini](https://fontanafountains.com/products/lighting/fountain-lighting/ulrmini/)。溢流堰及格栅参考 [Crystal DOL](https://crystalfountains.com/product/dol-series-overflow-drain/) 和 [DSB](https://crystalfountains.com/product/dsb-series-foot-friendly-suction-drain/)。尺寸、喷孔、灯组和装配由本作独立设计。未使用原厂模型、图片或贴图。封面取自页面实际渲染。
 
-使用 Node.js 24 在仓库根目录运行。生成器复用本站的几何辅助函数和 [metalwork-glb](../../scripts/metalwork-glb.mjs)，以同材质合批、重复件实例化、共享资源去重和 Meshopt 无损压缩减小体积。查看器需支持 EXT_mesh_gpu_instancing 和 EXT_meshopt_compression。
+生成器使用[金属件导出脚本](../../scripts/metalwork-glb.mjs)打包模型。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。
 
 ```sh
 node designs/fountain/model.mjs

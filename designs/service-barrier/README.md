@@ -20,7 +20,9 @@
 
 ## 模型复用
 
-[单件 GLB](service-barrier.glb) 以米为单位，根节点 `SERVICE_BARRIER` 位于全展单件的地面中心，+X 指向右端，+Y 朝上，+Z 朝带刹车的脚轮。模型使用 EXT_meshopt_compression，可配合 Three.js 的 MeshoptDecoder 加载。场坪、井盖、转角警示带和尺寸线由查看器生成。
+原创围挡模型及程序化贴图采用 [Apache-2.0](../../LICENSE)。
+
+[单件 GLB](service-barrier.glb) 以米为单位，根节点 `SERVICE_BARRIER` 位于全展单件的地面中心，+X 指向右端，+Y 朝上，+Z 朝带刹车的脚轮。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。场坪、井盖、转角警示带和尺寸线由查看器生成。
 
 保留 `POST_L/R` 立柱、`BASE_L/R` 轮座、`SLIDE_L/R` 滑套、`UP_*` 和 `DOWN_*` 扁钢、`HUB_*` 中轴及 `LOW_*`、`HIGH_*` 端轴。每根立柱的 `LOWER_BOLT` 穿过下轴固定套与柱身，可单独隐藏以查看贯通孔。
 
@@ -33,4 +35,4 @@
 - 白色反光条的表面处理参考 [3M 3430 系列产品说明](https://multimedia.3m.com/mws/media/1469276O/product-information-bulletin-3m-eu-3430-2017-pdf.pdf?fn=EU_3430_2017.pdf#page=1)所述非金属微棱镜结构。用程序生成细格、法线和漆面颗粒，纹理尺度为近景辨识调整。未模拟真实逆反射光度。
 - 五组剪叉、25 × 5 mm 扁钢、820 mm 端孔中心距、180 mm 下轴高度、立柱和轮架细部、转角与场地尺寸均为本作品的建模设定。模型、程序纹理、铺装、井盖和页面实景封面由项目自制，未打包第三方模型、照片或贴图。
 
-使用 Node.js 24 在仓库根目录运行 `node --experimental-transform-types designs/service-barrier/model.mjs` 重建 GLB。脚本复用相同网格，去重后压缩，并解包逐字节比对。运行 `npm test` 复核交付件与伸缩几何。
+运行 `node --experimental-transform-types designs/service-barrier/model.mjs` 重建 GLB。

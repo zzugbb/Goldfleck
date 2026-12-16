@@ -25,9 +25,11 @@
 
 ## 下载与复用
 
-参考 Mirage 一层运维支持区的周转台和两只箱体占位。台面和箱壳按原场景尺度设计，尺寸表含包边、护角等外凸件。未复制 Mirage 的模型或实现。
+原创工位、运输箱及独立构件模型采用 [Apache-2.0](../../LICENSE)。
 
-六份 GLB 均为米制，Y 向上，+Z 朝锁扣，正视时 +X 向右。除提手外，原点在底面中心，支承面 Y = 0。完整工位和独立箱按合盖上锁状态导出。内嵌纹理，加载器需支持 EXT_meshopt_compression。页面标注、软阴影、交互逻辑、机箱与推车不在下载件内。
+台面和箱壳按一层运维支持区的周转台与两只箱体的预留空间设计。尺寸表包含包边、护角等外凸件。
+
+六份 GLB 均为米制，Y 向上，+Z 朝锁扣，正视时 +X 向右。除提手外，原点在底面中心，支承面 Y = 0。完整工位和独立箱按合盖上锁状态导出。纹理已内嵌。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。页面标注、软阴影、交互逻辑、机箱与推车不在下载件内。
 
 | 文件 | 宽 × 深 × 高（mm） | 字节 | 节点与装配 |
 | --- | --- | ---: | --- |
@@ -53,4 +55,4 @@
 
 箱盖角度、锁钩行程、分格、托槽和摆位均为独立设计。标贴和条码为示意。复用仓库的 [工位零件函数](../workbench/parts.mjs) 与 [金属件导出流程](../../scripts/metalwork-glb.mjs)，新增几何、标贴、板材和泡棉纹理由代码生成，无新增第三方模型、图片或纹理。
 
-在仓库根目录使用 Node.js 24 运行 `node designs/flight-case/model.mjs` 重建六份文件，运行 `node --test designs/flight-case/model.test.mjs` 核对装配与几何。固定面按材质合批，重复件共享几何，清除零面积三角面后做精确索引、二进制去重和 Meshopt 无损压缩。完整工位从 3,629,356 字节去重至 3,147,868 字节，压缩后为 2,089,804 字节。封面取自发布页，更新后运行 `python3 scripts/make-cover-previews.py --work flight-case`。
+运行 `node designs/flight-case/model.mjs` 重建六份文件，运行 `node --test designs/flight-case/model.test.mjs` 核对装配与几何。封面取自发布页，更新后运行 `python3 scripts/make-cover-previews.py --work flight-case`。

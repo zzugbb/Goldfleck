@@ -20,4 +20,6 @@
 
 端口近景可分辨冲压金属笼、口沿弹片、光模块壳和 MPO 插头。光模块主体截面按 18.35 × 8.5 mm 建模。双排端口笼的冲压构造和弹片参考 TE 的堆叠式连接座，端口编号沿用样板台账。[SFF-8661 模块图纸](https://members.snia.org/document/dl/25959#page=13) · [TE 2227666-2 连接座](https://www.te.com/en/product-2227666-2.html)
 
-在仓库根目录运行 `node designs/uplink/build-model.mjs` 可重新生成 GLB。
+原创机柜、桥架、交换机和光纤模型采用 [Apache-2.0](../../LICENSE)。
+
+模型使用 `EXT_mesh_gpu_instancing`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。运行 `node designs/uplink/build-model.mjs` 可重新生成 GLB。

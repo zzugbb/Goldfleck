@@ -14,4 +14,6 @@ S1、S2 的独立性是演练输入。样板从两台上游柜馈出端追到机
 
 复用《双路》已建模的 800 mm 级机柜和电源线结构，并为本作品增加柜顶进线孔、凹入式 PDU 插座、独立插头与尾套。配电柜使用冲切百叶、分体电缆压盖，分层梯架的横档承接馈线夹具。安装位置和部件构造参考 [Vertiv VR Rack 安装指南](https://www.vertiv.com/4a85f3/globalassets/shared/vertiv-vr-rack-user-guide-sl-11425.pdf#page=22)、[Vertiv 柜内 PDU 产品图](https://www.vertiv.com/48f922/globalassets/products/critical-power/power-distribution/vertiv-geist-rack-pdu-channel-handout-sl-70676.pdf#page=1) 和 [Eaton 桥架夹具](https://automotive.eaton.com/us/en-us/catalog/support-systems/cable-containment.html)。
 
-GLB 采用米制、Y 向上。两台配电柜、两台机柜、四条馈线、柜后 PDU 和电源线各有命名节点。以 Node.js 22.18 或以上运行 `node --experimental-transform-types designs/shared-source/build-model.mjs` 可重建文件。运行 `node --experimental-transform-types --test designs/shared-source/model.test.mjs` 可核对工况、馈线、开孔及导出的模型。
+供电对照场景的原创模型采用 [Apache-2.0](../../LICENSE)。
+
+GLB 采用米制、Y 向上。两台配电柜、两台机柜、四条馈线、柜后 PDU 和电源线各有命名节点。运行 `node --experimental-transform-types designs/shared-source/build-model.mjs` 可重建文件。运行 `node --experimental-transform-types --test designs/shared-source/model.test.mjs` 可核对工况、馈线、开孔及导出的模型。

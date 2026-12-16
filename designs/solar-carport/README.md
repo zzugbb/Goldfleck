@@ -54,10 +54,9 @@
 
 ## 重新导出
 
-在仓库根目录使用 Node.js 24。导出时精确去重，使用 EXT_meshopt_compression 压缩并自动解包比对。最后一条命令用于需要普通 GLB 的查看器。
+模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ```sh
 node designs/solar-carport/model.mjs
 node --experimental-transform-types --test designs/solar-carport/model.test.mjs
-node scripts/meshopt-glb.mjs unpack designs/solar-carport/solar-carport.glb /tmp/solar-carport.glb
 ```

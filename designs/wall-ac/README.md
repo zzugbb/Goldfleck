@@ -13,6 +13,8 @@
 
 ## 下载与复用
 
+原创空调模型及独立构件采用 [Apache-2.0](../../LICENSE)。
+
 四件均为米制 GLB。面朝设备时 X 向右，Y 向上，Z 朝向室内。原点为机身中心在背墙上的投影，墙面 Z = 0。所有独立件保留安装坐标，原点重合即可装配。以下长度均为 mm，外廓按 X × Y × Z 排列。
 
 | 文件 | 闭合状态外廓 | 节点和用途 |
@@ -30,7 +32,7 @@
 
 ## 跨层量距
 
-按 Mirage 的 A 栋辅助用房布局和冷媒立管位置取样，仅使用空间参数。独立的[园区示意](site.ts)保留原有机壳和保温外径，两层设备没有共用同一个室内机模型。下表用楼栋局部坐标，Z 为靠墙背面位置。
+样板采用园区 A 栋辅助用房的布局和冷媒立管位置。独立的[园区示意](site.ts)保留原有机壳和保温外径，两层设备没有共用同一个室内机模型。下表用楼栋局部坐标，Z 为靠墙背面位置。
 
 | 机位 | 中心 X / Y | 背面 Z | 宽 × 高 × 深 |
 | --- | --- | --- | --- |
@@ -49,10 +51,9 @@
 
 ## 重新生成
 
-在仓库根目录使用 Node.js 24。页面只加载组合件。生成器按构件和材质合并几何，复用网格，调用仓库的精确索引、去重和 Meshopt 无损压缩流程，逐件解压并与打包版本逐字节比对。加载器需支持 EXT_meshopt_compression，也可用最后一条命令还原为普通 GLB。
+页面只加载组合件。模型使用 [Meshopt 压缩](../../docs/model-reuse.md#解压-meshopt)。
 
 ```sh
 node designs/wall-ac/model.mjs
 node --experimental-transform-types --test designs/wall-ac/model.test.mjs
-node scripts/meshopt-glb.mjs unpack designs/wall-ac/wall-ac.glb /tmp/wall-ac.glb
 ```

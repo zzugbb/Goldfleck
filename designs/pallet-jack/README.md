@@ -6,6 +6,8 @@
 
 ## 资产
 
+自建搬运车模型及内嵌材质采用 [Apache-2.0](../../LICENSE)。
+
 - [am22-short.glb](am22-short.glb) 仅含搬运车和内嵌材质。单位米，Y 轴向上，+X 朝叉尖，原点在转向轮轴中心的地面投影上。导入姿态为货叉降到底、手柄直立、转向居中。
 - 参考 Jungheinrich AM 22 NH 短叉 795 mm 版。货叉外宽 520 mm，轴距 755 mm，最低叉面 83 mm，双转向轮加两组串列承载轮。泵体、叉尖小滚轮、串列摇架和连杆依据外形图与产品图建模，其中小五金和泵体内部比例按公开资料估建。选用黑色实心橡胶转向轮与 Ø82 × 64 mm 琥珀色聚氨酯承载滚轮。
 - 转向与手柄有独立节点，分别为 `STEERING_AXIS` 和 `TILLER_PIVOT`。射线、定位和转角计算可读取 `FORK_LOAD_AXLE` 与 `FORK_HEEL`。原始 Blender Python 脚本为 `build_model.py`。
