@@ -26,6 +26,6 @@
 GLB 以米为单位，Y 轴向上。门岗、弯道、卸货区和车辆都有独立命名节点，车辆可调高度的车厢、前轮和卸货位分节门也可单独控制。沥青、草地和混凝土材质内嵌在模型中。页面的路线和读数标注由数据生成。
 
 ```sh
-node --experimental-transform-types --no-warnings designs/site-access/build-model.mjs
-node --experimental-transform-types --no-warnings --test designs/site-access/site-access.test.mjs
+node designs/site-access/build-model.mjs
+node --test designs/site-access/site-access.test.mjs
 ```

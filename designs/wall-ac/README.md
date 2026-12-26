@@ -55,5 +55,5 @@
 
 ```sh
 node designs/wall-ac/model.mjs
-node --experimental-transform-types --test designs/wall-ac/model.test.mjs
+node --test designs/wall-ac/model.test.mjs
 ```

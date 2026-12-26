@@ -58,7 +58,7 @@
 
 ```sh
 node designs/modular-ups/model.mjs
-node --experimental-transform-types --test designs/modular-ups/ups.test.mjs
+node --test designs/modular-ups/ups.test.mjs
 ```
 
 拆件从米制单柜节点提取，贴图内嵌。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。地面、灯光和界面提示仅在页面生成。

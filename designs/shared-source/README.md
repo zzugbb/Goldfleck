@@ -16,4 +16,4 @@ S1、S2 的独立性是演练输入。样板从两台上游柜馈出端追到机
 
 供电对照场景的原创模型采用 [Apache-2.0](../../LICENSE)。
 
-GLB 采用米制、Y 向上。两台配电柜、两台机柜、四条馈线、柜后 PDU 和电源线各有命名节点。运行 `node --experimental-transform-types designs/shared-source/build-model.mjs` 可重建文件。运行 `node --experimental-transform-types --test designs/shared-source/model.test.mjs` 可核对工况、馈线、开孔及导出的模型。
+GLB 采用米制、Y 向上。两台配电柜、两台机柜、四条馈线、柜后 PDU 和电源线各有命名节点。运行 `node designs/shared-source/build-model.mjs` 可重建文件。运行 `node --test designs/shared-source/model.test.mjs` 可核对工况、馈线、开孔及导出的模型。

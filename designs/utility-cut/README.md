@@ -25,6 +25,6 @@
 模型以米为单位，Y 轴向上，地表 Y=0。隐藏对应的 `Ground_*` 可得到局部剖面。同时隐藏 `Cover_*` 和 `Section_face_*` 可打开相应井的剖切近景。管段和井室分别保留命名节点，便于接入其他三维场景。地表、土体和混凝土的颜色与法线贴图内嵌在 GLB。
 
 ```sh
-node --experimental-transform-types --no-warnings designs/utility-cut/build-model.mjs
-node --experimental-transform-types --no-warnings --test designs/utility-cut/model.test.mjs
+node designs/utility-cut/build-model.mjs
+node --test designs/utility-cut/model.test.mjs
 ```

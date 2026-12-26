@@ -51,5 +51,5 @@ LV03、LV04 的 Drawer0…2 和 Tray0…2 自下而上对应 450、850、1250 mm
 
 ```sh
 node designs/lv-switchgear/model.mjs
-node --experimental-transform-types --test designs/lv-switchgear/switchgear.test.mjs
+node --test designs/lv-switchgear/switchgear.test.mjs
 ```

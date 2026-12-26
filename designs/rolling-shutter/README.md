@@ -38,6 +38,6 @@
 
 ```sh
 node designs/rolling-shutter/model.mjs
-node --experimental-transform-types --test designs/rolling-shutter/shutter.test.mjs
+node --test designs/rolling-shutter/shutter.test.mjs
 python3 scripts/make-cover-previews.py --work rolling-shutter
 ```

@@ -49,7 +49,7 @@ GLB 保留关闭姿态及运动枢轴，无烘焙动画。复用时可参考 [mo
 ```sh
 python3 designs/campus-entrance/name-mask.py /path/to/NotoSansSC.ttf
 node designs/campus-entrance/model.mjs
-node --experimental-transform-types --test designs/campus-entrance/entrance.test.mjs
+node --test designs/campus-entrance/entrance.test.mjs
 python3 scripts/make-cover-previews.py --work campus-entrance
 ```
 

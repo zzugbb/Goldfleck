@@ -44,7 +44,7 @@ GLB 采用米制，+Y 向上，+Z 朝维护面。单柜和柜列以占地中心�
 
 ```sh
 node designs/ups-battery/model.mjs
-node --experimental-transform-types --test designs/ups-battery/battery.test.mjs
+node --test designs/ups-battery/battery.test.mjs
 ```
 
 页面只请求整柜。拆件从米制模型节点提取，贴图内嵌。导入这五份 GLB 均需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。

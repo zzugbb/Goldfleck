@@ -41,7 +41,7 @@
 
 ```sh
 node designs/precision-ac/model.mjs
-node --experimental-transform-types --test designs/precision-ac/ac.test.mjs
+node --test designs/precision-ac/ac.test.mjs
 ```
 
 文件内嵌贴图。导入器需支持 `EXT_mesh_gpu_instancing` 和 `EXT_meshopt_compression`，详见[导入兼容性](../../docs/model-reuse.md#导入兼容性)。页面只加载整机，特写沿用同一组节点。灯光、地面、风向箭头和净空线由页面生成。

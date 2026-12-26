@@ -48,5 +48,5 @@
 
 ```sh
 node designs/wall-vent/model.mjs
-node --experimental-transform-types --test designs/wall-vent/model.test.mjs
+node --test designs/wall-vent/model.test.mjs
 ```

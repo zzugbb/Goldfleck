@@ -23,4 +23,4 @@ UPS 计划检修时，选定演练工况，分别核对四个负载是否有电�
 
 配电设备及管线的原创模型采用 [Apache-2.0](../../LICENSE)。
 
-运行 `node --experimental-transform-types designs/ups-bypass/build-model.mjs` 可重建 GLB。运行 `node --experimental-transform-types --test designs/ups-bypass/model.test.mjs` 可核对四种工况、线缆端点、进出线开孔和导出模型。
+运行 `node designs/ups-bypass/build-model.mjs` 可重建 GLB。运行 `node --test designs/ups-bypass/model.test.mjs` 可核对四种工况、线缆端点、进出线开孔和导出模型。

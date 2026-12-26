@@ -47,5 +47,5 @@ GLB 使用米制，Y 向上，X 沿管宽，沿 +Z 端进风、−Z 端出风。
 
 ```sh
 node designs/inline-fan/model.mjs
-node --experimental-transform-types --test designs/inline-fan/model.test.mjs
+node --test designs/inline-fan/model.test.mjs
 ```

@@ -35,4 +35,4 @@
 - 白色反光条的表面处理参考 [3M 3430 系列产品说明](https://multimedia.3m.com/mws/media/1469276O/product-information-bulletin-3m-eu-3430-2017-pdf.pdf?fn=EU_3430_2017.pdf#page=1)所述非金属微棱镜结构。用程序生成细格、法线和漆面颗粒，纹理尺度为近景辨识调整。未模拟真实逆反射光度。
 - 五组剪叉、25 × 5 mm 扁钢、820 mm 端孔中心距、180 mm 下轴高度、立柱和轮架细部、转角与场地尺寸均为本作品的建模设定。模型、程序纹理、铺装、井盖和页面实景封面由项目自制，未打包第三方模型、照片或贴图。
 
-运行 `node --experimental-transform-types designs/service-barrier/model.mjs` 重建 GLB。
+运行 `node designs/service-barrier/model.mjs` 重建 GLB。

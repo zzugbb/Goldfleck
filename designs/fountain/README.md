@@ -35,6 +35,6 @@ GLB 内嵌程序生成的石材、池砖和拉丝金属纹理。静态水景固�
 
 ```sh
 node designs/fountain/model.mjs
-node --experimental-transform-types --test designs/fountain/fountain.test.mjs
+node --test designs/fountain/fountain.test.mjs
 python3 scripts/make-cover-previews.py --work fountain
 ```

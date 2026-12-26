@@ -42,8 +42,8 @@
 重新生成发布模型时，按顺序运行以下命令。
 
 ```sh
-node --experimental-transform-types designs/cable-entry/build-model.mjs
+node designs/cable-entry/build-model.mjs
 node scripts/pack-glb.mjs designs/cable-entry/cable-entry.glb
 node scripts/meshopt-glb.mjs compress designs/cable-entry/cable-entry.glb
-node --experimental-transform-types --test designs/cable-entry/model.test.mjs
+node --test designs/cable-entry/model.test.mjs
 ```

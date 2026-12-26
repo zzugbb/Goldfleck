@@ -58,5 +58,5 @@
 
 ```sh
 node designs/solar-carport/model.mjs
-node --experimental-transform-types --test designs/solar-carport/model.test.mjs
+node --test designs/solar-carport/model.test.mjs
 ```

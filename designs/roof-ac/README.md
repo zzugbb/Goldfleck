@@ -57,5 +57,5 @@ GLB 均以米为单位，Y 向上，风扇朝 +Z，接管朝 +X。页面另加�
 
 ```sh
 node designs/roof-ac/model.mjs
-node --experimental-transform-types --test designs/roof-ac/model.test.mjs
+node --test designs/roof-ac/model.test.mjs
 ```

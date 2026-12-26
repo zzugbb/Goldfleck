@@ -18,6 +18,6 @@ AL-226 对应 B-201 的 R06，最近读数列出 U38 和 31 号端口。柜前�
 园区、楼栋及柜内设备的原创模型采用 [Apache-2.0](../../LICENSE)。
 
 ```sh
-node --experimental-transform-types --no-warnings designs/asset-locator/build-model.mjs
-node --experimental-transform-types --no-warnings --test designs/asset-locator/asset-locator.test.mjs
+node designs/asset-locator/build-model.mjs
+node --test designs/asset-locator/asset-locator.test.mjs
 ```
