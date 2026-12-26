@@ -24,6 +24,10 @@
 
 Google 与 Adobe 的 [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 字体采用 [SIL OFL 1.1](https://github.com/google/fonts/blob/main/ofl/notosanssc/OFL.txt)。[《导向》](designs/wayfinding/README.md#构造与素材)和[《机房楼》](designs/data-center-building/README.md#构造与素材)嵌入了用该字体渲染的牌面图。[《园区主入口》](designs/campus-entrance/README.md#构造与素材)保留默认园名的灰度图和挤出的金属字网格。项目未打包字体文件。
 
+## 项目演示视频
+
+[演示视频](README.md#项目演示)结合了作品录屏和三维模型渲染，README 中的作品预览图截自视频。片中[风液机房](designs/hybrid-room/README.md#模型复用)使用了 NVIDIA 机柜和 Vertiv 冷却液分配单元，来源与署名见[第三方模型](#随项目发布的第三方模型)。配乐由 Sound 生成，混音中加入了[《孔乐》](designs/punch-tune/README.md)的纸带演奏声。
+
 ## 作品配图与参考资料
 
 项目使用 ImageGen 根据文字提示生成示例配图，用于展示页面效果与交互。这些配图不在上述 Apache-2.0 授权范围内。[《帧谱》](designs/frame-ledger/README.md)的噪点纹理由脚本生成，按程序化贴图授权。作品封面取自实际页面，画面中的素材沿用各自的许可。

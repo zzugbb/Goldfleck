@@ -1,4 +1,6 @@
-<h1 align="center">碎金 · Goldfleck</h1>
+<h1 align="center">
+  <img src="public/goldfleck.svg" width="30" alt=""> 碎金 · <em>Goldfleck</em>
+</h1>
 
 <p align="center"><strong>面向产品开发的交互设计与三维模型参考集</strong></p>
 
@@ -10,20 +12,37 @@
 
 <p align="center">
   <a href="https://zzugbb.github.io/Goldfleck/">在线体验</a> ·
+  <a href="#项目演示">视频演示</a> ·
   <a href="designs/README.md">作品索引</a> ·
-  <a href="https://zzugbb.github.io/Goldfleck/?asset=glb">模型下载</a> ·
-  <a href="docs/model-reuse.md">复用指南</a>
+  <a href="https://zzugbb.github.io/Goldfleck/?asset=glb">模型下载</a>
 </p>
 
-在浏览器中体验日常产品的页面与组件。进入数字孪生场景，还可以查看园区设施、追踪机柜布线和供电路径，或观察设备检修过程。可下载的三维模型包括整机、独立构件和组合场景，部分 GLB 内含动画。
+从[图片压缩](https://zzugbb.github.io/Goldfleck/designs/image-weight/)、纸带编曲到园区与机房的数字孪生，每件作品都能在线体验、查看源码。部分作品还提供模型下载，详见 [GLB 复用指南](docs/model-reuse.md)。
+
+<p align="center">
+  <a href="https://zzugbb.github.io/Goldfleck/designs/punch-tune/"><img src="docs/assets/punch-tune.jpg" width="32%" alt="孔乐，给纸带打孔并试听旋律"></a>
+  <a href="https://zzugbb.github.io/Goldfleck/designs/campus-section/"><img src="docs/assets/campus-section.jpg" width="32%" alt="层见，逐层展开园区办公楼"></a>
+  <a href="https://zzugbb.github.io/Goldfleck/designs/precision-ac/"><img src="docs/assets/precision-ac.jpg" width="32%" alt="机房精密空调，查看滤芯、盘管与离心风机"></a>
+</p>
+
+## 项目演示
+
+从[《落点》](https://zzugbb.github.io/Goldfleck/designs/motion-press/)复制 CSS 缓动曲线，或下载[风液机房](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)里的[离心风机](https://zzugbb.github.io/Goldfleck/designs/precision-ac/#glb-ec-fan)，在 Three.js 中播放叶轮动画。
+
+https://github.com/user-attachments/assets/e6332375-8b38-4497-a80d-c09ce0dec08c
+
+<p align="center">
+  72 秒 · 720p · <a href="https://github.com/zzugbb/Goldfleck/raw/refs/heads/main/docs/assets/goldfleck-promo-v24.1-1080p.mp4">下载 1080p 原片（72.5 MB）</a>
+</p>
+
+<details>
+<summary>查看作品目录截图</summary>
 
 <p align="center">
   <a href="https://zzugbb.github.io/Goldfleck/"><img src="docs/assets/overview.jpg" width="700" alt="碎金目录首页，展示场景分类、界面作品和三维样板"></a>
-  <br>
-  <a href="https://zzugbb.github.io/Goldfleck/designs/image-weight/">轻片</a>（图片压缩） ·
-  <a href="https://zzugbb.github.io/Goldfleck/designs/hybrid-room/">风液机房</a>（设备与管线） ·
-  <a href="https://zzugbb.github.io/Goldfleck/designs/precision-ac/">机房精密空调</a>（构件与动画）
 </p>
+
+</details>
 
 ## 本地运行
 
@@ -36,12 +55,12 @@ npm ci
 npm run dev
 ```
 
-打开终端输出的本地地址。`npm test` 运行测试，`npm run build` 生成 `dist/`，`npm run preview` 预览构建结果。
+打开终端输出的本地地址。`npm test` 运行测试，`npm run build` 构建站点，`npm run preview` 预览构建结果。
 
-站点使用 Vite、TypeScript 和 Three.js。目录页源码在 [src/gallery/](src/gallery/)，每件作品的源码与说明在 [designs/](designs/README.md) 下的独立目录中。
+站点使用 Vite、TypeScript 和 Three.js。目录页源码在 [src/gallery/](src/gallery/)，各作品的源码与说明见[作品索引](designs/README.md)。
 
 ## 参与与许可
 
-欢迎[报告问题或提出作品建议](https://github.com/zzugbb/Goldfleck/issues/new/choose)。提交改动前请阅读[贡献指南](CONTRIBUTING.md)。交流请遵循[行为准则](CODE_OF_CONDUCT.md)，安全问题请按[安全政策](SECURITY.md)私密报告。
+[反馈问题或推荐作品](https://github.com/zzugbb/Goldfleck/issues/new/choose) · [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [私密报告安全问题](SECURITY.md)
 
 项目原创代码、文档、三维模型、动画及程序化材质与贴图采用 [Apache-2.0](LICENSE)。第三方资源沿用各自的许可，具体范围与署名要求见[素材与授权](ASSETS.md)。
