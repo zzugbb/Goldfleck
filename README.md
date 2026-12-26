@@ -2,7 +2,7 @@
   <img src="public/goldfleck.svg" width="30" alt=""> 碎金 · <em>Goldfleck</em>
 </h1>
 
-<p align="center"><strong>面向产品开发的交互设计与三维模型参考集</strong></p>
+<p align="center"><strong>产品开发参考集 · 交互设计与三维模型</strong></p>
 
 <p align="center">
   <a href="https://zzugbb.github.io/Goldfleck/"><img src="https://img.shields.io/badge/Demo-Online-b58532.svg" alt="在线体验"></a>
@@ -11,13 +11,13 @@
 </p>
 
 <p align="center">
-  <a href="https://zzugbb.github.io/Goldfleck/">在线体验</a> ·
-  <a href="#项目演示">视频演示</a> ·
-  <a href="designs/README.md">作品索引</a> ·
+  <a href="https://zzugbb.github.io/Goldfleck/">在线体验</a>&thinsp;·
+  <a href="#项目演示">视频演示</a>&thinsp;·
+  <a href="designs/README.md">作品索引</a>&thinsp;·
   <a href="https://zzugbb.github.io/Goldfleck/?asset=glb">模型下载</a>
 </p>
 
-从[图片压缩](https://zzugbb.github.io/Goldfleck/designs/image-weight/)、纸带编曲到园区与机房的数字孪生，每件作品都能在线体验、查看源码。部分作品还提供模型下载，详见 [GLB 复用指南](docs/model-reuse.md)。
+从[图片压缩](https://zzugbb.github.io/Goldfleck/designs/image-weight/)、纸带编曲到数字孪生，每件作品都能在线体验、查看源码。模型用法见 [GLB 复用指南](docs/model-reuse.md)。
 
 <p align="center">
   <a href="https://zzugbb.github.io/Goldfleck/designs/punch-tune/"><img src="docs/assets/punch-tune.jpg" width="32%" alt="孔乐，给纸带打孔并试听旋律"></a>
@@ -27,12 +27,12 @@
 
 ## 项目演示
 
-从[《落点》](https://zzugbb.github.io/Goldfleck/designs/motion-press/)复制 CSS 缓动曲线，或下载[风液机房](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)里的[离心风机](https://zzugbb.github.io/Goldfleck/designs/precision-ac/#glb-ec-fan)，在 Three.js 中播放叶轮动画。
+复制[《落点》](https://zzugbb.github.io/Goldfleck/designs/motion-press/)的 CSS 缓动曲线，或用 Three.js 驱动[风液机房](https://zzugbb.github.io/Goldfleck/designs/hybrid-room/)的[离心风机](https://zzugbb.github.io/Goldfleck/designs/precision-ac/#glb-ec-fan)。
 
 https://github.com/user-attachments/assets/e6332375-8b38-4497-a80d-c09ce0dec08c
 
 <p align="center">
-  72 秒 · 720p · <a href="https://github.com/zzugbb/Goldfleck/raw/refs/heads/main/docs/assets/goldfleck-promo-v24.1-1080p.mp4">下载 1080p 原片（72.5 MB）</a>
+  72 秒 · 720p · <a href="https://github.com/zzugbb/Goldfleck/raw/refs/heads/main/docs/assets/goldfleck-promo-v24.1-1080p.mp4">下载 1080p（72.5 MB）</a>
 </p>
 
 <details>
