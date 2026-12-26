@@ -69,7 +69,9 @@ export default {
 
 字体、配色、布局和交互样式保留在作品目录内。封面使用作品实景，优先截取最能体现交互效果的画面。
 
-新增或更换 `cover.jpg` 后，在有 Pillow 的 Python 环境运行 `python3 scripts/make-cover-previews.py --work <id>`，把对应的缩略图和原图一起提交。省略 `--work` 可刷新全部封面。首页和风格面板优先使用缩略图，只有原图的作品也可以正常显示。
+本地预览时，缺少缩略图的作品会在目录中显示原图 `cover.jpg`。正式收录时，须同时提交原图和缩略图 `cover-small.webp`，CI 会检查缩略图的格式和尺寸。
+
+新增或更换封面后，在已安装 Pillow 的 Python 环境中运行 `python3 scripts/make-cover-previews.py --work <id>` 生成缩略图。省略 `--work` 可重新生成全部缩略图。
 
 GLB 导出后可在仓库根目录运行 `node scripts/pack-glb.mjs designs/<id>/<model>.glb`。脚本合并字节与读取参数一致的数据，保留网格、贴图、动画和节点配置，生成更小的文件时才替换原路径。也可以在输入路径后指定输出路径以便对照。
 
